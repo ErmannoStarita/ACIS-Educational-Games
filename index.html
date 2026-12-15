@@ -69,7 +69,7 @@ footer{text-align:center;color:#3a5a70;font-size:14px;padding:0 16px 40px;font-w
 #frame{flex:1;width:100%;border:0;background:#000}
 #mhelp{padding:6px 12px;background:#12324a;color:#d8eefc;font-size:13px}
 #rp{position:absolute;top:56px;right:0;bottom:0;width:min(360px,100%);background:#fff;color:var(--ink);overflow:auto;padding:14px;box-shadow:-6px 0 20px rgba(0,0,0,.35);z-index:2}
-#rp[hidden],#rf[hidden]{display:none}
+#rp[hidden],#rf[hidden],#rnl[hidden]{display:none}
 .rph{display:flex;align-items:center;gap:10px}.rph b{font:800 22px 'Baloo 2',sans-serif;flex:1}
 #ravg{color:#c97b00;font-weight:800}
 #rf{display:grid;gap:8px;margin:10px 0;padding:12px;background:#fff8e1;border-radius:14px}
@@ -135,6 +135,7 @@ footer{text-align:center;color:#3a5a70;font-size:14px;padding:0 16px 40px;font-w
     <div id="rmsg">Loading reviews…</div>
     <form id="rf" hidden>
       <p class="kind">Be kind and helpful: review the game, not the person. Your name shows on your review.</p>
+      <label id="rnl" hidden>Your name<input id="rn" maxlength="30" autocomplete="off" placeholder="First name and class, e.g. Mia G7F"></label>
       <div class="crit"><span>Gameplay<small>Fun, clear, right level?</small></span><div class="pick" data-c="gp" role="group" aria-label="Gameplay stars"></div></div>
       <div class="crit"><span>Presentation<small>Looks, sounds, clear words?</small></span><div class="pick" data-c="pr" role="group" aria-label="Presentation stars"></div></div>
       <div class="crit"><span>Replay value<small>Would you play again?</small></span><div class="pick" data-c="rp" role="group" aria-label="Replay value stars"></div></div>
@@ -335,6 +336,7 @@ function route(){
   if(modal.classList.contains('open'))closeGame();
   render();
 }
+var API='https://acis-reviews.ermanno-starita.workers.dev/reviews',APIMODE=false;
 var RV={},UID=null,DB=null,USR=null,OWNER=false,CURG=null,PK={gp:0,pr:0,rp:0},RSTATE="load",NAMES={};
 var CR=[{k:"gp",n:"Gameplay"},{k:"pr",n:"Presentation"},{k:"rp",n:"Replay"}];
 var rp=document.getElementById('rp'),rf=document.getElementById('rf'),rt=document.getElementById('rt'),rst=document.getElementById('rst'),rl=document.getElementById('rl'),inv=document.getElementById('inv');
@@ -350,7 +352,7 @@ inv.addEventListener('click',function(e){if(e.target===inv)closeInv()});
 function stars(v){var r=Math.max(0,Math.min(5,Math.round(v)));return '★★★★★'.slice(0,r)+'☆☆☆☆☆'.slice(0,5-r)}
 function paintTiles(){[].forEach.call(document.querySelectorAll('.rv'),function(s){var a=RV[s.dataset.rv]||[],v=mean(a,ov);s.textContent=stars(v)+' '+v.toFixed(1)+' · '+a.length+(a.length===1?' review':' reviews')})}
 function showNames(){[].forEach.call(document.querySelectorAll('#rl .nm'),function(b){b.textContent=NAMES[b.dataset.u]||'A student'})}
-function resolveNames(ids){showNames();if(!USR||!USR.profiles||!ids.length)return;Promise.resolve(USR.profiles(ids)).then(function(ps){ids.forEach(function(id){NAMES[id]=(ps&&ps[id]&&ps[id].name)||NAMES[id]||'A student'});showNames()}).catch(function(){})}
+function resolveNames(ids){showNames();if(APIMODE||!USR||!USR.profiles||!ids.length)return;Promise.resolve(USR.profiles(ids)).then(function(ps){ids.forEach(function(id){NAMES[id]=(ps&&ps[id]&&ps[id].name)||NAMES[id]||'A student'});showNames()}).catch(function(){})}
 function paintPanel(){
   if(!CURG)return;
   var a=(RV[CURG.n]||[]).slice().sort(function(x,y){return y.d-x.d});
@@ -360,7 +362,7 @@ function paintPanel(){
   var msg={load:'Loading reviews…',off:'Sign in to Claude to read and write reviews. You can still play every game.',err:'Reviews could not load right now. Please try again later.',ro:'You can read the reviews here. Sign in to Claude to write one.'}[RSTATE];
   document.getElementById('rmsg').textContent=msg||(a.length?'':'No reviews yet. Be the first!');
   rf.hidden=RSTATE!=='ok';
-  rl.innerHTML=a.map(function(r){return '<li><span class="st">'+stars(ov(r))+'</span> <b class="nm" data-u="'+esc(r.u)+'"></b> <small>'+(r.d?esc(new Date(r.d).toLocaleDateString()):'')+'</small><div class="sub3">'+CR.map(function(c){return c.n+' '+stars(r[c.k])}).join(' · ')+'</div><div>'+esc(r.t)+'</div>'+((OWNER||r.u===UID)?'<button class="btn" type="button" data-del="'+esc(r.u)+'" data-id="'+esc(r.id)+'">Remove</button>':'')+'</li>'}).join('');
+  rl.innerHTML=a.map(function(r){return '<li><span class="st">'+stars(ov(r))+'</span> <b class="nm" data-u="'+esc(r.u)+'"></b> <small>'+(r.d?esc(new Date(r.d).toLocaleDateString()):'')+'</small><div class="sub3">'+CR.map(function(c){return c.n+' '+stars(r[c.k])}).join(' · ')+'</div><div>'+esc(r.t)+'</div>'+((!APIMODE&&(OWNER||r.u===UID))?'<button class="btn" type="button" data-del="'+esc(r.u)+'" data-id="'+esc(r.id)+'">Remove</button>':'')+'</li>'}).join('');
   var ids=[];a.forEach(function(r){if(ids.indexOf(r.u)<0)ids.push(r.u)});resolveNames(ids);
 }
 function setPick(c,v){PK[c]=v;[].forEach.call(document.querySelectorAll('#rf .pick[data-c="'+c+'"] button'),function(b){b.classList.toggle('on',+b.dataset.s<=v);b.setAttribute('aria-pressed',+b.dataset.s===v)})}
@@ -375,7 +377,21 @@ document.getElementById('brev').addEventListener('click',function(){
 document.getElementById('rx').addEventListener('click',closeRev);
 rf.addEventListener('click',function(e){var b=e.target.closest('.pick button');if(b)setPick(b.parentNode.dataset.c,+b.dataset.s)});
 rf.addEventListener('submit',async function(e){
-  e.preventDefault();if(!DB||!UID||!CURG)return;
+  e.preventDefault();if(!CURG)return;
+  if(APIMODE){
+    var nm=document.getElementById('rn').value.trim();
+    if(nm.length<2){rst.textContent='Write your name.';return}
+    if(!PK.gp||!PK.pr||!PK.rp){rst.textContent='Give stars for all 3: Gameplay, Presentation and Replay value.';return}
+    if(!rt.value.trim()){rst.textContent='Write one reason for your stars.';return}
+    var b2=document.getElementById('rs');b2.disabled=true;rst.textContent='Saving…';
+    try{var res=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({g:CURG.n,n:nm,gp:PK.gp,pr:PK.pr,rp:PK.rp,t:rt.value.trim().slice(0,200)})});
+      var out=await res.json().catch(function(){return {}});
+      if(res.ok&&out.ok){rst.textContent='Thank you! Your review is posted. You can write another one.';rt.value='';CR.forEach(function(c){setPick(c.k,0)});try{localStorage.setItem('acisName',nm)}catch(x){}await loadApi()}
+      else rst.textContent=out.error||'Your review could not be saved. Please try again.';
+    }catch(err){rst.textContent='Your review could not be saved. Please try again.'}
+    b2.disabled=false;return;
+  }
+  if(!DB||!UID)return;
   if(!PK.gp||!PK.pr||!PK.rp){rst.textContent='Give stars for all 3: Gameplay, Presentation and Replay value.';return}
   if(!rt.value.trim()){rst.textContent='Write one reason for your stars.';return}
   var btn=document.getElementById('rs'),n=CURG.n;btn.disabled=true;rst.textContent='Saving…';
@@ -397,7 +413,7 @@ rl.addEventListener('click',async function(e){
 (async function(){
   var t=setTimeout(function(){if(RSTATE==='load'){RSTATE='err';paintPanel()}},10000);
   try{DB=await claude.use('db');USR=await claude.use('user')}catch(e){DB=null}
-  if(!DB){clearTimeout(t);RSTATE='off';paintPanel();return}
+  if(!DB){clearTimeout(t);APIMODE=true;startApi();return}
   try{UID=USR?await USR.id():null}catch(e){UID=null}
   try{OWNER=USR?((await USR.isOwner())||false):false}catch(e){OWNER=false}
   DB.collection('reviews').onSnapshot(function(snap){
@@ -409,6 +425,18 @@ rl.addEventListener('click',async function(e){
     RV=m;RSTATE=UID?'ok':'ro';paintTiles();paintPanel();
   },function(){clearTimeout(t);if(RSTATE==='load'){RSTATE='err';paintPanel()}});
 })();
+async function loadApi(){
+  try{var res=await fetch(API,{cache:'no-store'});if(!res.ok)throw 0;var o=await res.json(),m={};
+    (o.list||[]).forEach(function(x){var ok=function(v){return v>=1&&v<=5};if(!x||!ok(x.gp)||!ok(x.pr)||!ok(x.rp))return;var u='api:'+x.id;NAMES[u]=String(x.n||'A student').slice(0,30);(m[x.g]=m[x.g]||[]).push({u:u,id:String(x.id),gp:x.gp,pr:x.pr,rp:x.rp,t:String(x.t||'').slice(0,200),d:+x.d||0})});
+    RV=m;RSTATE='ok';
+  }catch(e){if(RSTATE!=='ok')RSTATE='err'}
+  paintTiles();paintPanel();
+}
+function startApi(){
+  document.getElementById('rnl').hidden=false;
+  try{var sv=localStorage.getItem('acisName');if(sv)document.getElementById('rn').value=sv}catch(e){}
+  loadApi();setInterval(function(){if(!document.hidden)loadApi()},60000);
+}
 function goHome(){if(modal.classList.contains('open'))closeGame();if(location.hash==='#all'||location.hash===''){route()}else{location.hash='all'}try{window.scrollTo(0,0)}catch(e){}}
 document.getElementById('bhome').addEventListener('click',goHome);
 document.getElementById('bhome2').addEventListener('click',goHome);
