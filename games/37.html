@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>nemoo - CNY Parkour</title>
+<style>
+body{margin:0;background:#200;overflow:hidden;font-family:Arial,"Microsoft YaHei",sans-serif}
+canvas{display:block}
+#box{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(600px,86vw);max-height:84vh;overflow:auto;background:#fff6e0;border:5px solid #c81e1e;border-radius:16px;padding:20px;text-align:center}
+button{font-size:17px;margin:6px;padding:10px 20px;background:#c81e1e;color:#fff;border:0;border-radius:8px;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="box"></div>
+<script>
+// ===== CHANGE THESE TO YOUR OWN IDEAS =====
+const MY = {
+  name: "nemoo",
+  title: "nemoo's New Year Run",
+  hero: "Hero",              // new thing 1: your character's name
+  place1: "Area 1",          // new thing 2: your places
+  place2: "Area 2",
+  reward: "My Reward",       // new thing 3: your reward
+  changes: [                 // write in your own words
+    "Change 1: I changed ... because ...",
+    "Change 2: I added ... because ...",
+    "Change 3: I added ... because ..."
+  ]
+};
+// ==========================================
+
+const AREAS = [
+ [ {icon:"🧧",zh:"红包",py:"hóngbāo",fact:"People give children red envelopes with money to wish them good luck."},
+   {icon:"🥟",zh:"饺子",py:"jiǎozi",fact:"Many families, especially in northern China, eat dumplings. Their shape is like old Chinese money."},
+   {icon:"📜",zh:"春联",py:"chūnlián",fact:"Spring couplets are lucky sentences on red paper, put beside doors."} ],
+ [ {icon:"🏮",zh:"元宵节",py:"Yuánxiāo Jié",fact:"The Lantern Festival is on the 15th day of the first lunar month."},
+   {icon:"🐲",zh:"舞龙",py:"wǔ lóng",fact:"People perform dragon dances to wish for good luck and a good year."} ]
+];
+
+const c=document.getElementById("c"),g=c.getContext("2d"),box=document.getElementById("box");
+let W,H,state="start",before,area,lane,x,y,vy,things,found,score,timer,slow,msg,msgT,last=0;
+function size(){W=c.width=innerWidth;H=c.height=innerHeight}
+size();onresize=size;
+
+function show(html){box.innerHTML=html;box.style.display="block"}
+function hide(){box.style.display="none"}
+function startScreen(){state="start";show(`<h1>${MY.title}</h1><h3>Made by ${MY.name}</h3>
+<p>← → or A D: change lane<br>Space or ↑: jump over boxes<br>M: My changes</p>
+<p>Collect every New Year object and learn its fact!</p><button onclick="newGame()">Start</button>`)}
+function newGame(){score=0;begin(0)}
+function begin(a){area=a;lane=0;x=0;y=0;vy=0;things=[];found=new Set();timer=0;slow=0;msg="";msgT=0;state="play";hide();document.activeElement.blur()}
+
+function quiz(note){state="quiz";show(`<h2>Quiz Gate</h2><p>${note||"Answer correctly to unlock "+MY.place2+"."}</p>
+<h3>What do people give children in 红包 (hóngbāo) for good luck?</h3>
+<button onclick="quiz('Not yet. Think about the red envelope. Try again!')">Shoes</button>
+<button onclick="begin(1)">Money</button>
+<button onclick="quiz('Not yet. Think about the red envelope. Try again!')">Books</button>`)}
+function win(){state="win";show(`<h1>🎉 You did it!</h1><h2>Reward: ${MY.reward}</h2><p>Score: ${score}</p>
+<p>${AREAS.flat().map(i=>`${i.icon} ${i.zh} (${i.py})`).join("<br>")}</p>
+<p><b>新年快乐 (xīnnián kuàilè) Happy New Year!</b></p><button onclick="newGame()">Play again</button>`)}
+
+function changes(){
+ if(state==="changes"){state=before.s;box.innerHTML=before.h;box.style.display=before.d;return}
+ before={s:state,h:box.innerHTML,d:box.style.display};state="changes";
+ show(`<h2>My changes</h2>${MY.changes.map(t=>`<p>${t}</p>`).join("")}<p><i>Press M to go back</i></p>`)}
+
+function move(d){if(state==="play")lane=Math.max(-1,Math.min(1,lane+d))}
+function jump(){if(state==="play"&&y===0)vy=620}
+onkeydown=e=>{const k=e.key.toLowerCase();
+ if(k==="m")changes();
+ if(k==="arrowleft"||k==="a")move(-1);
+ if(k==="arrowright"||k==="d")move(1);
+ if(k===" "||k==="arrowup"||k==="w"){if(state==="play")e.preventDefault();jump()}};
+
+// 3D view: z is the distance ahead of the player
+function p(wx,wy,z){const s=4/(Math.max(z,-3)+4);return{x:W/2+wx*W*.27*s,y:H*.3+(H*.55-wy)*s,s}}
+function quad(pts,col){g.fillStyle=col;g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));g.closePath();g.fill()}
+function emoji(t,q,n){g.font=n+"px serif";g.textAlign="center";g.fillStyle="#000";g.fillText(t,q.x,q.y)}
+// a solid 3D box: centre wx, bottom wy, front z, width w, height h, depth d
+function cube(wx,wy,z,w,h,d,front,side,top){
+ const l=wx-w/2,r=wx+w/2,t=wy+h,b=z+d;
+ if(l>0)quad([p(l,wy,z),p(l,wy,b),p(l,t,b),p(l,t,z)],side);
+ if(r<0)quad([p(r,wy,z),p(r,wy,b),p(r,t,b),p(r,t,z)],side);
+ if(t<H*.55)quad([p(l,t,z),p(r,t,z),p(r,t,b),p(l,t,b)],top);
+ quad([p(l,wy,z),p(r,wy,z),p(r,t,z),p(l,t,z)],front);
+}
+function house(side,z){
+ cube(side*2.5,0,z,1.1,230,3.5,"#b3261e","#8c1a14","#d9453a");
+ cube(side*2.5,230,z-.2,1.35,35,3.9,"#2f3b45","#222b33","#46545f");
+ cube(side*2.5,0,z-.05,.35,110,.05,"#5a2d0c","#5a2d0c","#5a2d0c");
+ const q=p(side*1.8,170,z);emoji("🏮",q,70*q.s);
+}
+function runner(){
+ const swing=y>0?0:Math.sin(performance.now()/80)*18;
+ g.fillStyle="rgba(0,0,0,.3)";const s=p(x,0,0);g.beginPath();g.ellipse(s.x,s.y,45,10,0,0,7);g.fill();
+ cube(x-.07,y+Math.max(0,swing),0,.09,40,.15,"#333","#222","#444");
+ cube(x+.07,y+Math.max(0,-swing),0,.09,40,.15,"#333","#222","#444");
+ cube(x,y+40,0,.28,60,.2,"#d81f1f","#a51414","#ee4b3b");
+ cube(x-.19,y+52-swing/2,0,.07,42,.12,"#ee4b3b","#a51414","#ff6a55");
+ cube(x+.19,y+52+swing/2,0,.07,42,.12,"#ee4b3b","#a51414","#ff6a55");
+ cube(x,y+100,0,.2,42,.18,"#222","#111","#333");
+ const q=p(x,y+170,0);g.font="bold 16px Arial";g.textAlign="center";g.fillStyle="#fff";g.fillText(MY.hero,q.x,q.y);
+}
+function update(dt){
+ slow=Math.max(0,slow-dt);msgT-=dt;
+ const speed=slow>0?5:11;
+ x+=(lane-x)*Math.min(1,dt*12);
+ vy-=1600*dt;y=Math.max(0,y+vy*dt);if(y===0)vy=0;
+ timer-=dt*speed;
+ if(timer<=0){timer=9;
+  const lanes=[-1,0,1].sort(()=>Math.random()-.5);
+  const left=AREAS[area].map((_,i)=>i).filter(i=>!found.has(i));
+  const pool=left.length?left:[0];
+  things.push({lane:lanes[0],z:40,item:pool[Math.floor(Math.random()*pool.length)]});
+  if(Math.random()<.7)things.push({lane:lanes[1],z:40,item:-1});
+ }
+ for(const t of things){t.z-=speed*dt;
+  if(!t.done&&t.z<.3){t.done=true;
+   if(Math.abs(t.lane-x)<.5){
+    if(t.item<0){if(y<70){slow=1.5;score=Math.max(0,score-5);msg="Oops! Jump over the boxes.";msgT=2}}
+    else if(y<150){const i=AREAS[area][t.item];found.add(t.item);score+=10;msg=`${i.icon} ${i.zh} (${i.py}): ${i.fact}`;msgT=6}
+   }}}
+ things=things.filter(t=>t.z>-2);
+ if(found.size===AREAS[area].length&&msgT<1){area===0?quiz():win()}
+}
+let run=0;
+function draw(){
+ const night=area===1;
+ const sky=g.createLinearGradient(0,0,0,H*.3);sky.addColorStop(0,night?"#080624":"#ff7e5f");sky.addColorStop(1,night?"#2c2466":"#ffd59a");
+ g.fillStyle=sky;g.fillRect(0,0,W,H);
+ g.fillStyle=night?"#102b22":"#7a9e4f";g.fillRect(0,H*.3,W,H);
+ quad([p(-1.6,0,-2),p(-1.6,0,60),p(1.6,0,60),p(1.6,0,-2)],night?"#4a2f5e":"#c9a27a");
+ const off=run%6;
+ for(let z=0;z<60;z+=3){const a=z-(run%3);for(const l of[-.5,.5])quad([p(l-.015,0,a),p(l-.015,0,a+1.5),p(l+.015,0,a+1.5),p(l+.015,0,a)],"#ffe29a")}
+ for(let z=54;z>=0;z-=6)for(const side of[-1,1])house(side,z-off+1);
+ if(things){
+  const list=[...things].sort((a,b)=>b.z-a.z);
+  const one=t=>{
+   if(t.item<0)cube(t.lane,0,t.z,.6,65,.7,"#a8692e","#7d4a1c","#cf8f4e");
+   else if(!(t.done&&found.has(t.item)&&t.z<.3)){
+    cube(t.lane,0,t.z,.45,18,.5,"#e0a21a","#b07c0c","#ffd24d");
+    const q=p(t.lane,45+Math.sin(performance.now()/200)*8,t.z);emoji(AREAS[area][t.item].icon,q,85*q.s)}};
+  list.filter(t=>t.z>=0).forEach(one);runner();list.filter(t=>t.z<0).forEach(one);
+ }else{runner();return}
+ g.textAlign="center";g.font="bold 16px Arial";
+ g.fillStyle="rgba(0,0,0,.65)";g.fillRect(0,0,W,44);g.fillStyle="#fff";
+ g.fillText(`${area?MY.place2:MY.place1}  |  Found ${found.size}/${AREAS[area].length}  |  Score ${score}  |  M: My changes`,W/2,28);
+ if(msgT>0){g.fillStyle="#fff6e0";g.fillRect(10,54,W-20,90);g.fillStyle="#800";
+  let line="",ly=80;for(const w of msg.split(" ")){if(g.measureText(line+w).width>W-60){g.fillText(line,W/2,ly);line="";ly+=22}line+=w+" "}
+  g.fillText(line,W/2,ly)}
+}
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(state==="play"){update(dt);run+=dt*(slow>0?5:11)}draw();requestAnimationFrame(loop)}
+startScreen();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

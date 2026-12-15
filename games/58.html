@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Chinese New Year Lantern Street</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#12081c;font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",Georgia,serif;color:#fff4d6}
+  canvas{display:block}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(40,6,16,.88);padding:24px;box-sizing:border-box}
+  .screen h1{font-size:44px;margin:0 0 6px;color:#ffd24a}
+  .screen h2{font-size:22px;margin:0 0 18px;font-weight:normal}
+  .screen p{max-width:560px;line-height:1.5;margin:6px 0}
+  .btn{margin-top:18px;padding:12px 30px;font-size:20px;background:#d62828;color:#ffe9a8;border:3px solid #ffd24a;border-radius:10px;cursor:pointer;font-family:inherit}
+  #hud{position:fixed;top:12px;left:0;right:0;display:none;justify-content:space-between;padding:0 20px;font-size:22px;text-shadow:0 2px 4px #000;pointer-events:none}
+  #cross{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#ffd24a;display:none}
+  #card{position:fixed;left:50%;bottom:6%;transform:translateX(-50%);width:min(640px,90vw);background:#b71c1c;border:4px solid #ffd24a;border-radius:14px;padding:14px 20px;text-align:center;display:none;box-shadow:0 6px 24px #000a}
+  #card .zh{font-size:44px;color:#ffd24a;line-height:1.1}
+  #card .py{font-size:20px;font-style:italic}
+  #card .en{font-size:19px;margin-top:6px;line-height:1.4}
+  #pause,#win{display:none}
+</style>
+</head>
+<body>
+<div id="hud"><span id="score">Red envelopes: 0 / 5</span><span id="timer">Time: 0:00</span></div>
+<div id="cross"></div>
+<div id="card"><div class="zh"></div><div class="py"></div><div class="en"></div></div>
+
+<div id="start" class="screen">
+  <h1>新年快乐 &#127982;</h1>
+  <h2>Xīn nián kuài lè! Happy New Year!</h2>
+  <p>A game by <b id="nameShow"></b></p>
+  <p>Welcome to Lantern Street in the Year of the Goat (羊 yáng)! Find <b>5 red envelopes</b> to learn about the lion dance. A friendly lion guide is waiting at the start!</p>
+  <p>Click to start &bull; Mouse: look around &bull; W A S D: walk &bull; Esc: pause</p>
+  <button class="btn" id="go">Start</button>
+</div>
+<div id="pause" class="screen"><h1>Paused</h1><p>Click to keep exploring.</p><button class="btn" id="resume">Resume</button></div>
+<div id="win" class="screen">
+  <h1>恭喜发财! &#127878;</h1>
+  <h2>Gōng xǐ fā cái! Congratulations!</h2>
+  <p id="winText"></p>
+  <button class="btn" onclick="location.reload()">Play again</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>')</script>
+<script>
+window.addEventListener("error",function(e){var d=document.createElement("div");d.style.cssText="position:fixed;z-index:99;left:0;right:0;top:0;background:#fff;color:#900;padding:10px;font:16px sans-serif";d.textContent="Error: "+e.message+(window.THREE?"":" (Three.js did not load - check your internet connection and reload)");document.body.appendChild(d);});
+</script>
+<script>
+// ====== CHANGE THIS to your name ======
+const PLAYER_NAME = "Your Name";
+// ======================================
+document.getElementById("nameShow").textContent = PLAYER_NAME;
+
+// Facts about the lion dance (zh, pinyin, English)
+const FACTS = [
+  {zh:"舞狮", py:"wǔshī", en:"The lion dance is performed at Chinese New Year to bring good luck. A lion is usually played by two dancers: one moves the head and one is the tail.", x:-4, z:-6},
+  {zh:"锣鼓", py:"luógǔ", en:"A lion dance is played with drums, gongs and cymbals. The loud music is traditionally believed to chase away bad luck and bring good fortune.", x:4, z:-17},
+  {zh:"采青", py:"cǎi qīng", en:"In 'picking the greens', the lion reaches for a lettuce (生菜 shēngcài) hung up with a red envelope. 生 sounds like 'grow', a wish for growing wealth.", x:-4, z:-27},
+  {zh:"南狮", py:"nánshī", en:"The Southern lion has a colorful head with a horn and is popular in southern China. The Northern lion (北狮 běishī) has a shaggy golden mane and looks like a real lion.", x:4, z:-37},
+  {zh:"新年快乐", py:"xīn nián kuài lè", en:"Lions visit shops and homes at New Year to bring blessings. People greet each other with 新年快乐, 'Happy New Year!', and the lion dance ends with a big celebration.", x:0, z:-47}
+];
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a0f3a);
+scene.fog = new THREE.Fog(0x1a0f3a, 10, 60);
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 100);
+camera.rotation.order = "YXZ";
+camera.position.set(0, 1.7, 4);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffd9a0, 0x331122, 0.9));
+const moon = new THREE.DirectionalLight(0x9fb4ff, 0.4);
+moon.position.set(-5, 10, 5); scene.add(moon);
+
+const mat = (c, e) => new THREE.MeshStandardMaterial({color:c, emissive:e||0x000000, roughness:0.8});
+function box(w,h,d,color,x,y,z){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(color)); m.position.set(x,y,z); scene.add(m); return m; }
+
+// Street + buildings
+const ground = box(14, 0.2, 70, 0x4a3a30, 0, -0.1, -25);
+for (let z = 8; z > -58; z -= 6) {
+  [-1, 1].forEach(side => {
+    const h = 4 + Math.random()*3;
+    box(5, h, 5, side<0?0x8d2b2b:0x7a3b1d, side*9.5, h/2, z);
+    box(5.6, 0.4, 5.6, 0x2b2b2b, side*9.5, h+0.2, z);      // roof
+    box(0.2, 1.2, 1.2, 0xffd24a, side*6.9, 2.5, z);          // gold sign
+  });
+}
+// Hanging lanterns across the street
+function lantern(x, y, z, s) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.4*s, 16, 12), mat(0xe01b1b, 0xaa1111));
+  body.scale.y = 0.85; g.add(body);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.22*s,0.22*s,0.1*s,12), mat(0xffd24a, 0x553300)); cap.position.y = 0.38*s; g.add(cap);
+  const cap2 = cap.clone(); cap2.position.y = -0.38*s; g.add(cap2);
+  const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.03*s,0.03*s,0.4*s,6), mat(0xffd24a, 0x553300)); tassel.position.y = -0.6*s; g.add(tassel);
+  g.position.set(x, y, z); scene.add(g); return g;
+}
+const swingers = [];
+for (let z = 2; z > -52; z -= 4) {
+  for (let x = -6; x <= 6; x += 3) swingers.push(lantern(x, 5.2 + (Math.abs(x)<1?0.3:0), z, 1));
+  box(14, 0.04, 0.04, 0x222222, 0, 5.8, z);
+}
+[-8, -20, -32, -44].forEach(z => { const l = new THREE.PointLight(0xff9a3c, 1.1, 18); l.position.set(0, 4.5, z); scene.add(l); });
+
+// Red envelopes
+const envelopes = FACTS.map(f => {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.08), mat(0xd62828, 0x660000)));
+  const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.1,20), mat(0xffd24a, 0x886600));
+  coin.rotation.x = Math.PI/2; coin.position.set(0, 0.1, 0.05); g.add(coin);
+  const glow = new THREE.PointLight(0xffd24a, 0.9, 6); g.add(glow);
+  g.position.set(f.x, 1.4, f.z); scene.add(g);
+  return {g, got:false};
+});
+
+// Friendly lion guide
+const lionGuide = new THREE.Group();
+const lb = (g,c,e) => new THREE.Mesh(g, mat(c,e));
+const body = lb(new THREE.BoxGeometry(1.2,1,1.8), 0xd62828, 0x550000); body.position.y = 0.9; lionGuide.add(body);
+const head = lb(new THREE.BoxGeometry(1.3,1.1,1.1), 0xe8a317, 0x442200); head.position.set(0,1.7,1.1); lionGuide.add(head);
+const mane = lb(new THREE.BoxGeometry(1.6,1.4,0.5), 0xd62828, 0x550000); mane.position.set(0,1.7,0.5); lionGuide.add(mane);
+[-0.3,0.3].forEach(x => { const eye = lb(new THREE.SphereGeometry(0.17,12,10), 0xffffff, 0x555555); eye.position.set(x,1.95,1.65); lionGuide.add(eye);
+  const pupil = lb(new THREE.SphereGeometry(0.08,10,8), 0x111111); pupil.position.set(x,1.95,1.8); lionGuide.add(pupil);
+  const leg = lb(new THREE.BoxGeometry(0.35,0.5,0.35), 0xe8a317); leg.position.set(x*1.6,0.25,-0.5); lionGuide.add(leg); });
+const horn = lb(new THREE.ConeGeometry(0.12,0.4,8), 0xffd24a, 0x886600); horn.position.set(0,2.45,1.1); lionGuide.add(horn);
+const nose = lb(new THREE.SphereGeometry(0.12,10,8), 0xffd24a, 0x886600); nose.position.set(0,1.6,1.7); lionGuide.add(nose);
+lionGuide.position.set(2.5, 0, 1); lionGuide.rotation.y = Math.PI * 0.8; scene.add(lionGuide);
+
+// Controls
+let yaw = 0, pitch = 0, playing = false, finished = false, found = 0;
+const keys = {};
+addEventListener("keydown", e => keys[e.code] = true);
+addEventListener("keyup", e => keys[e.code] = false);
+addEventListener("mousemove", e => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  yaw -= e.movementX * 0.0022;
+  pitch = Math.max(-1.2, Math.min(1.2, pitch - e.movementY * 0.0022));
+});
+const $ = id => document.getElementById(id);
+function lock(){ renderer.domElement.requestPointerLock(); }
+$("go").onclick = () => { $("start").style.display="none"; $("hud").style.display="flex"; $("cross").style.display="block"; playing=true; startTime=performance.now(); lock(); };
+$("resume").onclick = () => { $("pause").style.display="none"; lock(); };
+document.addEventListener("pointerlockchange", () => {
+  const locked = document.pointerLockElement === renderer.domElement;
+  if (!locked && playing && !finished) $("pause").style.display = "flex";
+});
+
+// Game loop
+let startTime = 0, cardTimer = 0, last = performance.now();
+function showCard(f){
+  const c = $("card");
+  c.querySelector(".zh").textContent = f.zh;
+  c.querySelector(".py").textContent = f.py;
+  c.querySelector(".en").textContent = f.en;
+  c.style.display = "block";
+  clearTimeout(cardTimer);
+  cardTimer = setTimeout(() => c.style.display = "none", 9000);
+}
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last)/1000); last = now;
+  const t = now/1000;
+  lionGuide.position.y = Math.abs(Math.sin(t*3))*0.25; lionGuide.rotation.y = Math.PI*0.8 + Math.sin(t)*0.2;
+  swingers.forEach((l,i) => l.rotation.z = Math.sin(t*1.5 + i)*0.08);
+  envelopes.forEach((e,i) => { if(!e.got){ e.g.rotation.y = t*1.5; e.g.position.y = 1.4 + Math.sin(t*2+i)*0.15; } });
+
+  if (playing && !finished && document.pointerLockElement === renderer.domElement) {
+    const sp = 5 * dt;
+    let fw = (keys.KeyW?1:0) - (keys.KeyS?1:0), st = (keys.KeyD?1:0) - (keys.KeyA?1:0);
+    camera.position.x += (-Math.sin(yaw)*fw + Math.cos(yaw)*st) * sp;
+    camera.position.z += (-Math.cos(yaw)*fw - Math.sin(yaw)*st) * sp;
+    camera.position.x = Math.max(-6.5, Math.min(6.5, camera.position.x));
+    camera.position.z = Math.max(-52, Math.min(6, camera.position.z));
+    const s = Math.floor((now - startTime)/1000);
+    $("timer").textContent = "Time: " + Math.floor(s/60) + ":" + String(s%60).padStart(2,"0");
+
+    envelopes.forEach((e,i) => {
+      if (e.got) return;
+      if (Math.hypot(e.g.position.x - camera.position.x, e.g.position.z - camera.position.z) < 1.6) {
+        e.got = true; e.g.visible = false; found++;
+        $("score").textContent = "Red envelopes: " + found + " / 5";
+        showCard(FACTS[i]);
+        if (found === FACTS.length) {
+          finished = true;
+          setTimeout(() => {
+            document.exitPointerLock();
+            $("winText").textContent = PLAYER_NAME + " found all 5 red envelopes in " + $("timer").textContent.replace("Time: ","") + " and learned about the lion dance! 新年快乐!";
+            $("win").style.display = "flex"; $("card").style.display = "none";
+          }, 6000);
+        }
+      }
+    });
+  }
+  camera.rotation.set(pitch, yaw, 0);
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(loop);
+addEventListener("resize", () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script>
+</body>
+</html>

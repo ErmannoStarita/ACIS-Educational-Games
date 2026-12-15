@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D open ocean · fish & seaweed</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: #0a1a2a;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .game-wrapper {
+            background: #05202e;
+            border-radius: 28px;
+            padding: 18px;
+            box-shadow: 0 20px 30px rgba(0,0,0,0.6);
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 20px;
+            box-shadow: inset 0 0 30px #3f9edd, 0 0 0 2px #3c8db0;
+            cursor: none;
+        }
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 12px;
+            color: #c1ecff;
+            font-weight: bold;
+            font-size: 1.3rem;
+            text-shadow: 2px 2px 0 #023244;
+            padding: 0 10px;
+        }
+        .stats span {
+            background: #0f455e;
+            padding: 6px 16px;
+            border-radius: 40px;
+            border: 2px solid #58c4dd;
+            margin-right: 15px;
+            box-shadow: 0 0 10px #00b7ff;
+        }
+        .hint {
+            color: #abe2ff;
+            font-size: 0.9rem;
+            background: #0f384b;
+            padding: 6px 16px;
+            border-radius: 40px;
+        }
+        button {
+            background: #ffcf9a;
+            border: none;
+            border-radius: 30px;
+            padding: 6px 15px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: #022b3b;
+            border: 2px solid #ffeaa6;
+            box-shadow: 0 0 10px #febf5e;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #ffe6b3;
+        }
+    </style>
+</head>
+<body>
+<div class="game-wrapper">
+    <canvas id="gameCanvas" width="1000" height="550"></canvas>
+    <div class="status-bar">
+        <div class="stats">
+            <span>🍃 <span id="seaweedCount">0</span></span>
+            <span>⚡ <span id="speedMult">1.0</span>x</span>
+            <span>🎨 <span id="fishColorPreview">🔵</span></span>
+        </div>
+        <div class="hint">⬆️⬇️⬅️➡️ move • [C] cave shop • [R] reef customize</div>
+        <button id="resetBtn">🌊 new game</button>
+    </div>
+</div>
+
+<script>
+(function() {
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // ---- world dimensions (open, seamless) ----
+    const WORLD_W = 3000;
+    const WORLD_H = 1200;
+
+    // ---- camera follows fish (centered) ----
+    let camera = { x: 0, y: 0 };
+
+    // ---- fish physics ----
+    let fish = {
+        x: 1500,
+        y: 600,
+        vx: 0,
+        vy: 0,
+        radius: 20,        // collision size
+        color: '#FFD966',  // default gold
+        finOffset: 0,      // for animation
+        invincible: 0,     // frames after hit
+        seaweed: 0,
+        direction: 1       // 1 = right, -1 = left (for sprite flipping)
+    };
+
+    // ---- upgrades (bought in caves) ----
+    let speedMultiplier = 1.0;    // base = 3.5
+    let doubleSeaweed = false;
+
+    // ---- customization (coral reef) ----
+    const FISH_COLORS = ['#FFD966', '#F78E69', '#9DD9D2', '#FFA5A5', '#B980F0', '#7FCC6D'];
+    let currentColorIndex = 0;
+
+    // ---- dynamic entities ----
+    let seaweeds = [];      // collectibles
+    let trashItems = [];    // obstacles
+    const MAX_ITEMS = 70;
+
+    // ---- special zones (cave & reef) ----
+    const CAVE = { x: 400, y: 300, w: 180, h: 130 };          // top-left cave
+    const REEF = { x: 2400, y: 750, w: 250, h: 150 };         // deep right reef
+
+    // ---- ui hints ----
+    let showCaveMessage = false;
+    let caveMessageTimer = 0;
+    let caveMessageText = '';
+    let showReefMessage = false;
+    let reefMessageTimer = 0;
+    let reefMessageText = '';
+
+    // ---- helpers (spawn items) ----
+    function spawnSeaweed() {
+        seaweeds.push({
+            x: Math.random() * WORLD_W,
+            y: Math.random() * WORLD_H,
+            height: 20 + Math.random() * 30,  // random height
+            width: 8 + Math.random() * 8,      // random width
+            sway: Math.random() * Math.PI * 2,  // random phase for swaying
+            collected: false
+        });
+    }
+    
+    function spawnTrash() {
+        // random shapes: bottle, can, bag, cup
+        const types = ['bottle', 'can', 'bag', 'cup'];
+        const type = types[Math.floor(Math.random() * types.length)];
+        trashItems.push({
+            x: Math.random() * WORLD_W,
+            y: Math.random() * WORLD_H,
+            type: type,
+            size: 0.7 + Math.random() * 1.0,    // random size multiplier
+            rotation: Math.random() * Math.PI * 2,
+            hazard: true
+        });
+    }
+
+    // initialise world with items
+    for (let i=0; i<40; i++) spawnSeaweed();
+    for (let i=0; i<30; i++) spawnTrash();
+
+    // ---- input handling ----
+    const keys = {
+        ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false
+    };
+    window.addEventListener('keydown', (e) => {
+        if (e.key.startsWith('Arrow')) {
+            e.preventDefault();
+            keys[e.key] = true;
+        }
+        // interaction keys (no conflict)
+        if (e.key === 'c' || e.key === 'C') {
+            e.preventDefault();
+            tryBuyInCave();
+        }
+        if (e.key === 'r' || e.key === 'R') {
+            e.preventDefault();
+            tryCustomizeAtReef();
+        }
+    });
+    window.addEventListener('keyup', (e) => {
+        if (e.key.startsWith('Arrow')) {
+            e.preventDefault();
+            keys[e.key] = false;
+        }
+    });
+
+    // ---- fish speed & friction ----
+    const ACC = 0.8;
+    const FRICTION = 0.88;
+    const BASE_SPEED = 3.8;
+
+    // ---- zone interaction ----
+    function tryBuyInCave() {
+        // check if fish inside cave
+        if (fish.x > CAVE.x && fish.x < CAVE.x + CAVE.w &&
+            fish.y > CAVE.y && fish.y < CAVE.y + CAVE.h) {
+            // cave shop: pay 10 seaweed
+            if (fish.seaweed >= 10) {
+                fish.seaweed -= 10;
+                // choose upgrade
+                if (speedMultiplier < 2.2) {
+                    speedMultiplier = Math.min(2.2, speedMultiplier + 0.3);
+                    caveMessageText = '⚡ SPEED UP!';
+                } else if (!doubleSeaweed) {
+                    doubleSeaweed = true;
+                    caveMessageText = '🍃 DOUBLE SEAWEED!';
+                } else {
+                    // already both, give some seaweed back as gift
+                    fish.seaweed += 5;
+                    caveMessageText = '✨ GIFT 5 seaweed';
+                }
+                showCaveMessage = true;
+                caveMessageTimer = 110;
+            } else {
+                caveMessageText = '❌ need 10 seaweed';
+                showCaveMessage = true;
+                caveMessageTimer = 90;
+            }
+        } else {
+            caveMessageText = '👀 not in cave';
+            showCaveMessage = true;
+            caveMessageTimer = 70;
+        }
+    }
+
+    function tryCustomizeAtReef() {
+        if (fish.x > REEF.x && fish.x < REEF.x + REEF.w &&
+            fish.y > REEF.y && fish.y < REEF.y + REEF.h) {
+            // rotate color
+            currentColorIndex = (currentColorIndex + 1) % FISH_COLORS.length;
+            fish.color = FISH_COLORS[currentColorIndex];
+            reefMessageText = '🎨 color changed!';
+            showReefMessage = true;
+            reefMessageTimer = 100;
+        } else {
+            reefMessageText = '🌿 not at reef';
+            showReefMessage = true;
+            reefMessageTimer = 80;
+        }
+    }
+
+    // ---- reset game ----
+    function resetGame() {
+        fish = {
+            x: 1500, y: 600, vx: 0, vy: 0, radius: 20,
+            color: FISH_COLORS[0], finOffset: 0, invincible: 0,
+            seaweed: 0, direction: 1
+        };
+        speedMultiplier = 1.0;
+        doubleSeaweed = false;
+        currentColorIndex = 0;
+        fish.color = FISH_COLORS[0];
+        seaweeds = [];
+        trashItems = [];
+        for (let i=0; i<45; i++) spawnSeaweed();
+        for (let i=0; i<35; i++) spawnTrash();
+        showCaveMessage = false;
+        showReefMessage = false;
+    }
+
+    // ---- update & collisions ----
+    function update() {
+        // movement
+        let accX = 0, accY = 0;
+        if (keys.ArrowUp) accY -= ACC;
+        if (keys.ArrowDown) accY += ACC;
+        if (keys.ArrowLeft) {
+            accX -= ACC;
+            fish.direction = -1;  // facing left
+        }
+        if (keys.ArrowRight) {
+            accX += ACC;
+            fish.direction = 1;   // facing right
+        }
+
+        let currentSpeed = BASE_SPEED * speedMultiplier;
+        fish.vx += accX * 0.6;
+        fish.vy += accY * 0.6;
+        // limit speed
+        let sp = Math.hypot(fish.vx, fish.vy);
+        if (sp > currentSpeed) {
+            fish.vx = (fish.vx / sp) * currentSpeed;
+            fish.vy = (fish.vy / sp) * currentSpeed;
+        }
+        fish.vx *= FRICTION;
+        fish.vy *= FRICTION;
+
+        fish.x += fish.vx;
+        fish.y += fish.vy;
+
+        // world wrap (toroidal open ocean, but better: clamp with soft edge)
+        if (fish.x < 20) fish.x = 20;
+        if (fish.x > WORLD_W - 20) fish.x = WORLD_W - 20;
+        if (fish.y < 20) fish.y = 20;
+        if (fish.y > WORLD_H - 20) fish.y = WORLD_H - 20;
+
+        // animation
+        fish.finOffset = (fish.finOffset + 0.1) % (Math.PI * 2);
+
+        // invincibility frames
+        if (fish.invincible > 0) fish.invincible--;
+
+        // ---- collect seaweed (with double upgrade) ----
+        for (let i = seaweeds.length-1; i>=0; i--) {
+            let w = seaweeds[i];
+            if (w.collected) continue;
+            let dx = fish.x - w.x, dy = fish.y - w.y;
+            let dist = Math.hypot(dx, dy);
+            if (dist < fish.radius + w.height/2) {
+                w.collected = true;
+                if (doubleSeaweed) {
+                    fish.seaweed += 2;
+                } else {
+                    fish.seaweed += 1;
+                }
+                // remove and spawn new
+                seaweeds.splice(i, 1);
+                spawnSeaweed();
+            }
+        }
+
+        // ---- avoid trash (hazard) ----
+        for (let i = trashItems.length-1; i>=0; i--) {
+            let t = trashItems[i];
+            let dx = fish.x - t.x, dy = fish.y - t.y;
+            let dist = Math.hypot(dx, dy);
+            // approximate collision size based on trash type
+            let collisionSize = 15 * t.size;
+            if (dist < fish.radius + collisionSize) {
+                if (fish.invincible <= 0) {
+                    // lose 2 seaweeds, knockback
+                    fish.seaweed = Math.max(0, fish.seaweed - 2);
+                    fish.invincible = 50;
+                    // small knockback
+                    let angle = Math.atan2(dy, dx);
+                    fish.vx += Math.cos(angle) * 6;
+                    fish.vy += Math.sin(angle) * 6;
+                }
+                // remove that trash and spawn new one (so it's not perma)
+                trashItems.splice(i, 1);
+                spawnTrash();
+            }
+        }
+
+        // keep numbers balanced
+        while (seaweeds.length < 40) spawnSeaweed();
+        while (trashItems.length < 30) spawnTrash();
+
+        // update camera (centered, clamped to world edges)
+        camera.x = Math.max(0, Math.min(fish.x - canvas.width/2, WORLD_W - canvas.width));
+        camera.y = Math.max(0, Math.min(fish.y - canvas.height/2, WORLD_H - canvas.height));
+
+        // timers for messages
+        if (caveMessageTimer > 0) {
+            caveMessageTimer--; 
+        } else {
+            showCaveMessage = false;
+        }
+        
+        if (reefMessageTimer > 0) {
+            reefMessageTimer--; 
+        } else {
+            showReefMessage = false;
+        }
+    }
+
+    // ---- drawing ----
+    function drawBackground() {
+        // Beautiful ocean gradient with depth effect
+        let grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, '#7ec8e0');  // surface light
+        grad.addColorStop(0.3, '#4a9fc5');
+        grad.addColorStop(0.6, '#1e6a9f');
+        grad.addColorStop(0.8, '#0f4b72');
+        grad.addColorStop(1, '#08344d');  // deep dark
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        // sunlight rays
+        ctx.save();
+        ctx.globalAlpha = 0.08;
+        for (let i = 0; i < 8; i++) {
+            ctx.beginPath();
+            ctx.moveTo(200 + i*120, -20);
+            ctx.lineTo(600 + i*150, canvas.height+30);
+            ctx.lineTo(100 + i*90, canvas.height+30);
+            ctx.fillStyle = 'white';
+            ctx.fill();
+        }
+        ctx.restore();
+        
+        // Sandy bottom with texture
+        ctx.save();
+        
+        // Base sand
+        ctx.fillStyle = '#dbb47a';
+        ctx.globalAlpha = 0.7;
+        ctx.fillRect(0, canvas.height-80, canvas.width, 100);
+        
+        // Sand texture (small dots)
+        ctx.fillStyle = '#c49a6c';
+        ctx.globalAlpha = 0.5;
+        for (let s=0; s<60; s++) {
+            let x = (camera.x * 0.2 + s * 45) % canvas.width;
+            let y = canvas.height - 50 + Math.sin(s) * 15;
+            ctx.beginPath();
+            ctx.arc(x, y, 3 + Math.random()*5, 0, Math.PI*2);
+            ctx.fill();
+        }
+        
+        // Darker sand patches
+        ctx.fillStyle = '#9d7b54';
+        ctx.globalAlpha = 0.3;
+        for (let s=0; s<15; s++) {
+            let x = (camera.x * 0.1 + s * 120) % canvas.width;
+            ctx.beginPath();
+            ctx.ellipse(x, canvas.height-45, 40, 15, 0, 0, Math.PI*2);
+            ctx.fill();
+        }
+        
+        // Small rocks
+        ctx.fillStyle = '#7a6347';
+        ctx.globalAlpha = 0.6;
+        for (let s=0; s<8; s++) {
+            let x = (camera.x * 0.15 + s * 200) % canvas.width;
+            ctx.beginPath();
+            ctx.ellipse(x+10, canvas.height-35, 12, 6, 0, 0, Math.PI*2);
+            ctx.fill();
+        }
+        ctx.restore();
+
+        // ---- CAVE (left) - looks like actual cave ----
+        let caveScreenX = CAVE.x - camera.x;
+        let caveScreenY = CAVE.y - camera.y;
+        if (caveScreenX + CAVE.w > 0 && caveScreenX < canvas.width && caveScreenY + CAVE.h > 0 && caveScreenY < canvas.height) {
+            ctx.save();
+            
+            // Cave entrance (dark rocky arch)
+            ctx.fillStyle = '#2f2820';
+            ctx.globalAlpha = 0.9;
+            ctx.beginPath();
+            ctx.ellipse(caveScreenX + CAVE.w/2, caveScreenY + 20, 100, 40, 0, 0, Math.PI*2);
+            ctx.fill();
+            
+            // Cave interior (dark gradient)
+            let caveGrad = ctx.createLinearGradient(caveScreenX, caveScreenY, caveScreenX + CAVE.w, caveScreenY + CAVE.h);
+            caveGrad.addColorStop(0, '#4a3e32');
+            caveGrad.addColorStop(1, '#1a1510');
+            ctx.fillStyle = caveGrad;
+            ctx.globalAlpha = 0.85;
+            ctx.fillRect(caveScreenX, caveScreenY, CAVE.w, CAVE.h);
+            
+            // Rocky texture
+            ctx.fillStyle = '#5e4f3e';
+            ctx.globalAlpha = 0.4;
+            for (let i=0; i<12; i++) {
+                ctx.beginPath();
+                ctx.arc(caveScreenX + 20 + i*15, caveScreenY + 30 + (i%3)*30, 10, 0, Math.PI*2);
+                ctx.fill();
+            }
+            
+            // Stalactites
+            ctx.fillStyle = '#6b5842';
+            ctx.globalAlpha = 0.8;
+            for (let i=0; i<5; i++) {
+                ctx.beginPath();
+                ctx.moveTo(caveScreenX + 20 + i*35, caveScreenY);
+                ctx.lineTo(caveScreenX + 10 + i*35, caveScreenY + 30);
+                ctx.lineTo(caveScreenX + 30 + i*35, caveScreenY + 30);
+                ctx.fill();
+            }
+            
+            // Glow effect (treasure)
+            ctx.shadowColor = '#ffd966';
+            ctx.shadowBlur = 20;
+            ctx.fillStyle = '#f1c40f';
+            ctx.globalAlpha = 0.6;
+            ctx.beginPath();
+            ctx.arc(caveScreenX + 140, caveScreenY + 90, 15, 0, Math.PI*2);
+            ctx.fill();
+            
+            // Text
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#fad37d';
+            ctx.globalAlpha = 1;
+            ctx.font = 'bold 20px "Courier New"';
+            ctx.fillText('🪙 CAVE', caveScreenX+20, caveScreenY+50);
+            ctx.restore();
+        }
+
+        // ---- REEF (right) - looks like coral reef ----
+        let reefScreenX = REEF.x - camera.x;
+        let reefScreenY = REEF.y - camera.y;
+        if (reefScreenX + REEF.w > 0 && reefScreenX < canvas.width && reefScreenY + REEF.h > 0 && reefScreenY < canvas.height) {
+            ctx.save();
+            
+            // Sandy reef base
+            ctx.fillStyle = '#d9ae6c';
+            ctx.globalAlpha = 0.5;
+            ctx.fillRect(reefScreenX, reefScreenY, REEF.w, REEF.h);
+            
+            // Corals (various colors)
+            const coralColors = ['#ff7b7b', '#ff9f7b', '#bf7b9f', '#7fbfff', '#7fbf7f'];
+            
+            // Branching corals
+            for (let c=0; c<15; c++) {
+                let cx = reefScreenX + 20 + (c%8)*30;
+                let cy = reefScreenY + 30 + Math.floor(c/5)*40;
+                
+                ctx.fillStyle = coralColors[c % coralColors.length];
+                ctx.globalAlpha = 0.8;
+                
+                // Coral branches
+                for (let b=0; b<4; b++) {
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy);
+                    ctx.lineTo(cx - 10 + b*8, cy - 20 + b*5);
+                    ctx.lineTo(cx + 10 + b*5, cy - 15 + b*4);
+                    ctx.fill();
+                }
+                
+                // Sea anemones
+                ctx.fillStyle = '#ff6b9d';
+                ctx.globalAlpha = 0.6;
+                ctx.beginPath();
+                for (let a=0; a<6; a++) {
+                    let angle = (a / 6) * Math.PI * 2;
+                    ctx.lineTo(cx + Math.cos(angle)*15, cy + Math.sin(angle)*10 - 10);
+                }
+                ctx.fill();
+            }
+            
+            // Colorful fish hiding in reef (small decorative)
+            ctx.fillStyle = '#f9e79f';
+            ctx.globalAlpha = 0.7;
+            for (let f=0; f<5; f++) {
+                ctx.beginPath();
+                ctx.ellipse(reefScreenX + 50 + f*40, reefScreenY + 100, 8, 5, 0, 0, Math.PI*2);
+                ctx.fill();
+            }
+            
+            // Text
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#fdc98e';
+            ctx.globalAlpha = 1;
+            ctx.font = 'bold 20px "Courier New"';
+            ctx.fillText('🌺 REEF', reefScreenX+30, reefScreenY+80);
+            ctx.restore();
+        }
+    }
+
+    function drawEntities() {
+        // draw seaweed (flowing plants)
+        for (let w of seaweeds) {
+            let sx = w.x - camera.x, sy = w.y - camera.y;
+            if (sx < -50 || sx > canvas.width+50 || sy < -50 || sy > canvas.height+50) continue;
+            
+            ctx.save();
+            // Seaweed swaying motion
+            let sway = Math.sin(Date.now() * 0.005 + w.sway) * 5;
+            
+            // Draw seaweed as a plant with leaves
+            ctx.shadowColor = '#2ecc71';
+            ctx.shadowBlur = 15;
+            
+            // Stem
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + sway * 0.5, sy + w.height);
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#27ae60';
+            ctx.stroke();
+            
+            // Leaves
+            ctx.fillStyle = '#2ecc71';
+            for (let l=0; l<4; l++) {
+                let leafY = sy + (l * w.height/4);
+                ctx.beginPath();
+                ctx.ellipse(sx - 5 + sway, leafY, 6, 12, 0.2, 0, Math.PI*2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(sx + 5 + sway, leafY, 6, 12, -0.2, 0, Math.PI*2);
+                ctx.fill();
+            }
+            
+            // Top frond
+            ctx.fillStyle = '#2ecc71';
+            ctx.beginPath();
+            ctx.ellipse(sx + sway*0.8, sy - 5, 8, 12, 0, 0, Math.PI*2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // draw trash (various white plastic items)
+        for (let t of trashItems) {
+            let sx = t.x - camera.x, sy = t.y - camera.y;
+            if (sx < -50 || sx > canvas.width+50 || sy < -50 || sy > canvas.height+50) continue;
+            
+            ctx.save();
+            ctx.shadowColor = '#aaaaaa';
+            ctx.shadowBlur = 8;
+            ctx.translate(sx, sy);
+            ctx.rotate(t.rotation);
+            ctx.scale(t.size, t.size);
+            
+            // White with slight blue tint for plastic
+            ctx.fillStyle = '#f0f0f0';
+            ctx.strokeStyle = '#cccccc';
+            ctx.lineWidth = 2;
+            
+            // Different trash shapes
+            switch(t.type) {
+                case 'bottle':
+                    // Plastic bottle
+                    ctx.beginPath();
+                    ctx.ellipse(0, -5, 8, 15, 0, 0, Math.PI*2);
+                    ctx.fillStyle = '#e8f0fe';
+                    ctx.fill();
+                    ctx.stroke();
+                    // Cap
+                    ctx.fillStyle = '#cc3333';
+                    ctx.beginPath();
+                    ctx.ellipse(0, -22, 5, 4, 0, 0, Math.PI*2);
+                    ctx.fill();
+                    break;
+                    
+                case 'can':
+                    // Soda can
+                    ctx.fillStyle = '#dddddd';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 10, 15, 0, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.stroke();
+                    // Top
+                    ctx.fillStyle = '#bbbbbb';
+                    ctx.beginPath();
+                    ctx.ellipse(0, -12, 8, 3, 0, 0, Math.PI*2);
+                    ctx.fill();
+                    break;
+                    
+                case 'bag':
+                    // Plastic bag
+                    ctx.fillStyle = '#e0e8f0';
+                    ctx.globalAlpha = 0.7;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 15, 10, 0, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.stroke();
+                    // Handles
+                    ctx.beginPath();
+                    ctx.arc(-8, -12, 6, 0, Math.PI, true);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(8, -12, 6, 0, Math.PI, true);
+                    ctx.stroke();
+                    break;
+                    
+                case 'cup':
+                    // Plastic cup
+                    ctx.fillStyle = '#f8f8ff';
+                    ctx.beginPath();
+                    ctx.moveTo(-10, -5);
+                    ctx.lineTo(10, -5);
+                    ctx.lineTo(8, 15);
+                    ctx.lineTo(-8, 15);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    // Straw
+                    ctx.strokeStyle = '#ff6666';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(5, -10);
+                    ctx.lineTo(-5, 5);
+                    ctx.stroke();
+                    break;
+            }
+            ctx.restore();
+        }
+    }
+
+    function drawFish() {
+        let screenX = fish.x - camera.x;
+        let screenY = fish.y - camera.y;
+
+        // invincibility blink
+        if (fish.invincible > 0 && (Math.floor(Date.now()/150) % 2 === 0)) {
+            ctx.save();
+            ctx.globalAlpha = 0.5;
+        }
+
+        ctx.save();
+        ctx.translate(screenX, screenY);
+        
+        // Flip sprite based on direction
+        if (fish.direction === -1) {
+            ctx.scale(-1, 1);
+        }
+        
+        // body
+        ctx.beginPath();
+        ctx.ellipse(0, 0, fish.radius*1.1, fish.radius*0.8, 0, 0, Math.PI*2);
+        ctx.fillStyle = fish.color;
+        ctx.shadowColor = '#fffccc';
+        ctx.shadowBlur = 16;
+        ctx.fill();
+        // eye
+        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        ctx.arc(8, -5, 4, 0, 2*Math.PI);
+        ctx.fillStyle = 'white';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(9, -6, 2, 0, 2*Math.PI);
+        ctx.fillStyle = '#0d0d0d';
+        ctx.fill();
+        // moving fin
+        let wing = Math.sin(fish.finOffset) * 6;
+        ctx.beginPath();
+        ctx.moveTo(-10, -5);
+        ctx.lineTo(-22, -15 + wing);
+        ctx.lineTo(-10, 0);
+        ctx.fillStyle = '#b8542b';
+        ctx.globalAlpha = 0.8;
+        ctx.fill();
+        ctx.restore();
+
+        if (fish.invincible > 0 && (Math.floor(Date.now()/150) % 2 === 0)) {
+            ctx.restore(); // restore alpha
+        }
+    }
+
+    function drawUI() {
+        document.getElementById('seaweedCount').innerText = fish.seaweed;
+        document.getElementById('speedMult').innerText = speedMultiplier.toFixed(1);
+        let colorSymbol = { 
+            '#FFD966':'🔵', 
+            '#F78E69':'🟠', 
+            '#9DD9D2':'🟢', 
+            '#FFA5A5':'🌸', 
+            '#B980F0':'🟣', 
+            '#7FCC6D':'💚' 
+        }[fish.color] || '🐟';
+        document.getElementById('fishColorPreview').innerText = colorSymbol;
+
+        // on-screen messages
+        ctx.save();
+        ctx.font = 'bold 24px "Courier New"';
+        ctx.fillStyle = '#F5F0D7';
+        ctx.shadowColor = '#023d57';
+        ctx.shadowBlur = 8;
+        if (showCaveMessage && caveMessageTimer > 0) {
+            ctx.fillText(caveMessageText, 60, 100);
+        }
+        if (showReefMessage && reefMessageTimer > 0) {
+            ctx.fillText(reefMessageText, 60, 150);
+        }
+        ctx.restore();
+    }
+
+    function gameLoop() {
+        update();
+        drawBackground();
+        drawEntities();
+        drawFish();
+        drawUI();
+        requestAnimationFrame(gameLoop);
+    }
+
+    // reset button
+    document.getElementById('resetBtn').addEventListener('click', resetGame);
+    // start
+    resetGame(); // ensure fresh start
+    gameLoop();
+
+    // prevent page scroll with arrows
+    window.addEventListener('keydown', (e) => {
+        if (e.key.startsWith('Arrow') || e.key === 'c' || e.key === 'C' || e.key === 'r' || e.key === 'R') {
+            e.preventDefault();
+        }
+    }, {passive: false});
+})();
+</script>
+</body>
+</html>

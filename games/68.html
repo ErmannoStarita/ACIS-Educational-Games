@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Earth Day 3D: Eco Hero - Collect & Recycle to Restore the Ocean</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            pointer-events: none;
+            z-index: 20;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .ui-panel {
+            background: rgba(0, 30, 20, 0.85);
+            backdrop-filter: blur(8px);
+            border-radius: 40px;
+            padding: 8px 20px;
+            border: 1px solid #4caf50;
+            color: #e0ffe0;
+            font-family: monospace;
+            font-weight: bold;
+            pointer-events: auto;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        #score-area { font-size: 22px; }
+        #score-area span { color: #ffffaa; font-size: 32px; margin-left: 10px; }
+        #recycle-points { background: rgba(40, 40, 20, 0.9); border-color: #ffaa44; }
+        #recycle-points span { color: #ffcc66; font-size: 28px; margin-left: 8px; }
+        #shop-btn {
+            background: #2c6e2c;
+            border: none;
+            color: white;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: monospace;
+            font-size: 18px;
+            transition: 0.2s;
+            pointer-events: auto;
+            box-shadow: 0 2px 8px black;
+        }
+        #shop-btn:hover { background: #3e9e3e; transform: scale(1.02); }
+        #inventory-badge {
+            background: rgba(0,0,0,0.7);
+            border-color: #88aaff;
+        }
+        .modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(10, 30, 15, 0.96);
+            backdrop-filter: blur(12px);
+            border-radius: 32px;
+            padding: 20px 30px;
+            border: 2px solid #ffdd88;
+            color: #f5f5dc;
+            font-family: monospace;
+            z-index: 100;
+            width: 340px;
+            text-align: center;
+            pointer-events: auto;
+            box-shadow: 0 0 30px rgba(0,0,0,0.6);
+            transition: 0.2s;
+        }
+        .modal h3 { margin-top: 0; color: #ffdd99; font-size: 1.5rem; }
+        .upgrade-item {
+            background: #2a4a2a;
+            margin: 12px 0;
+            padding: 12px;
+            border-radius: 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            border-left: 4px solid #ffaa44;
+        }
+        .upgrade-info {
+            text-align: left;
+            flex: 1;
+        }
+        .upgrade-name { font-weight: bold; font-size: 1rem; }
+        .upgrade-desc { font-size: 0.7rem; opacity: 0.8; }
+        .upgrade-item button {
+            background: #ffaa44;
+            border: none;
+            padding: 6px 16px;
+            border-radius: 30px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: monospace;
+            transition: 0.1s;
+        }
+        .upgrade-item button:active { transform: scale(0.96);}
+        .upgrade-item button:disabled { opacity: 0.5; cursor: not-allowed; background: #886633; }
+        .close-modal {
+            background: #aa6644;
+            margin-top: 16px;
+            padding: 8px 24px;
+            border-radius: 40px;
+            cursor: pointer;
+            border: none;
+            font-weight: bold;
+            font-size: 1rem;
+        }
+        #message-area {
+            position: absolute;
+            bottom: 22%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.85);
+            color: #ffdd88;
+            font-size: 20px;
+            font-weight: bold;
+            padding: 12px 28px;
+            border-radius: 60px;
+            pointer-events: none;
+            z-index: 25;
+            white-space: nowrap;
+            backdrop-filter: blur(12px);
+            border: 1px solid gold;
+            transition: opacity 0.4s;
+            opacity: 0;
+            font-family: monospace;
+        }
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 30, 20, 0.92);
+            padding: 8px 18px;
+            border-radius: 40px;
+            font-size: 13px;
+            white-space: nowrap;
+            pointer-events: none;
+            font-family: monospace;
+        }
+        @media (max-width: 700px) {
+            .ui-panel { padding: 4px 12px; font-size: 12px; }
+            #score-area span { font-size: 20px; }
+            #recycle-points span { font-size: 20px; }
+            #shop-btn { font-size: 12px; padding: 4px 12px; }
+            .modal { width: 280px; padding: 15px; }
+            #message-area { font-size: 14px; white-space: nowrap; bottom: 25%;}
+            .upgrade-item { padding: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div class="ui-panel" id="score-area">🗑️ COLLECTED: <span id="collected-count">0</span></div>
+        <div class="ui-panel" id="recycle-points">♻️ RECYCLE POINTS: <span id="points-balance">0</span></div>
+        <button id="shop-btn">🌿 RESTORE OCEAN 🌊</button>
+        <div class="ui-panel" id="inventory-badge">📦 CARRYING: <span id="carrying-count">0</span> items</div>
+    </div>
+    <div id="message-area"></div>
+    <div id="instructions">🐢 W/A/S/D Move | 🗑️ Touch Trash to Collect | 🟢 Bring to RECYCLING BIN (Green Glow) & press [E] to Recycle → Earn Points! | 🛒 Click Shop to buy upgrades</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- WORLD CONFIG ---
+        const WORLD_RADIUS = 72;
+        
+        // --- Setup Scene ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a6c8a);
+        scene.fog = new THREE.FogExp2(0x1a6c8a, 0.002);
+
+        const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 240);
+        camera.position.set(18, 14, 26);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+        
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        labelRenderer.domElement.style.zIndex = '10';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // Lighting
+        const ambient = new THREE.AmbientLight(0x4a6e7a, 0.7);
+        scene.add(ambient);
+        const sun = new THREE.DirectionalLight(0xffeebb, 1.3);
+        sun.position.set(28, 38, 20);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 1024;
+        sun.shadow.mapSize.height = 1024;
+        scene.add(sun);
+        const fill = new THREE.PointLight(0x88bbdd, 0.6);
+        fill.position.set(10, 12, 16);
+        scene.add(fill);
+        
+        // Ground (seabed)
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x7c6a4e, roughness: 0.8 });
+        const ground = new THREE.Mesh(new THREE.CircleGeometry(78, 80), groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.9;
+        ground.receiveShadow = true;
+        scene.add(ground);
+        
+        // Water ripple effect
+        const water = new THREE.Mesh(new THREE.CircleGeometry(72, 64), new THREE.MeshStandardMaterial({ color: 0x5ab8d8, transparent: true, opacity: 0.45, metalness: 0.5 }));
+        water.rotation.x = -Math.PI / 2;
+        water.position.y = 0.2;
+        scene.add(water);
+        
+        // Decorative flora (simple)
+        for (let i = 0; i < 200; i++) {
+            const plant = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.25, 0.5 + Math.random() * 1, 5), new THREE.MeshStandardMaterial({ color: 0x5cad41 }));
+            const angle = Math.random() * Math.PI * 2;
+            const rad = 6 + Math.random() * 62;
+            plant.position.set(Math.cos(angle) * rad, -0.85, Math.sin(angle) * rad);
+            plant.castShadow = true;
+            scene.add(plant);
+        }
+        
+        // --- PLAYER TURTLE ---
+        const turtle = new THREE.Group();
+        const bodyMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32), new THREE.MeshStandardMaterial({ color: 0x6e9e3f }));
+        bodyMesh.scale.set(1.6, 0.78, 1.3);
+        bodyMesh.position.y = 0.1;
+        turtle.add(bodyMesh);
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(1.2, 28), new THREE.MeshStandardMaterial({ color: 0x7cb820 }));
+        shell.scale.set(1.44, 0.38, 1.1);
+        shell.position.set(0, 0.52, 0.06);
+        turtle.add(shell);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.66, 24), new THREE.MeshStandardMaterial({ color: 0x7eb13e }));
+        head.position.set(0, 0.28, 1.45);
+        turtle.add(head);
+        // Eyes
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        eyeL.position.set(-0.36, 0.48, 1.82);
+        turtle.add(eyeL);
+        const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        eyeR.position.set(0.36, 0.48, 1.82);
+        turtle.add(eyeR);
+        const pupilL = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16), new THREE.MeshStandardMaterial({ color: 0x000000 }));
+        pupilL.position.set(-0.39, 0.45, 1.96);
+        turtle.add(pupilL);
+        const pupilR = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16), new THREE.MeshStandardMaterial({ color: 0x000000 }));
+        pupilR.position.set(0.33, 0.45, 1.96);
+        turtle.add(pupilR);
+        turtle.position.set(0, 0.1, 0);
+        turtle.scale.set(0.85, 0.85, 0.85);
+        scene.add(turtle);
+        
+        // --- RECYCLING BIN (deposit point) ---
+        const binGroup = new THREE.Group();
+        const binBase = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.0, 1.3, 12), new THREE.MeshStandardMaterial({ color: 0x44aa77, metalness: 0.3 }));
+        binBase.castShadow = true;
+        binGroup.add(binBase);
+        const binLid = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.2, 8), new THREE.MeshStandardMaterial({ color: 0x88cc88 }));
+        binLid.position.y = 0.75;
+        binGroup.add(binLid);
+        const glowRing = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.08, 16), new THREE.MeshStandardMaterial({ color: 0xaaffaa, emissive: 0x44ff44, emissiveIntensity: 0.6, transparent: true }));
+        glowRing.position.y = 0.4;
+        binGroup.add(glowRing);
+        binGroup.position.set(45, -0.2, 28); // placed at edge of world
+        scene.add(binGroup);
+        
+        // Bin Label + floating icon
+        const binLabelDiv = document.createElement('div');
+        binLabelDiv.textContent = '♻️ RECYCLE BIN ♻️';
+        binLabelDiv.style.backgroundColor = '#2a6e2a';
+        binLabelDiv.style.color = '#ffffaa';
+        binLabelDiv.style.padding = '4px 14px';
+        binLabelDiv.style.borderRadius = '40px';
+        binLabelDiv.style.fontWeight = 'bold';
+        binLabelDiv.style.border = '2px solid #aaffaa';
+        const binLabel = new CSS2DObject(binLabelDiv);
+        binLabel.position.copy(binGroup.position);
+        binLabel.position.y += 1.2;
+        scene.add(binLabel);
+        
+        // --- Trash / Pollution Items (collectable) ---
+        function createRandomTrashModel(typeId) {
+            const group = new THREE.Group();
+            const colors = [0xffaa77, 0x88aaff, 0xccaa88, 0xaa8866, 0xdd8866];
+            const mat = new THREE.MeshStandardMaterial({ color: colors[Math.floor(Math.random() * colors.length)] });
+            if (typeId % 5 === 0) {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.7), mat);
+                group.add(body);
+            } else if (typeId % 3 === 0) {
+                const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12), mat);
+                group.add(sphere);
+            } else {
+                const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.45, 0.7, 8), mat);
+                group.add(cyl);
+            }
+            return group;
+        }
+        
+        class CollectableTrash {
+            constructor(model, labelText, pos) {
+                this.model = model;
+                this.label = new CSS2DObject((() => {
+                    const div = document.createElement('div');
+                    div.textContent = labelText;
+                    div.style.fontSize = '9px';
+                    div.style.backgroundColor = 'rgba(0,0,0,0.6)';
+                    div.style.padding = '2px 6px';
+                    div.style.borderRadius = '20px';
+                    div.style.border = '1px solid #ffaa66';
+                    div.style.color = '#ffdd99';
+                    return div;
+                })());
+                this.model.position.copy(pos);
+                this.label.position.copy(pos);
+                this.label.position.y += 0.65;
+                this.model.userData = {
+                    bobSpeed: 0.4 + Math.random() * 0.6,
+                    phase: Math.random() * Math.PI * 2,
+                    initY: pos.y,
+                    rotSpeed: (Math.random() - 0.5) * 0.04
+                };
+                scene.add(this.model);
+                scene.add(this.label);
+            }
+            update(time) {
+                if (!this.model.parent) return;
+                const d = this.model.userData;
+                this.model.position.y = d.initY + Math.sin(time * d.bobSpeed + d.phase) * 0.12;
+                this.model.rotation.y += d.rotSpeed;
+                this.label.position.copy(this.model.position);
+                this.label.position.y += 0.7;
+            }
+            remove() {
+                if (this.model.parent) scene.remove(this.model);
+                if (this.label.parent) scene.remove(this.label);
+            }
+        }
+        
+        // --- GAME STATE ---
+        let collectedInventory = [];   // array of trash objects held by turtle
+        let recyclePoints = 0;
+        let totalCollected = 0;
+        
+        // Upgrades / restoration (visual improvements)
+        let upgrades = {
+            waterClear: false,
+            coralPlaced: false,
+            kelpForest: false
+        };
+        
+        // UI elements
+        const collectedSpan = document.getElementById('collected-count');
+        const pointsSpan = document.getElementById('points-balance');
+        const carryingSpan = document.getElementById('carrying-count');
+        const shopBtn = document.getElementById('shop-btn');
+        
+        function updateUI() {
+            collectedSpan.textContent = totalCollected;
+            pointsSpan.textContent = recyclePoints;
+            carryingSpan.textContent = collectedInventory.length;
+            // Also update shop button state if modal is open? handled inside modal refresh
+        }
+        
+        // Spawn trash items around the world
+        const trashItems = [];
+        const TRASH_COUNT = 58;
+        
+        function getRandomPositionOnGround(avoidBin = true) {
+            const angle = Math.random() * Math.PI * 2;
+            let radius = 7 + Math.random() * (WORLD_RADIUS - 8);
+            if (avoidBin) {
+                let tries = 0;
+                let x = Math.cos(angle) * radius;
+                let z = Math.sin(angle) * radius;
+                while (Math.hypot(x - 45, z - 28) < 4.0 && tries < 12) {
+                    radius = 8 + Math.random() * (WORLD_RADIUS - 9);
+                    x = Math.cos(angle) * radius;
+                    z = Math.sin(angle) * radius;
+                    tries++;
+                }
+            }
+            return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius };
+        }
+        
+        const trashNames = ["🗑️ TRASH", "🧸 TOY", "📱 E-WASTE", "🔋 BATTERY", "🧪 TOXIC", "🎮 GAMEPAD", "📺 CRT", "💻 LAPTOP", "🥤 PLASTIC"];
+        for (let i = 0; i < TRASH_COUNT; i++) {
+            const model = createRandomTrashModel(i);
+            const pos = getRandomPositionOnGround(true);
+            const yOff = 0.25 + Math.random() * 0.2;
+            model.position.set(pos.x, yOff, pos.z);
+            const labelText = trashNames[Math.floor(Math.random() * trashNames.length)];
+            const trashObj = new CollectableTrash(model, labelText, model.position);
+            trashItems.push(trashObj);
+        }
+        
+        // --- COLLECTION & DEPOSIT MECHANICS ---
+        const COLLECT_RADIUS = 1.7;
+        const DEPOSIT_RADIUS = 2.4;
+        
+        function showFloatingMessage(msg, color = "#ffdd88") {
+            const msgDiv = document.getElementById('message-area');
+            msgDiv.style.opacity = '1';
+            msgDiv.textContent = msg;
+            msgDiv.style.color = color;
+            setTimeout(() => { msgDiv.style.opacity = '0'; }, 950);
+        }
+        
+        // Collect trash
+        function collectTrash(trashObj) {
+            const idx = trashItems.indexOf(trashObj);
+            if (idx !== -1) {
+                trashObj.remove();
+                trashItems.splice(idx, 1);
+                collectedInventory.push(trashObj);
+                totalCollected++;
+                updateUI();
+                showFloatingMessage("🗑️ +1 TRASH COLLECTED! Head to the green bin & press [E] ♻️", "#aaffaa");
+                // respawn new trash after a while to keep world populated
+                setTimeout(() => {
+                    if (trashItems.length < TRASH_COUNT - 6) {
+                        const newModel = createRandomTrashModel(Math.random() * 100);
+                        const newPos = getRandomPositionOnGround(true);
+                        newModel.position.set(newPos.x, 0.3, newPos.z);
+                        const newLabel = trashNames[Math.floor(Math.random() * trashNames.length)];
+                        const freshTrash = new CollectableTrash(newModel, newLabel, newModel.position);
+                        trashItems.push(freshTrash);
+                    }
+                }, 600);
+            }
+        }
+        
+        // Deposit all collected trash into recycling bin
+        function depositToBin() {
+            if (collectedInventory.length === 0) {
+                showFloatingMessage("⚠️ No trash to recycle! Collect waste first.", "#ffaa66");
+                return false;
+            }
+            const earned = collectedInventory.length * 5; // 5 points per item
+            recyclePoints += earned;
+            // remove all carried trash
+            for (let item of collectedInventory) {
+                item.remove();
+            }
+            collectedInventory = [];
+            updateUI();
+            showFloatingMessage(`♻️ RECYCLED! +${earned} POINTS! Ocean gets cleaner! 🌊✨`, "#88ffaa");
+            // Apply passive visual improvements based on points (restoration)
+            applyOceanRestorationVisuals();
+            return true;
+        }
+        
+        // VISUAL UPGRADES (restoration)
+        let coralGroup = null;
+        let extraKelp = [];
+        let waterClearFlag = false;
+        
+        function applyOceanRestorationVisuals() {
+            // dynamic upgrades based on recyclePoints threshold (auto unlocks for reaching points)
+            if (recyclePoints >= 30 && !upgrades.waterClear) {
+                upgrades.waterClear = true;
+                scene.background.setHex(0x3a8cae);
+                scene.fog.color.setHex(0x3a8cae);
+                water.material.opacity = 0.32;
+                showFloatingMessage("✨ Water clarity improved! The ocean thanks you.", "#88ddff");
+            }
+            if (recyclePoints >= 60 && !upgrades.coralPlaced) {
+                upgrades.coralPlaced = true;
+                coralGroup = new THREE.Group();
+                for (let i = 0; i < 55; i++) {
+                    const coralMat = new THREE.MeshStandardMaterial({ color: 0xff7f50, emissive: 0x442200 });
+                    const coralPiece = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 6), coralMat);
+                    const angle = Math.random() * Math.PI * 2;
+                    const rad = 15 + Math.random() * 48;
+                    coralPiece.position.set(Math.cos(angle) * rad, -0.75, Math.sin(angle) * rad);
+                    coralPiece.castShadow = true;
+                    coralGroup.add(coralPiece);
+                }
+                scene.add(coralGroup);
+                showFloatingMessage("🌸 New coral reefs appear! Biodiversity returns!", "#ffaa88");
+            }
+            if (recyclePoints >= 100 && !upgrades.kelpForest) {
+                upgrades.kelpForest = true;
+                for (let i = 0; i < 90; i++) {
+                    const kelp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.3, 1.2 + Math.random() * 1.3, 5), new THREE.MeshStandardMaterial({ color: 0x6aab4a }));
+                    const angle = Math.random() * Math.PI * 2;
+                    const rad = 8 + Math.random() * 62;
+                    kelp.position.set(Math.cos(angle) * rad, -0.85, Math.sin(angle) * rad);
+                    kelp.castShadow = true;
+                    scene.add(kelp);
+                    extraKelp.push(kelp);
+                }
+                showFloatingMessage("🌿 Kelp forest restored! Marine life flourishes!", "#aaffaa");
+            }
+            // Refresh modal buttons after any auto-upgrade or manual purchase
+            refreshShopModalState();
+        }
+        
+        // --- SHOP / RESTORE MODAL with dynamic purchasing ---
+        const modalDiv = document.createElement('div');
+        modalDiv.className = 'modal';
+        modalDiv.style.display = 'none';
+        modalDiv.innerHTML = `
+            <h3>🌊 OCEAN RESTORATION SHOP 🌊</h3>
+            <div class="upgrade-item" id="upgrade-water">
+                <div class="upgrade-info"><span class="upgrade-name">💧 Clean Water</span><div class="upgrade-desc">Makes water crystal clear & vibrant</div></div>
+                <button id="buy-water" data-cost="30">30 pts</button>
+            </div>
+            <div class="upgrade-item" id="upgrade-coral">
+                <div class="upgrade-info"><span class="upgrade-name">🐠 Coral Garden</span><div class="upgrade-desc">Restore colorful corals</div></div>
+                <button id="buy-coral" data-cost="60">60 pts</button>
+            </div>
+            <div class="upgrade-item" id="upgrade-kelp">
+                <div class="upgrade-info"><span class="upgrade-name">🌿 Kelp Forest</span><div class="upgrade-desc">Revive kelp ecosystems</div></div>
+                <button id="buy-kelp" data-cost="100">100 pts</button>
+            </div>
+            <button class="close-modal">CLOSE</button>
+        `;
+        document.body.appendChild(modalDiv);
+        
+        function refreshShopModalState() {
+            const waterBtn = document.getElementById('buy-water');
+            const coralBtn = document.getElementById('buy-coral');
+            const kelpBtn = document.getElementById('buy-kelp');
+            if (waterBtn) waterBtn.disabled = upgrades.waterClear;
+            if (coralBtn) coralBtn.disabled = upgrades.coralPlaced;
+            if (kelpBtn) kelpBtn.disabled = upgrades.kelpForest;
+        }
+        
+        function tryBuyUpgrade(cost, upgradeKey, displayMsg, applyEffect) {
+            if (recyclePoints >= cost && !upgrades[upgradeKey]) {
+                recyclePoints -= cost;
+                updateUI();
+                applyEffect();
+                upgrades[upgradeKey] = true;
+                showFloatingMessage(displayMsg, "#aaffaa");
+                refreshShopModalState();
+                modalDiv.style.display = 'none';
+                return true;
+            } else if (upgrades[upgradeKey]) {
+                showFloatingMessage(`🌱 Already restored! Ocean thanks you.`, "#88ccff");
+            } else {
+                showFloatingMessage(`❌ Not enough points! Need ${cost} points.`, "#ff8866");
+            }
+            return false;
+        }
+        
+        // Define upgrade effects
+        function upgradeWaterEffect() {
+            scene.background.setHex(0x3a8cae);
+            scene.fog.color.setHex(0x3a8cae);
+            water.material.opacity = 0.32;
+        }
+        function upgradeCoralEffect() {
+            if (coralGroup) scene.remove(coralGroup);
+            coralGroup = new THREE.Group();
+            for (let i = 0; i < 60; i++) {
+                const coralMat = new THREE.MeshStandardMaterial({ color: 0xff7f50, emissive: 0x552200 });
+                const coralPiece = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 6), coralMat);
+                const angle = Math.random() * Math.PI * 2;
+                const rad = 14 + Math.random() * 50;
+                coralPiece.position.set(Math.cos(angle) * rad, -0.75, Math.sin(angle) * rad);
+                coralGroup.add(coralPiece);
+            }
+            scene.add(coralGroup);
+        }
+        function upgradeKelpEffect() {
+            for (let k of extraKelp) scene.remove(k);
+            extraKelp = [];
+            for (let i = 0; i < 100; i++) {
+                const kelp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.28, 1.0 + Math.random() * 1.4, 5), new THREE.MeshStandardMaterial({ color: 0x5cad41 }));
+                const angle = Math.random() * Math.PI * 2;
+                const rad = 9 + Math.random() * 60;
+                kelp.position.set(Math.cos(angle) * rad, -0.85, Math.sin(angle) * rad);
+                scene.add(kelp);
+                extraKelp.push(kelp);
+            }
+        }
+        
+        shopBtn.addEventListener('click', () => {
+            refreshShopModalState();
+            modalDiv.style.display = 'block';
+        });
+        modalDiv.querySelector('.close-modal').addEventListener('click', () => {
+            modalDiv.style.display = 'none';
+        });
+        
+        document.getElementById('buy-water').addEventListener('click', () => tryBuyUpgrade(30, 'waterClear', '💧 Ocean water sparkles! Cleaner environment!', upgradeWaterEffect));
+        document.getElementById('buy-coral').addEventListener('click', () => tryBuyUpgrade(60, 'coralPlaced', '🐠 Beautiful corals restored to seabed!', upgradeCoralEffect));
+        document.getElementById('buy-kelp').addEventListener('click', () => tryBuyUpgrade(100, 'kelpForest', '🌿 Kelp forest rises! Ecosystem revived!', upgradeKelpEffect));
+        
+        // --- MOVEMENT & CAMERA ---
+        const keys = { w: false, s: false, a: false, d: false };
+        const moveSpeed = 0.22;
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyW') keys.w = true;
+            if (e.code === 'KeyS') keys.s = true;
+            if (e.code === 'KeyA') keys.a = true;
+            if (e.code === 'KeyD') keys.d = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'KeyW') keys.w = false;
+            if (e.code === 'KeyS') keys.s = false;
+            if (e.code === 'KeyA') keys.a = false;
+            if (e.code === 'KeyD') keys.d = false;
+        });
+        
+        const cameraOffsetVec = new THREE.Vector3(-10.5, 8.6, -12.5);
+        
+        // --- ANIMATION LOOP ---
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            time = performance.now() / 280;
+            
+            const camDir = new THREE.Vector3();
+            camera.getWorldDirection(camDir);
+            camDir.y = 0;
+            camDir.normalize();
+            const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), camDir);
+            let move = new THREE.Vector3(0,0,0);
+            if (keys.w) move.add(camDir);
+            if (keys.s) move.sub(camDir);
+            if (keys.a) move.add(right);
+            if (keys.d) move.sub(right);
+            if (move.length() > 0) {
+                move.normalize().multiplyScalar(moveSpeed);
+                let newX = turtle.position.x + move.x;
+                let newZ = turtle.position.z + move.z;
+                const dist = Math.hypot(newX, newZ);
+                if (dist < WORLD_RADIUS - 2.2) {
+                    turtle.position.x = newX;
+                    turtle.position.z = newZ;
+                }
+                if (move.x !== 0 || move.z !== 0) turtle.rotation.y = Math.atan2(move.x, move.z);
+            }
+            
+            const targetCam = turtle.position.clone().add(cameraOffsetVec);
+            camera.position.lerp(targetCam, 0.09);
+            camera.lookAt(turtle.position);
+            
+            // update trash animation
+            for (let t of trashItems) t.update(time);
+            
+            // collision with trash (collect)
+            for (let i = 0; i < trashItems.length; i++) {
+                const trash = trashItems[i];
+                const distToTurtle = turtle.position.distanceTo(trash.model.position);
+                if (distToTurtle < COLLECT_RADIUS) {
+                    collectTrash(trash);
+                    break;
+                }
+            }
+            
+            // Animate bin glow
+            const glowMat = glowRing.material;
+            if (glowMat) glowMat.emissiveIntensity = 0.55 + Math.sin(time * 5) * 0.35;
+            water.position.y = 0.2 + Math.sin(time * 1.2) * 0.02;
+            
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        
+        // Add manual deposit key (E)
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyE') {
+                const distToBin = turtle.position.distanceTo(binGroup.position);
+                if (distToBin < DEPOSIT_RADIUS) {
+                    depositToBin();
+                } else {
+                    showFloatingMessage("🚫 Go near the RECYCLE BIN (glowing green) & press [E] to recycle!", "#ffaa88");
+                }
+            }
+        });
+        
+        animate();
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        updateUI();
+        refreshShopModalState();
+        console.log("🌊 ECO MODE: Collect trash, deposit at bin (press E), earn points to buy ocean restorations!");
+    </script>
+</body>
+</html>

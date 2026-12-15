@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Lantern Street – Year of the Goat</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#1a0505;font-family:"PingFang SC","Microsoft YaHei",Arial,sans-serif;color:#fff}
+canvas{display:block}
+.pane{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(40,0,0,.85);text-align:center;z-index:5}
+.pane.hide,#quiz.hide{display:none}
+.box{max-width:620px;padding:28px 34px;border:3px solid #ffd54a;border-radius:16px;background:#8b0000}
+h1{margin:0 0 6px;color:#ffd54a;font-size:34px}h2{color:#ffd54a;margin:6px 0}
+button{font:inherit;font-size:18px;padding:10px 22px;margin:6px;border:2px solid #ffd54a;border-radius:10px;background:#c62828;color:#fff;cursor:pointer}
+button:hover{background:#e53935}button.ok{background:#2e7d32}button.bad{background:#555}
+#hud{position:fixed;top:10px;left:0;right:0;display:flex;justify-content:space-around;font-size:20px;color:#ffd54a;text-shadow:0 0 4px #000;z-index:2;pointer-events:none}
+#cross{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#ffd54a;z-index:2;pointer-events:none}
+#quiz{z-index:6}
+.big{font-size:44px;color:#ffd54a;margin:0}.py{font-size:22px;font-style:italic;margin:0 0 10px}
+.box{max-height:92vh;overflow:auto}#toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);max-width:560px;padding:10px 18px;background:rgba(139,0,0,.92);border:2px solid #ffd54a;border-radius:12px;z-index:3;text-align:center;display:none}#bag{position:fixed;bottom:14px;left:0;right:0;text-align:center;font-size:26px;color:#ffd54a;z-index:2;pointer-events:none;text-shadow:0 0 4px #000}
+#hint{position:fixed;top:48px;left:50%;transform:translateX(-50%);padding:6px 16px;border-radius:20px;background:rgba(0,0,0,.55);color:#fff;font-size:17px;z-index:2;pointer-events:none;text-align:center;display:none}#hint.near{background:#c62828;border:2px solid #ffd54a;color:#ffd54a;font-size:24px;top:90px;animation:pl 0.8s infinite alternate}@keyframes pl{to{transform:translateX(-50%) scale(1.08)}}
+#ghost{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(130,0,0,.7),#000 75%);pointer-events:none}
+#ghost.on{display:flex;animation:fl .15s 3}#ghost svg{width:min(70vmin,520px);animation:zm .25s ease-out,tr .08s .25s infinite;filter:drop-shadow(0 0 30px #f00)}
+#ghost p{color:#f33;font-size:34px;font-weight:bold;margin:8px;text-shadow:0 0 12px #000}
+@keyframes zm{from{transform:scale(.15)}to{transform:scale(1)}}@keyframes tr{50%{transform:translate(6px,-4px) rotate(2deg)}}@keyframes fl{50%{background:#fff}}
+#qb.shake{animation:sh .5s;border-color:#300}@keyframes sh{20%{transform:translateX(-14px)}40%{transform:translateX(14px)}60%{transform:translateX(-10px)}80%{transform:translateX(10px)}}
+</style></head><body>
+<div id="hud"><span id="sc">Score: 0</span><span id="fd">Lanterns: 0/5</span><span id="tm">Time: 0s</span></div>
+<div id="cross"></div><div id="ghost"><svg viewBox="0 0 200 240"><path d="M20 120C20 40 60 10 100 10S180 40 180 120V230L160 208L140 230L120 208L100 230L80 208L60 230L40 208L20 230Z" fill="#eee"/><ellipse cx="70" cy="90" rx="18" ry="28" fill="#000"/><ellipse cx="130" cy="90" rx="18" ry="28" fill="#000"/><circle cx="70" cy="95" r="6" fill="#f00"/><circle cx="130" cy="95" r="6" fill="#f00"/><ellipse cx="100" cy="165" rx="26" ry="38" fill="#000"/></svg><p>👻 年兽来啦！Nian is coming!</p></div><div id="hint"></div><div id="toast"></div><div id="bag"></div>
+<div id="ov" class="pane"><div class="box" id="ovb"></div></div>
+<div id="quiz" class="pane hide"><div class="box" id="qb"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const PLAYER_NAME = "Your Name"; // <-- change this to your name
+
+const FACTS = [
+ {zh:"饺子",py:"jiǎozi",en:"Dumplings",fact:"Dumplings are a famous New Year food, especially in northern China. Their shape looks like an ancient gold ingot, so they stand for wealth.",
+  q:"What ancient object do dumplings look like?",a:["A gold ingot","A paper fan","A bronze bell"],c:0},
+ {zh:"年糕",py:"niángāo",en:"Nian gao (rice cake)",fact:"Nian gao is a sticky rice cake. Its name sounds like “year higher” (年高), so eating it means you hope to grow and improve every year.",
+  q:"What does “nian gao” sound like in Chinese?",a:["Year higher","Big fortune","Red envelope"],c:0},
+ {zh:"鱼",py:"yú",en:"Fish",fact:"The word for fish, 鱼 (yú), sounds like 余 (yú), which means “surplus”. Many families keep some fish uneaten so they have extra every year.",
+  q:"What does the word “yu” (余) sound like and mean?",a:["Surplus (extra)","Cold weather","Dragon"],c:0},
+ {zh:"汤圆",py:"tāngyuán",en:"Tangyuan (sweet rice balls)",fact:"Tangyuan are round sweet rice balls eaten at the Lantern Festival, on the 15th day of the New Year. Their round shape stands for family reunion.",
+  q:"What does the round shape of tangyuan stand for?",a:["A full moon only","Family reunion","A long road"],c:1},
+ {zh:"春卷",py:"chūnjuǎn",en:"Spring rolls",fact:"Spring rolls are eaten around Spring Festival, the other name for Chinese New Year. Their golden color and shape look like gold bars, so they stand for wealth.",
+  q:"What do golden spring rolls look like?",a:["Little lanterns","Gold bars","Fireworks"],c:1},
+ {zh:"年兽",py:"nián shòu",en:"The legend of Nian",fact:"In the legend, a monster called Nian came out on the last night of the year to scare villages. People learned it feared the color red, fire and loud noise, so they use red decorations and firecrackers at New Year.",
+  q:"What was the Nian monster afraid of?",a:["Red, fire and loud noise","Water and fish","Soft music"],c:0},
+ {zh:"红包",py:"hóngbāo",en:"Red envelope",fact:"A red envelope holds lucky money. Elders give it to children and younger people to wish them a safe, lucky year. The money is also called 压岁钱 (yāsuìqián).",
+  q:"What is inside a red envelope (hongbao)?",a:["Dumplings","Money","A paper lantern"],c:1},
+ {zh:"春联",py:"chūnlián",en:"Spring couplets",fact:"Spring couplets are two lines of poetry written on red paper. Families paste them on both sides of the door to welcome good luck in the new year.",
+  q:"Where do people paste spring couplets?",a:["On the roof","On both sides of the door","In the kitchen"],c:1}
+];
+const TOTAL = FACTS.length;
+const SPOTS = [[-3,-8],[3.5,-14],[-3.5,-20],[3,-26],[-3,-32],[3.5,-38],[-3.5,-44],[0,-49]];
+
+// ---------- scene ----------
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x120518);scene.fog=new THREE.Fog(0x120518,8,48);
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,100);cam.position.set(0,1.7,4);cam.rotation.order="YXZ";
+const rend=new THREE.WebGLRenderer({antialias:true});rend.setSize(innerWidth,innerHeight);document.body.appendChild(rend.domElement);
+scene.add(new THREE.AmbientLight(0xffb27a,0.55));
+const moon=new THREE.DirectionalLight(0x9db4ff,0.35);moon.position.set(5,10,5);scene.add(moon);
+const M=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0x000000});
+function box(w,h,d,x,y,z,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);scene.add(m);return m}
+
+box(14,0.1,70,0,0,-24,M(0x4a3a30));            // street
+box(1.4,0.02,70,0,0.06,-24,M(0x7a1010));       // red carpet
+for(let s=-1;s<=1;s+=2){
+  for(let i=0;i<8;i++){const z=4-i*9;
+    box(5,6+(i%3),7.5,s*10,3+(i%3)/2,z,M(i%2?0x6d2a1a:0x7b3b20));
+    box(5.6,0.8,8.1,s*10,6.4+(i%3),z,M(0x2b2b2b));          // roof
+    box(0.5,2.2,0.5,s*7.3,1.1,z+3.2,M(0x8b0000));box(0.5,2.2,0.5,s*7.3,1.1,z-3.2,M(0x8b0000));
+  }
+}
+// lantern strings
+const lanternGeo=new THREE.SphereGeometry(0.28,12,10);
+for(let i=0;i<14;i++){const z=6-i*4.2;
+  for(let k=0;k<5;k++){const x=-6+k*3;const y=5.2-Math.sin(k/4*Math.PI)*0.5*-1;
+    const l=new THREE.Mesh(lanternGeo,M(i%2?0xd32f2f:0xff8f00,i%2?0x5a0000:0x6a3500));l.scale.y=1.2;l.position.set(x,y,z);scene.add(l);}
+  box(0.08,0.08,0.08,0,0,0,M(0));
+}
+// gate at the end
+box(1,7,1,-5,3.5,-52,M(0xb71c1c));box(1,7,1,5,3.5,-52,M(0xb71c1c));box(12,1.2,1.4,0,7.2,-52,M(0xb71c1c));box(13,0.5,2,0,8,-52,M(0xffd54a));
+// goat decoration (simple shapes) near start
+const goat=new THREE.Group();const wm=M(0xf5f5f5);
+const gb=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.8,0.6),wm);gb.position.y=1;goat.add(gb);
+const gh=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.45,0.45),wm);gh.position.set(0.75,1.5,0);goat.add(gh);
+for(const dz of[-0.2,0.2]){const h=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.4,6),M(0xffd54a));h.position.set(0.75,1.95,dz);goat.add(h);}
+for(const dx of[-0.45,0.45])for(const dz of[-0.2,0.2]){const lg=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.6,0.12),wm);lg.position.set(dx,0.3,dz);goat.add(lg);}
+goat.position.set(-4,0,0);goat.rotation.y=-0.8;scene.add(goat);
+
+// ---------- culture decorations ----------
+function sign(txt,w,h,fg,bg,vert){const c=document.createElement("canvas");c.width=256;c.height=Math.round(256*h/w);const g=c.getContext("2d");
+  g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);g.strokeStyle="#ffd54a";g.lineWidth=8;g.strokeRect(6,6,c.width-12,c.height-12);
+  g.fillStyle=fg;g.textAlign="center";g.textBaseline="middle";const ch=[...txt],n=ch.length;
+  const fs=vert?Math.min(c.width*0.7,c.height/n*0.8):Math.min(c.height*0.7,c.width/n*0.85);
+  g.font="bold "+fs+'px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif';
+  ch.forEach((t,i)=>vert?g.fillText(t,c.width/2,c.height*(i+0.5)/n):g.fillText(t,c.width*(i+0.5)/n,c.height/2));
+  return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));}
+function put(m,x,y,z,ry,rz){m.position.set(x,y,z);m.rotation.set(0,ry||0,rz||0);scene.add(m);}
+put(sign("新年快乐",8,1,"#ffd54a","#b71c1c"),0,7.2,-51.27);
+put(sign("万事如意",0.9,4,"#ffd54a","#b71c1c",true),5,3.4,-51.47);
+put(sign("心想事成",0.9,4,"#ffd54a","#b71c1c",true),-5,3.4,-51.47);
+const TOASTS=[
+ {x:-4,z:0,r:4.5,msg:"羊 yáng – The Goat is the 8th of the 12 zodiac animals. 2027 is a Year of the Goat (羊年)."},
+ {x:4,z:1.5,r:4.5,msg:"舞狮 wǔshī – The lion dance is performed at New Year to bring good luck and drive away bad spirits."},
+ {x:-7.45,z:-5,r:4,msg:"福 fú means “good fortune”. People put it on doors and windows at New Year."}];
+put(sign("福",1.6,1.6,"#ffd54a","#c62828"),-7.45,3,-5,Math.PI/2,Math.PI/4);
+put(sign("福",1.6,1.6,"#ffd54a","#c62828"),7.45,3,-23,-Math.PI/2,Math.PI/4);
+put(sign("福",1.6,1.6,"#ffd54a","#c62828"),-7.45,3,-41,Math.PI/2,Math.PI/4+Math.PI);
+TOASTS.push({x:-7.45,z:-41,r:4.5,msg:"倒福 dào fú – Hanging 福 upside down is a pun: 倒 (dào) sounds like 到 (dào), so 福到 (fú dào) means “good fortune arrives!”"});
+let toastT=0;const pend=[];
+// lion dance figure
+const lion=new THREE.Group(),rd=M(0xd32f2f,0x330000),gd=M(0xffd54a,0x554400);
+const lb=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.9,1.6),rd);lb.position.y=0.7;lion.add(lb);
+const lh=new THREE.Mesh(new THREE.BoxGeometry(1.1,1,0.9),rd);lh.position.set(0,1.5,1);lion.add(lh);
+const lm=new THREE.Mesh(new THREE.BoxGeometry(1.4,1.2,0.3),gd);lm.position.set(0,1.5,0.5);lion.add(lm);
+for(const ex of[-0.28,0.28]){const e=new THREE.Mesh(new THREE.SphereGeometry(0.17,10,8),M(0xffffff,0x888888));e.position.set(ex,1.75,1.4);lion.add(e);
+  const pu=new THREE.Mesh(new THREE.SphereGeometry(0.08,8,6),M(0x000000));pu.position.set(ex,1.75,1.55);lion.add(pu);}
+const ln=new THREE.Mesh(new THREE.SphereGeometry(0.16,8,6),gd);ln.position.set(0,1.4,1.45);lion.add(ln);
+for(const lx of[-0.4,0.4])for(const lz of[-0.6,0.6]){const l=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.5,0.2),rd);l.position.set(lx,0.25,lz);lion.add(l);}
+lion.position.set(4,0,1.5);lion.rotation.y=-1.0;scene.add(lion);
+// fireworks
+let fwT=0;const fw=[];
+function burst(x,y,z,col){const n=70,g=new THREE.BufferGeometry(),pa=new Float32Array(n*3),v=[];
+  for(let i=0;i<n;i++){const a=Math.random()*6.28,b=Math.acos(2*Math.random()-1),sp=4+Math.random()*3;
+    v.push(Math.sin(b)*Math.cos(a)*sp,Math.cos(b)*sp,Math.sin(b)*Math.sin(a)*sp);pa[i*3]=x;pa[i*3+1]=y;pa[i*3+2]=z;}
+  g.setAttribute("position",new THREE.BufferAttribute(pa,3));
+  const m=new THREE.Points(g,new THREE.PointsMaterial({color:col,size:0.4,fog:false,transparent:true}));scene.add(m);fw.push({m,v,l:2});}
+
+// target lantern
+const target=new THREE.Group();
+const body=new THREE.Mesh(new THREE.SphereGeometry(0.45,16,12),new THREE.MeshLambertMaterial({color:0xffc107,emissive:0xff6f00}));body.scale.y=1.2;target.add(body);
+for(const y of[0.58,-0.58]){const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.1,10),M(0xffd54a));cap.position.y=y;target.add(cap);}
+const tas=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.5,6),M(0xd32f2f));tas.position.y=-0.9;target.add(tas);
+const glow=new THREE.PointLight(0xffa000,1.6,9);target.add(glow);
+scene.add(target);
+
+// ---------- game state ----------
+let noLock=false,nearL=false,state="start",found=0,score=0,t0=0,elapsed=0,tries=0,cur=null;
+const keys={};let yaw=0,pitch=0;
+const $=id=>document.getElementById(id);
+function placeTarget(){const p=SPOTS[found];target.position.set(p[0],1.5,p[1]);}
+function hud(){$("sc").textContent="Score: "+score;$("fd").textContent="Lanterns: "+found+"/"+TOTAL;$("tm").textContent="Time: "+Math.floor(elapsed)+"s";$("bag").textContent=FACTS.slice(0,found).map(f=>f.zh).join("  ");}
+function lock(){try{const r=rend.domElement.requestPointerLock();if(r&&r.catch)r.catch(()=>{noLock=true;});}catch(e){noLock=true;}}
+document.addEventListener("pointerlockerror",()=>{noLock=true;});
+function showOv(html){$("ovb").innerHTML=html;$("ov").style.background="";$("ov").classList.remove("hide");$("hint").style.display="none";}
+
+function startScreen(){state="start";showOv(
+ `<h1>灯笼街 Lantern Street</h1><h2>羊年 Yáng Nián – Year of the Goat</h2>
+  <p>A game by <b>${PLAYER_NAME}</b></p>
+  <p style="text-align:left">Walk down the lantern street and find <b>${TOTAL} golden lanterns</b>. Each one teaches you a true fact about <b>Chinese New Year food and culture</b>. Answer the quiz to continue! Also walk near the <b>goat, lion dance and 福 signs</b> to learn more.</p>
+  <p style="background:#c62828;border:2px solid #ffd54a;border-radius:10px;padding:8px"><b>🏮 Find a glowing golden lantern, walk close, then CLICK it to answer a question!<br>找到金色灯笼，走近后点击灯笼答题！</b></p><p style="font-size:15px">⚠️ Wrong answer = a scary ghost appears! 答错会有鬼出现，别害怕！(sound on 🔊)</p><p style="text-align:left"><b>Click</b> = start &amp; lock mouse<br><b>Mouse</b> = look around (or ← ↑ ↓ → keys)<br><b>W A S D</b> = walk<br><b>1 2 3</b> or click = answer<br><b>Esc</b> = pause</p>
+  <button id="go">Start / 开始</button>`);
+ $("go").onclick=beginGame;}
+function beginGame(){found=0;score=0;elapsed=0;t0=performance.now();yaw=0;pitch=0;cam.position.set(0,1.7,4);target.visible=true;placeTarget();hud();
+ $("ov").classList.add("hide");state="play";lock();}
+function resume(){$("ov").classList.add("hide");t0=performance.now()-elapsed*1000;state="play";lock();}
+
+document.addEventListener("pointerlockchange",()=>{
+  if(document.pointerLockElement!==rend.domElement && state==="play"){state="pause";
+    showOv(`<h1>Paused 暂停</h1><p>Take a breath. Your lantern is waiting!</p><button id="rs">Continue</button>`);$("rs").onclick=resume;}
+});
+document.addEventListener("mousedown",()=>{if(state!=="play")return;if(nearL)openQuiz();else if(document.pointerLockElement!==rend.domElement&&!noLock)lock();});
+document.addEventListener("mousemove",e=>{
+  if(state!=="play"||(document.pointerLockElement!==rend.domElement&&!(noLock&&e.buttons&1)))return;
+  yaw-=e.movementX*0.0025;pitch=Math.max(-1.4,Math.min(1.4,pitch-e.movementY*0.0025));
+});
+addEventListener("keydown",e=>{keys[e.code]=1;if(state==="play"&&nearL&&(e.code==="KeyE"||e.code==="Enter"||e.code==="Space"))openQuiz();
+  if(state==="quiz"){const n=["Digit1","Digit2","Digit3"].indexOf(e.code);if(n>=0)answer(n);}});
+addEventListener("keyup",e=>keys[e.code]=0);
+addEventListener("resize",()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rend.setSize(innerWidth,innerHeight);});
+
+// ---------- quiz ----------
+function openQuiz(){
+  state="quiz";nearL=false;$("hint").style.display="none";tries=0;cur=FACTS[found];document.exitPointerLock();
+  $("qb").innerHTML=`<h2>Lantern ${found+1} of ${TOTAL}</h2>
+   <p class="big">${cur.zh}</p><p class="py">${cur.py} – ${cur.en}</p>
+   <p style="text-align:left">${cur.fact}</p><hr style="border-color:#ffd54a">
+   <p><b>Quiz:</b> ${cur.q}</p>
+   ${cur.a.map((t,i)=>`<div><button data-i="${i}">${i+1}. ${t}</button></div>`).join("")}
+   <p id="fb" style="min-height:24px"></p>`;
+  $("quiz").classList.remove("hide");
+  document.querySelectorAll("#qb button[data-i]").forEach(b=>b.onclick=()=>answer(+b.dataset.i));
+}
+let AC=null;
+function sting(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime,g=AC.createGain();g.connect(AC.destination);
+  g.gain.setValueAtTime(0.3,t);g.gain.exponentialRampToValueAtTime(0.001,t+1.2);
+  const a=AC.createOscillator();a.type="sawtooth";a.frequency.setValueAtTime(160,t);a.frequency.exponentialRampToValueAtTime(35,t+1.1);a.connect(g);a.start(t);a.stop(t+1.2);
+  const b=AC.createOscillator();b.type="square";b.frequency.setValueAtTime(900,t);b.frequency.exponentialRampToValueAtTime(250,t+0.5);b.connect(g);b.start(t);b.stop(t+0.6);}catch(e){}}
+let scaring=false;
+function scare(){if(scaring)return;scaring=true;const gh=$("ghost"),q=$("qb");gh.classList.add("on");q.classList.remove("shake");void q.offsetWidth;q.classList.add("shake");sting();
+  setTimeout(()=>{gh.classList.remove("on");scaring=false;},1300);}
+function answer(i){
+  const b=document.querySelector(`#qb button[data-i="${i}"]`);if(!b||b.disabled)return;
+  if(i===cur.c){
+    score+=tries===0?20:10;b.className="ok";hud();
+    $("fb").innerHTML="✅ Correct! 对了！ <button id='nx'>Continue</button>";
+    document.querySelectorAll("#qb button[data-i]").forEach(x=>x.disabled=true);
+    $("nx").onclick=nextAfterQuiz;
+  }else{tries++;b.className="bad";b.disabled=true;$("fb").textContent="❌ Not quite. Try again! 再试一次";scare();}
+}
+function nextAfterQuiz(){
+  $("quiz").classList.add("hide");found++;hud();
+  if(found>=TOTAL){win();return;}
+  placeTarget();t0=performance.now()-elapsed*1000;state="play";lock();
+}
+function win(){
+  state="win";$("hint").style.display="none";target.visible=false;document.exitPointerLock();cam.position.set(0,1.7,-44);cam.rotation.set(0.5,0,0);fwT=0;
+  showOv(`<h1>🎉 新年快乐! Xīnnián kuàilè!</h1><h2>You win, ${PLAYER_NAME}!</h2>
+   <p>Final score: <b>${score}</b> / ${TOTAL*20}<br>Time: <b>${Math.floor(elapsed)}</b> seconds</p>
+   <p style="text-align:left">You learned: ${FACTS.map(f=>f.zh+" ("+f.py+")").join(", ")}.<br>Happy Year of the Goat! 羊年大吉 (yáng nián dà jí)!</p>
+   <button id="again">Play again</button>`);$("ov").style.background="rgba(40,0,0,.5)";$("again").onclick=beginGame;
+}
+
+// ---------- loop ----------
+let last=performance.now();
+function loop(now){
+  requestAnimationFrame(loop);const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(state==="play"){
+    elapsed=(now-t0)/1000;
+    const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0),sp=5*dt;
+    cam.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*r)*sp;
+    cam.position.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*r)*sp;
+    cam.position.x=Math.max(-6,Math.min(6,cam.position.x));cam.position.z=Math.max(-50,Math.min(6,cam.position.z));
+    yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*2*dt;pitch=Math.max(-1.4,Math.min(1.4,pitch+((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0))*1.5*dt));cam.rotation.set(pitch,yaw,0);hud();
+    for(const t of TOASTS)if(!t.done&&Math.hypot(cam.position.x-t.x,cam.position.z-t.z)<t.r){t.done=1;pend.push(t.msg);}
+    const dv=new THREE.Vector3().subVectors(target.position,cam.position),dist=dv.length(),fwd=new THREE.Vector3();cam.getWorldDirection(fwd);
+    nearL=dist<5&&(noLock||dv.normalize().dot(fwd)>0.8);
+    const h=$("hint");h.style.display="block";
+    if(nearL){h.className="near";h.textContent="👆 Click the lantern (or press E) 点击灯笼或按 E 答题！";}
+    else{h.className="";h.textContent="🏮 Find the golden lantern and click it 找到金色灯笼，走近后点击它";}
+  }
+  toastT-=dt;if(toastT<=0){$("toast").style.display="none";if(pend.length&&state==="play"){$("toast").textContent=pend.shift();$("toast").style.display="block";toastT=6;}}
+  lion.position.y=Math.abs(Math.sin(now/300))*0.25;
+  if(state==="win"){fwT-=dt;if(fwT<=0){fwT=0.6;burst((Math.random()-.5)*30,9+Math.random()*8,-62+Math.random()*10,[0xffd54a,0xff5252,0xffffff,0xff9800][Math.floor(Math.random()*4)]);}}
+  for(let i=fw.length-1;i>=0;i--){const f=fw[i],pp=f.m.geometry.attributes.position;
+    for(let k=0;k<pp.count;k++){f.v[k*3+1]-=3*dt;pp.array[k*3]+=f.v[k*3]*dt;pp.array[k*3+1]+=f.v[k*3+1]*dt;pp.array[k*3+2]+=f.v[k*3+2]*dt;}
+    pp.needsUpdate=true;f.l-=dt;f.m.material.opacity=Math.max(0,f.l/2);if(f.l<=0){scene.remove(f.m);fw.splice(i,1);}}
+  target.rotation.y+=dt*1.5;target.position.y=1.5+Math.sin(now/400)*0.15;
+  rend.render(scene,cam);
+}
+startScreen();requestAnimationFrame(loop);
+</script></body></html>

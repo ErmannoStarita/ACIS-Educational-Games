@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goat Leap Parkour</title>
+<style>
+ html,body{margin:0;height:100%;overflow:hidden;background:#101828;color:#fff3d6;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+ canvas{display:block}
+ #screen{position:fixed;inset:0;display:flex;overflow:auto;background:rgba(10,5,20,.75);cursor:pointer}
+ #box{margin:auto;max-width:500px;padding:22px 32px;text-align:center;line-height:1.5;background:#8f1515;border:3px solid #f5c542;border-radius:16px}
+ h1{margin:4px;color:#ffd75e}
+ #hud{position:fixed;top:12px;left:12px;right:12px;text-align:center;font-weight:bold;font-size:18px;text-shadow:0 2px 4px #000;pointer-events:none}
+ #aim{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="hud"></div><div id="aim">·</div>
+<div id="screen"><div id="box"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const PLAYER_NAME = "Your name";   // <-- type your name here
+const FACTS = [
+ ["饺子","jiǎozi · dumplings","Dumplings are a popular New Year food, especially in northern China. Their shape is linked to old silver ingots and wealth."],
+ ["鱼","yú · fish","Fish is eaten for good luck because 鱼 sounds like 余 (yú), meaning surplus."],
+ ["年糕","niángāo · New Year cake","年糕 sounds like 年高, suggesting rising higher each year."],
+ ["汤圆","tāngyuán · sweet rice balls","Round tangyuan suggest family togetherness. They are eaten at the Lantern Festival."],
+ ["橘子","júzi · tangerines","Tangerines and oranges are popular New Year gifts and decorations linked to good luck."],
+ ["舞狮","wǔshī · lion dance","The lion dance is performed at New Year to bring good luck."],
+ ["南狮北狮","nánshī běishī · Southern and Northern lions","Chinese lion dance has two main styles: Southern and Northern."],
+ ["锣鼓","luógǔ · gongs and drums","Lion dancers move to the beat of a drum, joined by gongs and cymbals."],
+ ["采青","cǎiqīng · plucking the greens","In 采青, the lion reaches for greens, often lettuce, which are tied to wealth and luck."],
+ ["双人舞狮","shuāngrén wǔshī · two-person lion","In the Southern lion dance, two performers usually work together as one lion."],
+ ["年兽","niánshòu · Nian beast","In the legend, Nian was a fierce beast that came to attack villages on New Year's Eve."],
+ ["红色","hóngsè · red","The legend says Nian was afraid of the colour red."],
+ ["鞭炮","biānpào · firecrackers","Setting off firecrackers is a New Year custom linked to scaring Nian away with loud noise."],
+ ["春联","chūnlián · spring couplets","Families paste red couplets beside their doors for the New Year."],
+ ["守岁","shǒusuì · staying up on New Year's Eve","守岁 is the custom of staying up late to see the old year out."]
+];
+const $ = id => document.getElementById(id);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a1b4a);
+scene.fog = new THREE.Fog(0x2a1b4a, 20, 95);
+const camera = new THREE.PerspectiveCamera(80, innerWidth/innerHeight, 0.1, 300);
+camera.rotation.order = "YXZ";
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xc0b0ff, 0x663322, 0.95));
+const sun = new THREE.DirectionalLight(0xffc080, 0.5); sun.position.set(4,10,5); scene.add(sun);
+
+function add(geo, color, x, y, z, parent = scene, glow = 0) {
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({color, emissive: color, emissiveIntensity: glow}));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+const box = (w,h,d,c,x,y,z,p,g) => add(new THREE.BoxGeometry(w,h,d), c, x,y,z,p,g);
+const ball = (r,c,x,y,z,p,g) => add(new THREE.SphereGeometry(r,12,8), c, x,y,z,p,g);
+
+// course: [x, top height, z, width, depth, type]
+const COURSE = [
+ [0,0,0,7,8,"start"],
+ [0,0,-8.5,3,4], [2,0.5,-14.5,3,3.5], [0,1,-20.5,3,3.5], [0,1,-28,5,5,"check"],
+ [-2,1.5,-35,2.5,3], [0,2,-41,2.2,2.5], [2,2.5,-47,2.2,2.5], [1,2.5,-55,5,5,"check"],
+ [1,2.5,-62.5,3,3,"move"], [1,3,-69,3,3,"move"], [0,3,-77,5,5,"check"],
+ [0,3,-84,3,3,"drum"], [0,6,-91,3.5,4], [-2,6.5,-97.5,2,2.5], [0,7,-105,5,5,"check"],
+ [0,7,-113,0.6,7], [2,7.5,-121,1.7,1.7], [0,8,-127,1.7,1.7], [0,8.5,-136,6,6,"check"],
+ [0,8.5,-146,1.9,1.9,"crumble"], [-2.5,9,-153,1.9,1.9,"crumble"], [0,9.5,-160,1.9,1.9,"crumble"], [0,9.5,-169,5,5,"check"],
+ [0,9.5,-177,2.4,2.4,"lift"], [2,11,-185,2.4,2.4,"lift"], [0,11.5,-194,5,5,"check"],
+ [0,11.5,-205,3,10,"sweep"], [0,11.5,-219,5,5,"check"],
+ [0,12,-227,0.5,6], [3,12.5,-236,1.6,1.6,"move"], [-1,13,-244,1.6,1.6,"crumble"], [0,13.5,-252,5,5,"check"],
+ [0,13.5,-260,3,3,"drum"], [0,16.5,-268,2.6,3], [2,17,-276,1.6,1.6,"move"], [0,17.5,-284,1.5,1.5,"crumble"], [0,18,-294,7,7,"check"],
+ // cloud district
+ [0,18,-303,2,2,"crumble"], [2.5,18.5,-310,1.8,1.8,"move"], [0,19,-318,0.5,7], [0,19.5,-328,5,5,"check"],
+ [0,19.5,-336,2.2,2.2,"lift"], [-2,21,-344,1.6,1.6,"crumble"], [0,21.5,-353,5,5,"check"],
+ [0,21.5,-365,3,11,"sweep"], [0,21.5,-379,5,5,"check"],
+ [0,21.5,-387,3,3,"drum"], [0,24.5,-395,2.6,3], [-2,25,-403,1.5,1.5,"move"], [1,25.5,-411,1.5,1.5,"crumble"], [0,26,-420,5,5,"check"],
+ [0,26,-428,1.4,1.4], [2.5,26,-436,1.4,1.4,"move"], [0,26,-444,0.5,7], [0,26,-454,7,7,"check"],
+ // dragon ride and moon
+ [0,26,-462,4,6,"dragon"], [0,34,-532,10,10,"goal"]
+];
+const platforms = COURSE.map(([x,y,z,w,d,type="roof"], i) => {
+  if (i < 16 && (type === "roof" || type === "move") && w > 1) { w *= 0.85; d *= 0.85; }
+  const g = new THREE.Group(); g.position.set(x,y,z); scene.add(g);
+  const color = {move:0x2f8f8a, lift:0x3566c9, crumble:0x8a8078, sweep:0x6b3f8f, dragon:0x1f9d63, drum:0xd91f1f, check:0xc98a2b, goal:0xf5c542}[type] || 0x8c2f27;
+  box(w, 0.6, d, color, 0, -0.3, 0, g, type === "roof" ? 0.1 : 0.3);
+  for (const s of [-1,1]) box(0.18, 0.12, d, 0xf5c542, s*(w/2-0.09), 0.02, 0, g, 0.4);
+  if (!["move","lift","crumble","dragon"].includes(type)) box(w*0.7, 72, d*0.7, 0x3d2a40, 0, -36.6, 0, g);
+  if (type === "drum") add(new THREE.CylinderGeometry(1.2,1.2,0.12,20), 0xfff3d6, 0,0.04,0, g, 0.4);
+  const bar = type === "sweep" ? box(w+0.4, 0.35, 0.35, 0xffe066, 0, 0.45, 0, g, 0.8) : null;
+  return {g, x, y, z, w, d, type, i, dx: 0, dy: 0, bar, timer: 0, gone: 0, dz: 0, u: 0, riding: false};
+});
+
+const LAST = platforms.length - 1;
+const envelopes = [4,8,11,15,19,23,26,28,32,41,44,46,51,56,LAST].map((p, i) => {
+  const o = platforms[p], g = new THREE.Group();
+  g.position.set(o.x, o.y+1.2, o.z); scene.add(g);
+  box(0.6,0.9,0.1,0xe51b1b,0,0,0,g,0.7); ball(0.16,0xffd447,0,0.12,0.03,g,0.8);
+  return {g, p, fact: FACTS[i], found: false};
+});
+
+// goal arch with a golden goat head
+const end = platforms[LAST];
+for (const x of [-3,3]) box(0.5,5,0.5,0xb71c1c, x, end.y+2.5, end.z-2.5);
+box(7.5,0.6,0.8,0xb71c1c, 0, end.y+5, end.z-2.5);
+box(1.2,1.2,0.8,0xf5c542, 0, end.y+4, end.z-2.5, scene, 0.5);
+for (const s of [-1,1]) add(new THREE.ConeGeometry(0.2,1,8), 0xfff3d6, s*0.6, end.y+4.9, end.z-2, scene, 0.4).rotation.z = -s*0.6;
+
+// floating lanterns and city lights
+const lanterns = [];
+for (let i = 0; i < 250; i++) {
+  const side = i%2 ? 1 : -1;
+  const l = ball(0.5, 0xff4a25, side*(7+Math.random()*18), Math.random()*16-3, 8-Math.random()*560, scene, 0.9);
+  lanterns.push(l);
+}
+box(120,1,700,0x120c22, 0,-47,-270);
+
+// dragon: head, whiskers and a wavy body hanging off the ride
+const dragon = platforms.find(o => o.type === "dragon");
+box(2,1.4,1.8,0xd9261c, 0,-0.2,-3.9, dragon.g, 0.3);
+box(1.8,0.35,1.2,0xf5c542, 0,-1,-4.3, dragon.g, 0.4);
+for (const s of [-1,1]) {
+  ball(0.28,0xffffff, s*0.65,0.55,-4.5, dragon.g, 0.8);
+  add(new THREE.ConeGeometry(0.2,1.3,8), 0xf5c542, s*0.9,1,-3.5, dragon.g, 0.5).rotation.z = -s*0.5;
+  box(1.6,0.08,0.08,0xfff3d6, s*1.7,-0.5,-4.6, dragon.g, 0.6);
+}
+const segments = Array.from({length: 12}, (_,i) => ball(1.3 - i*0.08, i%2 ? 0xf5c542 : 0x1f9d63, 0,-1.2,2.5+i*1.3, dragon.g, 0.35));
+
+// gold ingots (yuanbao): bonus points
+const ingots = [];
+function ingot(x,y,z) {
+  const g = new THREE.Group(); g.position.set(x,y,z); scene.add(g);
+  box(0.55,0.2,0.3,0xffc928, 0,0,0, g, 0.6); ball(0.18,0xffe27a, 0,0.14,0, g, 0.7);
+  for (const s of [-1,1]) ball(0.13,0xffc928, s*0.32,0.1,0, g, 0.6);
+  ingots.push({g, found: false});
+}
+for (const i of [2,6,10,13,17,21,25,29,30,34,36,38,40,43,45,48,50,53,55]) { const o = platforms[i]; ingot(o.x, o.y+2.6, o.z); }
+const ridePos = u => { const e = u*u*(3-2*u); return [Math.sin(u*Math.PI*4)*6, dragon.y + 8*e, dragon.z - 61.5*e]; };
+for (let k = 1; k <= 9; k++) { const [x,y,z] = ridePos(k/10); ingot(x + (k%3-1)*1.4, y+1.2, z); }
+
+// moon with a jade rabbit behind the finish
+add(new THREE.SphereGeometry(14,24,18), 0xfff0b8, 0,42,-570, scene, 0.9).material.fog = false;
+ball(1.4,0xffffff, 3.5,35,-534, scene, 0.4); ball(0.9,0xffffff, 3.5,36.6,-533.6, scene, 0.4);
+for (const s of [-1,1]) box(0.28,1.3,0.2,0xffffff, 3.5+s*0.35,37.8,-533.6, scene, 0.4);
+
+// golden goat spirit that flies toward the next envelope
+const spirit = new THREE.Group(); scene.add(spirit);
+box(0.28,0.22,0.42,0xffd447, 0,0,0, spirit, 0.8); box(0.2,0.2,0.2,0xffe88a, 0,0.18,0.27, spirit, 0.8);
+for (const s of [-1,1]) add(new THREE.ConeGeometry(0.04,0.24,6), 0xffffff, s*0.08,0.38,0.23, spirit, 1).rotation.z = -s*0.4;
+
+// sky lanterns (kongming deng) and fireworks
+const sky = [], sparks = [];
+function release(x,y,z) {
+  for (let i = 0; i < 12; i++)
+    sky.push({m: box(0.5,0.7,0.5,0xffa63d, x+Math.random()*14-7, y-2-Math.random()*5, z-5-Math.random()*14, scene, 1), life: 14});
+}
+function firework(x,y,z) {
+  const c = [0xff4b3a,0xffd447,0x6dffb0,0xff7ad9][Math.floor(Math.random()*4)];
+  for (let i = 0; i < 30; i++)
+    sparks.push({m: ball(0.18,c,x,y,z,scene,1), v: new THREE.Vector3(Math.random()*10-5, Math.random()*10-5, Math.random()*10-5), life: 1.4});
+}
+const skies = [new THREE.Color(0x2a1b4a), new THREE.Color(0x0b1440), new THREE.Color(0x6a2a5a)];
+let glide = 1, gold = 0;
+
+let state = "start", yaw, pitch, time, falls, found, check, vy, ground, jumps, drag = false, everLocked = false, down = false;
+const keys = {}, EYE = 1.6, R = 0.3;
+const feet = {x:0, y:0, z:0};
+let audio;
+function beep(a, b, len) {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.frequency.setValueAtTime(a,t); o.frequency.exponentialRampToValueAtTime(b,t+len);
+  g.gain.setValueAtTime(0.15,t); g.gain.exponentialRampToValueAtTime(0.001,t+len);
+  o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t+len);
+}
+function screen(html) { $("box").innerHTML = html || ""; $("screen").style.display = html ? "flex" : "none"; }
+const startText = () => `<h1>金羊奔月</h1><div>Jīn yáng bēn yuè · Golden Goat Flies to the Moon</div><h1>Rooftop Parkour</h1>
+<p>A game by <b>${PLAYER_NAME}</b></p>
+<p><b>Mouse</b> look · <b>W A S D</b> move · <b>Shift</b> run<br><b>Space</b> jump (press again to double jump)<br><b>Hold Space</b> while falling to glide on your kite<br><b>R</b> back to checkpoint · <b>Esc</b> pause</p>
+<p>Ride the dragon to the moon and collect <b>15 red envelopes</b>.<br>Teal roofs slide. Blue roofs rise and fall. Grey roofs crumble.<br>Jump the yellow bar. The red drum bounces you high.<br>Follow the little golden goat. Grab gold ingots (元宝 yuánbǎo).</p><p><b>▶ Click to start</b></p>`;
+function hud() { $("hud").textContent = `🧧 ${found}/15   💰 ${gold}/${ingots.length}   🪁 ${"▮".repeat(Math.ceil(glide*5))}${"▯".repeat(5-Math.ceil(glide*5))}   Score: ${found*200 + gold*50}   Falls: ${falls}   ⏱ ${Math.floor(time)}s`; }
+function respawn() {
+  dragon.u = 0; dragon.riding = false; dragon.g.position.set(dragon.x, dragon.y, dragon.z); glide = 1;
+  platforms.forEach(o => { if (o.type === "crumble") { o.timer = o.gone = 0; o.g.visible = true; o.g.position.x = o.x; } });
+  const o = platforms[check];
+  feet.x = o.x; feet.y = o.y; feet.z = o.z + 1; vy = 0; ground = o; jumps = 0; yaw = 0; pitch = -0.15;
+}
+function reset() {
+  time = falls = found = check = 0; envelopes.forEach(e => { e.found = false; e.g.visible = true; });
+  gold = 0; ingots.forEach(n => { n.found = false; n.g.visible = true; });
+  respawn(); hud();
+}
+function stopKeys() { for (const k in keys) keys[k] = false; }
+function go() { state = "play"; screen(""); }
+function lock() {
+  if (drag) return go();
+  try { const p = renderer.domElement.requestPointerLock(); if (p && p.catch) p.catch(() => {}); }
+  catch (e) { drag = true; go(); }
+}
+function pause() {
+  if (state !== "play") return;
+  state = "pause"; stopKeys(); screen("<h1>Paused · 暂停 zàntíng</h1><p>▶ Click to resume</p>");
+}
+$("screen").onclick = () => {
+  try { audio = audio || new AudioContext(); } catch (e) {}
+  if (state === "win") { reset(); state = "start"; screen(startText()); } else lock();
+};
+document.addEventListener("pointerlockchange", () => { if (document.pointerLockElement) { everLocked = true; go(); } else pause(); });
+document.addEventListener("pointerlockerror", () => { if (!everLocked) { drag = true; go(); } });
+document.addEventListener("mousedown", () => down = true);
+document.addEventListener("mouseup", () => down = false);
+document.addEventListener("mousemove", e => {
+  if (state !== "play" || !(document.pointerLockElement || (drag && down))) return;
+  yaw -= e.movementX*0.0022; pitch = Math.max(-1.4, Math.min(1.4, pitch - e.movementY*0.0022));
+});
+addEventListener("keydown", e => {
+  if (e.code === "Space") e.preventDefault();
+  keys[e.code] = true;
+  if (drag && e.code === "Escape") pause();
+  if (state !== "play" || e.repeat) return;
+  if (e.code === "KeyR") respawn();
+  if (e.code === "Space" && jumps < 2) { vy = 8; jumps++; ground = null; beep(300, 600, 0.15); }
+});
+addEventListener("keyup", e => keys[e.code] = false);
+addEventListener("blur", pause);
+addEventListener("resize", () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+const over = o => Math.abs(feet.x-o.g.position.x) < o.w/2+R && Math.abs(feet.z-o.g.position.z) < o.d/2+R;
+
+function update(dt, t) {
+  time += dt;
+  for (const o of platforms) {
+    if (o.type === "move") {
+      const nx = o.x + Math.sin(t*1.5 + o.i*2)*3;
+      o.dx = nx - o.g.position.x; o.g.position.x = nx;
+    }
+    if (o.type === "lift") {
+      const ny = o.y + Math.sin(t*1.4 + o.i*2)*1.5;
+      o.dy = ny - o.g.position.y; o.g.position.y = ny;
+    }
+    if (o.type === "dragon") {
+      o.dx = o.dy = o.dz = 0;
+      if (o.riding && o.u < 1) {
+        o.u = Math.min(1, o.u + dt/16);
+        const [x,y,z] = ridePos(o.u), p = o.g.position;
+        o.dx = x-p.x; o.dy = y-p.y; o.dz = z-p.z; p.set(x,y,z);
+      }
+      segments.forEach((m,i) => m.position.x = Math.sin(t*3 - i*0.6)*(0.2 + i*0.12));
+    }
+    if (o.bar) o.bar.position.z = Math.sin(t*1.8)*(o.d/2 - 0.5);
+    if (o.type === "crumble") {
+      if (o.gone > 0) { o.gone -= dt; if (o.gone <= 0) o.g.visible = true; }
+      else if (o.timer > 0) {
+        o.timer -= dt; o.g.position.x = o.x + Math.sin(t*50)*0.06;
+        if (o.timer <= 0) { o.gone = 3; o.g.visible = false; o.g.position.x = o.x; beep(200, 40, 0.3); }
+      }
+    }
+  }
+  if (ground) { feet.x += ground.dx; feet.y += ground.dy; feet.z += ground.dz; }
+  const f = (keys.KeyW?1:0)-(keys.KeyS?1:0), r = (keys.KeyD?1:0)-(keys.KeyA?1:0);
+  const s = (keys.ShiftLeft || keys.ShiftRight ? 9.5 : 6.5)*dt/(Math.hypot(f,r)||1);
+  feet.x += (-Math.sin(yaw)*f + Math.cos(yaw)*r)*s;
+  feet.z += (-Math.cos(yaw)*f - Math.sin(yaw)*r)*s;
+  const prev = feet.y;
+  vy -= 22*dt;
+  if (keys.Space && vy < -2 && glide > 0) { vy = -2; glide = Math.max(0, glide - dt/1.2); }
+  feet.y += vy*dt;
+  const was = ground; ground = null;
+  for (const o of platforms) {
+    // small tolerance lets you scramble up a ledge you only just missed
+    const top = o.g.position.y;
+    if (o.gone <= 0 && vy <= 0 && over(o) && prev >= top-0.35-Math.abs(o.dy) && feet.y <= top) {
+      feet.y = top; glide = 1;
+      if (o.type === "dragon" && !o.riding) { o.riding = true; beep(150, 700, 1); }
+      if (o.type === "crumble" && o.timer <= 0) o.timer = 0.6; vy = 0; ground = o; jumps = 0;
+      if (o.type === "drum") { vy = 14; ground = null; jumps = 1; beep(120, 50, 0.4); }
+      if (o.type === "check" && o.i > check) { check = o.i; beep(500, 1000, 0.3); }
+      break;
+    }
+  }
+  if (was && !ground && jumps === 0) jumps = 1;
+  for (const o of platforms) if (o.bar && over(o) && Math.abs(feet.z - o.z - o.bar.position.z) < 0.4 && feet.y >= o.y-0.1 && feet.y < o.y+0.6) {
+    falls++; beep(250, 60, 0.4); respawn();
+  }
+  if (feet.y < platforms[check].y - 9) { falls++; beep(400, 80, 0.5); respawn(); }
+  for (const n of ingots) {
+    const p = n.g.position;
+    if (!n.found && Math.hypot(feet.x-p.x, feet.z-p.z) < 1.2 && Math.abs(feet.y+1-p.y) < 1.8) { n.found = true; n.g.visible = false; gold++; beep(900, 1800, 0.15); }
+  }
+  for (const e of envelopes) {
+    const p = e.g.position;
+    if (!e.found && Math.hypot(feet.x-p.x, feet.z-p.z) < 1.4 && Math.abs(feet.y+1.2-p.y) < 2) {
+      e.found = true; e.g.visible = false; found++; check = e.p === LAST ? check : e.p; beep(600, 1400, 0.4); release(p.x, p.y, p.z);
+      const [zh, py, text] = e.fact, last = e.p === LAST;
+      state = last ? "win" : "pause"; stopKeys();
+      if (document.pointerLockElement) document.exitPointerLock();
+      screen(`${last ? "<h1>恭喜发财！</h1><div>Gōngxǐ fācái · The golden goat reached the moon!</div>" : ""}
+        <h1>${zh}</h1><div>${py}</div><p>${text}</p>
+        ${last ? `<p>Envelopes: ${found}/15 · Ingots: ${gold}/${ingots.length} · Falls: ${falls} · Time: ${Math.floor(time)}s<br><b>Score: ${found*200 + gold*50 + Math.max(0, 4000 - Math.floor(time)*4 - falls*50)}</b></p><p>▶ Click to play again</p>` : "<p>✅ Checkpoint saved<br>▶ Click to continue</p>"}`);
+      break;
+    }
+  }
+  hud();
+}
+const clock = new THREE.Clock();
+let t = 0;
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.033);
+  if (state === "play") { t += dt; update(dt, t); }
+  envelopes.forEach(e => e.g.rotation.y += dt*2);
+  ingots.forEach(n => n.g.rotation.y += dt*3);
+  const goal = envelopes.find(e => !e.found), now = clock.elapsedTime;
+  spirit.visible = !!goal && state === "play";
+  if (goal) {
+    const p = goal.g.position, dx = p.x-feet.x, dz = p.z-feet.z, d = Math.hypot(dx,dz) || 1, k = Math.min(3.5, d);
+    spirit.position.set(feet.x + dx/d*k + 0.7, feet.y + 2.3 + Math.sin(now*4)*0.15, feet.z + dz/d*k);
+    spirit.rotation.y = Math.atan2(dx,dz);
+  }
+  const progress = Math.max(0, Math.min(1.999, -feet.z/266)), j = Math.floor(progress);
+  scene.background.copy(skies[j]).lerp(skies[j+1], progress-j); scene.fog.color.copy(scene.background);
+  if (state !== "pause") {
+    if (state === "win" && Math.random() < dt*4) firework(Math.random()*24-12, 38+Math.random()*10, -545);
+    for (const list of [sky, sparks]) for (let i = list.length-1; i >= 0; i--) {
+      const a = list[i]; a.life -= dt;
+      if (a.v) { a.v.y -= 4*dt; a.m.position.addScaledVector(a.v, dt); } else a.m.position.y += dt*1.4;
+      if (a.life <= 0) { scene.remove(a.m); list.splice(i,1); }
+    }
+  }
+  lanterns.forEach((l,i) => l.position.y += Math.sin(clock.elapsedTime + i)*0.004);
+  camera.position.set(feet.x, feet.y+EYE, feet.z);
+  camera.rotation.set(pitch, yaw, 0);
+  renderer.render(scene, camera);
+}
+reset(); screen(startText()); loop();
+</script>
+</body>
+</html>

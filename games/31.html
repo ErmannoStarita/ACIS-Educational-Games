@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Year of the Goat · Lantern Street</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zhi+Mang+Xing&family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { overflow:hidden; background:#05080d; color:#fff; font-family:'Noto Sans SC',system-ui,sans-serif; user-select:none; }
+  canvas { display:block; }
+  #vignette { position:fixed; inset:0; pointer-events:none; z-index:10; background:radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.6) 100%); }
+  #ui { position:fixed; inset:0; pointer-events:none; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .panel { background:linear-gradient(165deg, rgba(20,5,8,0.97), rgba(60,5,12,0.98)); border:2px solid #b8860b; border-radius:4px; padding:32px 40px; max-width:620px; width:92%; text-align:center; box-shadow:0 0 80px rgba(180,40,40,0.4), inset 0 0 60px rgba(0,0,0,0.6); pointer-events:auto; backdrop-filter:blur(6px); }
+  h1, .traditional { font-family:'Zhi Mang Xing','Noto Serif SC',serif; font-weight:400; }
+  h1 { font-size:2.8rem; color:#e8c870; margin-bottom:4px; letter-spacing:3px; text-shadow:0 0 30px rgba(232,200,112,0.3); }
+  h2 { font-family:'Noto Serif SC',serif; font-size:1.3rem; color:#d4a84b; margin:8px 0 14px; font-weight:600; letter-spacing:2px; }
+  p { margin:10px 0; line-height:1.7; font-size:1.02rem; color:#d8d0c0; }
+  .chinese { font-family:'Noto Serif SC',serif; font-size:2.8rem; color:#f5e6c8; margin:14px 0 6px; font-weight:700; letter-spacing:8px; }
+  .pinyin { font-size:1.1rem; color:#c4a35a; font-style:italic; margin-bottom:8px; letter-spacing:1px; }
+  .btn { display:inline-block; margin:12px 8px; padding:14px 36px; background:linear-gradient(180deg,#c4a35a,#8b6b2e); color:#1a0a05; font-weight:700; font-size:1.08rem; border:none; border-radius:3px; cursor:pointer; font-family:'Noto Serif SC',serif; letter-spacing:1px; box-shadow:0 3px 0 #5a4418, 0 6px 16px rgba(0,0,0,0.5); transition:transform .12s, box-shadow .12s; }
+  .btn:hover { transform:translateY(-2px); box-shadow:0 5px 0 #5a4418, 0 10px 20px rgba(0,0,0,0.55); }
+  .btn:active { transform:translateY(1px); box-shadow:0 2px 0 #5a4418; }
+  #hud { position:fixed; top:18px; left:18px; right:18px; display:none; justify-content:space-between; pointer-events:none; z-index:15; font-size:1.05rem; font-weight:500; }
+  .hud-box { background:rgba(15,5,8,0.9); border:1px solid rgba(184,134,11,0.5); padding:10px 20px; border-radius:3px; box-shadow:0 0 20px rgba(180,40,40,0.2); letter-spacing:.5px; }
+  #minimap { position:fixed; bottom:18px; right:18px; width:170px; height:170px; border:1px solid rgba(184,134,11,0.5); border-radius:3px; display:none; z-index:15; background:rgba(5,8,12,0.85); pointer-events:none; }
+  #prompt { position:fixed; bottom:22%; left:50%; transform:translateX(-50%); background:rgba(5,2,3,0.92); border:1px solid rgba(184,134,11,0.6); color:#e8c870; padding:12px 30px; border-radius:3px; font-size:1.05rem; font-weight:500; display:none; z-index:15; pointer-events:none; letter-spacing:.5px; animation:pulseSoft 1.6s ease-in-out infinite; }
+  @keyframes pulseSoft { 0%,100%{transform:translateX(-50%) scale(1); opacity:.9;} 50%{transform:translateX(-50%) scale(1.02); opacity:1;} }
+  #crosshair { position:fixed; top:50%; left:50%; width:20px; height:20px; margin:-10px 0 0 -10px; pointer-events:none; display:none; z-index:15; }
+  #crosshair::before, #crosshair::after { content:''; position:absolute; background:rgba(232,200,112,0.8); }
+  #crosshair::before { left:9px; top:0; width:2px; height:20px; }
+  #crosshair::after { top:9px; left:0; width:20px; height:2px; }
+  #factOverlay,#quizOverlay,#pauseOverlay,#winOverlay,#dialogueOverlay,#cutsceneText { display:none; }
+  .options { display:flex; flex-direction:column; gap:10px; margin-top:20px; }
+  .option-btn { background:rgba(0,0,0,0.4); color:#e8c870; border:1px solid rgba(184,134,11,0.4); padding:14px; border-radius:3px; cursor:pointer; font-size:1.02rem; font-weight:500; font-family:'Noto Sans SC',sans-serif; transition:background .15s, border-color .15s; letter-spacing:.3px; }
+  .option-btn:hover { background:rgba(184,134,11,0.15); border-color:#b8860b; }
+  .feedback { margin-top:16px; font-weight:600; min-height:28px; font-size:1.1rem; }
+  .correct { color:#8bc34a; } .wrong { color:#e57373; }
+  #instructions { text-align:left; margin:20px 0; font-size:.95rem; color:#b8b0a0; }
+  #instructions li { margin:7px 0; }
+  .progress-dots { display:flex; justify-content:center; gap:10px; margin:18px 0 10px; }
+  .dot { width:12px; height:12px; border-radius:50%; background:#2a2a2a; border:1px solid rgba(184,134,11,0.4); }
+  .dot.filled { background:#b8860b; box-shadow:0 0 10px rgba(184,134,11,0.6); }
+  #cutsceneText { position:fixed; bottom:12%; left:50%; transform:translateX(-50%); background:rgba(5,2,3,0.85); border:1px solid rgba(184,134,11,0.5); color:#e8c870; padding:16px 34px; border-radius:3px; font-size:1.25rem; font-weight:600; z-index:25; text-align:center; pointer-events:none; font-family:'Noto Serif SC',serif; letter-spacing:2px; }
+  #dialogueOverlay .speaker { color:#e8c870; font-weight:700; font-size:1.25rem; margin-bottom:12px; font-family:'Noto Serif SC',serif; letter-spacing:1px; }
+  #guideArrow { position:fixed; bottom:30%; left:50%; transform:translateX(-50%); font-size:1.5rem; color:#e8c870; display:none; z-index:16; pointer-events:none; animation:bounceSoft 1.3s infinite; font-weight:600; background:rgba(5,2,3,0.8); padding:10px 24px; border-radius:3px; border:1px solid rgba(184,134,11,0.5); letter-spacing:1px; }
+  @keyframes bounceSoft { 0%,100%{transform:translateX(-50%) translateY(0);} 50%{transform:translateX(-50%) translateY(-8px);} }
+  .credit { margin-top:10px; color:#c4a35a; letter-spacing:2px; font-family:'Zhi Mang Xing',serif; font-size:1.5rem; }
+</style>
+</head>
+<body>
+<div id="vignette"></div>
+<div id="ui">
+  <div id="startScreen" class="panel">
+    <h1 class="traditional">羊年快樂</h1>
+    <h2>Lantern Street · 灯笼街</h2>
+    <p style="color:#c4a35a; letter-spacing:1px;">Year of the Goat · A Chinese New Year Night Walk</p>
+    <div class="credit">created by sarah 9f</div>
+    <div id="instructions">
+      <ul>
+        <li><strong>Click Start</strong> to lock mouse</li>
+        <li><strong>Mouse</strong> – look · <strong>WASD</strong> – walk · <strong>Shift</strong> – sprint</li>
+        <li><strong>Space</strong> – jump · <strong>E</strong> – talk / interact · <strong>Esc</strong> – pause</li>
+        <li>Find all 5 glowing <strong>紅包 (red envelopes)</strong> and answer their quizzes.</li>
+        <li>Pet the cats. Watch the sky lanterns. Explore the alleys.</li>
+      </ul>
+    </div>
+    <button class="btn" id="startBtn">開始 · Begin</button>
+  </div>
+  <div id="dialogueOverlay" class="panel">
+    <div class="speaker" id="dialogueSpeaker">Town Guide 老王</div>
+    <p id="dialogueText" style="white-space:pre-line; text-align:left; font-size:.98rem;"></p>
+    <button class="btn" id="dialogueCloseBtn">明白了 · Understood</button>
+  </div>
+  <div id="factOverlay" class="panel">
+    <h2>紅包 · Red Envelope</h2>
+    <div id="factText"></div>
+    <div class="progress-dots" id="factDots"></div>
+    <button class="btn" id="toQuizBtn">回答問題 · Take Quiz →</button>
+  </div>
+  <div id="quizOverlay" class="panel">
+    <h2>問答 · Quiz</h2>
+    <p id="quizQuestion" style="font-size:1.08rem; color:#f0e6d2;"></p>
+    <div class="options" id="quizOptions"></div>
+    <div class="feedback" id="quizFeedback"></div>
+  </div>
+  <div id="pauseOverlay" class="panel">
+    <h2>暫停 · Paused</h2>
+    <p>The street waits for you.</p>
+    <button class="btn" id="resumeBtn">繼續 · Resume</button>
+  </div>
+  <div id="winOverlay" class="panel">
+    <h1 class="traditional">煙花盛典</h1>
+    <h2>All Five Envelopes Collected</h2>
+    <p id="winStats"></p>
+    <p style="margin-top:14px; color:#e8c870; font-size:1.2rem; font-family:'Zhi Mang Xing',serif; letter-spacing:2px;">羊年大吉 · Happy Year of the Goat</p>
+    <div class="progress-dots" style="margin-top:16px;">
+      <div class="dot filled"></div><div class="dot filled"></div><div class="dot filled"></div>
+      <div class="dot filled"></div><div class="dot filled"></div>
+    </div>
+    <div class="credit">created by sarah 9f</div>
+    <button class="btn" id="restartBtn">再來一次 · Walk Again</button>
+  </div>
+</div>
+<div id="hud">
+  <div class="hud-box">紅包: <span id="scoreVal">0</span> / 5</div>
+  <div class="hud-box">時間: <span id="timerVal">0:00</span></div>
+</div>
+<canvas id="minimap" width="170" height="170"></canvas>
+<div id="prompt">靠近一點…</div>
+<div id="guideArrow">⬇ 與嚮導對話 · Talk to the Guide</div>
+<div id="crosshair"></div>
+<div id="cutsceneText"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ============================================================
+   DATA
+   ============================================================ */
+const FACTS = [
+  { fact:"The Chinese zodiac has twelve animals. The Goat (Sheep) is the eighth animal, associated with gentleness and artistry.", chinese:"羊", pinyin:"yáng",
+    question:"What position does the Goat hold in the 12-animal zodiac?", options:["Sixth","Eighth","Tenth","Twelfth"], answer:1 },
+  { fact:"Legend says the Jade Emperor held a great race. The clever Rat rode the Ox and leapt ahead at the finish line.", chinese:"鼠", pinyin:"shǔ",
+    question:"Which animal finished first in the legendary race?", options:["Ox","Tiger","Rat","Dragon"], answer:2 },
+  { fact:"People born in the Year of the Goat are traditionally described as gentle, creative, calm and artistic.", chinese:"生肖羊", pinyin:"shēngxiào yáng",
+    question:"Which trait is most associated with Year of the Goat people?", options:["Aggressive","Creative & calm","Impulsive","Strict"], answer:1 },
+  { fact:"The Chinese zodiac repeats every 12 years. Recent Goat years: 1991, 2003, 2015. The next is 2027.", chinese:"十二年", pinyin:"shí'èr nián",
+    question:"How many years make one full Chinese zodiac cycle?", options:["10","12","24","60"], answer:1 },
+  { fact:"In the traditional system the Goat is linked to the Earthly Branch 'Wei' (未) and rules 1 p.m. to 3 p.m.", chinese:"未", pinyin:"wèi",
+    question:"Which Earthly Branch belongs to the Goat?", options:["Zi (子)","Chou (丑)","Wei (未)","Shen (申)"], answer:2 }
+];
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let scene, camera, renderer, clock;
+let yaw=0, pitch=0;
+const SENS=0.00195;
+let moveF=false, moveB=false, moveL=false, moveR=false, jumpPressed=false, sprinting=false;
+let locked=false, paused=false, started=false, canCollect=true, inCutscene=false, inDialogue=false;
+let score=0, envIndex=0;
+let startTime=0, elapsed=0;
+let activeEnv=null, envLight=null;
+let allEnvelopes=[];
+let colliders=[], platforms=[];
+let roamingPeople=[], cats=[], festivalPeople=[];
+let guideNPC=null, talkedToGuide=false, guideArrow3D=null;
+let cutsceneTimer=0, cutscenePhase=0;
+const PLAYER_RADIUS=0.36, PLAYER_HEIGHT=1.7, SPEED=7.0, SPRINT_MULT=1.7, JUMP_V=7.0, GRAVITY=20;
+let velocityY=0, grounded=true;
+let flickerLights=[];
+let mapRects=[];
+let skyLanterns=null, skyLanternData=[];
+let lanternGlowPoints=null;
+const lanternGlowPositions=[];
+
+/* Instancing accumulators */
+const IA={};
+function defineInst(name, geo, basic){ IA[name]={geo, list:[], basic:!!basic}; }
+function addInst(name, x,y,z, sx,sy,sz, color, rotY){
+  if(!IA[name]) return;
+  IA[name].list.push({x,y,z,sx,sy,sz,color,rotY:rotY||0});
+}
+function buildInstances(){
+  const dummy=new THREE.Object3D();
+  const col=new THREE.Color();
+  for(const k in IA){
+    const g=IA[k];
+    if(!g.list.length) continue;
+    const mat=g.basic ? new THREE.MeshBasicMaterial({color:0xffffff}) : new THREE.MeshLambertMaterial({color:0xffffff});
+    const mesh=new THREE.InstancedMesh(g.geo, mat, g.list.length);
+    for(let i=0;i<g.list.length;i++){
+      const it=g.list[i];
+      dummy.position.set(it.x,it.y,it.z);
+      dummy.rotation.set(0,it.rotY,0);
+      dummy.scale.set(it.sx,it.sy,it.sz);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, col.set(it.color));
+    }
+    mesh.instanceMatrix.needsUpdate=true;
+    if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
+    mesh.frustumCulled=false;
+    scene.add(mesh);
+  }
+}
+
+/* ============================================================
+   FIREWORK PARTICLE SYSTEM (single additive Points)
+   ============================================================ */
+const MAX_FW=4500;
+const fwPos=new Float32Array(MAX_FW*3);
+const fwVel=new Float32Array(MAX_FW*3);
+const fwCol=new Float32Array(MAX_FW*3);
+const fwSize=new Float32Array(MAX_FW);
+const fwAlpha=new Float32Array(MAX_FW);
+const fwLife=new Float32Array(MAX_FW);
+const fwMaxLife=new Float32Array(MAX_FW);
+const fwGrav=new Float32Array(MAX_FW);
+const fwDrag=new Float32Array(MAX_FW);
+let fwIdx=0, fwGeom, fwPoints;
+const rockets=[];
+let flashLight=null, flashTimer=0;
+const PALETTE=[0xff2244,0xffd700,0x44ff88,0x44aaff,0xff66ff,0xffffff,0xff8800,0x00ffcc,0xff3366,0x99ff33,0xcc66ff,0xffdd55];
+
+function buildFireworkSystem(){
+  fwGeom=new THREE.BufferGeometry();
+  fwGeom.setAttribute('position', new THREE.BufferAttribute(fwPos,3));
+  fwGeom.setAttribute('color', new THREE.BufferAttribute(fwCol,3));
+  fwGeom.setAttribute('size', new THREE.BufferAttribute(fwSize,1));
+  fwGeom.setAttribute('alpha', new THREE.BufferAttribute(fwAlpha,1));
+  const mat=new THREE.ShaderMaterial({
+    uniforms:{},
+    vertexShader:`
+      attribute float size;
+      attribute float alpha;
+      attribute vec3 color;
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main(){
+        vColor=color;
+        vAlpha=alpha;
+        vec4 mv=modelViewMatrix*vec4(position,1.0);
+        gl_PointSize=size*(320.0/max(1.0,-mv.z));
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main(){
+        vec2 c=gl_PointCoord-0.5;
+        float d=length(c);
+        if(d>0.5) discard;
+        float a=smoothstep(0.5,0.0,d);
+        a=pow(a,1.5);
+        vec3 col=vColor*(1.0+a*1.4);
+        gl_FragColor=vec4(col, a*vAlpha);
+      }`,
+    transparent:true,
+    blending:THREE.AdditiveBlending,
+    depthWrite:false
+  });
+  fwPoints=new THREE.Points(fwGeom, mat);
+  fwPoints.frustumCulled=false;
+  scene.add(fwPoints);
+}
+function spawnParticle(x,y,z, vx,vy,vz, color, size, life, grav, drag){
+  const i=fwIdx; fwIdx=(fwIdx+1)%MAX_FW;
+  fwPos[i*3]=x; fwPos[i*3+1]=y; fwPos[i*3+2]=z;
+  fwVel[i*3]=vx; fwVel[i*3+1]=vy; fwVel[i*3+2]=vz;
+  const c=new THREE.Color(color);
+  fwCol[i*3]=c.r; fwCol[i*3+1]=c.g; fwCol[i*3+2]=c.b;
+  fwSize[i]=size;
+  fwAlpha[i]=1;
+  fwLife[i]=life; fwMaxLife[i]=life;
+  fwGrav[i]=grav; fwDrag[i]=drag;
+}
+function burstFirework(x,y,z, type, colorA, colorB){
+  const n = type==='willow'?190 : type==='ring'?150 : type==='palm'?170 : 200;
+  const cB = colorB!==undefined ? colorB : colorA;
+  if(type==='ring'){
+    const ux=Math.random()*2-1, uy=Math.random()*2-1, uz=Math.random()*2-1;
+    const ul=Math.hypot(ux,uy,uz)||1;
+    const ax=ux/ul, ay=uy/ul, az=uz/ul;
+    let bx=-ay, by=ax, bz=0;
+    if(Math.abs(ax)<0.9){ bx=1; by=0; bz=0; }
+    let cx=ay*bz-az*by, cy=az*bx-ax*bz, cz=ax*by-ay*bx;
+    const cl=Math.hypot(cx,cy,cz)||1; cx/=cl; cy/=cl; cz/=cl;
+    for(let i=0;i<n;i++){
+      const a=(i/n)*Math.PI*2;
+      const sp=7+Math.random()*2;
+      const vx=(Math.cos(a)*bx+Math.sin(a)*cx)*sp;
+      const vy=(Math.cos(a)*by+Math.sin(a)*cy)*sp;
+      const vz=(Math.cos(a)*bz+Math.sin(a)*cz)*sp;
+      spawnParticle(x,y,z, vx,vy,vz, i%2?colorA:cB, 6+Math.random()*3, 1.6+Math.random()*0.7, 5.5, 1.1);
+    }
+  } else if(type==='willow'){
+    for(let i=0;i<n;i++){
+      const th=Math.random()*Math.PI*2;
+      const ph=Math.acos(2*Math.random()-1);
+      const sp=3+Math.random()*4;
+      spawnParticle(x,y,z, Math.sin(ph)*Math.cos(th)*sp, Math.cos(ph)*sp*0.8, Math.sin(ph)*Math.sin(th)*sp,
+        Math.random()<0.7?colorA:cB, 5+Math.random()*3, 2.4+Math.random()*1.2, 11, 0.6);
+    }
+  } else if(type==='palm'){
+    const spokes=10;
+    for(let s=0;s<spokes;s++){
+      const th=(s/spokes)*Math.PI*2;
+      for(let i=0;i<Math.floor(n/spokes);i++){
+        const sp=6+Math.random()*7;
+        spawnParticle(x,y,z,
+          Math.cos(th)*sp*(0.9+Math.random()*0.2),
+          (Math.random()-0.2)*4,
+          Math.sin(th)*sp*(0.9+Math.random()*0.2),
+          i%3?colorA:cB, 6+Math.random()*4, 1.7+Math.random()*0.9, 7, 1.3);
+      }
+    }
+  } else if(type==='multi'){
+    for(let i=0;i<n;i++){
+      const th=Math.random()*Math.PI*2;
+      const ph=Math.acos(2*Math.random()-1);
+      const sp=4+Math.random()*7;
+      spawnParticle(x,y,z,
+        Math.sin(ph)*Math.cos(th)*sp, Math.cos(ph)*sp, Math.sin(ph)*Math.sin(th)*sp,
+        (i%2===0)?cB:colorA, 6+Math.random()*4, 1.6+Math.random()*0.9, 6.5, 1.0);
+    }
+  } else {
+    for(let i=0;i<n;i++){
+      const th=Math.random()*Math.PI*2;
+      const ph=Math.acos(2*Math.random()-1);
+      const sp=5+Math.random()*8;
+      spawnParticle(x,y,z,
+        Math.sin(ph)*Math.cos(th)*sp, Math.cos(ph)*sp, Math.sin(ph)*Math.sin(th)*sp,
+        Math.random()<0.85?colorA:cB, 6+Math.random()*4, 1.5+Math.random()*0.9, 6.0, 1.05);
+    }
+  }
+  flashLight.position.set(x,y,z);
+  flashLight.color.set(colorA);
+  flashLight.intensity=6;
+  flashTimer=0.35;
+  for(let i=0;i<40;i++){
+    const th=Math.random()*Math.PI*2, ph=Math.acos(2*Math.random()-1);
+    const sp=1+Math.random()*3;
+    spawnParticle(x,y,z,
+      Math.sin(ph)*Math.cos(th)*sp, Math.cos(ph)*sp, Math.sin(ph)*Math.sin(th)*sp,
+      0xffffff, 3+Math.random()*2, 0.9+Math.random()*0.5, 3, 1.5);
+  }
+}
+function launchRocket(x,z,targetY,type,ca,cb){
+  rockets.push({
+    x, y:1.2, z,
+    vy:15+Math.random()*5,
+    targetY: targetY||(13+Math.random()*11),
+    type: type||['peony','willow','ring','palm','multi'][Math.floor(Math.random()*5)],
+    ca: ca!==undefined?ca:PALETTE[Math.floor(Math.random()*PALETTE.length)],
+    cb: cb!==undefined?cb:PALETTE[Math.floor(Math.random()*PALETTE.length)],
+    trail:0
+  });
+}
+function updateFireworks(dt){
+  for(let i=rockets.length-1;i>=0;i--){
+    const r=rockets[i];
+    r.y+=r.vy*dt;
+    r.vy*=0.985;
+    r.trail+=dt;
+    if(r.trail>0.018){
+      r.trail=0;
+      spawnParticle(r.x,r.y,r.z,
+        (Math.random()-0.5)*0.6, -1-Math.random(), (Math.random()-0.5)*0.6,
+        0xffcc66, 4+Math.random()*2, 0.5+Math.random()*0.3, 2, 2.0);
+    }
+    if(r.y>=r.targetY){
+      burstFirework(r.x,r.y,r.z, r.type, r.ca, r.cb);
+      rockets.splice(i,1);
+    }
+  }
+  for(let i=0;i<MAX_FW;i++){
+    if(fwLife[i]<=0){ if(fwAlpha[i]!==0) fwAlpha[i]=0; continue; }
+    fwLife[i]-=dt;
+    const dragF=1-fwDrag[i]*dt;
+    fwVel[i*3]*=dragF;
+    fwVel[i*3+1]*=dragF;
+    fwVel[i*3+2]*=dragF;
+    fwVel[i*3+1]-=fwGrav[i]*dt;
+    fwPos[i*3]+=fwVel[i*3]*dt;
+    fwPos[i*3+1]+=fwVel[i*3+1]*dt;
+    fwPos[i*3+2]+=fwVel[i*3+2]*dt;
+    let a=fwLife[i]/fwMaxLife[i];
+    if(a<0) a=0;
+    fwAlpha[i]=a*a;
+  }
+  fwGeom.attributes.position.needsUpdate=true;
+  fwGeom.attributes.alpha.needsUpdate=true;
+  fwGeom.attributes.color.needsUpdate=true;
+  fwGeom.attributes.size.needsUpdate=true;
+  if(flashTimer>0){
+    flashTimer-=dt;
+    flashLight.intensity=Math.max(0, flashLight.intensity-dt*22);
+  }
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+function init(){
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x05080d);
+  scene.fog=new THREE.FogExp2(0x0a0f16, 0.0105);
+
+  camera=new THREE.PerspectiveCamera(68, innerWidth/innerHeight, 0.1, 260);
+  camera.position.set(0,1.7,58);
+  camera.rotation.order='YXZ';
+
+  renderer=new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
+  renderer.shadowMap.enabled=false;
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.2;
+  document.body.appendChild(renderer.domElement);
+
+  clock=new THREE.Clock();
+
+  scene.add(new THREE.AmbientLight(0x445566,0.85));
+  const key=new THREE.DirectionalLight(0xffddaa,0.55);
+  key.position.set(30,60,25); scene.add(key);
+  const fill=new THREE.DirectionalLight(0x446688,0.28);
+  fill.position.set(-40,30,-30); scene.add(fill);
+
+  flashLight=new THREE.PointLight(0xffffff,0,90,2);
+  scene.add(flashLight);
+
+  envLight=new THREE.PointLight(0xff3322,1.0,6,2);
+  envLight.visible=false;
+  scene.add(envLight);
+
+  defineInst('wall', new THREE.BoxGeometry(1,1,1), false);
+  defineInst('roof', new THREE.BoxGeometry(1,1,1), false);
+  defineInst('trim', new THREE.BoxGeometry(1,1,1), false);
+  defineInst('win',  new THREE.BoxGeometry(1,1,1), true);
+  defineInst('gold', new THREE.BoxGeometry(1,1,1), false);
+  defineInst('pole', new THREE.CylinderGeometry(0.5,0.5,1,6), false);
+  defineInst('lamp', new THREE.SphereGeometry(0.5,10,8), true);
+  defineInst('tass', new THREE.CylinderGeometry(0.5,0.5,1,5), false);
+  defineInst('pudd', new THREE.BoxGeometry(1,0.005,1), true);
+
+  buildWorld();
+  buildInstances();
+  buildLanternGlow();
+  buildSkyLanterns();
+  buildFireworkSystem();
+  createGuideNPC();
+  createRoamingPeople();
+  createCats();
+  createAllEnvelopes();
+
+  document.addEventListener('click', ()=>{
+    if(started && !locked && !paused && canCollect && !inCutscene && !inDialogue) tryLock();
+  });
+  document.addEventListener('pointerlockchange', ()=>{
+    locked=document.pointerLockElement===document.body;
+    document.getElementById('crosshair').style.display=(locked&&!inCutscene&&!inDialogue)?'block':'none';
+  });
+  document.addEventListener('mousemove', onMouse);
+  document.addEventListener('keydown', onKeyDown);
+  document.addEventListener('keyup', onKeyUp);
+  window.addEventListener('resize', onResize);
+
+  document.getElementById('startBtn').onclick=startGame;
+  document.getElementById('toQuizBtn').onclick=showQuiz;
+  document.getElementById('resumeBtn').onclick=resume;
+  document.getElementById('restartBtn').onclick=()=>location.reload();
+  document.getElementById('dialogueCloseBtn').onclick=closeDialogue;
+
+  animate();
+}
+function tryLock(){
+  try{
+    const p=document.body.requestPointerLock();
+    if(p && p.catch) p.catch(()=>{});
+  }catch(e){}
+}
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+function addCollider(x,y,z,w,h,d){
+  colliders.push({minX:x-w/2,maxX:x+w/2,minY:y,maxY:y+h,minZ:z-d/2,maxZ:z+d/2});
+}
+function addPlatform(x,z,w,d,y){
+  platforms.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,y:y});
+}
+const matCache={};
+function lam(col){
+  const key='m'+col;
+  if(matCache[key]) return matCache[key];
+  const m=new THREE.MeshLambertMaterial({color:col});
+  matCache[key]=m; return m;
+}
+function addBoxCollider(x,y,z,w,h,d){ addCollider(x,y,z,w,h,d); }
+
+/* ============================================================
+   WORLD
+   ============================================================ */
+const GREENS=[0x3a2418,0x2e2016,0x452a1c,0x35241a,0x2a1e16,0x4a2e1e];
+const STYLES=['traditional','neon','lantern','shop','aged','temple'];
+
+function buildWorld(){
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,340), lam(0x14100c));
+  ground.rotation.x=-Math.PI/2;
+  scene.add(ground);
+  addPlatform(0,0,180,340,0);
+
+  const street=new THREE.Mesh(new THREE.PlaneGeometry(14,250), lam(0x1b1610));
+  street.rotation.x=-Math.PI/2; street.position.y=0.02; scene.add(street);
+
+  makeCrossStreet(46, 60);
+  makeCrossStreet(-42, 60);
+
+  makeAlleyFloor(-23, 8, 9, 70);
+  makeAlleyFloor(23, -14, 9, 70);
+  makeAlleyFloor(-20, -62, 8, 34);
+  makeAlleyFloor(20, -66, 8, 30);
+
+  const leftZ=[56,44,32,20,8,-4,-16,-28,-40,-52,-64,-76];
+  const rightZ=[52,40,28,16,4,-8,-20,-32,-44,-56,-68,-80];
+  for(let i=0;i<leftZ.length;i++){
+    const st=STYLES[i%STYLES.length];
+    placeBuilding(-13.5, leftZ[i], 6.0, 6.5+((i*7)%5), 5.4, st, i);
+  }
+  for(let i=0;i<rightZ.length;i++){
+    const st=STYLES[(i+3)%STYLES.length];
+    placeBuilding(13.5, rightZ[i], 6.2, 6.2+((i*5)%6), 5.4, st, i+1);
+  }
+  for(let i=0;i<5;i++){
+    placeBuilding(-28-i*8, 26, 6.0, 5.8+((i*3)%4), 5.2, STYLES[(i+2)%6], i);
+    placeBuilding(28+i*8, 10, 6.0, 6.4+((i*4)%4), 5.2, STYLES[(i+4)%6], i);
+    placeBuilding(-28-i*8, -34, 6.0, 6.0+((i*2)%5), 5.2, STYLES[(i+1)%6], i);
+    placeBuilding(28+i*8, -50, 6.0, 6.8+((i*3)%4), 5.2, STYLES[(i+5)%6], i);
+  }
+  for(let i=0;i<8;i++){
+    placeBuilding(-24-Math.random()*3, 56-i*18, 5.5, 5+Math.random()*5, 5.0, STYLES[(i+1)%6], i);
+    placeBuilding(24+Math.random()*3, 50-i*18, 5.5, 5+Math.random()*5, 5.0, STYLES[(i+2)%6], i);
+  }
+
+  makePagoda(-16,-88);
+  makeTempleGate(0,-72);
+  makeArch(0,46);
+  makeArch(0,18);
+  makeArch(0,-12);
+  makeArch(0,-46);
+
+  for(let i=0;i<30;i++){
+    const z=56-i*4.4;
+    makeLantern(-6.4,z,0.95+Math.random()*0.15);
+    makeLantern(6.4,z,0.95+Math.random()*0.15);
+    if(i%3===0){ makeLantern(-6.4,z+1.2,0.55); makeLantern(6.4,z+1.2,0.55); }
+  }
+  for(let i=0;i<7;i++){
+    makeLantern(-23,26-i*10,0.7);
+    makeLantern(23,0-i*11,0.7);
+  }
+
+  for(let i=0;i<12;i++){
+    const side=i%2?1:-1;
+    const z=48-i*8.5;
+    createPottedPlant(side*8.4,z);
+  }
+  for(let i=0;i<7;i++){
+    makeStall((i%2?1:-1)*8.0, 38-i*9);
+  }
+  createStoneLion(-4.2,46);
+  createStoneLion(4.2,46);
+
+  for(let i=0;i<26;i++){
+    const z=54-i*5.6;
+    addInst('pudd', (Math.random()-0.5)*10, 0.04, z, 1.6+Math.random()*1.4, 1, 1.0+Math.random()*0.8, 0x1a1a22);
+    addInst('pudd', (Math.random()-0.5)*10, 0.04, z-2.5, 1.2+Math.random(), 1, 0.9+Math.random()*0.6, 0x222233);
+  }
+
+  const plaza=new THREE.Mesh(new THREE.CircleGeometry(24,48), lam(0x1a1410));
+  plaza.rotation.x=-Math.PI/2; plaza.position.set(0,0.03,-86); scene.add(plaza);
+
+  addInst('wall',0,0.45,-92, 14,0.9,8, 0x2a1510);
+  addInst('trim',0,0.9,-95.5, 15,3.2,0.6, 0x5a1010);
+  addCollider(0,0,-92,14,0.9,8);
+
+  for(let i=0;i<14;i++){
+    const a=(i/14)*Math.PI*2;
+    makeLantern(Math.cos(a)*18, -86+Math.sin(a)*16, 0.85);
+  }
+
+  createFlickerLight(0,6.5,44, 0xff5522,1.0,26);
+  createFlickerLight(0,6.5,16, 0xff5522,1.0,26);
+  createFlickerLight(0,6.5,-14, 0xff5522,1.0,26);
+  createFlickerLight(0,7,-50, 0xffaa33,0.9,26);
+  createFlickerLight(0,8,-86, 0xffdd44,1.4,42);
+}
+
+function makeCrossStreet(z, halfW){
+  const cs=new THREE.Mesh(new THREE.PlaneGeometry(halfW*2, 12), lam(0x1b1610));
+  cs.rotation.x=-Math.PI/2; cs.position.set(0,0.021,z); scene.add(cs);
+}
+function makeAlleyFloor(x,z,w,len){
+  const a=new THREE.Mesh(new THREE.PlaneGeometry(w,len), lam(0x191510));
+  a.rotation.x=-Math.PI/2; a.position.set(x,0.022,z); scene.add(a);
+}
+
+/* ============================================================
+   BUILDING
+   ============================================================ */
+function placeBuilding(x,z,w,h,d,style,seed){
+  const baseCol=GREENS[seed%GREENS.length];
+  addInst('wall', x, h/2, z, w, h, d, baseCol);
+  addCollider(x,0,z,w,h,d);
+  mapRects.push({x,z,w,d});
+
+  addInst('roof', x, h+0.13, z, w+1.3, 0.26, d+1.3, 0x171717);
+  addInst('roof', x, h+0.32, z, w+1.6, 0.14, d+1.6, 0x1e1e1e);
+  addInst('trim', x, h+0.08, z, w+0.9, 0.1, d+0.9, 0x7a1010);
+
+  const winCols=[0xffaa55,0xffcc77,0x88ccff,0xffdd99];
+  const wc=winCols[seed%winCols.length];
+  for(let wy=2.0; wy<h-1.2; wy+=2.2){
+    addInst('win', x-w/2+0.06, wy, z-d*0.25, 0.08,1.0,1.2, wc);
+    addInst('win', x-w/2+0.06, wy, z+d*0.25, 0.08,1.0,1.2, wc);
+    addInst('win', x+w/2-0.06, wy, z-d*0.25, 0.08,1.0,1.2, wc);
+    addInst('win', x+w/2-0.06, wy, z+d*0.25, 0.08,1.0,1.2, wc);
+  }
+
+  const face = x>0 ? -1 : 1;
+  const doorX = x + face*(w/2+0.08);
+  addInst('wall', doorX, 1.3, z, 0.14, 2.6, 1.6, 0x1a0e08);
+  addInst('trim', doorX+face*0.05, 1.3, z-0.95, 0.05, 2.2, 0.22, 0xb01020);
+  addInst('trim', doorX+face*0.05, 1.3, z+0.95, 0.05, 2.2, 0.22, 0xb01020);
+  addInst('gold', doorX+face*0.06, 2.9, z, 0.05, 0.6, 0.6, 0xd4a84b);
+
+  if(style==='neon'){
+    addInst('trim', x+face*(w/2+0.1), h*0.5, z-d*0.3, 0.08, h*0.7, 0.08, 0x00ccff);
+    addInst('trim', x+face*(w/2+0.1), h*0.78, z, 0.08, 0.06, w*0.6, 0xff2299);
+  }
+  if(style==='lantern'){
+    addInst('trim', x+face*(w/2+0.05), h*0.72, z, 0.06, 0.06, w*0.85, 0xd4a84b);
+    makeLantern(x+face*(w/2+0.5), z-1.6, 0.55);
+    makeLantern(x+face*(w/2+0.5), z+1.6, 0.55);
+  }
+  if(style==='shop'){
+    addInst('wall', x+face*(w/2+0.7), 2.85, z, 1.3, 0.07, w*0.85, 0x5a1010);
+  }
+  if(style==='temple'){
+    addInst('gold', x+face*(w/2+0.05), h*0.55, z, 0.06, 0.08, w*0.9, 0xd4a84b);
+    addInst('gold', x+face*(w/2+0.05), h*0.85, z, 0.06, 0.08, w*0.9, 0xd4a84b);
+  }
+}
+
+function makePagoda(x,z){
+  let baseY=0;
+  const tiers=6;
+  for(let t=0;t<tiers;t++){
+    const w=8-t*0.9, h=2.6, y=baseY;
+    addInst('wall', x, y+h/2, z, w, h, w, 0x3a2418);
+    addInst('roof', x, y+h+0.2, z, w+2.0, 0.3, w+2.0, 0x161616);
+    addInst('roof', x, y+h+0.42, z, w+2.4, 0.16, w+2.4, 0x1e1e1e);
+    addInst('trim', x, y+h+0.1, z, w+1.2, 0.1, w+1.2, 0x8a1010);
+    for(let s=0;s<4;s++){
+      const ang=(s/4)*Math.PI*2;
+      addInst('win', x+Math.cos(ang)*w/2, y+h*0.55, z+Math.sin(ang)*w/2, 0.7, 0.9, 0.08, 0xffaa44, ang);
+    }
+    if(t%2===0){
+      makeLantern(x-w/2-0.6, z, 0.6);
+      makeLantern(x+w/2+0.6, z, 0.6);
+    }
+    baseY+=h+0.42;
+  }
+  addCollider(x,0,z,9,baseY,9);
+  mapRects.push({x,z,w:9,d:9});
+  addInst('gold', x, baseY+0.6, z, 0.4, 1.2, 0.4, 0xd4a84b);
+}
+
+function makeTempleGate(x,z){
+  addInst('wall', x-6, 3, z, 1.0, 6, 1.0, 0x5a1010);
+  addInst('wall', x+6, 3, z, 1.0, 6, 1.0, 0x5a1010);
+  addInst('wall', x, 6.4, z, 14, 0.7, 1.2, 0x5a1010);
+  addInst('gold', x, 6.95, z, 15, 0.35, 1.5, 0xd4a84b);
+  addInst('roof', x, 7.3, z, 16, 0.5, 2.2, 0x161616);
+  addCollider(x-6,0,z,1,6,1);
+  addCollider(x+6,0,z,1,6,1);
+  makeLantern(x-2.5,z+0.9,0.7);
+  makeLantern(x+2.5,z+0.9,0.7);
+}
+
+function makeArch(x,z){
+  addInst('wall', x-4.6, 3, z, 0.6, 6, 0.6, 0x5a0e0e);
+  addInst('wall', x+4.6, 3, z, 0.6, 6, 0.6, 0x5a0e0e);
+  addInst('wall', x, 6.1, z, 10, 0.45, 0.6, 0x5a0e0e);
+  addInst('gold', x, 6.55, z, 10.6, 0.28, 0.75, 0xd4a84b);
+  makeLantern(x-2.8,z,0.55);
+  makeLantern(x+2.8,z,0.55);
+}
+
+function makeLantern(x,z,scale){
+  addInst('pole', x, 1.9*scale, z, 0.09*scale, 3.8*scale, 0.09*scale, 0x222222);
+  addInst('lamp', x, 3.9*scale, z, 0.86*scale, 0.86*scale, 0.86*scale, 0xff3322);
+  addInst('gold', x, 4.35*scale, z, 0.3*scale, 0.14*scale, 0.3*scale, 0xd4a84b);
+  addInst('tass', x, 3.4*scale, z, 0.06*scale, 0.5*scale, 0.06*scale, 0xd4a84b);
+  lanternGlowPositions.push(x, 3.9*scale, z);
+}
+
+function buildLanternGlow(){
+  const g=new THREE.BufferGeometry();
+  const pos=new Float32Array(lanternGlowPositions);
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const size=new Float32Array(pos.length/3);
+  for(let i=0;i<size.length;i++) size[i]=2.4+Math.random()*1.2;
+  g.setAttribute('size', new THREE.BufferAttribute(size,1));
+  const mat=new THREE.ShaderMaterial({
+    uniforms:{uTime:{value:0}},
+    vertexShader:`
+      attribute float size;
+      varying float vPulse;
+      uniform float uTime;
+      void main(){
+        vec4 mv=modelViewMatrix*vec4(position,1.0);
+        vPulse=0.75+0.25*sin(uTime*3.0+position.x*2.0+position.z*1.5);
+        gl_PointSize=size*(280.0/max(1.0,-mv.z));
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`
+      varying float vPulse;
+      void main(){
+        vec2 c=gl_PointCoord-0.5;
+        float d=length(c);
+        if(d>0.5) discard;
+        float a=pow(smoothstep(0.5,0.0,d),2.0);
+        vec3 col=vec3(1.0,0.35,0.15)*a*vPulse;
+        gl_FragColor=vec4(col,a*0.55*vPulse);
+      }`,
+    transparent:true, blending:THREE.AdditiveBlending, depthWrite:false
+  });
+  lanternGlowPoints=new THREE.Points(g, mat);
+  lanternGlowPoints.frustumCulled=false;
+  scene.add(lanternGlowPoints);
+}
+
+function buildSkyLanterns(){
+  const N=36;
+  const g=new THREE.BufferGeometry();
+  const pos=new Float32Array(N*3);
+  for(let i=0;i<N;i++){
+    skyLanternData.push({
+      x:(Math.random()-0.5)*70,
+      y:6+Math.random()*30,
+      z:(Math.random()-0.5)*160-20,
+      sp:0.25+Math.random()*0.5,
+      ph:Math.random()*6.28
+    });
+    pos[i*3]=skyLanternData[i].x;
+    pos[i*3+1]=skyLanternData[i].y;
+    pos[i*3+2]=skyLanternData[i].z;
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const mat=new THREE.ShaderMaterial({
+    uniforms:{uTime:{value:0}},
+    vertexShader:`
+      varying float vA;
+      uniform float uTime;
+      void main(){
+        vec4 mv=modelViewMatrix*vec4(position,1.0);
+        vA=0.7+0.3*sin(uTime*2.0+position.y);
+        gl_PointSize=5.0*(220.0/max(1.0,-mv.z));
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`
+      varying float vA;
+      void main(){
+        vec2 c=gl_PointCoord-0.5;
+        float d=length(c);
+        if(d>0.5) discard;
+        float a=pow(smoothstep(0.5,0.0,d),1.8);
+        gl_FragColor=vec4(vec3(1.0,0.75,0.35)*a, a*vA*0.9);
+      }`,
+    transparent:true, blending:THREE.AdditiveBlending, depthWrite:false
+  });
+  skyLanterns=new THREE.Points(g, mat);
+  skyLanterns.frustumCulled=false;
+  scene.add(skyLanterns);
+}
+function updateSkyLanterns(dt,t){
+  if(!skyLanterns) return;
+  const arr=skyLanterns.geometry.attributes.position.array;
+  for(let i=0;i<skyLanternData.length;i++){
+    const d=skyLanternData[i];
+    d.y+=d.sp*dt;
+    d.x+=Math.sin(t*0.4+d.ph)*0.12*dt;
+    if(d.y>48){ d.y=4; d.x=(Math.random()-0.5)*70; d.z=(Math.random()-0.5)*160-20; }
+    arr[i*3]=d.x; arr[i*3+1]=d.y; arr[i*3+2]=d.z;
+  }
+  skyLanterns.geometry.attributes.position.needsUpdate=true;
+  skyLanterns.material.uniforms.uTime.value=t;
+}
+
+function createPottedPlant(x,z){
+  addInst('wall', x, 0.28, z, 0.55, 0.55, 0.55, 0x3a2010);
+  addInst('wall', x, 1.1, z, 0.5, 1.2, 0.5, 0x1a3a1a);
+}
+function createStoneLion(x,z){
+  addInst('wall', x, 0.15, z, 0.9, 0.3, 1.4, 0x555555);
+  addInst('wall', x, 0.75, z-0.2, 0.7, 0.9, 0.7, 0x555555);
+  addInst('wall', x, 1.3, z-0.1, 0.5, 0.5, 0.5, 0x555555);
+}
+function makeStall(x,z){
+  addInst('wall', x, 0.47, z, 2.6, 0.95, 1.8, 0x3a2010);
+  addInst('trim', x, 1.0, z, 2.8, 0.08, 2.0, 0x8b0000);
+  addInst('gold', x, 1.1, z, 1.6, 0.18, 0.3, 0xd4a84b);
+  addCollider(x,0,z,2.6,0.95,1.8);
+}
+
+function createFlickerLight(x,y,z,color,intensity,distance){
+  const l=new THREE.PointLight(color,intensity,distance,2);
+  l.position.set(x,y,z);
+  scene.add(l);
+  flickerLights.push({l, base:intensity, ph:Math.random()*6.28});
+}
+
+/* ============================================================
+   PEOPLE
+   ============================================================ */
+const P_SKIN=0xffdbac;
+const P_LEG=0x1a1a22;
+
+function createPerson(x,z,hue,isGuide,kind){
+  const g=new THREE.Group();
+  const bodyCol=new THREE.Color().setHSL(hue,0.55,0.36);
+  const scale = kind==='child' ? 0.72 : kind==='elder' ? 0.94 : 1.0;
+
+  const legMat=lam(P_LEG);
+  const armMat=lam(bodyCol.getHex());
+
+  const lLegP=new THREE.Group(); lLegP.position.set(-0.13,0.52,0);
+  const lLeg=new THREE.Mesh(new THREE.CylinderGeometry(0.085,0.09,0.52,7), legMat);
+  lLeg.position.y=-0.26; lLegP.add(lLeg); g.add(lLegP);
+  const rLegP=new THREE.Group(); rLegP.position.set(0.13,0.52,0);
+  const rLeg=new THREE.Mesh(new THREE.CylinderGeometry(0.085,0.09,0.52,7), legMat);
+  rLeg.position.y=-0.26; rLegP.add(rLeg); g.add(rLegP);
+
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.26,0.85,9), armMat);
+  body.position.y=0.94; g.add(body);
+
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.24,12,10), lam(P_SKIN));
+  head.position.y=1.68; g.add(head);
+
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(0.25,10,8), lam(kind==='elder'?0xdddddd:0x111111));
+  hair.position.y=1.78; hair.scale.y=0.75; g.add(hair);
+
+  const eyeMat=new THREE.MeshBasicMaterial({color:0x111111});
+  const eyeGeo=new THREE.SphereGeometry(0.042,6,5);
+  const le=new THREE.Mesh(eyeGeo,eyeMat); le.position.set(-0.085,1.71,0.20); g.add(le);
+  const re=new THREE.Mesh(eyeGeo,eyeMat); re.position.set(0.085,1.71,0.20); g.add(re);
+
+  const lArmP=new THREE.Group(); lArmP.position.set(-0.32,1.32,0);
+  const lArm=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.07,0.62,6), armMat);
+  lArm.position.y=-0.31; lArmP.add(lArm); g.add(lArmP);
+  const rArmP=new THREE.Group(); rArmP.position.set(0.32,1.32,0);
+  const rArm=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.07,0.62,6), armMat);
+  rArm.position.y=-0.31; rArmP.add(rArm); g.add(rArmP);
+
+  if(isGuide){
+    const hat=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.30,0.16,10), lam(0x8b0000));
+    hat.position.y=1.94; g.add(hat);
+    const brim=new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.38,0.04,12), lam(0xd4a84b));
+    brim.position.y=1.86; g.add(brim);
+  } else if(kind==='elder'){
+    const cane=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.025,1.0,5), lam(0x6b4a2a));
+    cane.position.set(0.42,0.5,0.1); g.add(cane);
+  } else if(kind==='child'){
+    const hat=new THREE.Mesh(new THREE.SphereGeometry(0.16,8,6), lam(0xb01020));
+    hat.position.y=1.98; g.add(hat);
+  }
+
+  g.scale.setScalar(scale);
+  g.position.set(x,0,z);
+  g.userData={
+    ph:Math.random()*6.28,
+    baseX:x, baseZ:z,
+    dir:Math.random()>0.5?1:-1,
+    speed:(0.65+Math.random()*0.6)*(kind==='child'?1.25:kind==='elder'?0.6:1),
+    axis:Math.random()>0.5?'z':'x',
+    range:2.5+Math.random()*5,
+    isGuide, kind,
+    lLegP, rLegP, lArmP, rArmP,
+    walkPhase:Math.random()*6.28,
+    walking:Math.random()>0.15,
+    timer:0,
+    pauseDur:1.5+Math.random()*4,
+    walkDur:4+Math.random()*7
+  };
+  scene.add(g);
+  return g;
+}
+
+function createGuideNPC(){
+  guideNPC=createPerson(4.2,50,0.07,true,'adult');
+  guideNPC.rotation.y=Math.PI;
+  guideArrow3D=new THREE.Group();
+  const arrow=new THREE.Mesh(new THREE.ConeGeometry(0.28,0.8,8), new THREE.MeshBasicMaterial({color:0xffd700}));
+  arrow.rotation.x=Math.PI;
+  guideArrow3D.add(arrow);
+  guideArrow3D.position.set(4.2,3.6,50);
+  scene.add(guideArrow3D);
+}
+
+function createRoamingPeople(){
+  const kinds=['adult','adult','adult','child','elder'];
+  for(let i=0;i<11;i++){
+    const z=46-i*9+(Math.random()-0.5)*4;
+    const x=(Math.random()-0.5)*6;
+    roamingPeople.push(createPerson(x,z,Math.random(),false,kinds[i%kinds.length]));
+  }
+  for(let i=0;i<4;i++){
+    roamingPeople.push(createPerson(-23+(Math.random()-0.5)*3, 20-i*12, Math.random(),false,kinds[i%kinds.length]));
+    roamingPeople.push(createPerson(23+(Math.random()-0.5)*3, -4-i*12, Math.random(),false,kinds[(i+2)%kinds.length]));
+  }
+}
+
+function updatePeople(dt,t){
+  for(const p of roamingPeople){
+    const u=p.userData;
+    if(u.walking){
+      u.timer+=dt;
+      if(u.timer>u.walkDur){ u.walking=false; u.timer=0; u.pauseDur=1.5+Math.random()*4; }
+      if(u.axis==='z'){
+        p.position.z+=u.dir*u.speed*dt;
+        if(Math.abs(p.position.z-u.baseZ)>u.range) u.dir*=-1;
+        p.rotation.y=u.dir>0?0:Math.PI;
+      } else {
+        p.position.x+=u.dir*u.speed*dt;
+        if(Math.abs(p.position.x-u.baseX)>u.range) u.dir*=-1;
+        p.rotation.y=u.dir>0?-Math.PI/2:Math.PI/2;
+      }
+      u.walkPhase+=dt*(5.2+u.speed*2.2);
+      const sw=Math.sin(u.walkPhase)*0.55;
+      const aw=Math.sin(u.walkPhase)*0.42;
+      u.lLegP.rotation.x=sw; u.rLegP.rotation.x=-sw;
+      u.lArmP.rotation.x=-aw; u.rArmP.rotation.x=aw;
+      p.position.y=Math.abs(Math.sin(u.walkPhase))*0.06;
+    } else {
+      u.timer+=dt;
+      u.lLegP.rotation.x*=0.85; u.rLegP.rotation.x*=0.85;
+      u.lArmP.rotation.x*=0.85; u.rArmP.rotation.x*=0.85;
+      p.position.y*=0.85;
+      if(u.timer>u.pauseDur){
+        u.walking=true; u.timer=0; u.walkDur=4+Math.random()*7;
+        if(Math.random()<0.3) u.dir*=-1;
+      }
+    }
+  }
+  if(guideArrow3D){
+    guideArrow3D.visible=!talkedToGuide;
+    if(guideArrow3D.visible){
+      guideArrow3D.position.y=3.3+Math.sin(t*2.5)*0.2;
+      guideArrow3D.rotation.y=t*1.4;
+    }
+  }
+}
+
+/* Cats (r128-safe: no CapsuleGeometry) */
+function createCats(){
+  for(let i=0;i<6;i++){
+    const g=new THREE.Group();
+    const col=[0x332211,0xcc8844,0x222222,0xdddddd,0x885522,0x554433][i];
+
+    const body=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.3,6), lam(col));
+    body.rotation.z=Math.PI/2; body.position.y=0.14; g.add(body);
+
+    const head=new THREE.Mesh(new THREE.SphereGeometry(0.1,8,6), lam(col));
+    head.position.set(0.18,0.2,0); g.add(head);
+
+    const tail=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.025,0.24,5), lam(col));
+    tail.position.set(-0.2,0.22,0); tail.rotation.z=-0.7; g.add(tail);
+
+    const ear1=new THREE.Mesh(new THREE.ConeGeometry(0.04,0.07,4), lam(col));
+    ear1.position.set(0.18,0.29,0.06); g.add(ear1);
+    const ear2=ear1.clone(); ear2.position.z=-0.06; g.add(ear2);
+
+    const x=(Math.random()-0.5)*10, z=40-Math.random()*90;
+    g.position.set(x,0,z);
+    g.userData={
+      ph:Math.random()*6.28,
+      baseX:x, baseZ:z,
+      dir:Math.random()>0.5?1:-1,
+      speed:0.35+Math.random()*0.4,
+      axis:Math.random()>0.5?'z':'x',
+      range:1.5+Math.random()*3,
+      tail, sit:false, timer:0
+    };
+    scene.add(g);
+    cats.push(g);
+  }
+}
+function updateCats(dt,t){
+  for(const c of cats){
+    const u=c.userData;
+    u.timer+=dt;
+    if(!u.sit && u.timer>6){ u.sit=true; u.timer=0; }
+    else if(u.sit && u.timer>2.5){ u.sit=false; u.timer=0; }
+    if(!u.sit){
+      if(u.axis==='z'){
+        c.position.z+=u.dir*u.speed*dt;
+        if(Math.abs(c.position.z-u.baseZ)>u.range) u.dir*=-1;
+        c.rotation.y=u.dir>0?0:Math.PI;
+      } else {
+        c.position.x+=u.dir*u.speed*dt;
+        if(Math.abs(c.position.x-u.baseX)>u.range) u.dir*=-1;
+        c.rotation.y=u.dir>0?-Math.PI/2:Math.PI/2;
+      }
+      c.position.y=Math.abs(Math.sin(t*6+u.ph))*0.03;
+    }
+    u.tail.rotation.z=-0.7+Math.sin(t*3+u.ph)*0.35;
+  }
+}
+
+/* ============================================================
+   ENVELOPES
+   ============================================================ */
+function createAllEnvelopes(){
+  const spots=[
+    [0,1.6,36],
+    [-3.5,1.6,10],
+    [3.5,1.6,-16],
+    [-2.0,1.6,-42],
+    [0,1.6,-70]
+  ];
+  for(let i=0;i<5;i++){
+    const s=spots[i];
+    const g=new THREE.Group();
+    const body=new THREE.Mesh(new THREE.BoxGeometry(0.85,1.05,0.12), new THREE.MeshBasicMaterial({color:0xd01222}));
+    g.add(body);
+    const frame=new THREE.Mesh(new THREE.BoxGeometry(0.98,1.18,0.06), new THREE.MeshBasicMaterial({color:0xffd700}));
+    frame.position.z=-0.04; g.add(frame);
+    const seal=new THREE.Mesh(new THREE.CircleGeometry(0.22,16), new THREE.MeshBasicMaterial({color:0xffe066}));
+    seal.position.z=0.075; g.add(seal);
+    g.position.set(s[0],s[1],s[2]);
+    g.userData={baseY:s[1], ph:Math.random()*6.28, index:i, collected:false};
+    g.visible=(i===0);
+    scene.add(g);
+    allEnvelopes.push(g);
+  }
+  activeEnv=allEnvelopes[0];
+  if(activeEnv) envLight.visible=true;
+}
+function activateNextEnvelope(){
+  if(envIndex>=5){ activeEnv=null; envLight.visible=false; return; }
+  if(activeEnv){ activeEnv.visible=false; activeEnv.userData.collected=true; }
+  activeEnv=allEnvelopes[envIndex];
+  if(activeEnv){ activeEnv.visible=true; activeEnv.userData.collected=false; envLight.visible=true; }
+}
+function updateEnv(t){
+  if(!activeEnv||activeEnv.userData.collected){ if(envLight) envLight.visible=false; return; }
+  activeEnv.position.y=activeEnv.userData.baseY+Math.sin(t*2.2+activeEnv.userData.ph)*0.15;
+  activeEnv.rotation.y+=0.02;
+  if(envLight){
+    envLight.visible=true;
+    envLight.position.copy(activeEnv.position);
+    envLight.intensity=0.8+0.4*Math.sin(t*4);
+  }
+}
+
+/* ============================================================
+   CONTROLS
+   ============================================================ */
+function onMouse(e){
+  if(!locked||paused||inCutscene||inDialogue) return;
+  yaw-=e.movementX*SENS;
+  pitch-=e.movementY*SENS;
+  pitch=Math.max(-1.3,Math.min(1.3,pitch));
+  camera.rotation.set(pitch,yaw,0);
+}
+function onKeyDown(e){
+  if(!started||inCutscene) return;
+  if(e.code==='KeyW') moveF=true;
+  if(e.code==='KeyS') moveB=true;
+  if(e.code==='KeyA') moveL=true;
+  if(e.code==='KeyD') moveR=true;
+  if(e.code==='ShiftLeft'||e.code==='ShiftRight') sprinting=true;
+  if(e.code==='Space'){ jumpPressed=true; e.preventDefault(); }
+  if(e.code==='KeyE') tryInteract();
+  if(e.code==='Escape'){
+    if(inDialogue) closeDialogue();
+    else if(paused) resume();
+    else if(locked) pause();
+  }
+}
+function onKeyUp(e){
+  if(e.code==='KeyW') moveF=false;
+  if(e.code==='KeyS') moveB=false;
+  if(e.code==='KeyA') moveL=false;
+  if(e.code==='KeyD') moveR=false;
+  if(e.code==='ShiftLeft'||e.code==='ShiftRight') sprinting=false;
+  if(e.code==='Space') jumpPressed=false;
+}
+function tryInteract(){
+  if(inDialogue||inCutscene||!canCollect) return;
+  if(guideNPC && camera.position.distanceTo(guideNPC.position)<4.0) openDialogue();
+}
+function openDialogue(){
+  inDialogue=true;
+  document.exitPointerLock(); locked=false;
+  document.getElementById('prompt').style.display='none';
+  document.getElementById('guideArrow').style.display='none';
+  document.getElementById('dialogueSpeaker').textContent='Town Guide 老王';
+  document.getElementById('dialogueText').textContent=
+`歡迎你，旅人。Welcome, traveler.
+
+羊年將至，但我們的煙花慶典還不能開始。
+The Year of the Goat is near, yet our fireworks festival cannot begin.
+
+五隻特別的紅包藏在這條燈籠街上。
+Five special red envelopes (hongbao) are hidden along this lantern street.
+
+找到每一隻，閱讀生肖故事，並正確回答問題。
+Find each one, read the zodiac story, and answer its quiz correctly.
+
+集齊五隻後，煙花將點亮夜空，全城共同慶祝！
+When all five are collected, fireworks will light the sky and the whole town will celebrate!
+
+去吧——紅包在等你。祝你好運。
+Go now — the envelopes await. May fortune smile upon you.`;
+  document.getElementById('dialogueOverlay').style.display='block';
+  talkedToGuide=true;
+}
+function closeDialogue(){
+  inDialogue=false;
+  document.getElementById('dialogueOverlay').style.display='none';
+  tryLock();
+}
+
+/* ============================================================
+   PHYSICS
+   ============================================================ */
+function tryMove(dx,dz){
+  const px=camera.position.x, pz=camera.position.z;
+  const feetY=camera.position.y-PLAYER_HEIGHT;
+  if(!solidAt(px+dx,feetY,pz)) camera.position.x=px+dx;
+  if(!solidAt(camera.position.x,feetY,pz+dz)) camera.position.z=pz+dz;
+}
+function solidAt(x,feetY,z){
+  for(let i=0;i<colliders.length;i++){
+    const c=colliders[i];
+    if(x+PLAYER_RADIUS>c.minX && x-PLAYER_RADIUS<c.maxX &&
+       z+PLAYER_RADIUS>c.minZ && z-PLAYER_RADIUS<c.maxZ &&
+       feetY+PLAYER_HEIGHT>c.minY && feetY<c.maxY+0.06) return true;
+  }
+  return false;
+}
+function getGroundY(x,z){
+  let best=0;
+  for(let i=0;i<platforms.length;i++){
+    const p=platforms[i];
+    if(x>p.minX&&x<p.maxX&&z>p.minZ&&z<p.maxZ&&p.y>best) best=p.y;
+  }
+  return best;
+}
+function updatePlayer(dt){
+  if(!locked||paused||!canCollect||inCutscene||inDialogue) return;
+  const fwd=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  let mx=0,mz=0;
+  if(moveF){mx+=fwd.x;mz+=fwd.z;}
+  if(moveB){mx-=fwd.x;mz-=fwd.z;}
+  if(moveL){mx-=right.x;mz-=right.z;}
+  if(moveR){mx+=right.x;mz+=right.z;}
+  const sp=SPEED*(sprinting?SPRINT_MULT:1);
+  if(mx||mz){
+    const len=Math.hypot(mx,mz);
+    tryMove((mx/len)*sp*dt,(mz/len)*sp*dt);
+  }
+  const gy=getGroundY(camera.position.x,camera.position.z);
+  if(grounded&&jumpPressed){ velocityY=JUMP_V; grounded=false; }
+  velocityY-=GRAVITY*dt;
+  let ny=camera.position.y+velocityY*dt;
+  if(velocityY<=0&&ny-PLAYER_HEIGHT<=gy+0.12){
+    ny=gy+PLAYER_HEIGHT; velocityY=0; grounded=true;
+  } else grounded=false;
+  camera.position.y=ny;
+  camera.position.x=Math.max(-46,Math.min(46,camera.position.x));
+  camera.position.z=Math.max(-100,Math.min(70,camera.position.z));
+}
+
+/* ============================================================
+   GAME FLOW
+   ============================================================ */
+function startGame(){
+  document.getElementById('startScreen').style.display='none';
+  document.getElementById('hud').style.display='flex';
+  document.getElementById('minimap').style.display='block';
+  document.getElementById('guideArrow').style.display='block';
+  started=true;
+  startTime=performance.now();
+  tryLock();
+}
+function pause(){
+  if(!started||score>=5||inCutscene||inDialogue) return;
+  paused=true;
+  document.exitPointerLock();
+  document.getElementById('pauseOverlay').style.display='block';
+  document.getElementById('prompt').style.display='none';
+  document.getElementById('guideArrow').style.display='none';
+}
+function resume(){
+  paused=false;
+  document.getElementById('pauseOverlay').style.display='none';
+  if(!talkedToGuide) document.getElementById('guideArrow').style.display='block';
+  tryLock();
+}
+function showFact(){
+  if(!canCollect) return;
+  canCollect=false;
+  document.exitPointerLock(); locked=false;
+  document.getElementById('prompt').style.display='none';
+  document.getElementById('guideArrow').style.display='none';
+  const d=FACTS[envIndex];
+  document.getElementById('factText').innerHTML=
+    `<p>${d.fact}</p><div class="chinese">${d.chinese}</div><div class="pinyin">${d.pinyin}</div>`;
+  const dots=document.getElementById('factDots'); dots.innerHTML='';
+  for(let i=0;i<5;i++){
+    const el=document.createElement('div');
+    el.className='dot'+(i<=envIndex?' filled':'');
+    dots.appendChild(el);
+  }
+  document.getElementById('factOverlay').style.display='block';
+}
+function showQuiz(){
+  document.getElementById('factOverlay').style.display='none';
+  const d=FACTS[envIndex];
+  document.getElementById('quizQuestion').textContent=d.question;
+  const box=document.getElementById('quizOptions'); box.innerHTML='';
+  const fb=document.getElementById('quizFeedback'); fb.textContent=''; fb.className='feedback';
+  d.options.forEach((txt,i)=>{
+    const b=document.createElement('button');
+    b.className='option-btn'; b.textContent=txt;
+    b.onclick=()=>answer(i);
+    box.appendChild(b);
+  });
+  document.getElementById('quizOverlay').style.display='block';
+}
+function answer(choice){
+  const d=FACTS[envIndex];
+  const fb=document.getElementById('quizFeedback');
+  if(choice===d.answer){
+    fb.textContent='✓ 正確！Correct.'; fb.className='feedback correct';
+    score++;
+    document.getElementById('scoreVal').textContent=score;
+    envIndex++;
+    setTimeout(()=>{
+      document.getElementById('quizOverlay').style.display='none';
+      if(score>=5){ beginCutscene(); }
+      else { activateNextEnvelope(); canCollect=true; tryLock(); }
+    },700);
+  } else {
+    fb.textContent='✗ 再試試 · Try again.'; fb.className='feedback wrong';
+  }
+}
+
+/* ============================================================
+   CUTSCENE
+   ============================================================ */
+function beginCutscene(){
+  inCutscene=true; canCollect=false;
+  document.exitPointerLock();
+  document.getElementById('hud').style.display='none';
+  document.getElementById('prompt').style.display='none';
+  document.getElementById('minimap').style.display='none';
+  document.getElementById('crosshair').style.display='none';
+  document.getElementById('guideArrow').style.display='none';
+  for(let i=0;i<18;i++){
+    const a=Math.random()*Math.PI*2, r=4+Math.random()*14;
+    festivalPeople.push(createPerson(Math.cos(a)*r, -86+Math.sin(a)*r*0.5, Math.random(), false, ['adult','child','elder'][i%3]));
+  }
+  cutsceneTimer=0; cutscenePhase=0;
+  document.getElementById('cutsceneText').style.display='block';
+  document.getElementById('cutsceneText').textContent='燈火漸明 · The lanterns brighten…';
+}
+function updateCutscene(dt){
+  cutsceneTimer+=dt;
+  if(cutscenePhase===0){
+    camera.position.lerp(new THREE.Vector3(0,7,-64), 1.0*dt);
+    const look=new THREE.Vector3(0,4,-92);
+    const m=new THREE.Matrix4().lookAt(camera.position, look, new THREE.Vector3(0,1,0));
+    camera.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(m), 1.4*dt);
+    if(cutsceneTimer>4.0){
+      cutscenePhase=1; cutsceneTimer=0;
+      document.getElementById('cutsceneText').textContent='煙花起 · Fireworks for the Year of the Goat';
+    }
+  } else if(cutscenePhase===1){
+    camera.position.x=Math.sin(cutsceneTimer*0.22)*11;
+    camera.position.z=-70+Math.cos(cutsceneTimer*0.22)*8;
+    camera.position.y=5.5+Math.sin(cutsceneTimer*0.4)*0.7;
+    camera.lookAt(0,5,-92);
+    if(Math.random()<0.14){
+      launchRocket((Math.random()-0.5)*40, -84+(Math.random()-0.5)*20, 14+Math.random()*14);
+    }
+    if(Math.random()<0.03){
+      launchRocket((Math.random()-0.5)*60, -100, 18+Math.random()*16);
+    }
+    for(const p of festivalPeople){
+      p.position.y=Math.sin(clock.elapsedTime*3.2+p.userData.ph)*0.09;
+      p.rotation.y=Math.sin(clock.elapsedTime*0.8+p.userData.ph)*0.4;
+    }
+    if(cutsceneTimer>13){
+      cutscenePhase=2;
+      document.getElementById('cutsceneText').style.display='none';
+      const total=Math.floor(elapsed);
+      const m=Math.floor(total/60), s=total%60;
+      document.getElementById('winStats').textContent=
+        `Walk completed in ${m}:${s.toString().padStart(2,'0')} · Perfect 5/5`;
+      document.getElementById('winOverlay').style.display='block';
+    }
+  }
+}
+
+/* ============================================================
+   NEAR / PROXIMITY
+   ============================================================ */
+function checkNear(){
+  if(!canCollect||paused||inCutscene||inDialogue){
+    document.getElementById('prompt').style.display='none';
+    return;
+  }
+  if(guideNPC && camera.position.distanceTo(guideNPC.position)<4.2){
+    document.getElementById('prompt').style.display='block';
+    document.getElementById('prompt').textContent = talkedToGuide ?
+      '按 E 再次對話 · Press E to talk again' :
+      '按 E 與嚮導對話 · Press E to talk to the Guide';
+    document.getElementById('guideArrow').style.display = talkedToGuide?'none':'block';
+    return;
+  }
+  if(activeEnv && !activeEnv.userData.collected){
+    const dist=camera.position.distanceTo(activeEnv.position);
+    if(dist<2.8){ showFact(); }
+    else if(dist<9){
+      document.getElementById('prompt').style.display='block';
+      document.getElementById('prompt').textContent='靠近紅包 · Walk closer to the envelope';
+    } else document.getElementById('prompt').style.display='none';
+  } else document.getElementById('prompt').style.display='none';
+}
+
+/* ============================================================
+   MISC UPDATES
+   ============================================================ */
+function updateFlicker(t){
+  for(const f of flickerLights){
+    const fl=0.82+0.12*Math.sin(t*5.5+f.ph)+0.06*Math.sin(t*17+f.ph*2)
+             -0.2*Math.pow(Math.max(0,Math.sin(t*2.5+f.ph)),28);
+    f.l.intensity=f.base*fl;
+  }
+}
+function updateTimer(){
+  if(!started||paused||score>=5) return;
+  elapsed=(performance.now()-startTime)/1000;
+  const m=Math.floor(elapsed/60), s=Math.floor(elapsed%60);
+  document.getElementById('timerVal').textContent=`${m}:${s.toString().padStart(2,'0')}`;
+}
+const mmCtx=document.getElementById('minimap').getContext('2d');
+function updateMinimap(){
+  if(!started) return;
+  const W=170,H=170;
+  mmCtx.clearRect(0,0,W,H);
+  mmCtx.fillStyle='rgba(8,12,18,0.9)';
+  mmCtx.fillRect(0,0,W,H);
+  const sx=W/100, sz=H/175;
+  const wx=(x)=>(x+50)*sx;
+  const wz=(z)=>(z+105)*sz;
+  mmCtx.fillStyle='#3a2a1e';
+  for(let i=0;i<mapRects.length;i++){
+    const r=mapRects[i];
+    mmCtx.fillRect(wx(r.x-r.w/2), wz(r.z-r.d/2), r.w*sx, r.d*sz);
+  }
+  mmCtx.strokeStyle='rgba(184,134,11,0.35)';
+  mmCtx.lineWidth=1;
+  mmCtx.beginPath(); mmCtx.moveTo(wx(0),wz(-100)); mmCtx.lineTo(wx(0),wz(70)); mmCtx.stroke();
+  if(guideNPC){
+    mmCtx.fillStyle='#ffd700';
+    mmCtx.beginPath(); mmCtx.arc(wx(guideNPC.position.x),wz(guideNPC.position.z),3,0,6.28); mmCtx.fill();
+  }
+  if(activeEnv && !activeEnv.userData.collected){
+    mmCtx.fillStyle='#ff2244';
+    mmCtx.beginPath(); mmCtx.arc(wx(activeEnv.position.x),wz(activeEnv.position.z),3.5,0,6.28); mmCtx.fill();
+  }
+  mmCtx.fillStyle='#ffffff';
+  mmCtx.beginPath(); mmCtx.arc(wx(camera.position.x),wz(camera.position.z),3.5,0,6.28); mmCtx.fill();
+  mmCtx.strokeStyle='#fff'; mmCtx.lineWidth=1.5;
+  mmCtx.beginPath();
+  mmCtx.moveTo(wx(camera.position.x),wz(camera.position.z));
+  mmCtx.lineTo(wx(camera.position.x)-Math.sin(yaw)*7, wz(camera.position.z)-Math.cos(yaw)*7);
+  mmCtx.stroke();
+}
+
+/* ============================================================
+   MAIN LOOP
+   ============================================================ */
+let ambientRocketTimer=6;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  const t=clock.elapsedTime;
+
+  if(inCutscene){
+    updateCutscene(dt);
+    updatePeople(dt,t);
+  } else {
+    updatePlayer(dt);
+    checkNear();
+    updateEnv(t);
+    updatePeople(dt,t);
+    updateCats(dt,t);
+    ambientRocketTimer-=dt;
+    if(ambientRocketTimer<=0){
+      ambientRocketTimer=5+Math.random()*7;
+      launchRocket((Math.random()-0.5)*70, -60-Math.random()*50, 18+Math.random()*14);
+    }
+  }
+  updateFireworks(dt);
+  updateSkyLanterns(dt,t);
+  updateFlicker(t);
+  if(lanternGlowPoints) lanternGlowPoints.material.uniforms.uTime.value=t;
+  updateTimer();
+  updateMinimap();
+
+  renderer.render(scene,camera);
+}
+function onResize(){
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+}
+
+/* ============================================================
+   GO
+   ============================================================ */
+try {
+  init();
+} catch(err) {
+  console.error('INIT FAILED:', err);
+  const s = document.getElementById('startBtn');
+  if(s){
+    s.textContent = 'ERROR: ' + err.message + ' (see console)';
+    s.style.background = '#7a1010';
+    s.style.color = '#fff';
+  }
+}
+</script>
+</body>
+</html>

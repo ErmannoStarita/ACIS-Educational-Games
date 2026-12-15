@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Happy New Year</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; background: #000; font-family: 'Courier New', monospace; cursor: none; }
+  #ui {
+    position: absolute; top: 20px; left: 20px; color: #ff2222;
+    text-shadow: 0 0 8px #ff0000, 0 0 15px #880000;
+    pointer-events: none; z-index: 10; font-size: 18px; line-height: 1.6;
+  }
+  #title {
+    position: absolute; top: 38%; width: 100%; text-align: center;
+    color: #ff1a1a; font-size: 68px; letter-spacing: 10px;
+    text-shadow: 0 0 20px #ff0000, 0 0 40px #aa0000, 0 0 60px #550000;
+    pointer-events: none; z-index: 20;
+    animation: flicker 2.8s infinite;
+  }
+  @keyframes flicker {
+    0%, 100% { opacity: 1; }
+    48% { opacity: 0.85; }
+    50% { opacity: 0.25; }
+    52% { opacity: 1; }
+    70% { opacity: 0.9; }
+  }
+  #hint {
+    position: absolute; bottom: 35px; width: 100%; text-align: center;
+    color: #cc6666; font-size: 15px; pointer-events: none; z-index: 10;
+    text-shadow: 0 0 6px #440000;
+  }
+  #blood {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 5; opacity: 0;
+    background: radial-gradient(circle at center, transparent 20%, rgba(90,0,0,0.75) 100%);
+    transition: opacity 0.25s;
+  }
+  #crosshair {
+    position: absolute; top: 50%; left: 50%; width: 10px; height: 10px;
+    margin: -5px 0 0 -5px; border: 2px solid rgba(255,40,40,0.8);
+    border-radius: 50%; pointer-events: none; z-index: 10;
+  }
+  #msg {
+    position: absolute; top: 22%; width: 100%; text-align: center;
+    color: #ff4444; font-size: 22px; text-shadow: 0 0 12px #ff0000;
+    pointer-events: none; z-index: 30;
+  }
+</style>
+</head>
+<body>
+<div id="title">HAPPY NEW YEAR</div>
+<div id="ui">
+  HP: <span id="hp">100</span><br>
+  Paper Souls: <span id="souls">0</span><br>
+  Wave: <span id="wave">1</span>
+</div>
+<div id="hint">Click to lock mouse · WASD Move · SPACE Jump · E Interact with Paper People · Survive the night...</div>
+<div id="blood"></div>
+<div id="crosshair"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ==================== SETUP ====================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050505);
+scene.fog = new THREE.FogExp2(0x1a0505, 0.016);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+// Dark red horror lighting
+const ambient = new THREE.AmbientLight(0x1a0000, 0.35);
+scene.add(ambient);
+
+const redLight = new THREE.PointLight(0xff1100, 1.6, 45);
+redLight.position.set(0, 10, 0);
+scene.add(redLight);
+
+const moon = new THREE.DirectionalLight(0x220011, 0.25);
+moon.position.set(60, 90, -40);
+scene.add(moon);
+
+// ==================== LARGE WORLD ====================
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(450, 450, 90, 90),
+  new THREE.MeshStandardMaterial({ color: 0x120808, roughness: 0.92 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Random terrain blocks
+for (let i = 0; i < 70; i++) {
+  const h = Math.random() * 5 + 1.2;
+  const rock = new THREE.Mesh(
+    new THREE.BoxGeometry(Math.random() * 7 + 2, h, Math.random() * 7 + 2),
+    new THREE.MeshStandardMaterial({ color: 0x0c0404 })
+  );
+  rock.position.set((Math.random() - 0.5) * 420, h / 2, (Math.random() - 0.5) * 420);
+  scene.add(rock);
+}
+
+// Horror lanterns
+function createLantern(x, z) {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.SphereGeometry(1.3, 16, 16),
+    new THREE.MeshStandardMaterial({
+      color: 0xaa0000,
+      emissive: 0x660000,
+      emissiveIntensity: 0.9
+    })
+  );
+  body.position.y = 3.2;
+  group.add(body);
+
+  const light = new THREE.PointLight(0xff2200, 1.4, 20);
+  light.position.y = 3.2;
+  group.add(light);
+
+  group.position.set(x, 0, z);
+  scene.add(group);
+}
+
+for (let i = 0; i < 45; i++) {
+  createLantern((Math.random() - 0.5) * 400, (Math.random() - 0.5) * 400);
+}
+
+// ==================== PLAYER ====================
+const player = {
+  height: 1.7,
+  speed: 0.19,
+  jumpSpeed: 0.30,
+  velocityY: 0,
+  onGround: true,
+  hp: 100,
+  souls: 0,
+  canJump: true
+};
+
+camera.position.set(0, player.height, 0);
+
+const keys = {};
+let pointerLocked = false;
+let yaw = 0, pitch = 0;
+
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space' && player.onGround && player.canJump) {
+    player.velocityY = player.jumpSpeed;
+    player.onGround = false;
+    player.canJump = false;
+  }
+  if (e.code === 'KeyE') interactPaper();
+});
+document.addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (e.code === 'Space') player.canJump = true;
+});
+
+document.body.addEventListener('click', () => document.body.requestPointerLock());
+document.addEventListener('pointerlockchange', () => {
+  pointerLocked = document.pointerLockElement === document.body;
+  document.getElementById('title').style.display = pointerLocked ? 'none' : 'block';
+});
+document.addEventListener('mousemove', e => {
+  if (!pointerLocked) return;
+  yaw -= e.movementX * 0.0022;
+  pitch -= e.movementY * 0.0022;
+  pitch = Math.max(-1.45, Math.min(1.45, pitch));
+});
+
+// ==================== PAPER PEOPLE ====================
+const paperPeople = [];
+const paperMat = new THREE.MeshStandardMaterial({
+  color: 0xf0e4c8,
+  roughness: 0.75,
+  emissive: 0x1a1000,
+  emissiveIntensity: 0.25
+});
+
+function createPaperPerson(x, z) {
+  const group = new THREE.Group();
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.5, 0.28), paperMat);
+  body.position.y = 1.05;
+  group.add(body);
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.52, 0.38), paperMat);
+  head.position.y = 2.05;
+  group.add(head);
+
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.95, 0.16), paperMat);
+  armL.position.set(-0.48, 1.15, 0);
+  group.add(armL);
+  const armR = armL.clone();
+  armR.position.x = 0.48;
+  group.add(armR);
+
+  // Blood / curse mark
+  const mark = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.32, 0.42),
+    new THREE.MeshBasicMaterial({ color: 0x990000, side: THREE.DoubleSide })
+  );
+  mark.position.set(0, 2.0, 0.22);
+  group.add(mark);
+
+  group.position.set(x, 0, z);
+  group.userData = { interacted: false };
+  scene.add(group);
+  paperPeople.push(group);
+}
+
+for (let i = 0; i < 40; i++) {
+  createPaperPerson((Math.random() - 0.5) * 380, (Math.random() - 0.5) * 380);
+}
+
+function interactPaper() {
+  for (let p of paperPeople) {
+    if (p.userData.interacted) continue;
+    if (camera.position.distanceTo(p.position) < 3.8) {
+      p.userData.interacted = true;
+      player.souls++;
+      document.getElementById('souls').textContent = player.souls;
+
+      // Darken the paper person
+      p.traverse(c => {
+        if (c.isMesh && c.material) {
+          c.material = c.material.clone();
+          c.material.color.setHex(0x2a0000);
+          c.material.emissive.setHex(0x110000);
+        }
+      });
+
+      // Blood flash
+      const blood = document.getElementById('blood');
+      blood.style.opacity = 0.75;
+      setTimeout(() => blood.style.opacity = 0, 450);
+
+      // Spawn a ghost as consequence
+      spawnGhost(
+        p.position.x + (Math.random() - 0.5) * 10,
+        p.position.z + (Math.random() - 0.5) * 10
+      );
+
+      showMessage("The paper soul is taken... something answers from the dark.");
+      break;
+    }
+  }
+}
+
+// ==================== GHOSTS ====================
+const ghosts = [];
+let wave = 1;
+
+function createGhost(x, z) {
+  const group = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.75, 2.4, 8),
+    new THREE.MeshStandardMaterial({
+      color: 0xd8d0c8,
+      transparent: true,
+      opacity: 0.88,
+      emissive: 0x220000,
+      emissiveIntensity: 0.45
+    })
+  );
+  body.position.y = 1.6;
+  group.add(body);
+
+  // Long black hair
+  const hair = new THREE.Mesh(
+    new THREE.ConeGeometry(0.6, 2.0, 8),
+    new THREE.MeshStandardMaterial({ color: 0x030303 })
+  );
+  hair.position.y = 3.0;
+  hair.rotation.x = Math.PI;
+  group.add(hair);
+
+  // Red glowing eyes
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.09), eyeMat);
+  eyeL.position.set(-0.16, 2.15, 0.38);
+  group.add(eyeL);
+  const eyeR = eyeL.clone();
+  eyeR.position.x = 0.16;
+  group.add(eyeR);
+
+  group.position.set(x, 0, z);
+  group.userData = {
+    hp: 28 + wave * 9,
+    speed: 0.045 + Math.random() * 0.035,
+    attackCooldown: 0
+  };
+  scene.add(group);
+  ghosts.push(group);
+}
+
+function spawnGhost(x, z) {
+  createGhost(
+    x !== undefined ? x : (Math.random() - 0.5) * 360,
+    z !== undefined ? z : (Math.random() - 0.5) * 360
+  );
+}
+
+// Starting ghosts
+for (let i = 0; i < 9; i++) spawnGhost();
+
+// Random continuous spawning
+setInterval(() => {
+  if (ghosts.length < 16 + wave * 4) {
+    spawnGhost();
+  }
+}, 4200);
+
+// Wave progression
+setInterval(() => {
+  wave++;
+  document.getElementById('wave').textContent = wave;
+  showMessage("The night grows heavier... Wave " + wave);
+  for (let i = 0; i < 4; i++) spawnGhost();
+}, 48000);
+
+// ==================== BLOOD EFFECTS ====================
+function spawnBlood(pos) {
+  for (let i = 0; i < 14; i++) {
+    const drop = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07 + Math.random() * 0.12),
+      new THREE.MeshBasicMaterial({ color: 0x770000 })
+    );
+    drop.position.copy(pos);
+    drop.position.y += 1.1;
+    scene.add(drop);
+
+    const vel = new THREE.Vector3(
+      (Math.random() - 0.5) * 0.35,
+      Math.random() * 0.3,
+      (Math.random() - 0.5) * 0.35
+    );
+
+    let life = 45;
+    (function animateDrop() {
+      life--;
+      drop.position.add(vel);
+      vel.y -= 0.016;
+      if (life > 0) requestAnimationFrame(animateDrop);
+      else scene.remove(drop);
+    })();
+  }
+}
+
+// ==================== MESSAGES ====================
+function showMessage(text) {
+  const old = document.getElementById('msg');
+  if (old) old.remove();
+  const div = document.createElement('div');
+  div.id = 'msg';
+  div.textContent = text;
+  document.body.appendChild(div);
+  setTimeout(() => div.remove(), 3800);
+}
+
+// ==================== UPDATE ====================
+function updatePlayer() {
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+
+  const front = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+  const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  const dir = new THREE.Vector3();
+
+  if (keys['KeyW']) dir.add(front);
+  if (keys['KeyS']) dir.sub(front);
+  if (keys['KeyA']) dir.sub(right);
+  if (keys['KeyD']) dir.add(right);
+
+  if (dir.length() > 0) {
+    dir.normalize().multiplyScalar(player.speed);
+    camera.position.x += dir.x;
+    camera.position.z += dir.z;
+  }
+
+  // Jump + gravity
+  player.velocityY -= 0.013;
+  camera.position.y += player.velocityY;
+
+  if (camera.position.y <= player.height) {
+    camera.position.y = player.height;
+    player.velocityY = 0;
+    player.onGround = true;
+  }
+
+  // World bounds
+  camera.position.x = Math.max(-210, Math.min(210, camera.position.x));
+  camera.position.z = Math.max(-210, Math.min(210, camera.position.z));
+}
+
+function updateGhosts() {
+  for (let i = ghosts.length - 1; i >= 0; i--) {
+    const g = ghosts[i];
+    const dist = camera.position.distanceTo(g.position);
+
+    g.lookAt(camera.position.x, g.position.y, camera.position.z);
+
+    if (dist > 2.3) {
+      const dir = new THREE.Vector3()
+        .subVectors(camera.position, g.position)
+        .normalize()
+        .multiplyScalar(g.userData.speed);
+      g.position.x += dir.x;
+      g.position.z += dir.z;
+    } else {
+      g.userData.attackCooldown--;
+      if (g.userData.attackCooldown <= 0) {
+        player.hp -= 7 + Math.floor(wave * 1.4);
+        document.getElementById('hp').textContent = Math.max(0, player.hp);
+        g.userData.attackCooldown = 38;
+
+        const blood = document.getElementById('blood');
+        blood.style.opacity = 0.9;
+        setTimeout(() => blood.style.opacity = 0, 280);
+
+        spawnBlood(camera.position.clone());
+
+        if (player.hp <= 0) {
+          showMessage("YOU DIED... The paper people are still waiting.");
+          setTimeout(() => location.reload(), 3200);
+        }
+      }
+    }
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  if (pointerLocked) {
+    updatePlayer();
+    updateGhosts();
+
+    // Subtle floating animation
+    paperPeople.forEach((p, i) => {
+      if (!p.userData.interacted) {
+        p.position.y = Math.sin(Date.now() * 0.0018 + i) * 0.09;
+        p.rotation.y += 0.0025;
+      }
+    });
+
+    ghosts.forEach((g, i) => {
+      g.position.y = 0.35 + Math.sin(Date.now() * 0.0028 + i * 0.7) * 0.28;
+    });
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+animate();
+
+// Opening message
+setTimeout(() => {
+  showMessage("The paper people watch in silence... Collect their souls. Do not let the hungry ghosts reach you.");
+}, 1600);
+</script>
+</body>
+</html>

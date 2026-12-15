@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Year of the Goat · Lantern Street</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+        }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #ffd966;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
+            background: rgba(160, 20, 20, 0.7);
+            padding: 12px 22px;
+            border-radius: 40px;
+            border: 2px solid #ffb347;
+            backdrop-filter: blur(4px);
+            font-size: 20px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            z-index: 10;
+            pointer-events: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        #scoreboard {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #fff0d0;
+            background: rgba(30, 30, 30, 0.75);
+            padding: 10px 25px;
+            border-radius: 40px;
+            border: 2px solid #e6b800;
+            font-size: 22px;
+            font-weight: bold;
+            z-index: 10;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+        }
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            color: white;
+            text-align: center;
+            backdrop-filter: blur(8px);
+            pointer-events: auto;
+        }
+        #overlay h1 {
+            font-size: 68px;
+            margin: 0 0 5px;
+            color: #ffcc66;
+            text-shadow: 0 0 30px #ff6600, 0 0 10px #ffaa00;
+            letter-spacing: 4px;
+            font-weight: 800;
+        }
+        #overlay h2 {
+            font-size: 28px;
+            margin: 5px 0 10px;
+            color: #ffe6b3;
+            font-weight: 400;
+            letter-spacing: 2px;
+        }
+        #overlay p {
+            font-size: 18px;
+            margin: 6px 0;
+            color: #f0e6d2;
+            max-width: 700px;
+            line-height: 1.6;
+            background: rgba(80, 40, 20, 0.6);
+            padding: 12px 30px;
+            border-radius: 50px;
+            border: 1px solid #b8860b;
+        }
+        #overlay .name {
+            font-size: 42px;
+            font-weight: bold;
+            color: #ffaa33;
+            text-shadow: 0 0 20px #ff8800;
+            margin: 15px 0 5px;
+            letter-spacing: 6px;
+        }
+        #overlay button {
+            margin-top: 25px;
+            padding: 16px 50px;
+            font-size: 26px;
+            font-weight: bold;
+            background: #c41e1e;
+            color: #ffe6b3;
+            border: 4px solid #ffb347;
+            border-radius: 60px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 0 25px #ff6600;
+            letter-spacing: 2px;
+            pointer-events: auto;
+        }
+        #overlay button:hover {
+            background: #e62e2e;
+            transform: scale(1.04);
+            box-shadow: 0 0 40px #ffaa00;
+        }
+        #fact-box {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            max-width: 750px;
+            width: 85%;
+            background: rgba(20, 15, 10, 0.9);
+            border: 3px solid #e6b800;
+            border-radius: 50px;
+            padding: 18px 30px;
+            color: #ffefcf;
+            font-size: 19px;
+            text-align: center;
+            backdrop-filter: blur(5px);
+            z-index: 15;
+            pointer-events: none;
+            box-shadow: 0 0 40px rgba(255, 200, 0, 0.3);
+            transition: opacity 0.5s;
+            opacity: 0;
+        }
+        #fact-box .chinese {
+            font-size: 32px;
+            color: #ffcc66;
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+            letter-spacing: 4px;
+        }
+        #fact-box .pinyin {
+            font-size: 20px;
+            color: #c9b38b;
+            font-style: italic;
+            margin-bottom: 8px;
+        }
+        #fact-box .english {
+            font-size: 20px;
+            color: #fff3e0;
+            line-height: 1.5;
+        }
+        #timer {
+            font-size: 26px;
+            color: #ffd966;
+            margin-top: 8px;
+            font-weight: 600;
+        }
+        .controls-hint {
+            font-size: 16px;
+            color: #b0a090;
+            margin-top: 20px;
+            letter-spacing: 2px;
+        }
+        .win-message {
+            font-size: 32px;
+            color: #ffcc66;
+            margin: 10px 0;
+        }
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 6px;
+            height: 6px;
+            background: rgba(255, 200, 100, 0.9);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 5;
+            pointer-events: none;
+            box-shadow: 0 0 10px #ffaa00;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">🏮 Year of the Goat · Lantern Street</div>
+    <div id="scoreboard">🏮 <span id="scoreDisplay">0</span> / 5</div>
+    <div id="crosshair"></div>
+    <div id="fact-box">
+        <div class="chinese" id="factChinese"></div>
+        <div class="pinyin" id="factPinyin"></div>
+        <div class="english" id="factEnglish"></div>
+    </div>
+
+    <!-- Start / Pause / Win overlay -->
+    <div id="overlay">
+        <h1>🐐 羊年快乐</h1>
+        <h2>Year of the Goat · Lantern Street</h2>
+        <div class="name">Gia</div>
+        <p>
+            🏮 Find <strong>5 red envelopes</strong> hidden along the lantern street.<br>
+            Each reveals a true fact about the <strong>Chinese Zodiac</strong>.<br>
+            <span style="color:#ffb347;">Click to start</span> · Move mouse to look · <strong>W A S D</strong> to walk · <strong>Esc</strong> to pause.
+        </p>
+        <div id="timer">⏱️ 0:00</div>
+        <button id="startBtn">▶ Start</button>
+        <div class="controls-hint">🔴 Click the red envelopes to collect them</div>
+    </div>
+
+    <!-- Three.js from cdnjs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        (function() {
+            // ---------- Game state ----------
+            let scene, camera, renderer;
+            let pointerLocked = false;
+            let gameActive = false;         // true when playing (not paused, not win)
+            let gameStarted = false;        // has the game ever started
+            let score = 0;
+            const TOTAL_ENVELOPES = 5;
+            let timerSeconds = 0;
+            let timerInterval = null;
+            let startTime = 0;
+            let winFlag = false;
+            let canvas = null;
+            let overlay = null;
+
+            // Movement
+            const moveSpeed = 0.22;
+            const keys = {
+                w: false, a: false, s: false, d: false
+            };
+            let yaw = 0;
+            let pitch = 0;
+            const PITCH_LIMIT = Math.PI / 2.5;
+
+            // Envelopes
+            const envelopes = [];
+
+            // Fact data
+            const ZODIAC_FACTS = [
+                { chinese: "鼠", pinyin: "shǔ", english: "The Rat is the first animal in the Chinese zodiac, symbolizing cleverness and resourcefulness." },
+                { chinese: "牛", pinyin: "niú", english: "The Ox represents diligence and reliability. It is the second zodiac sign, and people born in this year are said to be patient and hardworking." },
+                { chinese: "虎", pinyin: "hǔ", english: "The Tiger is a symbol of bravery and power. In the zodiac, it is the third animal and is believed to ward off evil spirits." },
+                { chinese: "兔", pinyin: "tù", english: "The Rabbit symbolizes gentleness and longevity. The Jade Rabbit lives on the moon with the moon goddess Chang'e." },
+                { chinese: "龙", pinyin: "lóng", english: "The Dragon is the only mythical creature in the zodiac. It represents nobility, power, and good fortune." },
+                { chinese: "蛇", pinyin: "shé", english: "The Snake is considered wise and mysterious. It is the sixth zodiac sign and symbolizes intelligence and grace." },
+                { chinese: "马", pinyin: "mǎ", english: "The Horse represents energy and freedom. People born in the Year of the Horse are said to be lively and independent." },
+                { chinese: "羊", pinyin: "yáng", english: "The Goat (or Sheep) is a gentle and calm animal. It is the eighth zodiac sign and symbolizes peace and harmony. 2027 is the next Year of the Goat." },
+                { chinese: "猴", pinyin: "hóu", english: "The Monkey is clever and playful. It is the ninth zodiac animal, and the Monkey King Sun Wukong is a famous Chinese legend." },
+                { chinese: "鸡", pinyin: "jī", english: "The Rooster is punctual and proud. It is the tenth zodiac sign and symbolizes waking up early and keeping good time." },
+                { chinese: "狗", pinyin: "gǒu", english: "The Dog represents loyalty and honesty. It is the eleventh zodiac animal, and people born in this year are considered faithful friends." },
+                { chinese: "猪", pinyin: "zhū", english: "The Pig symbolizes wealth and good fortune. It is the last of the twelve zodiac animals and represents an easygoing and generous nature." }
+            ];
+
+            function getRandomFacts(count) {
+                const shuffled = [...ZODIAC_FACTS].sort(() => Math.random() - 0.5);
+                return shuffled.slice(0, count);
+            }
+
+            // ---------- Scene setup ----------
+            function initScene() {
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x0d0d1a);
+                scene.fog = new THREE.Fog(0x0d0d1a, 10, 45);
+
+                camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(0, 1.7, 8);
+                camera.rotation.order = 'YXZ';
+
+                renderer = new THREE.WebGLRenderer({ antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                document.body.appendChild(renderer.domElement);
+
+                const hemiLight = new THREE.HemisphereLight(0x445588, 0x221100, 0.6);
+                scene.add(hemiLight);
+
+                const dirLight = new THREE.DirectionalLight(0xcce0ff, 0.5);
+                dirLight.position.set(5, 15, 10);
+                scene.add(dirLight);
+
+                const lanternLight1 = new THREE.PointLight(0xffaa33, 1, 20);
+                lanternLight1.position.set(2, 3, -2);
+                scene.add(lanternLight1);
+                const lanternLight2 = new THREE.PointLight(0xff9933, 0.8, 18);
+                lanternLight2.position.set(-3, 2.5, -8);
+                scene.add(lanternLight2);
+                const lanternLight3 = new THREE.PointLight(0xff8822, 0.9, 22);
+                lanternLight3.position.set(4, 3, -14);
+                scene.add(lanternLight3);
+
+                const groundMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9, metalness: 0.1 });
+                const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 60), groundMat);
+                ground.rotation.x = -Math.PI / 2;
+                ground.position.y = 0;
+                ground.receiveShadow = true;
+                scene.add(ground);
+
+                const lineMat = new THREE.MeshStandardMaterial({ color: 0x6a5a3a, roughness: 0.7 });
+                for (let i = -2; i <= 2; i++) {
+                    const line = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 50), lineMat);
+                    line.position.set(i * 1.5, 0.01, -15);
+                    line.receiveShadow = true;
+                    scene.add(line);
+                }
+
+                createLanternStreet();
+                spawnEnvelopes();
+                createParticles();
+
+                window.addEventListener('resize', onWindowResize);
+            }
+
+            function spawnEnvelopes() {
+                const facts = getRandomFacts(TOTAL_ENVELOPES);
+                const positions = [
+                    { x: -3.5, z: 3, y: 1.2 },
+                    { x: 4.2, z: -2, y: 1.5 },
+                    { x: -2.8, z: -7, y: 1.0 },
+                    { x: 5.0, z: -12, y: 1.8 },
+                    { x: -4.5, z: -16, y: 1.3 }
+                ];
+                positions.forEach((pos, index) => {
+                    createRedEnvelope(pos.x, pos.y, pos.z, facts[index]);
+                });
+            }
+
+            function createLanternStreet() {
+                const lanternMat = new THREE.MeshStandardMaterial({ color: 0xd32f2f, emissive: 0x552211, roughness: 0.4 });
+                const postMat = new THREE.MeshStandardMaterial({ color: 0x8b6b4b, roughness: 0.8 });
+
+                for (let i = 0; i < 10; i++) {
+                    const zPos = 6 - i * 3.5;
+                    const side = (i % 2 === 0) ? 1 : -1;
+                    const xPos = side * (3.8 + (i % 3) * 0.5);
+
+                    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 2.8, 6), postMat);
+                    post.position.set(xPos, 1.4, zPos);
+                    post.castShadow = true;
+                    post.receiveShadow = true;
+                    scene.add(post);
+
+                    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.1), postMat);
+                    arm.position.set(xPos + side * 0.45, 2.75, zPos);
+                    arm.castShadow = true;
+                    scene.add(arm);
+
+                    const lanternGroup = new THREE.Group();
+                    const lanternBody = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 12), lanternMat);
+                    lanternBody.castShadow = true;
+                    lanternBody.receiveShadow = true;
+                    lanternGroup.add(lanternBody);
+
+                    const bandMat = new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0x442200 });
+                    const band1 = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.04, 8, 16), bandMat);
+                    band1.rotation.x = Math.PI / 2;
+                    band1.position.y = 0.2;
+                    lanternGroup.add(band1);
+                    const band2 = band1.clone();
+                    band2.position.y = -0.2;
+                    lanternGroup.add(band2);
+
+                    const tasselMat = new THREE.MeshStandardMaterial({ color: 0xffcc00 });
+                    const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 6), tasselMat);
+                    tassel.position.y = -0.65;
+                    lanternGroup.add(tassel);
+
+                    lanternGroup.position.set(xPos + side * 0.7, 2.55, zPos);
+                    scene.add(lanternGroup);
+
+                    if (i % 2 === 0) {
+                        const glow = new THREE.PointLight(0xff8844, 0.7, 8);
+                        glow.position.set(xPos + side * 0.7, 2.55, zPos);
+                        scene.add(glow);
+                    }
+                }
+
+                for (let i = 0; i < 6; i++) {
+                    const zPos = 2 - i * 5;
+                    const xPos = (i % 2 === 0) ? 1.5 : -1.5;
+                    const smallLantern = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), lanternMat);
+                    smallLantern.position.set(xPos, 3.2, zPos);
+                    smallLantern.castShadow = true;
+                    scene.add(smallLantern);
+                    const stringMat = new THREE.MeshStandardMaterial({ color: 0xcccccc });
+                    const string = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 4), stringMat);
+                    string.position.set(xPos, 3.8, zPos);
+                    scene.add(string);
+                }
+            }
+
+            function createRedEnvelope(x, y, z, fact) {
+                const group = new THREE.Group();
+
+                const envMat = new THREE.MeshStandardMaterial({ color: 0xcc0000, emissive: 0x330000, roughness: 0.3 });
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.08), envMat);
+                body.castShadow = true;
+                body.receiveShadow = true;
+                group.add(body);
+
+                const goldMat = new THREE.MeshStandardMaterial({ color: 0xffcc00, emissive: 0x553300 });
+                const flap = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.2, 0.1), goldMat);
+                flap.position.y = 0.4;
+                flap.position.z = 0.01;
+                group.add(flap);
+
+                const circle = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 10), goldMat);
+                circle.rotation.x = Math.PI / 2;
+                circle.position.set(0, 0, 0.06);
+                group.add(circle);
+
+                const lineMat = new THREE.MeshStandardMaterial({ color: 0xffdd44 });
+                for (let i = 0; i < 3; i++) {
+                    const line = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.02), lineMat);
+                    line.position.set(0, 0, 0.12);
+                    line.rotation.z = (i - 1) * 0.3;
+                    line.position.x = (i - 1) * 0.15;
+                    group.add(line);
+                }
+
+                group.position.set(x, y, z);
+                group.rotation.y = Math.random() * Math.PI * 2;
+                group.rotation.x = Math.random() * 0.2;
+
+                group.userData = {
+                    fact: fact,
+                    collected: false,
+                    baseY: y,
+                    floatOffset: Math.random() * Math.PI * 2
+                };
+
+                scene.add(group);
+                envelopes.push(group);
+            }
+
+            function createParticles() {
+                const particleGeo = new THREE.BufferGeometry();
+                const count = 400;
+                const positions = new Float32Array(count * 3);
+                for (let i = 0; i < count * 3; i += 3) {
+                    positions[i] = (Math.random() - 0.5) * 50;
+                    positions[i+1] = Math.random() * 12;
+                    positions[i+2] = (Math.random() - 0.5) * 60 - 10;
+                }
+                particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                const particleMat = new THREE.PointsMaterial({ color: 0xffcc88, size: 0.08, transparent: true, opacity: 0.7 });
+                const particles = new THREE.Points(particleGeo, particleMat);
+                scene.add(particles);
+            }
+
+            // ---------- Input & pointer lock (FIXED) ----------
+            function setupInput() {
+                canvas = renderer.domElement;
+                overlay = document.getElementById('overlay');
+
+                // Start button (only exists on the initial overlay)
+                const startBtn = document.getElementById('startBtn');
+                if (startBtn) {
+                    startBtn.addEventListener('click', () => {
+                        if (!gameStarted) {
+                            gameStarted = true;
+                            startTimer();
+                        }
+                        // Just request lock; pointerlockchange will set gameActive & hide overlay
+                        canvas.requestPointerLock();
+                    });
+                }
+
+                // Pointer lock change: single source of truth for gameActive
+                document.addEventListener('pointerlockchange', () => {
+                    pointerLocked = document.pointerLockElement === canvas;
+
+                    if (pointerLocked) {
+                        // Successfully locked → game is active
+                        gameActive = true;
+                        winFlag = false;
+                        overlay.style.display = 'none';
+                    } else {
+                        // Lost lock (Esc or programmatic)
+                        gameActive = false;
+                        if (!winFlag) {
+                            // Show pause / start overlay
+                            if (!gameStarted) {
+                                // Never started: keep original start overlay (shouldn't happen, but safe)
+                                overlay.style.display = 'flex';
+                            } else {
+                                showOverlayPause();
+                            }
+                        }
+                    }
+                });
+
+                // Pointer lock error fallback
+                document.addEventListener('pointerlockerror', () => {
+                    console.warn('Pointer lock failed');
+                    // Ensure overlay is visible so user isn't stuck
+                    if (!winFlag) {
+                        gameActive = false;
+                        if (gameStarted) {
+                            showOverlayPause();
+                        } else {
+                            overlay.style.display = 'flex';
+                        }
+                    }
+                });
+
+                // Mouse movement
+                document.addEventListener('mousemove', (e) => {
+                    if (!pointerLocked || !gameActive || winFlag) return;
+                    const movementX = e.movementX || 0;
+                    const movementY = e.movementY || 0;
+                    yaw -= movementX * 0.002;
+                    pitch -= movementY * 0.002;
+                    pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, pitch));
+                    updateCameraRotation();
+                });
+
+                // Keyboard
+                window.addEventListener('keydown', (e) => {
+                    if (!gameActive || winFlag) return;
+                    const key = e.key.toLowerCase();
+                    if (key === 'w') keys.w = true;
+                    if (key === 'a') keys.a = true;
+                    if (key === 's') keys.s = true;
+                    if (key === 'd') keys.d = true;
+                    if (['w','a','s','d'].includes(key)) e.preventDefault();
+                });
+                window.addEventListener('keyup', (e) => {
+                    const key = e.key.toLowerCase();
+                    if (key === 'w') keys.w = false;
+                    if (key === 'a') keys.a = false;
+                    if (key === 's') keys.s = false;
+                    if (key === 'd') keys.d = false;
+                });
+
+                // Click to collect
+                canvas.addEventListener('click', (e) => {
+                    if (!pointerLocked || !gameActive || winFlag) return;
+                    collectEnvelope();
+                });
+
+                // Esc handling: if active, exit pointer lock (triggers pause via pointerlockchange)
+                window.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && gameActive) {
+                        if (document.pointerLockElement) {
+                            document.exitPointerLock();
+                        }
+                    }
+                });
+            }
+
+            function updateCameraRotation() {
+                if (!camera) return;
+                camera.rotation.y = yaw;
+                camera.rotation.x = pitch;
+            }
+
+            // ---------- Collect envelope ----------
+            function collectEnvelope() {
+                const raycaster = new THREE.Raycaster();
+                raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+
+                const intersects = raycaster.intersectObjects(envelopes, true);
+                for (let i = 0; i < intersects.length; i++) {
+                    let obj = intersects[i].object;
+                    while (obj && !obj.userData?.fact) {
+                        obj = obj.parent;
+                    }
+                    if (obj && obj.userData && !obj.userData.collected) {
+                        obj.userData.collected = true;
+                        obj.visible = false;
+                        score++;
+                        document.getElementById('scoreDisplay').textContent = score;
+                        showFact(obj.userData.fact);
+                        if (score >= TOTAL_ENVELOPES) {
+                            winGame();
+                        }
+                        break;
+                    }
+                }
+            }
+
+            // ---------- Show fact ----------
+            let factTimeout = null;
+            function showFact(fact) {
+                const box = document.getElementById('fact-box');
+                document.getElementById('factChinese').textContent = fact.chinese;
+                document.getElementById('factPinyin').textContent = fact.pinyin;
+                document.getElementById('factEnglish').textContent = fact.english;
+                box.style.opacity = '1';
+                if (factTimeout) clearTimeout(factTimeout);
+                factTimeout = setTimeout(() => {
+                    box.style.opacity = '0';
+                }, 7000);
+            }
+
+            // ---------- Timer ----------
+            function startTimer() {
+                if (timerInterval) clearInterval(timerInterval);
+                startTime = Date.now();
+                timerSeconds = 0;
+                updateTimerDisplay();
+                timerInterval = setInterval(() => {
+                    if (gameActive && !winFlag) {
+                        timerSeconds = Math.floor((Date.now() - startTime) / 1000);
+                        updateTimerDisplay();
+                    }
+                }, 200);
+            }
+            function updateTimerDisplay() {
+                const mins = Math.floor(timerSeconds / 60);
+                const secs = timerSeconds % 60;
+                const timerEl = document.getElementById('timer');
+                if (timerEl) {
+                    timerEl.textContent = `⏱️ ${mins}:${secs.toString().padStart(2, '0')}`;
+                }
+            }
+            function stopTimer() {
+                if (timerInterval) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                }
+            }
+
+            // ---------- Win ----------
+            function winGame() {
+                winFlag = true;
+                gameActive = false;
+                stopTimer();
+                if (document.pointerLockElement) {
+                    document.exitPointerLock();
+                }
+                overlay.style.display = 'flex';
+                overlay.innerHTML = `
+                    <h1>🎉 恭喜 🎉</h1>
+                    <h2>You found all 5 red envelopes!</h2>
+                    <div class="win-message">🏮 羊年大吉 · Year of the Goat 🏮</div>
+                    <p style="font-size:24px;">Your time: ${Math.floor(timerSeconds / 60)}:${(timerSeconds % 60).toString().padStart(2, '0')}</p>
+                    <p style="font-size:20px; color:#ffcc66;">Gia, you completed the lantern street hunt!</p>
+                    <button id="restartBtn">↻ Play Again</button>
+                `;
+                document.getElementById('restartBtn').addEventListener('click', () => {
+                    resetGame();
+                });
+            }
+
+            // ---------- Reset game ----------
+            function resetGame() {
+                envelopes.forEach(env => scene.remove(env));
+                envelopes.length = 0;
+
+                score = 0;
+                document.getElementById('scoreDisplay').textContent = '0';
+                winFlag = false;
+                gameStarted = true;
+                timerSeconds = 0;
+                updateTimerDisplay();
+                startTimer();
+
+                spawnEnvelopes();
+
+                camera.position.set(0, 1.7, 8);
+                yaw = 0;
+                pitch = 0;
+                updateCameraRotation();
+
+                document.getElementById('fact-box').style.opacity = '0';
+
+                // Request lock; pointerlockchange will hide overlay and set gameActive
+                canvas.requestPointerLock();
+            }
+
+            // ---------- Show pause overlay ----------
+            function showOverlayPause() {
+                overlay.style.display = 'flex';
+                overlay.innerHTML = `
+                    <h1>⏸️ Paused</h1>
+                    <h2>Year of the Goat · Lantern Street</h2>
+                    <div class="name">Gia</div>
+                    <p>🏮 Find <strong>5 red envelopes</strong> hidden along the lantern street.<br>Each reveals a true fact about the Chinese Zodiac.</p>
+                    <div id="timer">⏱️ ${Math.floor(timerSeconds / 60)}:${(timerSeconds % 60).toString().padStart(2, '0')}</div>
+                    <button id="resumeBtn">▶ Resume</button>
+                    <div class="controls-hint">W A S D to walk · Mouse to look · Esc to pause</div>
+                `;
+                document.getElementById('resumeBtn').addEventListener('click', () => {
+                    canvas.requestPointerLock();
+                });
+            }
+
+            // ---------- Animation loop ----------
+            function animate() {
+                requestAnimationFrame(animate);
+
+                if (gameActive && pointerLocked && !winFlag) {
+                    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+                    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+                    forward.y = 0;
+                    right.y = 0;
+                    forward.normalize();
+                    right.normalize();
+
+                    const moveVec = new THREE.Vector3();
+                    if (keys.w) moveVec.add(forward);
+                    if (keys.s) moveVec.sub(forward);
+                    if (keys.d) moveVec.add(right);
+                    if (keys.a) moveVec.sub(right);
+
+                    if (moveVec.lengthSq() > 0) {
+                        moveVec.normalize().multiplyScalar(moveSpeed);
+                        camera.position.x += moveVec.x;
+                        camera.position.z += moveVec.z;
+                        camera.position.x = Math.max(-7, Math.min(7, camera.position.x));
+                        camera.position.z = Math.max(-24, Math.min(12, camera.position.z));
+                    }
+                }
+
+                const time = Date.now() * 0.001;
+                envelopes.forEach(env => {
+                    if (env.userData.collected) return;
+                    env.position.y = env.userData.baseY + Math.sin(time * 2 + env.userData.floatOffset) * 0.15;
+                    env.rotation.y += 0.008;
+                });
+
+                if (camera) {
+                    camera.rotation.y = yaw;
+                    camera.rotation.x = pitch;
+                }
+
+                renderer.render(scene, camera);
+            }
+
+            function onWindowResize() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            // ---------- Boot ----------
+            window.onload = () => {
+                initScene();
+                setupInput();
+                animate();
+                document.getElementById('scoreDisplay').textContent = '0';
+                updateTimerDisplay();
+            };
+
+        })();
+    </script>
+</body>
+</html>

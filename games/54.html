@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lucky Lantern City</title>
+<style>
+:root{--red:#b3121b;--deep:#3a0a0e;--gold:#f6c445;--paper:#fff4dc;--ink:#2a0d0d}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);font-family:"Noto Serif SC","Songti SC",Georgia,serif;color:var(--paper)}
+canvas{display:block}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(58,10,14,.86);padding:20px;box-sizing:border-box;z-index:5}
+.hide{display:none!important}
+.box{max-width:540px;background:var(--red);border:4px solid var(--gold);border-radius:20px;padding:24px 28px;text-align:center;box-shadow:0 0 0 8px rgba(246,196,69,.25)}
+h1{margin:0 0 4px;font-size:2.1rem;color:var(--gold)}
+.big{font-size:3rem;margin:0}
+p{line-height:1.5;margin:10px 0}
+button{font:inherit;font-weight:700;background:var(--gold);color:var(--ink);border:0;border-radius:999px;padding:10px 22px;margin:6px;cursor:pointer;font-size:1rem}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#hud{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:12px;background:rgba(58,10,14,.8);border:2px solid var(--gold);border-radius:14px;padding:8px 14px;z-index:3}
+#cross{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:var(--gold);opacity:.8;z-index:3}
+#prompt{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--gold);color:var(--ink);padding:8px 18px;border-radius:999px;font-weight:700;z-index:3;white-space:nowrap}
+#toast{position:fixed;top:calc(80px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:var(--paper);color:var(--ink);border:3px solid var(--gold);border-radius:999px;padding:8px 18px;z-index:4;font-weight:700}
+#card{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(560px,92vw);background:var(--paper);color:var(--ink);border:4px solid var(--red);border-radius:16px;padding:12px 18px;z-index:4;box-sizing:border-box}
+#card .zh{font-size:1.8rem;font-weight:700;color:var(--red)}
+#card small{color:#6b3a2a}
+.opt{display:block;width:100%;text-align:left;background:var(--paper);color:var(--ink);border:3px solid var(--gold)}
+.ok{background:#bfe8b0!important}.no{background:#ffd0b8!important}
+</style>
+</head>
+<body>
+<div id="hud" class="hide">🏮 <span id="count">0</span>/6 treasures · View: <span id="view">first person</span><br><small>W A S D move or drive · Shift sprint · Space brake · V view · F taxi · E learn</small></div>
+<div id="cross" class="hide"></div>
+<div id="prompt" class="hide"></div>
+<div id="toast" class="hide"></div>
+<div id="card" class="hide"></div>
+
+<div id="start" class="ov"><div class="box">
+<p class="big">春节快乐</p>
+<h1>Lucky Lantern City</h1>
+<p>Chūnjié kuàilè! Explore a modern Chinese city dressed for New Year. Find 6 glowing treasures and press <b>E</b> to learn a true fact about each. Look for the 7 street lanterns too, then take the lucky quiz.</p>
+<p>A yellow taxi 🚕 waits by the plaza: press <b>F</b> to drive it, and <b>V</b> to switch between first-person and third-person view.</p>
+<p>Want a challenge? Drive to the golden <b>出发 (chūfā)</b> gate in the north-west corner of the city (or press <b>R</b> in the taxi to jump to the start) for the Taxi Dragon Run, a long, hard parkour course for the car. It spirals up through the skyscrapers. Build up speed, hit the red ramps and fly over the gaps!</p>
+<button id="go">Start exploring</button>
+</div></div>
+<div id="pause" class="ov hide"><div class="box"><h1>Paused</h1><button id="resume">Keep exploring</button></div></div>
+<div id="quiz" class="ov hide"><div class="box" id="qbox" style="width:min(540px,92vw)"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const FACTS=[
+{k:'lantern',zh:'灯笼',py:'dēnglóng',en:'Red lantern',x:-9,z:-8,f:'The Lantern Festival (元宵节, Yuánxiāo Jié) is on the 15th day of the first lunar month. It ends the New Year celebrations.'},
+{k:'dumpling',zh:'饺子',py:'jiǎozi',en:'Dumplings',x:9,z:-8,f:'Many families in northern China eat dumplings at New Year. Their shape looks like old gold ingots, so they stand for wealth.'},
+{k:'hongbao',zh:'红包',py:'hóngbāo',en:'Red envelope',x:-13,z:-1,f:'Red envelopes hold lucky money. Elders give them to children, and red is the colour of good luck.'},
+{k:'lion',zh:'舞狮',py:'wǔshī',en:'Lion dance',x:13,z:-1,f:'In the lion dance, performers in a lion costume dance to bring good luck for the new year.'},
+{k:'fu',zh:'福',py:'fú',en:'Good fortune',x:-5,z:-13,f:'Families hang the character 福 (fú, “good fortune”) upside down, because 倒 (dào, “upside down”) sounds like 到 (dào, “arrive”).'},
+{k:'fish',zh:'鱼',py:'yú',en:'Fish',x:5,z:-13,f:'鱼 (yú, “fish”) sounds like 余 (yú, “surplus”). Many families serve fish at the reunion dinner to wish for plenty every year.'}
+];
+const BONUS=[
+['春节','Chūnjié','Spring Festival','Chinese New Year is also called the Spring Festival. Its date follows the lunar calendar, so it falls between about January 21 and February 20.',22,22],
+['年夜饭','niányèfàn','Reunion dinner','On New Year’s Eve, families gather for the reunion dinner (年夜饭, niányèfàn). It is one of the most important meals of the year.',-22,22],
+['春联','chūnlián','Spring couplets','Spring couplets (春联, chūnlián) are red paper banners with good wishes. Families paste them on both sides of the front door.',22,-22],
+['生肖','shēngxiào','Zodiac animals','There are 12 zodiac animals (生肖, shēngxiào) and each year has one. 2027 is the Year of the Goat (羊, yáng).',-22,-22],
+['龙','lóng','Dragon','The dragon (龙, lóng) is a symbol of strength and good luck in Chinese culture. Dragon dances (舞龙, wǔlóng) are a New Year tradition.',66,22],
+['汤圆','tāngyuán','Sweet rice balls','People eat sweet rice balls (汤圆, tāngyuán) at the Lantern Festival. Their round shape stands for families staying together.',-66,22],
+['恭喜发财','gōngxǐ fācái','Good wishes','恭喜发财 (gōngxǐ fācái) is a popular New Year greeting. It wishes you a prosperous year ahead.',22,66]
+].map(a=>({k:'lantern',b:1,zh:a[0],py:a[1],en:a[2],f:a[3],x:a[4],z:a[5]}));
+const QUIZ=[
+{q:'Which festival ends the New Year celebrations?',o:['The Lantern Festival (元宵节)','The Moon Festival','Children’s Day'],a:0,e:'It falls on the 15th day of the first lunar month.'},
+{q:'Why do families serve fish (鱼, yú)?',o:['It is the only food in the shops','It sounds like “surplus” (余, yú)','It is very small'],a:1,e:'Fish stands for having plenty every year.'},
+{q:'What is inside a red envelope (红包)?',o:['Lucky money','Fireworks','Dumplings'],a:0,e:'Elders give them to children for good luck.'},
+{q:'Why is 福 often hung upside down?',o:['By mistake','倒 (dào) sounds like 到 (dào, “arrive”)','To dry the paper'],a:1,e:'Upside down means good fortune has arrived.'}
+];
+const $=id=>document.getElementById(id);
+const M=c=>new THREE.MeshLambertMaterial({color:c}),mc={},MM=c=>mc[c]||(mc[c]=M(c));
+const RED=0xd6202b,GOLD=0xf6c445;
+let seed=5;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xffc98a);scene.fog=new THREE.Fog(0xffc98a,30,230);
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,500);cam.rotation.order='YXZ';
+const ren=new THREE.WebGLRenderer({antialias:true});
+ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xfff0d0,0x886655,1.15));
+const sun=new THREE.DirectionalLight(0xffffff,.6);sun.position.set(40,80,30);scene.add(sun);
+
+const BOX=new THREE.BoxGeometry(1,1,1);
+function mesh(g,c,x=0,y=0,z=0){const m=new THREE.Mesh(g,M(c));m.position.set(x,y,z);return m}
+function blk(w,h,d,x,y,z,c){const m=new THREE.Mesh(BOX,MM(c));m.scale.set(w,h,d);m.position.set(x,y+h/2,z);scene.add(m)}
+const ground=mesh(new THREE.PlaneGeometry(3000,3000),0x44464c);ground.rotation.x=-Math.PI/2;scene.add(ground);
+const plaza=mesh(new THREE.CircleGeometry(21,48),0xc9494a);plaza.rotation.x=-Math.PI/2;plaza.position.y=.05;scene.add(plaza);
+const ring=mesh(new THREE.RingGeometry(18,19,48),GOLD);ring.rotation.x=-Math.PI/2;ring.position.y=.08;scene.add(ring);
+
+function label(zh,py){
+  const c=document.createElement('canvas');c.width=256;c.height=160;const g=c.getContext('2d');
+  g.fillStyle='rgba(255,244,220,.95)';g.beginPath();g.roundRect?g.roundRect(8,8,240,144,24):g.rect(8,8,240,144);g.fill();
+  g.strokeStyle='#b3121b';g.lineWidth=6;g.stroke();
+  g.fillStyle='#b3121b';g.textAlign='center';g.font='bold 80px "Noto Serif SC","Songti SC",serif';g.fillText(zh,128,92);
+  g.fillStyle='#4a2a1a';g.font='30px Georgia,serif';g.fillText(py,128,134);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));s.scale.set(1.8,1.12,1);return s;
+}
+function lanternMesh(s=1){
+  const g=new THREE.Group();
+  const b=mesh(new THREE.SphereGeometry(.5,20,16),RED);b.scale.set(1,.8,1);g.add(b);
+  g.add(mesh(new THREE.CylinderGeometry(.22,.22,.1,12),GOLD,0,.42,0));
+  g.add(mesh(new THREE.CylinderGeometry(.22,.22,.1,12),GOLD,0,-.42,0));
+  g.add(mesh(new THREE.CylinderGeometry(.03,.03,.5,6),GOLD,0,-.72,0));
+  g.scale.setScalar(s);return g;
+}
+const B={
+lantern:()=>{const g=lanternMesh(1.4);g.position.y=1.2;return g},
+dumpling:()=>{const g=new THREE.Group();
+  const d=mesh(new THREE.SphereGeometry(.7,20,14),0xfff3d6);d.scale.set(1.4,.7,.9);g.add(d);
+  g.add(mesh(new THREE.CylinderGeometry(.9,.9,.12,24),0x4a8fb8,0,-.5,0));g.position.y=1.1;return g},
+hongbao:()=>{const g=new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(.9,1.4,.08),RED));
+  const c=mesh(new THREE.CylinderGeometry(.22,.22,.1,20),GOLD,0,.1,.05);c.rotation.x=Math.PI/2;g.add(c);
+  g.position.y=1.2;return g},
+lion:()=>{const g=new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(1.6,1.2,1.2),RED,0,.6,0));
+  g.add(mesh(new THREE.SphereGeometry(.75,16,12),GOLD,0,1.5,.35));
+  [-.3,.3].forEach(x=>{g.add(mesh(new THREE.SphereGeometry(.16,10,8),0xffffff,x,1.65,1));g.add(mesh(new THREE.SphereGeometry(.1,10,8),0x222222,x,1.65,1.12))});
+  g.add(mesh(new THREE.SphereGeometry(.28,10,8),0xffffff,0,2.2,.3));
+  g.position.y=.4;return g},
+fu:()=>{const g=new THREE.Group();
+  const d=mesh(new THREE.BoxGeometry(1.8,1.8,.1),RED);d.rotation.z=Math.PI/4;g.add(d);
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  x.translate(128,128);x.rotate(Math.PI);x.fillStyle='#f6c445';x.font='bold 190px "Noto Serif SC","Songti SC",serif';x.textAlign='center';x.textBaseline='middle';x.fillText('福',0,0);
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(1.2,1.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true}));p.position.z=.07;g.add(p);
+  g.position.y=1.6;return g},
+fish:()=>{const g=new THREE.Group();
+  const b=mesh(new THREE.SphereGeometry(.7,18,14),0xff8c1a);b.scale.set(1.6,.9,.5);g.add(b);
+  const t=mesh(new THREE.ConeGeometry(.6,.9,4),0xff6a00,-1.35,0,0);t.rotation.z=Math.PI/2;t.scale.z=.3;g.add(t);
+  [.3,-.3].forEach(z=>g.add(mesh(new THREE.SphereGeometry(.1,8,8),0x111111,.6,.2,z)));
+  g.position.y=1.2;return g}
+};
+const items=[...FACTS,...BONUS].map(F=>{
+  const g=B[F.k]();const w=new THREE.Group();
+  w.add(mesh(new THREE.CylinderGeometry(.9,1.1,.35,20),0x7a2a1a,0,.17,0),g);
+  const l=label(F.zh,F.py);l.position.y=3.4;w.add(l);
+  w.position.set(F.x,0,F.z);w.lookAt(0,0,0);scene.add(w);
+  F.g=g;F.w=w;F.by=g.position.y;F.done=false;return F;
+});
+
+// ===== modern city =====
+const BL=[],tm={},TINT=[0xffffff,0xd8ecff,0xffe6dc,0xdcf2e8];
+const base=document.createElement('canvas');base.width=base.height=128;
+{const g=base.getContext('2d');g.fillStyle='#d9dfe8';g.fillRect(0,0,128,128);
+ for(let r=0;r<4;r++)for(let c=0;c<4;c++){g.fillStyle=['#5b8fc7','#7fb0e0','#ffe08a','#4a78a8'][Math.floor(Math.random()*4)];g.fillRect(c*32+6,r*32+6,20,22)}}
+function wmat(ti,hb){const k=ti+'_'+hb;if(!tm[k]){const t=new THREE.CanvasTexture(base);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,hb*3);tm[k]=new THREE.MeshLambertMaterial({map:t,color:TINT[ti]})}return tm[k]}
+function tower(x,z,w,d,h){
+  const s=wmat(Math.floor(rnd()*4),Math.max(1,Math.round(h/16))),r=MM(0x8d939a);
+  const m=new THREE.Mesh(BOX,[s,s,r,r,s,s]);m.scale.set(w,h,d);m.position.set(x,h/2,z);scene.add(m);
+  BL.push({x,z,hw:w/2,hd:d/2});
+  blk(w+.6,1,d+.6,x,h,z,0x5a6068);
+  if(rnd()<.5)blk(.4,10,.4,x,h+1,z,0xcccccc);
+  if(rnd()<.6)blk(1.8,Math.min(h*.6,24),.3,x,h*.15,z+d/2+.15,RED);
+}
+for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+  if(!i&&!j)continue;
+  blk(32,.3,32,i*44,0,j*44,0xcfc8bd);
+  for(let a=0;a<2;a++)for(let b=0;b<2;b++){
+    const dist=Math.hypot(i,j);
+    tower(i*44+(a?8:-8),j*44+(b?8:-8),10+rnd()*4,10+rnd()*4,22+Math.pow(rnd(),1.4)*95/Math.max(1,dist*.6));
+  }
+}
+const swing=[];
+for(let i=0;i<22;i++){const a=i/22*Math.PI*2;
+  const p=new THREE.Group();p.add(mesh(new THREE.CylinderGeometry(.08,.08,4.5,6),0x6b2a1a,0,2.25,0));
+  const l=lanternMesh(1.1);l.position.y=4;p.add(l);p.position.set(Math.sin(a)*19.6,0,Math.cos(a)*19.6);scene.add(p);swing.push(l)}
+
+// ===== taxi & player =====
+const car={x:0,z:22,h:Math.PI/2,v:0},taxi=new THREE.Group();
+taxi.add(mesh(new THREE.BoxGeometry(2.1,.8,4.6),0xffc400,0,.75,0));
+taxi.add(mesh(new THREE.BoxGeometry(1.85,.65,2.3),0x2b3a4a,0,1.5,-.2));
+taxi.add(mesh(new THREE.BoxGeometry(1.95,.12,2.45),0xffc400,0,1.88,-.2));
+taxi.add(mesh(new THREE.BoxGeometry(.9,.25,.4),0xfff6c8,0,2.08,-.2));
+taxi.add(mesh(new THREE.BoxGeometry(2.14,.1,4.62),0x222222,0,1,0));
+[[1.05,1.4],[-1.05,1.4],[1.05,-1.4],[-1.05,-1.4]].forEach(p=>{const w=mesh(new THREE.CylinderGeometry(.4,.4,.3,14),0x222222,p[0],.4,p[1]);w.rotation.z=Math.PI/2;taxi.add(w)});
+[.7,-.7].forEach(x=>{taxi.add(mesh(new THREE.BoxGeometry(.4,.2,.1),0xffffcc,x,.8,2.32));taxi.add(mesh(new THREE.BoxGeometry(.4,.2,.1),0xff3322,x,.8,-2.32))});
+const tl=label('出租车','chūzūchē');tl.position.y=3.6;taxi.add(tl);scene.add(taxi);
+const P={x:0,z:6},fig=new THREE.Group();
+fig.add(mesh(new THREE.CylinderGeometry(.3,.35,1.1,10),RED,0,.65,0),mesh(new THREE.SphereGeometry(.25,12,10),0xf2c9a0,0,1.4,0),mesh(new THREE.BoxGeometry(.1,.1,.2),0xe0a070,0,1.4,-.25));
+fig.visible=false;scene.add(fig);
+
+// ===== Taxi Dragon Run: car parkour =====
+const CPF=[
+['除夕','chúxi','New Year’s Eve','除夕 (chúxi) is New Year’s Eve in the Chinese calendar. Families gather for dinner and celebrate together.'],
+['守岁','shǒusuì','Staying up late','守岁 (shǒusuì) means staying up late on New Year’s Eve to welcome the new year together.'],
+['年糕','niángāo','Rice cake','年糕 (niángāo) is sticky rice cake. Its name sounds like 年高 (nián gāo), meaning “higher every year”, a wish for growth and progress.'],
+['拜年','bàinián','New Year visits','拜年 (bàinián) means visiting relatives and friends during the New Year to wish them well.'],
+['灯谜','dēngmí','Lantern riddles','灯谜 (dēngmí) are riddles written on lanterns. Guessing them is a fun Lantern Festival tradition.']
+];
+const DX=[0,1,0,-1],DZ=[-1,0,1,0],SF=[];
+let cx=-80,cz=-80,cy=0,cd=1,cW=16,SS=null,onCourse=false,cpN=0,falls=0,tStart=0,cpPos={x:-70,y:0,z:-80,h:Math.PI/2};
+Object.assign(car,{y:0,vy:0,air:false,pv:0});
+function seg(len,dh,col,tag){
+  const mx=cx+DX[cd]*len/2,mz=cz+DZ[cd]*len/2,ev=cd%2===0;
+  SF.push(Object.assign({x:mx,z:mz,w:ev?cW:len,d:ev?len:cW,sx:cx,sz:cz,dx:DX[cd],dz:DZ[cd],len,y0:cy,y1:cy+dh},tag));
+  const m=new THREE.Mesh(BOX,MM(col));m.scale.set(cW,.6,Math.hypot(len,dh));m.position.set(mx,cy+dh/2-.3,mz);
+  m.rotation.order='YXZ';m.rotation.y=Math.atan2(DX[cd],DZ[cd]);m.rotation.x=-Math.atan2(dh,len);scene.add(m);
+  cx+=DX[cd]*len;cz+=DZ[cd]*len;cy+=dh;
+}
+function gate(zh,py){const ev=cd%2===0;
+  [-1,1].forEach(s=>blk(.7,7,.7,cx+(ev?s*(cW/2+.4):0),cy,cz+(ev?0:s*(cW/2+.4)),GOLD));
+  blk(ev?cW+2:.7,.7,ev?.7:cW+2,cx,cy+7,cz,RED);
+  const l=label(zh,py);l.scale.set(5.4,3.4,1);l.position.set(cx,cy+10,cz);scene.add(l)}
+gate('出发','chūfā');
+for(let s=0;s<10;s++){
+  cW=Math.max(10,16-s*.6);
+  const g=12+s*2.2,odd=s%2===1,n=(s+1)/2,run=160-s*1.5-16-g-42-cW/2-5;
+  seg(run,0,0x8a8e99);seg(16,3.2,RED);cx+=DX[cd]*g;cz+=DZ[cd]*g;
+  if(odd)gate(CPF[n-1][0],CPF[n-1][1]);
+  seg(42,0,odd?GOLD:0x8a8e99,odd?{cp:n}:{});
+  if(s<9){const w0=cW;cW+=10;seg(cW,0,0x8a8e99);cx-=DX[cd]*cW/2;cz-=DZ[cd]*cW/2;cW=w0;cd=(cd+1)%4}
+}
+gate('终点','zhōngdiǎn');seg(60,0,GOLD,{cp:6,fin:1});
+function H(x,z,ymax){let h=0;SS=null;
+  for(const s of SF){if(Math.abs(x-s.x)>s.w/2||Math.abs(z-s.z)>s.d/2)continue;
+    const u=Math.max(0,Math.min(1,((x-s.sx)*s.dx+(z-s.sz)*s.dz)/s.len)),y=s.y0+(s.y1-s.y0)*u;
+    if(y<=ymax&&y>=h){h=y;SS=s}}
+  return h}
+function hitCP(S){
+  cpN=S.cp;cpPos={x:S.sx+S.dx*10,z:S.sz+S.dz*10,y:S.y0,h:Math.atan2(S.dx,S.dz)};
+  if(S.fin){showCard(`<div class="zh">终点 <small>zhōngdiǎn · Finish line</small></div><div><b>🐲 You finished the Taxi Dragon Run in ${Math.round((performance.now()-tStart)/1000)} seconds with ${falls} falls. You earn the Golden Dragon Medal!</b></div>`,9000);toast('🐲 Course complete!');
+    setTimeout(()=>{Object.assign(car,{x:0,z:22,y:0,h:Math.PI/2,v:0,vy:0,air:false});onCourse=false;cpN=0;falls=0;tStart=0;cpPos={x:-70,y:0,z:-80,h:Math.PI/2}},8000)}
+  else{const F=CPF[S.cp-1];showCard(`<div class="zh">${F[0]} <small>${F[1]} · ${F[2]}</small></div><div>${F[3]}</div>`,9000);toast('🏁 Checkpoint '+S.cp+' of 5 saved!')}
+}
+function vert(dt){
+  const fh=H(car.x+Math.sin(car.h)*2,car.z+Math.cos(car.h)*2,car.y+1.5),rh=H(car.x-Math.sin(car.h)*2,car.z-Math.cos(car.h)*2,car.y+1.5);
+  car.pv=car.air?car.pv+(-Math.atan2(car.vy,Math.max(8,car.v))-car.pv)*Math.min(1,5*dt):-Math.atan2(fh-rh,4);
+  const py=car.y,hs=H(car.x,car.z,py+(car.air?.3:.6)),S=SS;
+  if(!car.air){
+    if(hs>=py-.35){car.vy=Math.max(-30,Math.min(30,(hs-py)/dt));car.y=hs;
+      if(S){onCourse=true;if(!tStart&&Math.hypot(car.x+80,car.z+80)>12)tStart=performance.now();if(S.cp&&S.cp>cpN)hitCP(S)}}
+    else car.air=true;
+  }else{
+    car.vy-=30*dt;car.y+=car.vy*dt;
+    if(car.vy<=0&&car.y<=hs){car.y=hs;car.air=false;car.vy=0;
+      if(!S&&onCourse){falls++;const c=cpPos;car.x=c.x;car.z=c.z;car.y=c.y;car.h=c.h;car.v=0;toast('Oops! Back to your last checkpoint. Try again!')}}
+  }
+}
+// ===== celebrating people =====
+const PEOPLE=[],SK=[0xf2c9a0,0xe0b080,0xc68a5e,0x8d5a3c],CL=[0xd6202b,0xf6c445,0x2f7d6b,0x3a6fd8,0xe8573c,0xb35fd1];
+const gB=new THREE.CylinderGeometry(.28,.32,1,8),gH=new THREE.SphereGeometry(.22,10,8),gA=new THREE.BoxGeometry(.14,.7,.14),gL=new THREE.BoxGeometry(.16,.7,.16),gT=new THREE.CylinderGeometry(.2,.24,.16,10);
+const GREET=[
+['新年快乐','xīnnián kuàilè','Happy New Year','The most common New Year greeting is 新年快乐 (xīnnián kuàilè). It means “Happy New Year”.'],
+['过年好','guònián hǎo','Happy New Year','过年好 (guònián hǎo) is a friendly New Year greeting. People say it to family, friends and neighbours.'],
+['万事如意','wànshì rúyì','May all go well','万事如意 (wànshì rúyì) is a New Year wish. It means “may everything go as you wish”.']
+];
+let npcNear=null,gi=0;
+function pm(g,c,y){const m=new THREE.Mesh(g,MM(c));m.position.y=y;return m}
+for(let i=0;i<45;i++){
+  const g=new THREE.Group(),c=CL[i%6],arms=[];
+  g.add(pm(gB,c,1.05),pm(gH,SK[i%4],1.8),pm(gT,RED,2.02));
+  [-1,1].forEach(s=>{const l=pm(gL,0x2a2a3a,.35);l.position.x=s*.14;g.add(l);
+    const a=new THREE.Group();a.position.set(s*.38,1.5,0);const m=pm(gA,c,-.3);a.add(m);
+    if(s===1&&i%3===0){const ln=lanternMesh(.4);ln.position.y=-.8;a.add(ln)}
+    g.add(a);arms.push(a)});
+  const P2={g,arms,ax:rnd()<.5?'x':'z',lat:22+44*(Math.floor(rnd()*8)-4)+(rnd()<.5?-4.5:4.5),pos:(rnd()-.5)*300,dir:rnd()<.5?-1:1,sp:1.6+rnd()*1.4,i};
+  scene.add(g);PEOPLE.push(P2);
+}
+function npcStep(t,dt){
+  npcNear=null;
+  PEOPLE.forEach(p=>{
+    p.pos+=p.dir*p.sp*dt;if(Math.abs(p.pos)>150)p.dir*=-1;
+    const x=p.ax==='x'?p.pos:p.lat,z=p.ax==='x'?p.lat:p.pos;
+    const party=Math.sin(t/2500+p.i)>.2;
+    p.g.position.set(x,party?Math.abs(Math.sin(t/220+p.i))*.3:Math.abs(Math.sin(t/260*p.sp+p.i))*.05,z);
+    p.g.rotation.y=p.ax==='x'?(p.dir>0?Math.PI/2:-Math.PI/2):(p.dir>0?0:Math.PI);
+    p.arms.forEach((a,k)=>{const s=k?1:-1;
+      if(party){a.rotation.x=0;a.rotation.z=s*(2.7+.4*Math.sin(t/120+p.i))}
+      else{a.rotation.z=0;a.rotation.x=Math.sin(t/300*p.sp+p.i+k*3)*.6}});
+    if(!inCar&&Math.hypot(P.x-x,P.z-z)<4)npcNear=p;
+  });
+}
+function greet(){const G2=GREET[gi++%GREET.length];
+  showCard(`<div class="zh">${G2[0]} <small>${G2[1]} · ${G2[2]}</small></div><div>${G2[3]}</div>`,8000)}
+// ===== state & input =====
+let yaw=0,pitch=0,off=0,locked=false,mode='start',inCar=false,third=false,near=null,cardT=0,found=0,toastT=0;
+const keys={};
+function toast(m){const e=$('toast');e.textContent=m;e.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.add('hide'),2600)}
+function showCard(html,ms){$('card').innerHTML=html;$('card').classList.remove('hide');clearTimeout(cardT);cardT=setTimeout(()=>$('card').classList.add('hide'),ms)}
+addEventListener('keydown',e=>{keys[e.code]=true;if(!locked)return;
+  if(e.code==='KeyE'&&!inCar)interact();
+  if(e.code==='KeyV'){third=!third;pitch=third?-.25:0;$('view').textContent=third?'third person':'first person'}
+  if(e.code==='KeyF')toggleCar();
+  if(e.code==='KeyR'&&inCar){const c=cpPos;car.x=c.x;car.z=c.z;car.y=c.y;car.h=c.h;car.v=0;car.vy=0;car.air=false;toast('Back to your checkpoint.')}});
+addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('mousemove',e=>{if(!locked)return;if(inCar)off-=e.movementX*.0025;else yaw-=e.movementX*.0025;pitch=Math.max(-1.2,Math.min(1.2,pitch-e.movementY*.0025))});
+function lock(){ren.domElement.requestPointerLock()}
+document.addEventListener('pointerlockchange',()=>{
+  locked=document.pointerLockElement===ren.domElement;
+  if(locked){['start','pause','quiz'].forEach(i=>$(i).classList.add('hide'));['hud','cross'].forEach(i=>$(i).classList.remove('hide'))}
+  else if(mode==='play'){$('pause').classList.remove('hide');['hud','cross','prompt','card'].forEach(i=>$(i).classList.add('hide'))}
+});
+$('go').onclick=()=>{mode='play';lock()};$('resume').onclick=lock;
+
+function toggleCar(){
+  if(inCar){if(car.y>.5){toast('Press R to return to a checkpoint, or finish the course, before getting out.');return}inCar=false;yaw=car.h+Math.PI+off;P.x=car.x+Math.cos(car.h)*3;P.z=car.z-Math.sin(car.h)*3;car.v=0;return}
+  if(Math.hypot(P.x-car.x,P.z-car.z)<5.5){inCar=true;off=0;
+    showCard('<div class="zh">出租车 <small>chūzūchē · Taxi</small></div><div>Before New Year, people travel home in a huge trip called 春运 (chūnyùn), the Spring Festival travel rush, so families can reunite. Billions of trips are made in that time.</div>',9000)}
+}
+function interact(){
+  if(!near){if(npcNear)greet();return}const F=near;
+  showCard(`<div class="zh">${F.zh} <small>${F.py} · ${F.en}</small></div><div>${F.f}</div>`,9000);
+  if(!F.done){F.done=true;
+    const h=mesh(new THREE.TorusGeometry(.8,.07,8,28),GOLD,0,3.9,0);h.rotation.x=Math.PI/2;F.w.add(h);
+    if(!F.b){found++;$('count').textContent=found;if(found===6){mode='quiz';setTimeout(startQuiz,5000)}}}
+}
+let qi=0,score=0;
+function startQuiz(){qi=0;score=0;document.exitPointerLock();$('card').classList.add('hide');$('quiz').classList.remove('hide');showQ()}
+function showQ(){
+  const q=QUIZ[qi],b=$('qbox');
+  b.innerHTML=`<h1>Lucky quiz ${qi+1} of ${QUIZ.length}</h1><p>${q.q}</p>`;
+  q.o.forEach((t,i)=>{const o=document.createElement('button');o.className='opt';o.textContent=t;
+    o.onclick=()=>{b.querySelectorAll('.opt').forEach((x,j)=>{x.disabled=true;if(j===q.a)x.classList.add('ok')});
+      if(i===q.a)score++;else o.classList.add('no');
+      const n=document.createElement('p');n.textContent=(i===q.a?'Yes! ':'Nice try! ')+q.e;b.appendChild(n);
+      const nx=document.createElement('button');nx.textContent=qi<QUIZ.length-1?'Next question':'See my reward';nx.onclick=()=>{qi++;qi<QUIZ.length?showQ():end()};b.appendChild(nx)};
+    b.appendChild(o)});
+}
+function end(){
+  $('qbox').innerHTML=`<p class="big">🧧</p><h1>新年快乐!</h1><p>Xīnnián kuàilè! You got ${score} out of ${QUIZ.length}. You earned a golden red envelope for learning about Chinese New Year.</p><button id="again">Back to the city</button>`;
+  $('again').onclick=()=>{items.forEach(F=>{F.done=false;F.w.children.filter(c=>c.geometry&&c.geometry.type==='TorusGeometry').forEach(c=>F.w.remove(c))});found=0;$('count').textContent=0;mode='play';lock()};
+}
+
+function push(p,r){let hit=false;
+  for(const b of []){const dx=p.x-b.x,dz=p.z-b.z,ox=b.hw+r-Math.abs(dx),oz=b.hd+r-Math.abs(dz);
+    if(ox>0&&oz>0){hit=true;if(ox<oz)p.x+=(dx<0?-1:1)*ox;else p.z+=(dz<0?-1:1)*oz}}
+  p.x=Math.max(-1400,Math.min(1400,p.x));p.z=Math.max(-1400,Math.min(1400,p.z));return hit}
+function walk(dt){
+  const sp=(keys.ShiftLeft||keys.ShiftRight)?8:5,f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+  P.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*r)*sp*dt;P.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*r)*sp*dt;push(P,.5);
+}
+function drive(dt){
+  const th=(keys.KeyW?1:0)-(keys.KeyS?1:0),st=(keys.KeyA?1:0)-(keys.KeyD?1:0);
+  car.v+=th*50*dt;car.v-=car.v*(th?.45:1.4)*dt;
+  if(keys.Space)car.v*=Math.max(0,1-5*dt);
+  car.v=Math.max(-16,Math.min(60,car.v));
+  car.h+=st*2.2*dt*Math.max(-1,Math.min(1,car.v/9));
+  car.x+=Math.sin(car.h)*car.v*dt;car.z+=Math.cos(car.h)*car.v*dt;
+  push(car,2.3);vert(dt);
+  off*=Math.max(0,1-1.3*dt);
+}
+let last=performance.now();
+function loop(t){
+  requestAnimationFrame(loop);
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  if(locked){if(inCar)drive(dt);else walk(dt)}
+  taxi.position.set(car.x,car.y,car.z);taxi.rotation.set(car.pv,car.h,0,'YXZ');
+  fig.visible=third&&!inCar;fig.position.set(P.x,0,P.z);fig.rotation.y=yaw;
+  const ang=inCar?car.h+Math.PI+off:yaw;
+  const dx=-Math.sin(ang)*Math.cos(pitch),dy=Math.sin(pitch),dz=-Math.cos(ang)*Math.cos(pitch);
+  let hx=P.x,hy=1.7,hz=P.z;
+  if(inCar){hx=car.x+Math.sin(car.h)*.3;hy=1.4+car.y;hz=car.z+Math.cos(car.h)*.3}
+  if(third){const D=inCar?11:5;cam.position.set(hx-dx*D,Math.max(.7,hy+1.3-dy*D),hz-dz*D)}else cam.position.set(hx,hy,hz);
+  cam.rotation.set(pitch,ang,0);
+  near=null;let best=4;
+  items.forEach(F=>{const d=Math.hypot(P.x-F.x,P.z-F.z);if(!inCar&&d<best){best=d;near=F}
+    F.g.rotation.y=Math.sin(t/900+F.x)*.35;F.g.position.y=F.by+Math.sin(t/500+F.z)*.1});
+  swing.forEach((l,i)=>l.rotation.z=Math.sin(t/800+i)*.12);
+  npcStep(t,dt);
+  let msg='';
+  if(inCar)msg='F: get out · V: view · Space: brake · R: restart at checkpoint';
+  else if(near)msg='Press E to learn about '+near.zh+' ('+near.py+')';
+  else if(npcNear)msg='Press E to greet the person 👋';
+  else if(Math.hypot(P.x-car.x,P.z-car.z)<5.5)msg='Press F to drive the taxi 🚕';
+  const p=$('prompt');
+  if(msg&&locked){p.textContent=msg;p.classList.remove('hide')}else p.classList.add('hide');
+  ren.render(scene,cam);
+}
+requestAnimationFrame(loop);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>

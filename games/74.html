@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EARTH DAY · MULTI-DISASTER · 4 TOOLS · HELICOPTER</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 20, 10, 0.95);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 50px;
+            backdrop-filter: blur(5px);
+            border: 2px solid #4aff9e;
+            box-shadow: 0 0 30px #2eff9e;
+            display: flex;
+            gap: 30px;
+            z-index: 1000;
+            font-weight: 600;
+            font-size: 1.2rem;
+            pointer-events: none;
+        }
+        .hud-item { display: flex; align-items: center; gap: 15px; }
+        .resource-bar-bg {
+            width: 180px; height: 25px;
+            background: #102015;
+            border-radius: 30px;
+            border: 2px solid #4effb0;
+            overflow: hidden;
+        }
+        #resourceFill {
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, #3ec9ff, #7effb0);
+            transition: width 0.1s;
+        }
+        #toolSelector {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #0a1f0add;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 50px;
+            border: 2px solid #ffb347;
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+            display: flex;
+            gap: 20px;
+            font-size: 1.1rem;
+            pointer-events: none;
+        }
+        .tool-icon {
+            padding: 8px 20px;
+            border-radius: 30px;
+            background: #1e3a1e;
+            border: 2px solid #666;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .tool-icon.active {
+            border-color: #ffb347;
+            background: #2d5a2d;
+            box-shadow: 0 0 20px #ffb347;
+        }
+        #restartBtn {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ffb347;
+            border: none;
+            color: #102010;
+            font-weight: 900;
+            font-size: 1.8rem;
+            padding: 15px 50px;
+            border-radius: 60px;
+            cursor: pointer;
+            z-index: 2000;
+            border-bottom: 6px solid #b36200;
+            box-shadow: 0 10px 30px black;
+            transition: 0.1s;
+        }
+        #restartBtn.hidden {
+            display: none;
+        }
+        #restartBtn:active {
+            transform: translateX(-50%) translateY(4px);
+            border-bottom-width: 2px;
+        }
+        #status {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #142014e8;
+            color: #ffd966;
+            padding: 12px 35px;
+            border-radius: 50px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            border: 3px solid #ffc107;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+            box-shadow: 0 0 30px #ffb347;
+            pointer-events: none;
+        }
+        #controls {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            background: #0a1f0ae6;
+            color: #eee;
+            padding: 15px 25px;
+            border-radius: 30px;
+            font-size: 1rem;
+            border: 1px solid #ffb84d;
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            line-height: 1.8;
+            pointer-events: none;
+        }
+        #controls kbd {
+            background: #1e3a1e;
+            border-radius: 5px;
+            padding: 2px 8px;
+            color: #ffe082;
+            font-weight: bold;
+        }
+        #instruction {
+            position: absolute;
+            top: 180px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #0a1f0add;
+            color: white;
+            padding: 8px 25px;
+            border-radius: 40px;
+            font-size: 1rem;
+            border: 1px solid #8effa0;
+            pointer-events: none;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+            white-space: nowrap;
+        }
+        #altitude-indicator {
+            position: absolute;
+            bottom: 150px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #102010e8;
+            color: #7ff0b0;
+            padding: 6px 25px;
+            border-radius: 30px;
+            font-size: 1.2rem;
+            border: 1px solid #8effb0;
+            z-index: 1000;
+            pointer-events: none;
+        }
+        #target-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60px;
+            height: 60px;
+            border: 3px solid #ffc107;
+            border-radius: 50%;
+            box-shadow: 0 0 30px #ffaa33;
+            z-index: 1500;
+            pointer-events: none;
+            transition: all 0.1s;
+        }
+        #target-indicator.green {
+            border-color: #2eff9e;
+            box-shadow: 0 0 40px #00ffaa;
+            width: 70px;
+            height: 70px;
+        }
+        #target-indicator.blue {
+            border-color: #4aa5ff;
+            box-shadow: 0 0 40px #4aa5ff;
+            width: 70px;
+            height: 70px;
+        }
+        #target-indicator.purple {
+            border-color: #c85aff;
+            box-shadow: 0 0 40px #c85aff;
+            width: 70px;
+            height: 70px;
+        }
+        #target-indicator.orange {
+            border-color: #ff8c4a;
+            box-shadow: 0 0 40px #ff8c4a;
+            width: 70px;
+            height: 70px;
+        }
+        #target-status {
+            position: absolute;
+            top: 62%;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            background: #0a1f0acc;
+            padding: 5px 20px;
+            border-radius: 30px;
+            font-size: 1rem;
+            z-index: 1500;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+            border: 1px solid #b0ffb0;
+            white-space: nowrap;
+        }
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,0.8);
+            border-radius: 50%;
+            z-index: 1500;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="instruction">🌍 4 DISASTER TYPES · 1 2 3 4 TO SWAP TOOLS · LEFT CLICK TO USE</div>
+    <div id="toolSelector">
+        <div class="tool-icon active" id="tool1">💧 WATER (FIRE)</div>
+        <div class="tool-icon" id="tool2">🧹 VACUUM (TRASH)</div>
+        <div class="tool-icon" id="tool3">⚗️ NEUTRALIZER (SPILL)</div>
+        <div class="tool-icon" id="tool4">🌱 SEEDS (DEFOREST)</div>
+    </div>
+    <div id="hud">
+        <div class="hud-item"><span id="toolEmoji">💧</span> <span id="resourceName">WATER</span></div>
+        <div class="hud-item"><div class="resource-bar-bg"><div id="resourceFill"></div></div></div>
+        <div class="hud-item" id="resourcePercent">100%</div>
+    </div>
+    <div id="status">🌍 <span id="disastersLeft">48</span></div>
+    <div id="controls">
+        <div><kbd>WASD</kbd> fly · <kbd>Q/E</kbd> down/up</div>
+        <div><kbd>1 2 3 4</kbd> switch tool · <kbd>MOUSE</kbd> aim</div>
+        <div><kbd>LEFT CLICK</kbd> use tool · <kbd>SPACE</kbd> refill at lakes</div>
+        <div><kbd>R</kbd> restart · color coded targets</div>
+    </div>
+    <div id="altitude-indicator">ALT: <span id="altValue">150</span>m</div>
+    <div id="target-indicator"></div>
+    <div id="target-status">🎯 No target</div>
+    <div id="crosshair"></div>
+    <button id="restartBtn">🔥 START</button>
+
+    <!-- Three.js imports -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- SETUP ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x88aacc);
+        scene.fog = new THREE.Fog(0x88aacc, 500, 2000);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 3000);
+        camera.position.set(50, 120, 250);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- CONTROLS ---
+        const controls = new PointerLockControls(camera, document.body);
+        
+        renderer.domElement.addEventListener('click', () => {
+            controls.lock();
+            document.getElementById('restartBtn').classList.add('hidden');
+        });
+
+        // Key tracking
+        const keyState = {
+            w: false, a: false, s: false, d: false,
+            q: false, e: false, space: false
+        };
+
+        window.addEventListener('keydown', (e) => {
+            const key = e.code;
+            if ([
+                'KeyW', 'KeyA', 'KeyS', 'KeyD',
+                'KeyQ', 'KeyE', 'Space', 'KeyR',
+                'Digit1', 'Digit2', 'Digit3', 'Digit4'
+            ].includes(key)) {
+                e.preventDefault();
+            }
+            
+            switch(key) {
+                case 'KeyW': keyState.w = true; break;
+                case 'KeyA': keyState.a = true; break;
+                case 'KeyS': keyState.s = true; break;
+                case 'KeyD': keyState.d = true; break;
+                case 'KeyQ': keyState.q = true; break;
+                case 'KeyE': keyState.e = true; break;
+                case 'Space': keyState.space = true; attemptRefill(); break;
+                case 'KeyR': restartGame(); break;
+                case 'Digit1': setTool(0); break;
+                case 'Digit2': setTool(1); break;
+                case 'Digit3': setTool(2); break;
+                case 'Digit4': setTool(3); break;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            switch(e.code) {
+                case 'KeyW': keyState.w = false; break;
+                case 'KeyA': keyState.a = false; break;
+                case 'KeyS': keyState.s = false; break;
+                case 'KeyD': keyState.d = false; break;
+                case 'KeyQ': keyState.q = false; break;
+                case 'KeyE': keyState.e = false; break;
+                case 'Space': keyState.space = false; break;
+            }
+        });
+
+        // --- LIGHTING ---
+        const sun = new THREE.DirectionalLight(0xffeedd, 1.2);
+        sun.position.set(200, 400, 300);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 2048;
+        sun.shadow.mapSize.height = 2048;
+        sun.shadow.camera.near = 0.5;
+        sun.shadow.camera.far = 1500;
+        sun.shadow.camera.left = -600;
+        sun.shadow.camera.right = 600;
+        sun.shadow.camera.top = 600;
+        sun.shadow.camera.bottom = -600;
+        scene.add(sun);
+
+        const ambient = new THREE.AmbientLight(0x404060);
+        scene.add(ambient);
+        
+        const fillLight = new THREE.PointLight(0x5588aa, 0.8);
+        fillLight.position.set(-200, 100, -200);
+        scene.add(fillLight);
+
+        // --- TERRAIN ---
+        const groundGeo = new THREE.CircleGeometry(2000, 64);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x3d8c4a });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI/2;
+        ground.position.y = -0.5;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Hills
+        for (let i = 0; i < 20; i++) {
+            const angle = (i / 20) * Math.PI * 2;
+            const radius = 400 + Math.random() * 400;
+            const x = Math.cos(angle) * radius;
+            const z = Math.sin(angle) * radius;
+            
+            const hillGeo = new THREE.ConeGeometry(40 + Math.random() * 30, 30 + Math.random() * 30, 8);
+            const hillMat = new THREE.MeshStandardMaterial({ color: 0x4a8c4a });
+            const hill = new THREE.Mesh(hillGeo, hillMat);
+            hill.position.set(x, 15, z);
+            hill.castShadow = true;
+            hill.receiveShadow = true;
+            scene.add(hill);
+        }
+
+        // Trees
+        for (let i = 0; i < 80; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 200 + Math.random() * 600;
+            const x = Math.cos(angle) * radius;
+            const z = Math.sin(angle) * radius;
+            
+            const treeGroup = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(2, 3, 10), new THREE.MeshStandardMaterial({color: 0x8B5A2B}));
+            trunk.position.y = 5;
+            trunk.castShadow = true;
+            trunk.receiveShadow = true;
+            treeGroup.add(trunk);
+            
+            const leaves = new THREE.Mesh(new THREE.ConeGeometry(5, 8, 6), new THREE.MeshStandardMaterial({color: 0x3cb043}));
+            leaves.position.y = 11;
+            leaves.castShadow = true;
+            leaves.receiveShadow = true;
+            treeGroup.add(leaves);
+            
+            treeGroup.position.set(x, 0, z);
+            scene.add(treeGroup);
+        }
+
+        // --- WATER ZONES (for refill) ---
+        const waterZones = [];
+        
+        function addLake(x, z, size, name) {
+            const waterGeo = new THREE.CircleGeometry(size, 16);
+            const waterMat = new THREE.MeshStandardMaterial({ 
+                color: 0x3399ff, 
+                emissive: 0x113366,
+                transparent: true, 
+                opacity: 0.7 
+            });
+            const water = new THREE.Mesh(waterGeo, waterMat);
+            water.rotation.x = -Math.PI/2;
+            water.position.set(x, 0.2, z);
+            water.receiveShadow = true;
+            scene.add(water);
+            
+            waterZones.push({ x, z, radius: size });
+            
+            const div = document.createElement('div');
+            div.textContent = `💧 ${name}`;
+            div.style.color = '#aaddff';
+            div.style.fontSize = '20px';
+            const label = new CSS2DObject(div);
+            label.position.set(x, 30, z);
+            scene.add(label);
+        }
+        
+        addLake(300, 300, 100, 'Refill Lake');
+        addLake(-300, -200, 80, 'Clear Pond');
+        addLake(500, -400, 120, 'Reservoir');
+        addLake(-400, 500, 90, 'Mountain Lake');
+        addLake(0, -500, 70, 'Forest Pond');
+        addLake(600, 400, 100, 'East Lake');
+
+        // --- HELICOPTER WITH TOOL VISUALS ---
+        const heliGroup = new THREE.Group();
+        
+        // Body
+        const bodyGeo = new THREE.CylinderGeometry(3, 3, 4, 8);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2a7a4a });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.rotation.x = Math.PI/2;
+        body.position.y = 2;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        heliGroup.add(body);
+        
+        // Cockpit
+        const cockpitGeo = new THREE.SphereGeometry(2, 8, 4);
+        const cockpitMat = new THREE.MeshStandardMaterial({ color: 0x88ccff });
+        const cockpit = new THREE.Mesh(cockpitGeo, cockpitMat);
+        cockpit.position.set(0, 2.8, 2.2);
+        cockpit.scale.set(1.1, 0.6, 0.7);
+        cockpit.castShadow = true;
+        heliGroup.add(cockpit);
+        
+        // Tail
+        const tailGeo = new THREE.BoxGeometry(1.2, 1, 4);
+        const tailMat = new THREE.MeshStandardMaterial({ color: 0x1f6d3a });
+        const tail = new THREE.Mesh(tailGeo, tailMat);
+        tail.position.set(0, 2, -2.5);
+        tail.castShadow = true;
+        heliGroup.add(tail);
+        
+        // Main rotor
+        const rotorGroup = new THREE.Group();
+        const bladeGeo = new THREE.BoxGeometry(6, 0.2, 1);
+        const bladeMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee });
+        const blade1 = new THREE.Mesh(bladeGeo, bladeMat);
+        blade1.castShadow = true;
+        rotorGroup.add(blade1);
+        const blade2 = blade1.clone();
+        blade2.rotation.y = Math.PI/2;
+        rotorGroup.add(blade2);
+        rotorGroup.position.set(0, 4.5, 0.3);
+        heliGroup.add(rotorGroup);
+        
+        // Tail rotor
+        const tailRotor = new THREE.Group();
+        const tBlade = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.2, 0.4), bladeMat);
+        tBlade.castShadow = true;
+        tailRotor.add(tBlade);
+        const tBlade2 = tBlade.clone();
+        tBlade2.rotation.x = Math.PI/2;
+        tailRotor.add(tBlade2);
+        tailRotor.position.set(0, 2.2, -4);
+        heliGroup.add(tailRotor);
+        
+        // Tool attachment (visual indicator)
+        const toolAttachment = new THREE.Group();
+        const attachmentBase = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1), new THREE.MeshStandardMaterial({color: 0xaaaaaa}));
+        attachmentBase.position.y = 1;
+        attachmentBase.castShadow = true;
+        toolAttachment.add(attachmentBase);
+        
+        // Tool specific visuals (will be swapped)
+        const toolVisual = new THREE.Mesh(new THREE.SphereGeometry(0.8), new THREE.MeshStandardMaterial({color: 0x3399ff}));
+        toolVisual.position.y = 1.8;
+        toolVisual.castShadow = true;
+        toolAttachment.add(toolVisual);
+        heliGroup.add(toolAttachment);
+        
+        // Skids
+        const skidGeo = new THREE.CylinderGeometry(0.4, 0.4, 4);
+        const skidMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
+        const skidL = new THREE.Mesh(skidGeo, skidMat);
+        skidL.position.set(-2, 0.8, 0);
+        skidL.rotation.z = 0.1;
+        skidL.castShadow = true;
+        heliGroup.add(skidL);
+        const skidR = skidL.clone();
+        skidR.position.set(2, 0.8, 0);
+        skidR.rotation.z = -0.1;
+        heliGroup.add(skidR);
+        
+        heliGroup.position.set(0, 150, 0);
+        scene.add(heliGroup);
+
+        // --- DISASTER TYPES ---
+        // 0: Fire (needs water)
+        // 1: Trash pile (needs vacuum)
+        // 2: Oil spill (needs neutralizer)
+        // 3: Deforestation (needs seeds)
+        
+        const disasters = [];
+        
+        function createDisaster(x, z, type) {
+            // Don't place in water
+            for (let w of waterZones) {
+                const dist = Math.sqrt((x - w.x)**2 + (z - w.z)**2);
+                if (dist < w.radius) return false;
+            }
+            
+            const group = new THREE.Group();
+            
+            switch(type) {
+                case 0: // FIRE
+                    const fireGeo = new THREE.ConeGeometry(3, 6, 6);
+                    const fireMat = new THREE.MeshStandardMaterial({ color: 0xff5500, emissive: 0x442200 });
+                    const fire = new THREE.Mesh(fireGeo, fireMat);
+                    fire.position.y = 3;
+                    fire.castShadow = true;
+                    group.add(fire);
+                    
+                    const smokeGeo = new THREE.CylinderGeometry(2.5, 3, 5);
+                    const smokeMat = new THREE.MeshStandardMaterial({ color: 0x666666, transparent: true, opacity: 0.4 });
+                    const smoke = new THREE.Mesh(smokeGeo, smokeMat);
+                    smoke.position.y = 7;
+                    group.add(smoke);
+                    break;
+                    
+                case 1: // TRASH PILE
+                    const trashBase = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 2), new THREE.MeshStandardMaterial({ color: 0x8B4513 }));
+                    trashBase.position.y = 1;
+                    trashBase.castShadow = true;
+                    trashBase.receiveShadow = true;
+                    group.add(trashBase);
+                    
+                    for (let i = 0; i < 5; i++) {
+                        const trashItem = new THREE.Mesh(
+                            new THREE.BoxGeometry(1 + Math.random(), 1 + Math.random(), 1 + Math.random()),
+                            new THREE.MeshStandardMaterial({ color: Math.random() * 0xffffff })
+                        );
+                        trashItem.position.set(
+                            (Math.random() - 0.5) * 3,
+                            2 + Math.random() * 2,
+                            (Math.random() - 0.5) * 3
+                        );
+                        trashItem.castShadow = true;
+                        group.add(trashItem);
+                    }
+                    break;
+                    
+                case 2: // OIL SPILL
+                    const spillGeo = new THREE.CylinderGeometry(5, 5, 0.5);
+                    const spillMat = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0x111111 });
+                    const spill = new THREE.Mesh(spillGeo, spillMat);
+                    spill.position.y = 0.5;
+                    spill.receiveShadow = true;
+                    group.add(spill);
+                    
+                    for (let i = 0; i < 4; i++) {
+                        const barrel = new THREE.Mesh(
+                            new THREE.CylinderGeometry(1, 1, 2),
+                            new THREE.MeshStandardMaterial({ color: 0xaa3333 })
+                        );
+                        barrel.position.set(Math.sin(i * 1.57) * 3, 1.5, Math.cos(i * 1.57) * 3);
+                        barrel.castShadow = true;
+                        group.add(barrel);
+                    }
+                    break;
+                    
+                case 3: // DEFORESTATION (dead trees)
+                    for (let i = 0; i < 5; i++) {
+                        const deadTree = new THREE.Mesh(
+                            new THREE.CylinderGeometry(0.8, 1.2, 8),
+                            new THREE.MeshStandardMaterial({ color: 0x5D3A1A })
+                        );
+                        deadTree.position.set(
+                            (Math.random() - 0.5) * 6,
+                            4,
+                            (Math.random() - 0.5) * 6
+                        );
+                        deadTree.castShadow = true;
+                        group.add(deadTree);
+                        
+                        // No leaves - dead trees
+                    }
+                    
+                    // Add some brown ground
+                    const deadGround = new THREE.Mesh(
+                        new THREE.CylinderGeometry(5, 5, 0.5),
+                        new THREE.MeshStandardMaterial({ color: 0x8B5A2B })
+                    );
+                    deadGround.position.y = 0.25;
+                    deadGround.receiveShadow = true;
+                    group.add(deadGround);
+                    break;
+            }
+            
+            group.position.set(x, 1, z);
+            scene.add(group);
+            
+            disasters.push({
+                mesh: group,
+                health: 1.0,
+                active: true,
+                type: type,
+                pos: new THREE.Vector3(x, 1, z)
+            });
+            return true;
+        }
+
+        // Place disasters
+        const types = [0, 1, 2, 3];
+        for (let i = 0; i < 40; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 200 + Math.random() * 500;
+            const x = Math.cos(angle) * dist;
+            const z = Math.sin(angle) * dist;
+            const type = types[Math.floor(Math.random() * types.length)];
+            createDisaster(x, z, type);
+        }
+        
+        for (let i = 0; i < 12; i++) {
+            const x = (Math.random() - 0.5) * 400;
+            const z = (Math.random() - 0.5) * 400;
+            const type = types[Math.floor(Math.random() * types.length)];
+            createDisaster(x, z, type);
+        }
+
+        // --- TOOL SYSTEM ---
+        let currentTool = 0; // 0=water, 1=vacuum, 2=neutralizer, 3=seeds
+        const toolNames = ['WATER', 'VACUUM', 'NEUTRALIZER', 'SEEDS'];
+        const toolEmojis = ['💧', '🧹', '⚗️', '🌱'];
+        const toolColors = ['#3ec9ff', '#ffaa4a', '#c85aff', '#7eff7e'];
+        const resourceIcons = document.querySelectorAll('.tool-icon');
+        const toolEmojiSpan = document.getElementById('toolEmoji');
+        const resourceNameSpan = document.getElementById('resourceName');
+        const resourceFill = document.getElementById('resourceFill');
+        const resourcePercent = document.getElementById('resourcePercent');
+        
+        // Resources for each tool
+        let resources = [100, 100, 100, 100];
+        const maxResources = [100, 100, 100, 100];
+        
+        function setTool(toolIndex) {
+            currentTool = toolIndex;
+            
+            // Update UI
+            resourceIcons.forEach((icon, i) => {
+                if (i === toolIndex) {
+                    icon.classList.add('active');
+                } else {
+                    icon.classList.remove('active');
+                }
+            });
+            
+            toolEmojiSpan.textContent = toolEmojis[toolIndex];
+            resourceNameSpan.textContent = toolNames[toolIndex];
+            resourceFill.style.background = `linear-gradient(90deg, ${toolColors[toolIndex]}, ${toolColors[toolIndex]}dd)`;
+            updateResourceUI();
+            
+            // Update tool visual on helicopter
+            const toolVis = heliGroup.children.find(c => c.children && c.children.length > 1 && c.children[1]?.geometry?.type === 'SphereGeometry');
+            if (toolVis && toolVis.children[1]) {
+                toolVis.children[1].material.color.setHex(parseInt(toolColors[toolIndex].replace('#', '0xff')));
+            }
+        }
+        
+        function updateResourceUI() {
+            const percent = resources[currentTool];
+            resourceFill.style.width = percent + '%';
+            resourcePercent.innerText = Math.floor(percent) + '%';
+        }
+        
+        function useResource(amount) {
+            if (resources[currentTool] >= amount) {
+                resources[currentTool] = Math.max(0, resources[currentTool] - amount);
+                updateResourceUI();
+                return true;
+            }
+            return false;
+        }
+        
+        // Refill at lakes (refills all resources)
+        function attemptRefill() {
+            let refilled = false;
+            for (let lake of waterZones) {
+                const dist = Math.sqrt(
+                    (heliGroup.position.x - lake.x)**2 + 
+                    (heliGroup.position.z - lake.z)**2
+                );
+                if (dist < lake.radius + 50 && heliGroup.position.y < 50) {
+                    // Refill all resources
+                    resources = resources.map((r, i) => Math.min(maxResources[i], r + 25));
+                    refilled = true;
+                    
+                    // Splash effect
+                    for (let i = 0; i < 8; i++) {
+                        const splash = new THREE.Mesh(
+                            new THREE.SphereGeometry(1),
+                            new THREE.MeshStandardMaterial({ color: 0x44aaff })
+                        );
+                        splash.position.set(
+                            lake.x + (Math.random() - 0.5) * 40,
+                            3 + Math.random() * 8,
+                            lake.z + (Math.random() - 0.5) * 40
+                        );
+                        scene.add(splash);
+                        setTimeout(() => scene.remove(splash), 200);
+                    }
+                }
+            }
+            if (refilled) {
+                updateResourceUI();
+                updateDisastersLeft();
+            }
+        }
+
+        // --- GAME STATE ---
+        let isExtinguishing = false;
+        let currentTarget = null;
+
+        // UI Elements
+        const altSpan = document.getElementById('altValue');
+        const targetIndicator = document.getElementById('target-indicator');
+        const targetStatus = document.getElementById('target-status');
+        const disastersLeftSpan = document.getElementById('disastersLeft');
+
+        function updateDisastersLeft() {
+            disastersLeftSpan.innerText = disasters.filter(d => d.active).length;
+        }
+        updateDisastersLeft();
+
+        // --- TARGETING ---
+        const raycaster = new THREE.Raycaster();
+        
+        function getTargetDisaster() {
+            if (!controls.isLocked) return null;
+            
+            const direction = new THREE.Vector3(0, 0, -1);
+            direction.applyQuaternion(camera.quaternion);
+            
+            raycaster.set(camera.position, direction);
+            
+            let closest = null;
+            let closestDist = Infinity;
+            
+            for (let d of disasters) {
+                if (!d.active) continue;
+                
+                const sphere = new THREE.Sphere(d.mesh.position, 20);
+                const hit = raycaster.ray.intersectSphere(sphere);
+                
+                if (hit) {
+                    const dist = camera.position.distanceTo(d.mesh.position);
+                    if (dist < closestDist) {
+                        closestDist = dist;
+                        closest = d;
+                    }
+                }
+            }
+            
+            return closest;
+        }
+
+        document.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            if (!controls.isLocked) return;
+            
+            const target = getTargetDisaster();
+            if (target && target.active) {
+                // Check if correct tool for disaster type
+                const isCorrectTool = (target.type === currentTool);
+                
+                if (isCorrectTool && resources[currentTool] >= 3) {
+                    currentTarget = target;
+                    isExtinguishing = true;
+                } else if (!isCorrectTool) {
+                    targetStatus.textContent = `❌ WRONG TOOL! Need ${toolNames[target.type]}`;
+                    setTimeout(() => {
+                        if (!currentTarget) targetStatus.textContent = '🎯 No target';
+                    }, 1500);
+                }
+            }
+        });
+
+        document.addEventListener('mouseup', (e) => {
+            if (e.button !== 0) return;
+            isExtinguishing = false;
+            currentTarget = null;
+        });
+
+        // Restart
+        function restartGame() {
+            resources = [100, 100, 100, 100];
+            disasters.forEach(d => {
+                d.active = true;
+                d.health = 1.0;
+                d.mesh.visible = true;
+                d.mesh.scale.set(1, 1, 1);
+            });
+            heliGroup.position.set(0, 150, 0);
+            heliGroup.rotation.y = 0;
+            velocity.set(0, 0, 0);
+            isExtinguishing = false;
+            currentTarget = null;
+            setTool(0);
+            updateDisastersLeft();
+            updateResourceUI();
+            
+            controls.unlock();
+            document.getElementById('restartBtn').classList.remove('hidden');
+        }
+
+        document.getElementById('restartBtn').addEventListener('click', restartGame);
+
+        // --- SMOOTH MOVEMENT ---
+        const moveSpeed = 1.2;
+        const altitudeSpeed = 0.8;
+        const acceleration = 0.08;
+        const deceleration = 0.05;
+        const maxSpeed = 1.8;
+        
+        const velocity = new THREE.Vector3(0, 0, 0);
+        const targetVelocity = new THREE.Vector3(0, 0, 0);
+        let targetRotationY = 0;
+        const rotationSpeed = 0.03;
+
+        // --- EFFECT PARTICLES ---
+        const particles = [];
+
+        // --- ANIMATION LOOP ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Update target indicator based on disaster type
+            if (controls.isLocked) {
+                const target = getTargetDisaster();
+                if (target) {
+                    // Set color based on type
+                    targetIndicator.className = '';
+                    if (target.type === 0) targetIndicator.classList.add('green');
+                    else if (target.type === 1) targetIndicator.classList.add('orange');
+                    else if (target.type === 2) targetIndicator.classList.add('purple');
+                    else if (target.type === 3) targetIndicator.classList.add('blue');
+                    
+                    const toolNeeded = toolNames[target.type];
+                    targetStatus.textContent = `🎯 ${toolEmojis[target.type]} ${toolNeeded} NEEDED`;
+                } else {
+                    targetIndicator.className = '';
+                    targetStatus.textContent = '🎯 No target';
+                }
+            } else {
+                targetIndicator.className = '';
+            }
+
+            // Use tool on target
+            if (isExtinguishing && currentTarget && currentTarget.active) {
+                if (resources[currentTool] >= 1 && currentTarget.type === currentTool) {
+                    // Create effect particles based on tool
+                    for (let i = 0; i < 3; i++) {
+                        let particleColor;
+                        switch(currentTool) {
+                            case 0: particleColor = 0x3399ff; break; // water
+                            case 1: particleColor = 0xffaa33; break; // vacuum/sparks
+                            case 2: particleColor = 0xcc88ff; break; // neutralizer
+                            case 3: particleColor = 0x7eff7e; break; // seeds
+                        }
+                        
+                        const particle = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.4),
+                            new THREE.MeshStandardMaterial({ color: particleColor, emissive: particleColor })
+                        );
+                        particle.position.copy(heliGroup.position);
+                        particle.position.x += (Math.random() - 0.5) * 5;
+                        particle.position.y -= 2;
+                        particle.position.z += (Math.random() - 0.5) * 5;
+                        scene.add(particle);
+                        particles.push({ mesh: particle, life: 25 });
+                    }
+                    
+                    currentTarget.health -= 0.02;
+                    resources[currentTool] = Math.max(0, resources[currentTool] - 0.5);
+                    
+                    if (currentTarget.health <= 0) {
+                        currentTarget.active = false;
+                        currentTarget.mesh.visible = false;
+                        isExtinguishing = false;
+                        currentTarget = null;
+                        updateDisastersLeft();
+                    } else {
+                        currentTarget.mesh.scale.set(0.8 + 0.2 * currentTarget.health, 0.8 + 0.2 * currentTarget.health, 0.8 + 0.2 * currentTarget.health);
+                    }
+                    
+                    updateResourceUI();
+                } else {
+                    isExtinguishing = false;
+                    currentTarget = null;
+                }
+            }
+
+            // MOVEMENT
+            if (controls.isLocked && !isExtinguishing) {
+                const cameraDir = new THREE.Vector3(0, 0, -1);
+                cameraDir.applyQuaternion(camera.quaternion);
+                cameraDir.y = 0;
+                cameraDir.normalize();
+                
+                const cameraRight = new THREE.Vector3(1, 0, 0);
+                cameraRight.applyQuaternion(camera.quaternion);
+                cameraRight.y = 0;
+                cameraRight.normalize();
+                
+                targetVelocity.set(0, 0, 0);
+                
+                if (keyState.w) targetVelocity.add(cameraDir);
+                if (keyState.s) targetVelocity.sub(cameraDir);
+                if (keyState.d) targetVelocity.add(cameraRight);
+                if (keyState.a) targetVelocity.sub(cameraRight);
+                
+                if (targetVelocity.length() > 0.1) {
+                    targetVelocity.normalize();
+                    targetVelocity.multiplyScalar(moveSpeed);
+                    targetRotationY = Math.atan2(targetVelocity.x, targetVelocity.z);
+                } else {
+                    targetVelocity.set(0, 0, 0);
+                }
+                
+                velocity.x += (targetVelocity.x - velocity.x) * (targetVelocity.length() > 0 ? acceleration : deceleration);
+                velocity.z += (targetVelocity.z - velocity.z) * (targetVelocity.length() > 0 ? acceleration : deceleration);
+                
+                const currentSpeed = Math.sqrt(velocity.x*velocity.x + velocity.z*velocity.z);
+                if (currentSpeed > maxSpeed) {
+                    velocity.x *= maxSpeed / currentSpeed;
+                    velocity.z *= maxSpeed / currentSpeed;
+                }
+                
+                heliGroup.position.x += velocity.x;
+                heliGroup.position.z += velocity.z;
+                
+                if (targetVelocity.length() > 0) {
+                    let angleDiff = targetRotationY - heliGroup.rotation.y;
+                    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+                    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+                    heliGroup.rotation.y += angleDiff * rotationSpeed;
+                }
+                
+                if (keyState.q) heliGroup.position.y -= altitudeSpeed * 0.8;
+                if (keyState.e) heliGroup.position.y += altitudeSpeed * 0.8;
+                
+                heliGroup.position.y = Math.max(20, Math.min(500, heliGroup.position.y));
+            }
+
+            // Auto-hover when extinguishing
+            if (isExtinguishing && currentTarget) {
+                const targetPos = currentTarget.mesh.position.clone();
+                targetPos.y += 20;
+                heliGroup.position.lerp(targetPos, 0.02);
+                
+                const dir = new THREE.Vector3().subVectors(currentTarget.mesh.position, heliGroup.position).normalize();
+                heliGroup.rotation.y = Math.atan2(dir.x, dir.z);
+                
+                velocity.set(0, 0, 0);
+            }
+
+            // Rotor animation
+            rotorGroup.rotation.y += 0.5;
+            tailRotor.rotation.x += 0.6;
+
+            // Update particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life--;
+                p.mesh.position.y -= 0.3;
+                
+                if (p.life <= 0 || p.mesh.position.y < 1) {
+                    scene.remove(p.mesh);
+                    particles.splice(i, 1);
+                }
+            }
+
+            // Camera follow
+            if (controls.isLocked) {
+                const offset = new THREE.Vector3(0, 6, -15);
+                offset.applyQuaternion(heliGroup.quaternion);
+                const targetCamPos = heliGroup.position.clone().add(offset);
+                camera.position.lerp(targetCamPos, 0.05);
+                camera.lookAt(heliGroup.position.clone().add(new THREE.Vector3(0, 3, 0)));
+            } else {
+                camera.position.x = heliGroup.position.x + 200;
+                camera.position.y = heliGroup.position.y + 50;
+                camera.position.z = heliGroup.position.z + 200;
+                camera.lookAt(heliGroup.position);
+            }
+
+            // Update altitude display
+            altSpan.innerText = Math.floor(heliGroup.position.y);
+
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+
+        // Initialize with first tool
+        setTool(0);
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

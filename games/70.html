@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Earth Day 3D: Toxic Ocean Cleanup - Toys & E-Waste Crisis</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 40, 20, 0.85);
+            color: #aaffaa;
+            padding: 12px 24px;
+            border-radius: 40px;
+            border-left: 4px solid #4caf50;
+            backdrop-filter: blur(5px);
+            pointer-events: none;
+            z-index: 10;
+            font-size: 22px;
+            font-weight: bold;
+            font-family: monospace;
+        }
+        #score {
+            color: #ffffaa;
+            font-size: 32px;
+            margin-left: 10px;
+            font-weight: bold;
+        }
+        #instructions {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 30, 20, 0.92);
+            color: #ccffcc;
+            padding: 12px 25px;
+            border-radius: 50px;
+            border: 1px solid #2ecc71;
+            backdrop-filter: blur(4px);
+            font-size: 15px;
+            z-index: 10;
+            white-space: nowrap;
+            font-family: monospace;
+        }
+        #instructions kbd {
+            background: #2ecc71;
+            color: #0a2f1a;
+            padding: 3px 10px;
+            border-radius: 8px;
+            margin: 0 4px;
+            font-weight: bold;
+        }
+        #earthday-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(30, 80, 30, 0.92);
+            color: #ffffff;
+            padding: 8px 18px;
+            border-radius: 30px;
+            font-size: 18px;
+            border: 1px solid #88dd88;
+            backdrop-filter: blur(4px);
+            z-index: 10;
+            font-weight: bold;
+        }
+        #earthday-badge span {
+            color: #ffd966;
+        }
+        #pollution-counter {
+            position: absolute;
+            bottom: 100px;
+            left: 20px;
+            background: rgba(0,0,0,0.65);
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 11px;
+            color: #ffaa88;
+            pointer-events: none;
+            font-family: monospace;
+            backdrop-filter: blur(3px);
+        }
+        @media (max-width: 700px) {
+            #instructions { font-size: 8px; white-space: nowrap; padding: 6px 10px; bottom: 15px; }
+            #info { font-size: 14px; top: 12px; left: 12px; padding: 6px 16px; }
+            #score { font-size: 22px; }
+            #earthday-badge { font-size: 10px; top: 12px; right: 12px; padding: 4px 10px; }
+            #pollution-counter { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        🐢 WASTE COLLECTED: <span id="score">0</span>
+    </div>
+    <div id="earthday-badge">
+        🌱 EARTH DAY <span>EVERY DAY</span> 🧸⚡
+    </div>
+    <div id="instructions">
+        <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> · A=RIGHT · D=LEFT · Clean TOYS, E-WASTE & more!
+    </div>
+    <div id="pollution-counter">
+        🧸 RUBBER DUCKY · 🎮 GAMEPAD · 📺 CRT TV · 💻 LAPTOP · 🤖 ROBOT TOY · 🔋 BATTERIES · 📱 PHONES · 🛢️ TOXIC BARRELS · 🧪 CHEMICALS
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- MASSIVE WORLD ---
+        const WORLD_RADIUS = 72;
+        const GROUND_RADIUS = 76;
+        
+        // --- Setup Scene, Camera, Renderers ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x2a6c8f);
+        scene.fog = new THREE.FogExp2(0x2a6c8f, 0.0025);
+
+        const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 240);
+        camera.position.set(22, 16, 30);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+        
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        labelRenderer.domElement.style.zIndex = '10';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- Enhanced Lighting ---
+        const ambientLight = new THREE.AmbientLight(0x4a6a7a, 0.7);
+        scene.add(ambientLight);
+        
+        const sunLight = new THREE.DirectionalLight(0xfff0cc, 1.4);
+        sunLight.position.set(30, 38, 20);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 1;
+        sunLight.shadow.camera.far = 110;
+        sunLight.shadow.camera.left = -38;
+        sunLight.shadow.camera.right = 38;
+        sunLight.shadow.camera.top = 38;
+        sunLight.shadow.camera.bottom = -38;
+        scene.add(sunLight);
+        
+        const fillLight = new THREE.PointLight(0x88aacc, 0.7);
+        fillLight.position.set(12, 10, 14);
+        scene.add(fillLight);
+        
+        const backRim = new THREE.DirectionalLight(0xccddff, 0.65);
+        backRim.position.set(-18, 14, -28);
+        scene.add(backRim);
+        
+        const toxicGlow = new THREE.PointLight(0xaa66ff, 0.45);
+        toxicGlow.position.set(0, 3, 0);
+        scene.add(toxicGlow);
+        
+        // --- Ground (Polluted Seabed) ---
+        const groundGeometry = new THREE.CircleGeometry(GROUND_RADIUS, 80);
+        const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.82, metalness: 0.06 });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.75;
+        ground.receiveShadow = true;
+        scene.add(ground);
+        
+        // Toxic patches
+        for (let i = 0; i < 85; i++) {
+            const patchMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3a, emissive: 0x331100, emissiveIntensity: 0.12 });
+            const patch = new THREE.Mesh(new THREE.CircleGeometry(0.9 + Math.random() * 1.8, 5), patchMat);
+            patch.rotation.x = -Math.PI / 2;
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 8 + Math.random() * (WORLD_RADIUS - 5);
+            patch.position.x = Math.cos(angle) * radius;
+            patch.position.z = Math.sin(angle) * radius;
+            patch.position.y = -0.73;
+            scene.add(patch);
+        }
+        
+        // Water surface
+        const waterPlane = new THREE.Mesh(
+            new THREE.CircleGeometry(GROUND_RADIUS - 4, 80),
+            new THREE.MeshStandardMaterial({ color: 0x5ab0d0, transparent: true, opacity: 0.48, metalness: 0.58, roughness: 0.2 })
+        );
+        waterPlane.rotation.x = -Math.PI / 2;
+        waterPlane.position.y = 0.18;
+        scene.add(waterPlane);
+        
+        // Decorative corrupted flora
+        for (let i = 0; i < 220; i++) {
+            const plantType = Math.random();
+            let plant;
+            if (plantType < 0.5) {
+                const grassGeo = new THREE.CylinderGeometry(0.08, 0.22, 0.5 + Math.random() * 1.0, 4);
+                const grassMat = new THREE.MeshStandardMaterial({ color: 0x5cad41 });
+                plant = new THREE.Mesh(grassGeo, grassMat);
+            } else {
+                const weirdGeo = new THREE.ConeGeometry(0.12, 0.6 + Math.random() * 0.7, 5);
+                const weirdMat = new THREE.MeshStandardMaterial({ color: 0x8a6e4a, emissive: 0x442200 });
+                plant = new THREE.Mesh(weirdGeo, weirdMat);
+            }
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 6 + Math.random() * (WORLD_RADIUS - 4);
+            plant.position.x = Math.cos(angle) * radius;
+            plant.position.z = Math.sin(angle) * radius;
+            plant.position.y = -0.7;
+            plant.castShadow = true;
+            scene.add(plant);
+        }
+        
+        // --- Player: Heroic Turtle ---
+        const turtle = new THREE.Group();
+        const bodyGeo = new THREE.SphereGeometry(1, 32, 32);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x6e9e3f, roughness: 0.35, emissive: 0x2a6a1a, emissiveIntensity: 0.1 });
+        const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+        bodyMesh.scale.set(1.58, 0.78, 1.3);
+        bodyMesh.position.y = 0.12;
+        bodyMesh.castShadow = true;
+        turtle.add(bodyMesh);
+        
+        const shellGeo = new THREE.SphereGeometry(1.18, 24, 24);
+        const shellMat = new THREE.MeshStandardMaterial({ color: 0x7cb820, roughness: 0.45, metalness: 0.12 });
+        const shellCap = new THREE.Mesh(shellGeo, shellMat);
+        shellCap.scale.set(1.42, 0.36, 1.1);
+        shellCap.position.set(0, 0.52, 0.08);
+        shellCap.castShadow = true;
+        turtle.add(shellCap);
+        
+        const headGeo = new THREE.SphereGeometry(0.66, 24);
+        const headMat = new THREE.MeshStandardMaterial({ color: 0x7eb13e });
+        const head = new THREE.Mesh(headGeo, headMat);
+        head.position.set(0, 0.26, 1.45);
+        head.scale.set(0.92, 0.82, 0.96);
+        head.castShadow = true;
+        turtle.add(head);
+        
+        const eyeWhiteGeo = new THREE.SphereGeometry(0.21, 24);
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        const leftEye = new THREE.Mesh(eyeWhiteGeo, eyeMat);
+        leftEye.position.set(-0.36, 0.48, 1.82);
+        turtle.add(leftEye);
+        const rightEye = new THREE.Mesh(eyeWhiteGeo, eyeMat);
+        rightEye.position.set(0.36, 0.48, 1.82);
+        turtle.add(rightEye);
+        
+        const pupilGeo = new THREE.SphereGeometry(0.13, 16);
+        const pupilMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+        const leftPupil = new THREE.Mesh(pupilGeo, pupilMat);
+        leftPupil.position.set(-0.39, 0.45, 1.96);
+        turtle.add(leftPupil);
+        const rightPupil = new THREE.Mesh(pupilGeo, pupilMat);
+        rightPupil.position.set(0.33, 0.45, 1.96);
+        turtle.add(rightPupil);
+        
+        const flipperGeo = new THREE.SphereGeometry(0.6, 16);
+        const flipperMat = new THREE.MeshStandardMaterial({ color: 0x6e9e3f });
+        const legPos = [[-1.05, 0.04, 0.96], [1.05, 0.04, 0.96], [-1.0, 0.03, -0.92], [1.0, 0.03, -0.92]];
+        legPos.forEach(pos => {
+            const flipper = new THREE.Mesh(flipperGeo, flipperMat);
+            flipper.scale.set(0.72, 0.26, 1.0);
+            flipper.position.set(pos[0], pos[1], pos[2]);
+            flipper.castShadow = true;
+            turtle.add(flipper);
+        });
+        
+        turtle.position.set(0, 0.1, 0);
+        turtle.scale.set(0.87, 0.87, 0.87);
+        scene.add(turtle);
+        
+        // ========== MASSIVE POLLUTION LIBRARY ==========
+        // --- POPULAR TOYS ---
+        
+        // 1. RUBBER DUCKY (Iconic)
+        function createRubberDucky() {
+            const group = new THREE.Group();
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffdd77, roughness: 0.3 });
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24), bodyMat);
+            body.scale.set(0.9, 0.8, 0.7);
+            body.position.y = 0.2;
+            group.add(body);
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24), bodyMat);
+            head.position.set(0, 0.6, 0.2);
+            group.add(head);
+            const beak = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.25, 8), new THREE.MeshStandardMaterial({ color: 0xffaa55 }));
+            beak.position.set(0, 0.7, 0.45);
+            group.add(beak);
+            const eyeMatBlack = new THREE.MeshStandardMaterial({ color: 0x000000 });
+            const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16), eyeMatBlack);
+            eyeL.position.set(-0.15, 0.72, 0.52);
+            group.add(eyeL);
+            const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16), eyeMatBlack);
+            eyeR.position.set(0.15, 0.72, 0.52);
+            group.add(eyeR);
+            return group;
+        }
+        
+        // 2. GAMEPAD CONTROLLER
+        function createGamepad() {
+            const group = new THREE.Group();
+            const padMat = new THREE.MeshStandardMaterial({ color: 0xccaa77, roughness: 0.5 });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.2, 0.7), padMat);
+            body.castShadow = true;
+            group.add(body);
+            const leftGrip = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12), padMat);
+            leftGrip.position.set(-0.55, 0, 0);
+            group.add(leftGrip);
+            const rightGrip = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12), padMat);
+            rightGrip.position.set(0.55, 0, 0);
+            group.add(rightGrip);
+            const buttonMat = new THREE.MeshStandardMaterial({ color: 0x44aa44 });
+            for (let i = -0.3; i <= 0.3; i+=0.3) {
+                const btn = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8), buttonMat);
+                btn.position.set(i, 0.12, 0.25);
+                group.add(btn);
+            }
+            return group;
+        }
+        
+        // 3. TEDDY BEAR (Plush Toy)
+        function createTeddyBear() {
+            const group = new THREE.Group();
+            const furMat = new THREE.MeshStandardMaterial({ color: 0xbc9a6c, roughness: 0.7 });
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16), furMat);
+            body.scale.set(0.9, 1.0, 0.7);
+            group.add(body);
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16), furMat);
+            head.position.y = 0.7;
+            group.add(head);
+            const earL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12), furMat);
+            earL.position.set(-0.32, 0.95, 0);
+            group.add(earL);
+            const earR = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12), furMat);
+            earR.position.set(0.32, 0.95, 0);
+            group.add(earR);
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8), new THREE.MeshStandardMaterial({ color: 0x553322 }));
+            nose.position.set(0, 0.55, 0.45);
+            group.add(nose);
+            return group;
+        }
+        
+        // 4. ACTION FIGURE
+        function createActionFigure() {
+            const group = new THREE.Group();
+            const figMat = new THREE.MeshStandardMaterial({ color: 0xaa8866 });
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.35), figMat);
+            torso.castShadow = true;
+            group.add(torso);
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12), figMat);
+            head.position.y = 0.45;
+            group.add(head);
+            const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.55, 6), figMat);
+            armL.position.set(-0.35, 0.15, 0);
+            armL.rotation.z = 0.4;
+            group.add(armL);
+            const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.55, 6), figMat);
+            armR.position.set(0.35, 0.15, 0);
+            armR.rotation.z = -0.4;
+            group.add(armR);
+            return group;
+        }
+        
+        // 5. ROBOT TOY
+        function createRobotToy() {
+            const group = new THREE.Group();
+            const robotMat = new THREE.MeshStandardMaterial({ color: 0x88aacc, metalness: 0.7 });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.5), robotMat);
+            group.add(body);
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), robotMat);
+            head.position.y = 0.55;
+            group.add(head);
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0xff3333 });
+            const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8), eyeMat);
+            eyeL.position.set(-0.12, 0.68, 0.24);
+            group.add(eyeL);
+            const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8), eyeMat);
+            eyeR.position.set(0.12, 0.68, 0.24);
+            group.add(eyeR);
+            const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.25, 4), new THREE.MeshStandardMaterial({ color: 0xffaa66 }));
+            antenna.position.set(0, 0.92, 0);
+            group.add(antenna);
+            return group;
+        }
+        
+        // 6. LEGO BRICK (Iconic)
+        function createLegoBrick() {
+            const group = new THREE.Group();
+            const legoMat = new THREE.MeshStandardMaterial({ color: 0xff5533 });
+            const base = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.2, 0.7), legoMat);
+            group.add(base);
+            const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.18, 8), legoMat);
+            stud.position.set(-0.2, 0.15, -0.2);
+            group.add(stud);
+            const stud2 = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.18, 8), legoMat);
+            stud2.position.set(0.2, 0.15, 0.2);
+            group.add(stud2);
+            return group;
+        }
+        
+        // --- E-WASTE (Expanded) ---
+        
+        // 7. CRT TV (Old School)
+        function createCRTTV() {
+            const group = new THREE.Group();
+            const tvMat = new THREE.MeshStandardMaterial({ color: 0x666666, metalness: 0.4 });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 0.6), tvMat);
+            group.add(body);
+            const screenMat = new THREE.MeshStandardMaterial({ color: 0x88aacc, emissive: 0x224466 });
+            const screen = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.05), screenMat);
+            screen.position.z = 0.31;
+            group.add(screen);
+            return group;
+        }
+        
+        // 8. LAPTOP (Broken)
+        function createLaptop() {
+            const group = new THREE.Group();
+            const laptopMat = new THREE.MeshStandardMaterial({ color: 0x88aacc, metalness: 0.6 });
+            const base = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.1, 0.8), laptopMat);
+            group.add(base);
+            const lid = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 0.7), laptopMat);
+            lid.position.set(0, 0.1, -0.15);
+            lid.rotation.x = -0.5;
+            group.add(lid);
+            const keyboard = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.02, 0.55), new THREE.MeshStandardMaterial({ color: 0x332211 }));
+            keyboard.position.y = 0.06;
+            group.add(keyboard);
+            return group;
+        }
+        
+        // 9. SMARTPHONE (Cracked)
+        function createSmartphone() {
+            const group = new THREE.Group();
+            const phoneMat = new THREE.MeshStandardMaterial({ color: 0x555555, metalness: 0.7 });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 1.3), phoneMat);
+            group.add(body);
+            const screenMat = new THREE.MeshStandardMaterial({ color: 0x224466, emissive: 0x112233 });
+            const screen = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 1.0), screenMat);
+            screen.position.y = 0.08;
+            group.add(screen);
+            const crack = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.6), new THREE.MeshStandardMaterial({ color: 0xaa8866 }));
+            crack.position.set(0.15, 0.1, 0);
+            group.add(crack);
+            return group;
+        }
+        
+        // 10. BATTERY PACK
+        function createBatteryPack() {
+            const group = new THREE.Group();
+            const battMat = new THREE.MeshStandardMaterial({ color: 0xccaa66, metalness: 0.6 });
+            const main = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.35, 0.6), battMat);
+            group.add(main);
+            const terminal = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.22, 6), new THREE.MeshStandardMaterial({ color: 0xdd8844 }));
+            terminal.position.set(0.28, 0.22, 0);
+            group.add(terminal);
+            return group;
+        }
+        
+        // 11. MOTHERBOARD / CIRCUIT BOARD
+        function createMotherboard() {
+            const group = new THREE.Group();
+            const boardMat = new THREE.MeshStandardMaterial({ color: 0x3a6a3a, metalness: 0.75 });
+            const base = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.12, 0.8), boardMat);
+            group.add(base);
+            const chipMat = new THREE.MeshStandardMaterial({ color: 0x88aacc, metalness: 0.85 });
+            const chip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.5), chipMat);
+            chip.position.y = 0.1;
+            group.add(chip);
+            for (let i = 0; i < 8; i++) {
+                const resistor = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 4), new THREE.MeshStandardMaterial({ color: 0xcc8866 }));
+                resistor.position.set(-0.35 + i * 0.1, 0.1, 0.35);
+                group.add(resistor);
+            }
+            return group;
+        }
+        
+        // 12. KEYBOARD (E-Waste)
+        function createKeyboard() {
+            const group = new THREE.Group();
+            const kbMat = new THREE.MeshStandardMaterial({ color: 0x668899 });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.5), kbMat);
+            group.add(body);
+            for (let i = -0.45; i <= 0.45; i+=0.15) {
+                const key = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.1), new THREE.MeshStandardMaterial({ color: 0xccdddd }));
+                key.position.set(i, 0.08, 0.15);
+                group.add(key);
+            }
+            return group;
+        }
+        
+        // --- TOXIC/STRANGE WASTE ---
+        function createToxicBarrel() {
+            const group = new THREE.Group();
+            const barrelMat = new THREE.MeshStandardMaterial({ color: 0xaa6644, roughness: 0.3, emissive: 0x442200 });
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.53, 0.95, 12), barrelMat);
+            group.add(body);
+            const hazardMat = new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0xff4400, emissiveIntensity: 0.35 });
+            const symbol = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 3), hazardMat);
+            symbol.position.y = 0.28;
+            group.add(symbol);
+            return group;
+        }
+        
+        function createChemicalCanister() {
+            const group = new THREE.Group();
+            const canMat = new THREE.MeshStandardMaterial({ color: 0x77aa55 });
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.52, 0.95, 10), canMat);
+            group.add(body);
+            const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.27, 0.28, 6), new THREE.MeshStandardMaterial({ color: 0xcc8866 }));
+            nozzle.position.y = 0.58;
+            group.add(nozzle);
+            return group;
+        }
+        
+        function createAlienGoo() {
+            const group = new THREE.Group();
+            const gooMat = new THREE.MeshStandardMaterial({ color: 0xaa44ff, emissive: 0x8822cc, emissiveIntensity: 0.55, transparent: true, opacity: 0.85 });
+            const blob = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12), gooMat);
+            blob.scale.set(1.1, 0.55, 0.95);
+            group.add(blob);
+            const glow = new THREE.PointLight(0xaa44ff, 0.6, 2.5);
+            group.add(glow);
+            return group;
+        }
+        
+        // --- Label System ---
+        function createLabel(text, color) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            div.style.color = color;
+            div.style.fontSize = '9px';
+            div.style.fontWeight = '600';
+            div.style.fontFamily = "'Segoe UI', monospace";
+            div.style.textShadow = '0px 0px 2px black';
+            div.style.backgroundColor = 'rgba(0,0,0,0.7)';
+            div.style.padding = '2px 7px';
+            div.style.borderRadius = '12px';
+            div.style.border = `1px solid ${color}`;
+            div.style.backdropFilter = 'blur(3px)';
+            div.style.whiteSpace = 'nowrap';
+            return new CSS2DObject(div);
+        }
+        
+        class PollutionItem {
+            constructor(model, labelText, labelColor) {
+                this.model = model;
+                this.label = createLabel(labelText, labelColor);
+                this.label.position.copy(model.position);
+                this.label.position.y += 0.72;
+                this.model.userData = {
+                    bobSpeed: 0.28 + Math.random() * 0.75,
+                    bobPhase: Math.random() * Math.PI * 2,
+                    initialY: model.position.y,
+                    rotSpeed: (Math.random() - 0.5) * 0.038,
+                };
+                scene.add(this.model);
+                scene.add(this.label);
+            }
+            update() {
+                this.label.position.copy(this.model.position);
+                this.label.position.y += 0.7;
+            }
+            remove() {
+                scene.remove(this.model);
+                scene.remove(this.label);
+            }
+        }
+        
+        // --- ALL POLLUTION TYPES (Toys + E-Waste + Toxic) ---
+        const POLLUTION_LIBRARY = [
+            { creator: createRubberDucky, label: "🐤 RUBBER DUCKY", color: "#ffcc88" },
+            { creator: createGamepad, label: "🎮 GAMEPAD", color: "#88ffaa" },
+            { creator: createTeddyBear, label: "🧸 TEDDY BEAR", color: "#ccaa88" },
+            { creator: createActionFigure, label: "🦸 ACTION FIGURE", color: "#ffaa88" },
+            { creator: createRobotToy, label: "🤖 ROBOT TOY", color: "#88aaff" },
+            { creator: createLegoBrick, label: "🧱 LEGO BRICK", color: "#ff8866" },
+            { creator: createCRTTV, label: "📺 CRT TV", color: "#99ccff" },
+            { creator: createLaptop, label: "💻 LAPTOP", color: "#88ccff" },
+            { creator: createSmartphone, label: "📱 SMARTPHONE", color: "#88aaff" },
+            { creator: createBatteryPack, label: "🔋 BATTERY PACK", color: "#ffaa66" },
+            { creator: createMotherboard, label: "💾 CIRCUIT BOARD", color: "#88ff88" },
+            { creator: createKeyboard, label: "⌨️ KEYBOARD", color: "#aaffaa" },
+            { creator: createToxicBarrel, label: "☢️ TOXIC BARREL", color: "#ff8866" },
+            { creator: createChemicalCanister, label: "🧪 CHEMICAL", color: "#88ffaa" },
+            { creator: createAlienGoo, label: "👾 ALIEN GOO", color: "#ff88ff" }
+        ];
+        
+        const TOTAL_POLLUTION = 68;
+        const pollutionItems = [];
+        
+        function getRandomPosition(minR = 8, maxR = WORLD_RADIUS - 5) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = minR + Math.random() * (maxR - minR);
+            return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius };
+        }
+        
+        function createRandomPollution() {
+            const type = POLLUTION_LIBRARY[Math.floor(Math.random() * POLLUTION_LIBRARY.length)];
+            const model = type.creator();
+            const { x, z } = getRandomPosition(7, WORLD_RADIUS - 4);
+            model.position.set(x, 0.42 + Math.random() * 0.16, z);
+            return new PollutionItem(model, type.label, type.color);
+        }
+        
+        // Populate world
+        for (let i = 0; i < TOTAL_POLLUTION; i++) {
+            pollutionItems.push(createRandomPollution());
+        }
+        
+        function respawnPollution() {
+            pollutionItems.push(createRandomPollution());
+        }
+        
+        // --- Game State ---
+        let score = 0;
+        const scoreElement = document.getElementById('score');
+        const keys = { w: false, s: false, a: false, d: false };
+        const moveSpeed = 0.23;
+        const collisionRadius = 1.5;
+        
+        window.addEventListener('keydown', (e) => {
+            switch(e.code) {
+                case 'KeyW': keys.w = true; e.preventDefault(); break;
+                case 'KeyS': keys.s = true; e.preventDefault(); break;
+                case 'KeyA': keys.a = true; e.preventDefault(); break;
+                case 'KeyD': keys.d = true; e.preventDefault(); break;
+                default: break;
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            switch(e.code) {
+                case 'KeyW': keys.w = false; e.preventDefault(); break;
+                case 'KeyS': keys.s = false; e.preventDefault(); break;
+                case 'KeyA': keys.a = false; e.preventDefault(); break;
+                case 'KeyD': keys.d = false; e.preventDefault(); break;
+                default: break;
+            }
+        });
+        
+        const cameraOffset = new THREE.Vector3(-11, 8.8, -12.5);
+        
+        // --- Particle Systems ---
+        const toxicBubbleCount = 800;
+        const toxicBubbleGeo = new THREE.BufferGeometry();
+        const toxicPositions = new Float32Array(toxicBubbleCount * 3);
+        for (let i = 0; i < toxicBubbleCount; i++) {
+            toxicPositions[i*3] = (Math.random() - 0.5) * (WORLD_RADIUS * 2);
+            toxicPositions[i*3+1] = Math.random() * 14;
+            toxicPositions[i*3+2] = (Math.random() - 0.5) * (WORLD_RADIUS * 2);
+        }
+        toxicBubbleGeo.setAttribute('position', new THREE.BufferAttribute(toxicPositions, 3));
+        const toxicBubbles = new THREE.Points(toxicBubbleGeo, new THREE.PointsMaterial({ color: 0xaa88ff, size: 0.1, transparent: true, opacity: 0.45 }));
+        scene.add(toxicBubbles);
+        
+        const toySparkles = new THREE.Points(
+            new THREE.BufferGeometry(),
+            new THREE.PointsMaterial({ color: 0xffaa88, size: 0.07, transparent: true })
+        );
+        const sparkPos = [];
+        for (let i = 0; i < 550; i++) {
+            sparkPos.push((Math.random() - 0.5) * (WORLD_RADIUS * 1.9));
+            sparkPos.push(Math.random() * 2.8);
+            sparkPos.push((Math.random() - 0.5) * (WORLD_RADIUS * 1.9));
+        }
+        toySparkles.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sparkPos), 3));
+        scene.add(toySparkles);
+        
+        // --- Animation Loop ---
+        let animTime = 0;
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            animTime = performance.now() / 280;
+            
+            const cameraDir = new THREE.Vector3();
+            camera.getWorldDirection(cameraDir);
+            cameraDir.y = 0;
+            cameraDir.normalize();
+            const rightVec = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), cameraDir).normalize();
+            
+            let moveDelta = new THREE.Vector3(0, 0, 0);
+            if (keys.w) moveDelta.add(cameraDir);
+            if (keys.s) moveDelta.sub(cameraDir);
+            if (keys.a) moveDelta.add(rightVec);
+            if (keys.d) moveDelta.sub(rightVec);
+            
+            if (moveDelta.length() > 0) {
+                moveDelta.normalize().multiplyScalar(moveSpeed);
+                turtle.position.x += moveDelta.x;
+                turtle.position.z += moveDelta.z;
+                if (moveDelta.length() > 0.01) {
+                    turtle.rotation.y = Math.atan2(moveDelta.x, moveDelta.z);
+                }
+            }
+            
+            const distFromCenter = Math.hypot(turtle.position.x, turtle.position.z);
+            if (distFromCenter > WORLD_RADIUS - 3) {
+                turtle.position.x *= (WORLD_RADIUS - 3) / distFromCenter;
+                turtle.position.z *= (WORLD_RADIUS - 3) / distFromCenter;
+            }
+            
+            const targetCam = turtle.position.clone().add(cameraOffset);
+            camera.position.lerp(targetCam, 0.09);
+            camera.lookAt(turtle.position);
+            
+            // Animate pollution
+            for (let item of pollutionItems) {
+                const data = item.model.userData;
+                if (data) {
+                    const yOffset = Math.sin(animTime * data.bobSpeed + data.bobPhase) * 0.14;
+                    item.model.position.y = data.initialY + yOffset;
+                    item.model.rotation.y += data.rotSpeed;
+                    item.update();
+                }
+            }
+            
+            // Collision detection
+            for (let i = pollutionItems.length - 1; i >= 0; i--) {
+                const item = pollutionItems[i];
+                const dist = turtle.position.distanceTo(item.model.position);
+                if (dist < collisionRadius) {
+                    item.remove();
+                    pollutionItems.splice(i, 1);
+                    score++;
+                    scoreElement.textContent = score;
+                    
+                    const glowColor = 0xaaff88;
+                    const glow = new THREE.PointLight(glowColor, 0.95, 4.2);
+                    glow.position.copy(item.model.position);
+                    scene.add(glow);
+                    setTimeout(() => scene.remove(glow), 110);
+                    
+                    if (pollutionItems.length < TOTAL_POLLUTION - 4) {
+                        respawnPollution();
+                    }
+                }
+            }
+            
+            if (pollutionItems.length < 35) {
+                for (let i = 0; i < 3; i++) respawnPollution();
+            }
+            
+            toxicBubbles.rotation.y += 0.0007;
+            toySparkles.rotation.y += 0.0006;
+            waterPlane.position.y = 0.18 + Math.sin(animTime * 1.15) * 0.02;
+            toxicGlow.intensity = 0.45 + Math.sin(animTime * 0.85) * 0.18;
+            
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        console.log('🌍 TOY & E-WASTE OCEAN CLEANUP | Rubber Duckies, Gamepads, CRT TVs, Robots, Laptops & More!');
+    </script>
+</body>
+</html>

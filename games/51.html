@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Chinese New Year Lantern Street</title>
+<style>
+  body{margin:0;overflow:hidden;font-family:Arial,"Microsoft YaHei",sans-serif;background:#000}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:rgba(120,0,0,.92);color:#ffe9a8;text-align:center;padding:20px;z-index:10}
+  .screen h1{font-size:40px;margin:6px}
+  .screen p{max-width:560px;font-size:18px;line-height:1.5}
+  button{font-size:22px;padding:12px 34px;background:#ffd34d;color:#8a0000;border:0;border-radius:10px;cursor:pointer;margin-top:14px;font-weight:bold}
+  #hud{position:fixed;top:10px;left:10px;color:#fff;font-size:20px;text-shadow:0 0 4px #000;z-index:5;display:none}
+  #cross{position:fixed;top:50%;left:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff8;z-index:5;display:none}
+  #popup{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);width:min(640px,90vw);background:#fff5d6;
+    border:5px solid #c40000;border-radius:16px;padding:14px 20px;text-align:center;color:#600;z-index:6;display:none}
+  #popup .zh{font-size:46px}
+  #popup .en{font-size:22px;font-weight:bold}
+  #popup .fact{font-size:18px;margin-top:6px}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="hud">Score: <span id="score">0</span> &nbsp;|&nbsp; Red envelopes: <span id="found">0</span>/5 &nbsp;|&nbsp; Time: <span id="time">0</span>s</div>
+<div id="cross"></div>
+<div id="popup"><div class="zh"></div><div class="en"></div><div class="fact"></div></div>
+
+<div id="start" class="screen">
+  <h1>🏮 Chinese New Year Lantern Street 🏮</h1>
+  <h2>新年快乐 Xīnnián kuàilè — Year of the Goat 羊年</h2>
+  <p>A game by <b id="author"></b></p>
+  <p>Walk along the lantern street and find <b>5 red envelopes</b> (红包 hóngbāo). Each one teaches you a true fact about the 12 zodiac animals (十二生肖 shí'èr shēngxiào).</p>
+  <p>Click to start and lock the mouse.<br>Mouse = look around &nbsp;|&nbsp; W A S D = walk &nbsp;|&nbsp; Esc = pause</p>
+  <button id="startBtn">Start</button>
+</div>
+
+<div id="pause" class="screen hidden">
+  <h1>Paused</h1><p>Click to keep playing.</p><button id="resumeBtn">Resume</button>
+</div>
+
+<div id="win" class="screen hidden">
+  <h1>🎉 You win! 恭喜发财 Gōngxǐ fācái! 🎉</h1>
+  <p id="winText"></p>
+  <button onclick="location.reload()">Play again</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+function showErr(m){var d=document.createElement("div");d.style.cssText="position:fixed;top:0;left:0;right:0;background:#fff;color:#c00;padding:12px;z-index:99;font-size:18px";d.textContent=m;document.body.appendChild(d);}
+if(typeof THREE==="undefined"){showErr("Three.js did not load. Check your internet connection, then press Ctrl+F5.");}
+window.addEventListener("error",function(e){showErr("Error: "+e.message);});
+</script>
+<script>
+const PLAYER_NAME = "Your Name";   // <-- change this to your name
+document.getElementById("author").textContent = PLAYER_NAME;
+
+const FACTS = [
+  {zh:"鼠", py:"shǔ", en:"Rat", fact:"The Rat is the 1st of the 12 zodiac animals. In the legend of the Jade Emperor's race, the Rat rode on the Ox's back and jumped ahead near the finish line."},
+  {zh:"牛", py:"niú", en:"Ox", fact:"The Ox is the 2nd zodiac animal. In the legend, the hard-working Ox carried the Rat across the river during the Jade Emperor's race."},
+  {zh:"龙", py:"lóng", en:"Dragon", fact:"The Dragon is the 5th zodiac animal and the only one of the 12 that is a mythical creature, not a real animal."},
+  {zh:"羊", py:"yáng", en:"Goat", fact:"The Goat is the 8th zodiac animal. This game is set in the Year of the Goat. The same character 羊 is also used for sheep."},
+  {zh:"猪", py:"zhū", en:"Pig", fact:"The Pig is the 12th and last animal of the zodiac. After the Pig, the 12-year cycle starts again with the Rat."}
+];
+
+// ---------- scene ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1030);
+scene.fog = new THREE.Fog(0x0b1030, 15, 60);
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 100);
+camera.position.set(0,1.6,10);
+camera.rotation.order = "YXZ";
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const moon = new THREE.DirectionalLight(0xaabbff, 0.5);
+moon.position.set(5,20,5); scene.add(moon);
+
+function mat(c, em){ return new THREE.MeshLambertMaterial({color:c, emissive:em||0x000000}); }
+
+// ground
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(14,80), mat(0x6b5a4a));
+ground.rotation.x = -Math.PI/2; ground.position.z = -25; scene.add(ground);
+const strip = new THREE.Mesh(new THREE.PlaneGeometry(3,80), mat(0x8a2020));
+strip.rotation.x = -Math.PI/2; strip.position.set(0,0.01,-25); scene.add(strip);
+
+// buildings on both sides
+const colors = [0xd9b36c,0xc98a4b,0xe0c48a,0xb86b4b];
+for(let side of [-1,1]){
+  for(let i=0;i<9;i++){
+    const h = 4 + (i%3)*1.5, z = 12 - i*9;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(5,h,8), mat(colors[(i+(side>0?1:0))%4]));
+    b.position.set(side*10, h/2, z); scene.add(b);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(6,0.5,9), mat(0x5a1a1a));
+    roof.position.set(side*10, h+0.25, z); scene.add(roof);
+  }
+}
+
+// lantern posts and strings
+const lamps = [];
+for(let side of [-1,1]){
+  for(let i=0;i<10;i++){
+    const z = 10 - i*8;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,4,8), mat(0x442200));
+    pole.position.set(side*6, 2, z); scene.add(pole);
+    const lan = new THREE.Mesh(new THREE.SphereGeometry(0.5,16,12), mat(0xcc0000,0xaa0000));
+    lan.scale.y = 1.2; lan.position.set(side*5.4, 3.6, z); scene.add(lan);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.25,0.12,12), mat(0xffcc33,0x886600));
+    cap.position.set(side*5.4, 4.25, z); scene.add(cap);
+    lamps.push(lan);
+    if(i%5===0 && side===-1){ const L = new THREE.PointLight(0xff7733, 1.2, 14); L.position.set(side*5.4,3.6,z); scene.add(L); }
+  }
+}
+
+// red envelopes
+const spots = [[-3,-3],[3,-13],[-3.5,-23],[3,-33],[0,-45]];
+const envs = [];
+spots.forEach((p,i)=>{
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.6,0.95,0.1), mat(0xd40000,0x660000));
+  const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.12,16), mat(0xffd34d,0x886600));
+  seal.rotation.x = Math.PI/2; seal.position.z = 0.02;
+  g.add(body); g.add(seal);
+  g.position.set(p[0],1.3,p[1]);
+  scene.add(g);
+  envs.push({g, fact:FACTS[i], got:false});
+});
+
+// ---------- controls ----------
+const keys = {};
+addEventListener("keydown", e=>keys[e.code]=true);
+addEventListener("keyup", e=>keys[e.code]=false);
+let yaw=0, pitch=0, playing=false, won=false;
+addEventListener("mousemove", e=>{
+  if(!playing) return;
+  yaw -= e.movementX*0.002;
+  pitch = Math.max(-1.3, Math.min(1.3, pitch - e.movementY*0.002));
+});
+const canvas = renderer.domElement;
+function lock(){ canvas.requestPointerLock(); }
+document.getElementById("startBtn").onclick = lock;
+document.getElementById("resumeBtn").onclick = lock;
+document.addEventListener("pointerlockchange", ()=>{
+  const locked = document.pointerLockElement === canvas;
+  playing = locked;
+  if(locked){
+    ["start","pause"].forEach(id=>document.getElementById(id).classList.add("hidden"));
+    document.getElementById("hud").style.display="block";
+    document.getElementById("cross").style.display="block";
+  } else if(!won){
+    document.getElementById("pause").classList.remove("hidden");
+  }
+});
+
+// ---------- game state ----------
+let score=0, found=0, elapsed=0, popupTimer=null;
+function showFact(f){
+  const p = document.getElementById("popup");
+  p.querySelector(".zh").textContent = f.zh + "  (" + f.py + ")";
+  p.querySelector(".en").textContent = f.en;
+  p.querySelector(".fact").textContent = f.fact;
+  p.style.display = "block";
+  clearTimeout(popupTimer);
+  popupTimer = setTimeout(()=>p.style.display="none", 8000);
+}
+function winGame(){
+  won = true;
+  document.exitPointerLock();
+  document.getElementById("popup").style.display="none";
+  document.getElementById("winText").textContent =
+    PLAYER_NAME + ", you found all 5 red envelopes! Score: " + score + " | Time: " + Math.round(elapsed) + " seconds. 新年快乐!";
+  document.getElementById("win").classList.remove("hidden");
+}
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.1);
+  const t = performance.now()/1000;
+  if(playing){
+    elapsed += dt;
+    document.getElementById("time").textContent = Math.floor(elapsed);
+    const sp = 5*dt;
+    let fx=0, fz=0;
+    if(keys.KeyW) fz-=1; if(keys.KeyS) fz+=1;
+    if(keys.KeyA) fx-=1; if(keys.KeyD) fx+=1;
+    const sin=Math.sin(yaw), cos=Math.cos(yaw);
+    camera.position.x += (fx*cos + fz*sin)*sp;
+    camera.position.z += (fz*cos - fx*sin)*sp;
+    camera.position.x = Math.max(-6.3, Math.min(6.3, camera.position.x));
+    camera.position.z = Math.max(-52, Math.min(12, camera.position.z));
+    camera.rotation.y = yaw; camera.rotation.x = pitch;
+    envs.forEach(e=>{
+      if(!e.got && camera.position.distanceTo(e.g.position) < 1.8){
+        e.got = true; scene.remove(e.g);
+        found++; score += 20;
+        document.getElementById("found").textContent = found;
+        document.getElementById("score").textContent = score;
+        showFact(e.fact);
+        if(found === envs.length) setTimeout(winGame, 6000);
+      }
+    });
+  }
+  envs.forEach((e,i)=>{ if(!e.got){ e.g.rotation.y += dt*1.5; e.g.position.y = 1.3 + Math.sin(t*2+i)*0.15; } });
+  lamps.forEach((l,i)=>{ l.position.x += Math.sin(t*1.5+i)*0.0008; });
+  renderer.render(scene, camera);
+}
+animate();
+addEventListener("resize", ()=>{
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>

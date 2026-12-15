@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Eco-Sweep: BIO-DOME ASSAULT (Enhanced)</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box;user-select:none}
+
+body{
+overflow:hidden;
+background:#071107;
+font-family:'Orbitron',sans-serif;
+}
+
+/* Boot screen */
+#boot-screen{
+position:fixed;
+inset:0;
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+background:radial-gradient(circle,#00ff88,#002200);
+color:white;
+z-index:10000;
+cursor:pointer;
+text-align:center;
+animation:pulse 1.5s infinite;
+}
+
+@keyframes pulse{
+0%{transform:scale(1)}
+50%{transform:scale(1.02)}
+100%{transform:scale(1)}
+}
+
+#boot-screen h1{
+font-size:7rem;
+letter-spacing:20px;
+}
+
+/* HUD */
+#hud{
+position:absolute;
+top:25px;
+left:25px;
+background:rgba(0,255,100,0.15);
+padding:25px 35px;
+border-left:8px solid #00ff88;
+color:white;
+}
+
+#score-val{
+font-size:70px;
+font-weight:900;
+}
+
+#combo{
+font-size:18px;
+color:#aaffaa;
+}
+
+/* radar */
+#radar{
+position:absolute;
+bottom:40px;
+right:40px;
+width:140px;
+height:140px;
+border-radius:50%;
+border:3px solid #00ff88;
+background:rgba(0,40,0,0.6);
+}
+
+#radar-dot{
+position:absolute;
+width:10px;
+height:10px;
+background:#ff4444;
+border-radius:50%;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+}
+
+/* question overlay */
+#quest-overlay{
+display:none;
+position:fixed;
+inset:0;
+background:rgba(0,0,0,0.9);
+align-items:center;
+justify-content:center;
+z-index:5000;
+}
+
+#quest-card{
+background:#002b1a;
+padding:50px;
+border:4px solid #00ff88;
+color:white;
+max-width:700px;
+width:90%;
+}
+
+.ans-btn{
+width:100%;
+padding:20px;
+margin-top:15px;
+background:black;
+border:2px solid #00ff88;
+color:white;
+cursor:pointer;
+}
+
+.ans-btn:hover{
+background:#00ff88;
+color:black;
+}
+</style>
+</head>
+
+<body>
+
+<div id="boot-screen">
+<h1>ECOSWEEP</h1>
+<div>CLICK TO DEPLOY</div>
+</div>
+
+<div id="hud">
+<div>RESTORATION</div>
+<div id="score-val">0</div>
+<div id="combo">COMBO x1</div>
+</div>
+
+<div id="radar">
+<div id="radar-dot"></div>
+</div>
+
+<div id="quest-overlay">
+<div id="quest-card">
+<div id="question-text"></div>
+<div id="answer-box"></div>
+</div>
+</div>
+
+<script type="module">
+
+import * as THREE from "https://unpkg.com/three@0.132.2/build/three.module.js";
+import {PointerLockControls} from "https://unpkg.com/three@0.132.2/examples/jsm/controls/PointerLockControls.js";
+
+/* GAME DATA */
+const locations=[
+{name:"JUNGLE",floor:0x1f5f2f,sky:0x8aff9a},
+{name:"CORAL",floor:0x205f8f,sky:0x7ec8ff},
+{name:"SAHARA",floor:0xe8c98a,sky:0xffb347},
+{name:"ANTARCTIC",floor:0xd8ffff,sky:0xb8f0ff},
+{name:"PACIFIC",floor:0x205f8f,sky:0x70c8ff}
+];
+
+const questions=[
+{q:"Trees cut yearly?",a:["3B","15B","40B"],c:1},
+{q:"Ocean plastic by 2050?",a:["More than fish","Less","Equal"],c:0},
+{q:"CO2 absorbed by oceans?",a:["30%","5%","60%"],c:0},
+{q:"Fastest waste stream?",a:["E-waste","Plastic","Glass"],c:0}
+];
+
+let score=0;
+let combo=1;
+let locIdx=0;
+let questIdx=0;
+
+/* THREE SETUP */
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(85,innerWidth/innerHeight,0.1,2000);
+camera.position.set(0,2,0);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const controls=new PointerLockControls(camera,document.body);
+
+/* START */
+document.getElementById("boot-screen").onclick=()=>{
+controls.lock();
+document.getElementById("boot-screen").style.display="none";
+};
+
+/* LIGHT */
+const light=new THREE.DirectionalLight(0xffffff,1.2);
+light.position.set(10,40,20);
+scene.add(light);
+
+/* GROUND */
+const ground=new THREE.Mesh(
+new THREE.CircleGeometry(800,64),
+new THREE.MeshStandardMaterial({color:0x2f6f3f})
+);
+ground.rotation.x=-Math.PI/2;
+scene.add(ground);
+
+/* TREES */
+function createTree(x,z){
+const g=new THREE.Group();
+
+const trunk=new THREE.Mesh(
+new THREE.CylinderGeometry(.5,1,6),
+new THREE.MeshStandardMaterial({color:0x6b3f1f})
+);
+trunk.position.y=3;
+g.add(trunk);
+
+const leaves=new THREE.Mesh(
+new THREE.ConeGeometry(3,6,8),
+new THREE.MeshStandardMaterial({color:0x2fa24f})
+);
+leaves.position.y=7;
+g.add(leaves);
+
+g.position.set(x,0,z);
+scene.add(g);
+}
+
+for(let i=0;i<120;i++){
+let r=80+Math.random()*300;
+let a=Math.random()*Math.PI*2;
+createTree(Math.cos(a)*r,Math.sin(a)*r);
+}
+
+/* ANOMALY CORE */
+const core=new THREE.Mesh(
+new THREE.IcosahedronGeometry(2,1),
+new THREE.MeshStandardMaterial({color:0x00ff88,emissive:0x00ff88})
+);
+scene.add(core);
+
+/* ENEMIES */
+const enemies=[];
+for(let i=0;i<6;i++){
+let e=new THREE.Mesh(
+new THREE.SphereGeometry(1),
+new THREE.MeshStandardMaterial({color:0xff4444,emissive:0x550000})
+);
+scene.add(e);
+enemies.push(e);
+}
+
+/* MOVEMENT */
+const keys={};
+let velocity=new THREE.Vector3();
+let canJump=true;
+
+addEventListener("keydown",e=>keys[e.code]=true);
+addEventListener("keyup",e=>keys[e.code]=false);
+
+/* TELEPORT BIOME */
+function teleport(){
+const b=locations[locIdx%locations.length];
+
+scene.background=new THREE.Color(b.sky);
+ground.material.color.setHex(b.floor);
+
+let d=100+Math.random()*80;
+let a=Math.random()*Math.PI*2;
+core.position.set(Math.cos(a)*d,2,Math.sin(a)*d);
+
+enemies.forEach((e,i)=>{
+let ang=i/enemies.length*Math.PI*2;
+e.position.set(core.position.x+Math.cos(ang)*8,2,core.position.z+Math.sin(ang)*8);
+});
+
+locIdx++;
+}
+
+/* QUESTION */
+function askQuestion(){
+controls.unlock();
+
+const q=questions[questIdx%questions.length];
+const box=document.getElementById("answer-box");
+document.getElementById("question-text").innerText=q.q;
+box.innerHTML="";
+document.getElementById("quest-overlay").style.display="flex";
+
+q.a.forEach((opt,i)=>{
+let b=document.createElement("button");
+b.className="ans-btn";
+b.innerText=opt;
+
+b.onclick=()=>{
+if(i===q.c){
+score+=combo;
+combo++;
+document.getElementById("score-val").innerText=score;
+document.getElementById("combo").innerText="COMBO x"+combo;
+teleport();
+}else{
+combo=1;
+document.getElementById("combo").innerText="COMBO x1";
+}
+document.getElementById("quest-overlay").style.display="none";
+controls.lock();
+questIdx++;
+};
+
+box.appendChild(b);
+});
+}
+
+/* RADAR */
+function updateRadar(){
+const dot=document.getElementById("radar-dot");
+let dx=core.position.x-camera.position.x;
+let dz=core.position.z-camera.position.z;
+
+let angle=Math.atan2(dz,dx);
+let r=50;
+
+dot.style.left=70+Math.cos(angle)*r+"px";
+dot.style.top=70+Math.sin(angle)*r+"px";
+}
+
+/* GAME LOOP */
+const clock=new THREE.Clock();
+
+function animate(){
+requestAnimationFrame(animate);
+
+let delta=clock.getDelta();
+
+if(controls.isLocked){
+
+let speed=20;
+
+if(keys["ShiftLeft"]) speed=35;
+
+if(keys["KeyW"]) controls.moveForward(speed*delta);
+if(keys["KeyS"]) controls.moveForward(-speed*delta);
+if(keys["KeyA"]) controls.moveRight(-speed*delta);
+if(keys["KeyD"]) controls.moveRight(speed*delta);
+
+if(keys["Space"] && canJump){
+velocity.y=10;
+canJump=false;
+}
+
+if(keys["KeyQ"]){
+controls.moveForward(80*delta);
+}
+
+if(keys["KeyE"]){
+velocity.y+=5*delta;
+}
+
+velocity.y-=20*delta;
+camera.position.y+=velocity.y*delta;
+
+if(camera.position.y<2){
+velocity.y=0;
+camera.position.y=2;
+canJump=true;
+}
+
+if(camera.position.distanceTo(core.position)<12){
+askQuestion();
+}
+}
+
+/* enemy orbit */
+enemies.forEach((e,i)=>{
+let t=performance.now()*0.001+i;
+e.position.x=core.position.x+Math.cos(t)*8;
+e.position.z=core.position.z+Math.sin(t)*8;
+});
+
+core.rotation.y+=0.02;
+
+updateRadar();
+
+renderer.render(scene,camera);
+}
+
+teleport();
+animate();
+
+addEventListener("resize",()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+});
+
+</script>
+</body>
+</html>

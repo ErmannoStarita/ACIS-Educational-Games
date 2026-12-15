@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🧧 Red Envelope Rush – Quiz Frenzy</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --bg-deep: #0a0a12;
+            --gold: #f5c542;
+            --gold-bright: #ffd966;
+            --red: #e63946;
+            --cyan: #4cc9f0;
+            --purple: #7b2ff7;
+            --text-primary: #f0eef8;
+            --text-dim: rgba(240, 238, 248, 0.55);
+            --glass: rgba(255, 255, 255, 0.06);
+            --glass-border: rgba(255, 255, 255, 0.12);
+            --font: 'Segoe UI', 'SF Pro Display', 'Roboto', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background: var(--bg-deep);
+            font-family: var(--font);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 12px;
+            margin: 0;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 60% 50% at 20% 10%, rgba(123, 47, 247, 0.18), transparent),
+                radial-gradient(ellipse 50% 60% at 85% 80%, rgba(230, 57, 70, 0.15), transparent),
+                radial-gradient(ellipse 40% 40% at 70% 20%, rgba(76, 201, 240, 0.08), transparent);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .game-shell {
+            position: relative;
+            width: 100%;
+            max-width: 880px;
+            aspect-ratio: 16 / 10;
+            max-height: 92vh;
+            background: linear-gradient(160deg, #0d0d18 0%, #14101f 40%, #1a0d14 100%);
+            border-radius: 32px;
+            box-shadow:
+                0 0 0 1px rgba(255, 255, 255, 0.08),
+                0 0 0 2px rgba(245, 197, 66, 0.15),
+                0 0 80px rgba(123, 47, 247, 0.12),
+                0 20px 60px rgba(0, 0, 0, 0.7);
+            overflow: hidden;
+            cursor: pointer;
+            z-index: 1;
+        }
+
+        .game-shell::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 32px;
+            pointer-events: none;
+            box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.6);
+            z-index: 2;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ===== HUD ===== */
+        .hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 14px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 10;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .hud-card {
+            background: rgba(15, 15, 25, 0.65);
+            backdrop-filter: blur(16px) saturate(1.4);
+            -webkit-backdrop-filter: blur(16px) saturate(1.4);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 8px 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+            transition: all 0.3s ease;
+        }
+
+        .hud-card .label {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-dim);
+            font-weight: 700;
+        }
+
+        .hud-card .value {
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: var(--gold-bright);
+            min-width: 36px;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+            text-shadow: 0 0 20px rgba(255, 217, 102, 0.4);
+        }
+
+        .hud-card.combo {
+            border-color: rgba(245, 197, 66, 0.5);
+            background: rgba(245, 197, 66, 0.1);
+            animation: comboPulse 0.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes comboPulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.05); box-shadow: 0 4px 24px rgba(245,197,66,0.35); }
+        }
+
+        .hud-card.quiz-count {
+            border-color: rgba(76, 201, 240, 0.4);
+            background: rgba(76, 201, 240, 0.08);
+        }
+
+        .hud-card.quiz-count .value {
+            color: var(--cyan);
+            text-shadow: 0 0 20px rgba(76, 201, 240, 0.4);
+        }
+
+        .lives-container {
+            display: flex;
+            gap: 4px;
+            font-size: 1.15rem;
+            filter: drop-shadow(0 0 6px rgba(230, 57, 70, 0.6));
+        }
+
+        .life-heart {
+            display: inline-block;
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .life-heart.lost {
+            opacity: 0.2;
+            filter: grayscale(1);
+            transform: scale(0.8);
+        }
+
+        /* ===== POWER-UP BADGE ===== */
+        .power-badge {
+            position: absolute;
+            top: 78px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, var(--purple), var(--cyan));
+            color: #fff;
+            font-weight: 800;
+            padding: 8px 24px;
+            border-radius: 100px;
+            font-size: 0.85rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow:
+                0 0 30px rgba(123, 47, 247, 0.5),
+                0 0 60px rgba(76, 201, 240, 0.2);
+            z-index: 15;
+            display: none;
+            animation: badgeGlow 0.8s ease-in-out infinite alternate;
+            white-space: nowrap;
+        }
+
+        @keyframes badgeGlow {
+            from { box-shadow: 0 0 30px rgba(123, 47, 247, 0.5), 0 0 60px rgba(76, 201, 240, 0.2); }
+            to { box-shadow: 0 0 50px rgba(123, 47, 247, 0.8), 0 0 80px rgba(76, 201, 240, 0.4); }
+        }
+
+        /* ===== QUIZ ALERT FLASH ===== */
+        .quiz-alert {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2rem;
+            font-weight: 900;
+            color: var(--cyan);
+            text-shadow: 0 0 40px var(--cyan);
+            z-index: 20;
+            pointer-events: none;
+            display: none;
+            animation: quizFlash 0.6s ease-out;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+        }
+
+        @keyframes quizFlash {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
+        }
+
+        /* ===== SCREEN OVERLAYS ===== */
+        .screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 30;
+            padding: 28px;
+            text-align: center;
+            background: radial-gradient(ellipse at center, rgba(13, 13, 24, 0.88) 0%, rgba(10, 10, 18, 0.96) 100%);
+            backdrop-filter: blur(20px) saturate(1.2);
+            -webkit-backdrop-filter: blur(20px) saturate(1.2);
+            border-radius: 32px;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        .screen.hidden {
+            display: none;
+        }
+
+        .screen-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(245, 197, 66, 0.1);
+            border: 1px solid rgba(245, 197, 66, 0.3);
+            padding: 6px 18px;
+            border-radius: 100px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--gold);
+            margin-bottom: 18px;
+        }
+
+        .screen-title {
+            font-size: clamp(2rem, 6vw, 3.4rem);
+            font-weight: 900;
+            line-height: 1.1;
+            letter-spacing: -1px;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #fff 0%, var(--gold-bright) 50%, var(--gold) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 30px rgba(245, 197, 66, 0.3));
+        }
+
+        .screen-subtitle {
+            font-size: clamp(0.9rem, 2.4vw, 1.1rem);
+            color: var(--text-dim);
+            margin-bottom: 24px;
+            max-width: 440px;
+            line-height: 1.6;
+            font-weight: 500;
+        }
+
+        .screen-subtitle b {
+            color: var(--gold-bright);
+            font-weight: 700;
+        }
+
+        .legend {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 26px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            border-radius: 14px;
+            padding: 10px 16px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            backdrop-filter: blur(8px);
+            transition: all 0.2s ease;
+        }
+
+        .legend-item .icon {
+            font-size: 1.4rem;
+            filter: drop-shadow(0 0 8px currentColor);
+        }
+
+        .legend-item.gold { border-color: rgba(245, 197, 66, 0.3); }
+        .legend-item.red { border-color: rgba(230, 57, 70, 0.3); }
+        .legend-item.blue { border-color: rgba(76, 201, 240, 0.3); }
+        .legend-item.dark { border-color: rgba(255, 255, 255, 0.1); }
+
+        .btn-primary {
+            position: relative;
+            background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+            color: #1a0d05;
+            font-size: clamp(1rem, 2.8vw, 1.25rem);
+            font-weight: 800;
+            padding: 16px 52px;
+            border-radius: 100px;
+            border: none;
+            cursor: pointer;
+            font-family: var(--font);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            box-shadow:
+                0 8px 30px rgba(245, 197, 66, 0.35),
+                0 0 0 1px rgba(255, 255, 255, 0.2) inset;
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            overflow: hidden;
+        }
+
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .btn-primary:hover::before {
+            left: 100%;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow:
+                0 12px 40px rgba(245, 197, 66, 0.5),
+                0 0 0 1px rgba(255, 255, 255, 0.3) inset;
+        }
+
+        .btn-primary:active {
+            transform: translateY(2px) scale(0.98);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 8px 0 24px;
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .stat-card {
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            border-radius: 18px;
+            padding: 14px 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            backdrop-filter: blur(8px);
+        }
+
+        .stat-card .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-dim);
+            font-weight: 700;
+        }
+
+        .stat-card .stat-value {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: var(--gold-bright);
+            text-shadow: 0 0 20px rgba(255, 217, 102, 0.3);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .stat-card.highlight {
+            border-color: rgba(245, 197, 66, 0.4);
+            background: rgba(245, 197, 66, 0.08);
+        }
+
+        .stat-card.cyan {
+            border-color: rgba(76, 201, 240, 0.3);
+            background: rgba(76, 201, 240, 0.06);
+        }
+
+        .stat-card.cyan .stat-value {
+            color: var(--cyan);
+            text-shadow: 0 0 20px rgba(76, 201, 240, 0.3);
+        }
+
+        .btn-pause {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            z-index: 12;
+            width: 46px;
+            height: 46px;
+            border-radius: 14px;
+            background: rgba(15, 15, 25, 0.65);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            font-size: 1.1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+            transition: all 0.2s ease;
+        }
+
+        .btn-pause:hover {
+            background: rgba(30, 30, 45, 0.8);
+            border-color: rgba(255, 255, 255, 0.25);
+            transform: scale(1.05);
+        }
+
+        .touch-hint {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: var(--text-dim);
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 1px;
+            z-index: 8;
+            pointer-events: none;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(15, 15, 25, 0.5);
+            padding: 6px 16px;
+            border-radius: 100px;
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        @media (max-width: 600px) {
+            .game-shell { aspect-ratio: 4 / 3; border-radius: 24px; }
+            .hud { padding: 10px 12px; }
+            .hud-card { padding: 6px 12px; border-radius: 12px; }
+            .hud-card .value { font-size: 1.1rem; }
+            .hud-card .label { font-size: 0.6rem; }
+            .stats-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+            .stat-card .stat-value { font-size: 1.3rem; }
+            .btn-primary { padding: 14px 36px; }
+            .power-badge { font-size: 0.7rem; padding: 6px 18px; top: 68px; }
+            .btn-pause { width: 40px; height: 40px; top: 10px; right: 10px; }
+            .legend-item { padding: 8px 12px; font-size: 0.75rem; }
+        }
+
+        @media (max-width: 400px) {
+            .legend { gap: 6px; }
+            .legend-item { padding: 6px 10px; font-size: 0.68rem; }
+            .legend-item .icon { font-size: 1.1rem; }
+        }
+
+        .confetti-piece {
+            position: absolute;
+            top: -20px;
+            pointer-events: none;
+            z-index: 40;
+            animation: confettiFall linear forwards;
+        }
+
+        @keyframes confettiFall {
+            to {
+                transform: translateY(120vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-shell" id="gameShell">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- HUD -->
+        <div class="hud">
+            <div class="hud-card">
+                <div class="label">Score</div>
+                <div class="value" id="scoreDisplay">0</div>
+            </div>
+            <div class="hud-card combo" id="comboBox" style="display:none;">
+                <div class="label">Combo</div>
+                <div class="value" id="comboDisplay">0</div>
+            </div>
+            <div class="hud-card quiz-count" id="quizCountBox" style="display:none;">
+                <div class="label">Quizzes</div>
+                <div class="value" id="quizCountDisplay">0</div>
+            </div>
+            <div class="hud-card">
+                <div class="label">Lives</div>
+                <div class="lives-container" id="livesDisplay">
+                    <span class="life-heart">❤️</span>
+                    <span class="life-heart">❤️</span>
+                    <span class="life-heart">❤️</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="power-badge" id="powerBadge">⚡ FEVER MODE</div>
+        <div class="quiz-alert" id="quizAlert">❓ QUIZ!</div>
+
+        <!-- START SCREEN -->
+        <div class="screen" id="startScreen">
+            <div class="screen-badge">🎮 Quiz Frenzy Edition</div>
+            <div class="screen-title">Red Envelope<br>Rush</div>
+            <div class="screen-subtitle">
+                Catch falling treasures, avoid bombs, and answer <b>frequent quiz questions</b> to build your combo and score. Quizzes appear often — stay sharp!
+            </div>
+            <div class="legend">
+                <div class="legend-item red"><span class="icon">🧧</span> +10</div>
+                <div class="legend-item gold"><span class="icon">💰</span> +25</div>
+                <div class="legend-item blue"><span class="icon">❓</span> Quiz!</div>
+                <div class="legend-item dark"><span class="icon">💣</span> Avoid</div>
+            </div>
+            <button class="btn-primary" id="startBtn">Start Game</button>
+            <div class="touch-hint">💡 Drag or use ← → arrow keys</div>
+        </div>
+
+        <!-- GAME OVER SCREEN -->
+        <div class="screen hidden" id="endScreen">
+            <div class="screen-badge" id="endBadge">Game Over</div>
+            <div class="screen-title" id="endTitle">Nice Try!</div>
+            <div class="stats-grid">
+                <div class="stat-card highlight">
+                    <div class="stat-label">Final Score</div>
+                    <div class="stat-value" id="finalScore">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Best Combo</div>
+                    <div class="stat-value" id="finalCombo">0</div>
+                </div>
+                <div class="stat-card cyan">
+                    <div class="stat-label">Quizzes Answered</div>
+                    <div class="stat-value" id="finalQuizzes">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Quiz Accuracy</div>
+                    <div class="stat-value" id="finalAccuracy">0%</div>
+                </div>
+            </div>
+            <button class="btn-primary" id="restartBtn">Play Again</button>
+        </div>
+
+        <button class="btn-pause" id="pauseBtn" style="display:none;">⏸</button>
+    </div>
+
+    <script>
+        (function() {
+            // ==================== CONFIG ====================
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const gameShell = document.getElementById('gameShell');
+
+            const scoreDisplay = document.getElementById('scoreDisplay');
+            const comboBox = document.getElementById('comboBox');
+            const comboDisplay = document.getElementById('comboDisplay');
+            const quizCountBox = document.getElementById('quizCountBox');
+            const quizCountDisplay = document.getElementById('quizCountDisplay');
+            const livesDisplay = document.getElementById('livesDisplay');
+            const powerBadge = document.getElementById('powerBadge');
+            const quizAlert = document.getElementById('quizAlert');
+            const startScreen = document.getElementById('startScreen');
+            const endScreen = document.getElementById('endScreen');
+            const endBadge = document.getElementById('endBadge');
+            const endTitle = document.getElementById('endTitle');
+            const finalScore = document.getElementById('finalScore');
+            const finalCombo = document.getElementById('finalCombo');
+            const finalQuizzes = document.getElementById('finalQuizzes');
+            const finalAccuracy = document.getElementById('finalAccuracy');
+            const startBtn = document.getElementById('startBtn');
+            const restartBtn = document.getElementById('restartBtn');
+            const pauseBtn = document.getElementById('pauseBtn');
+
+            // ==================== EXPANDED QUIZ DATABASE ====================
+            const quizData = [
+                { q: "Most common Chinese New Year color?", opts: ["Blue", "Red", "Green"], correct: 1 },
+                { q: "2024 is the Year of the…?", opts: ["Rabbit", "Dragon", "Tiger"], correct: 1 },
+                { q: "Red envelopes contain…?", opts: ["Money", "Candy", "Tea"], correct: 0 },
+                { q: "Which food means long life?", opts: ["Dumplings", "Noodles", "Rice cake"], correct: 1 },
+                { q: "Chinese New Year is also called…?", opts: ["Lunar New Year", "Moon Festival", "Winter Fest"], correct: 0 },
+                { q: "Traditional New Year dance?", opts: ["Lion & Dragon", "Ballet", "Salsa"], correct: 0 },
+                { q: "Avoid this on New Year's Day…?", opts: ["Sweeping", "Eating", "Smiling"], correct: 0 },
+                { q: "What do red decorations symbolize?", opts: ["Sadness", "Luck", "Winter"], correct: 1 },
+                { q: "Which fruit is lucky during New Year?", opts: ["Tangerine", "Apple", "Grape"], correct: 0 },
+                { q: "New Year is based on which calendar?", opts: ["Solar", "Lunar", "Mayan"], correct: 1 },
+                { q: "How many zodiac animals are there?", opts: ["10", "12", "15"], correct: 1 },
+                { q: "What is the reunion dinner called?", opts: ["Nian Ye Fan", "Dim Sum", "Hot Pot"], correct: 0 },
+                { q: "Which flower is popular at New Year?", opts: ["Rose", "Peach blossom", "Sunflower"], correct: 1 },
+                { q: "What do firecrackers scare away?", opts: ["Nian monster", "Bad weather", "Insects"], correct: 0 },
+                { q: "When is Chinese New Year celebrated?", opts: ["Spring", "Autumn", "Summer"], correct: 0 },
+                { q: "What does the color gold symbolize?", opts: ["Wealth", "Sadness", "War"], correct: 0 },
+                { q: "Which animal is not in the zodiac?", opts: ["Dragon", "Cat", "Horse"], correct: 1 },
+                { q: "What do people wear for New Year?", opts: ["New clothes", "Old clothes", "Uniforms"], correct: 0 },
+                { q: "What is 'hongbao' in English?", opts: ["Red envelope", "Lantern", "Dumpling"], correct: 0 },
+                { q: "Which food is shaped like silver ingots?", opts: ["Dumplings", "Noodles", "Mooncake"], correct: 0 },
+                { q: "What does the dragon dance bring?", opts: ["Good luck", "Rain", "Snow"], correct: 0 },
+                { q: "Which day is New Year's Eve called?", opts: ["Chuxi", "Yuanxiao", "Qingming"], correct: 0 },
+                { q: "What is the Lantern Festival's main treat?", opts: ["Tangyuan", "Mooncake", "Zongzi"], correct: 0 },
+                { q: "How long does Chinese New Year last?", opts: ["15 days", "3 days", "7 days"], correct: 0 },
+                { q: "What do people clean before New Year?", opts: ["Their houses", "Their cars", "Their gardens"], correct: 0 },
+            ];
+
+            // ==================== GAME STATE ====================
+            let gameState = 'start';
+            let score = 0;
+            let lives = 3;
+            let combo = 0;
+            let bestCombo = 0;
+            let totalCaught = 0;
+            let totalQuizCorrect = 0;
+            let totalQuizAsked = 0;
+            let quizzesSpawned = 0;
+            let feverTime = 0;
+            const FEVER_DURATION = 300;
+
+            // Quiz frequency settings — much more frequent!
+            const QUIZ_SPAWN_CHANCE = 0.22;        // 22% chance per spawn
+            const QUIZ_MIN_INTERVAL = 80;           // minimum frames between quiz spawns (~1.3s)
+            const QUIZ_MAX_INTERVAL = 200;          // maximum frames between quiz spawns (~3.3s)
+            let framesSinceLastQuiz = 0;
+            let nextQuizAt = 0;
+
+            let W = 800, H = 500;
+
+            const basket = {
+                w: 110, h: 28,
+                x: 0, y: 0,
+                targetX: 0,
+            };
+
+            let items = [];
+            let itemSpawnTimer = 0;
+            const ITEM_TYPES = {
+                ENVELOPE: { emoji: '🧧', points: 10, speed: 1.2, color: '#e63946', size: 36, isBad: false },
+                GOLD: { emoji: '💰', points: 25, speed: 1.6, color: '#f5c542', size: 36, isBad: false },
+                BOMB: { emoji: '💣', points: 0, speed: 1.4, color: '#333', size: 34, isBad: true },
+                QUIZ: { emoji: '❓', points: 0, speed: 1.0, color: '#4cc9f0', size: 40, isBad: false, isQuiz: true }
+            };
+
+            let floatTexts = [];
+            let particles = [];
+            let stars = [];
+            let shockwaves = [];
+
+            let currentQuiz = null;
+            let quizOptions = [];
+            let quizAnswerLocked = false;
+            let quizResultTimer = 0;
+            let quizResultCorrect = false;
+
+            let keys = { left: false, right: false };
+            let lastTime = 0;
+            let frameCount = 0;
+            let shakeIntensity = 0;
+
+            // ==================== RESIZE ====================
+            function resizeCanvas() {
+                const rect = gameShell.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                W = rect.width;
+                H = rect.height;
+                canvas.width = W * dpr;
+                canvas.height = H * dpr;
+                canvas.style.width = W + 'px';
+                canvas.style.height = H + 'px';
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                basket.w = Math.max(80, Math.min(140, W * 0.15));
+                basket.h = Math.max(22, Math.min(34, H * 0.05));
+                basket.y = H - basket.h - 28;
+                if (basket.x === 0) basket.x = W / 2 - basket.w / 2;
+                basket.targetX = basket.x;
+
+                stars = [];
+                for (let i = 0; i < 70; i++) {
+                    stars.push({
+                        x: Math.random() * W,
+                        y: Math.random() * H * 0.75,
+                        r: Math.random() * 1.8 + 0.4,
+                        baseAlpha: Math.random() * 0.5 + 0.15,
+                        twinkleSpeed: Math.random() * 2 + 0.5,
+                        phase: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+
+            window.addEventListener('resize', resizeCanvas);
+
+            // ==================== INPUT ====================
+            function handlePointerMove(clientX) {
+                if (gameState !== 'playing') return;
+                const rect = gameShell.getBoundingClientRect();
+                const x = clientX - rect.left;
+                basket.targetX = Math.max(0, Math.min(W - basket.w, x - basket.w / 2));
+            }
+
+            canvas.addEventListener('mousemove', (e) => handlePointerMove(e.clientX));
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (e.touches.length > 0) handlePointerMove(e.touches[0].clientX);
+            }, { passive: false });
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                if (e.touches.length > 0) handlePointerMove(e.touches[0].clientX);
+            }, { passive: false });
+
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+                if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+                if (gameState === 'quiz' && !quizAnswerLocked) {
+                    if (e.key === '1' || e.key === '2' || e.key === '3') {
+                        const idx = parseInt(e.key) - 1;
+                        if (idx < quizOptions.length) selectQuizAnswer(idx);
+                    }
+                }
+                if (e.key === 'Escape') togglePause();
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+                if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+            });
+
+            // ==================== UTILITY ====================
+            function rand(min, max) { return Math.random() * (max - min) + min; }
+            function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+            function shuffle(arr) {
+                const a = [...arr];
+                for (let i = a.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [a[i], a[j]] = [a[j], a[i]];
+                }
+                return a;
+            }
+
+            // ==================== PARTICLES ====================
+            function spawnParticles(x, y, color, count = 14, speedScale = 1) {
+                for (let i = 0; i < count; i++) {
+                    particles.push({
+                        x, y,
+                        vx: rand(-4, 4) * speedScale,
+                        vy: rand(-7, -1) * speedScale,
+                        size: rand(2, 5),
+                        color,
+                        life: rand(30, 60),
+                        maxLife: 60,
+                        gravity: 0.22
+                    });
+                }
+            }
+
+            function spawnFloatText(x, y, text, color) {
+                floatTexts.push({ x, y, text, color, life: 65, maxLife: 65, vy: -1.3 });
+            }
+
+            function spawnShockwave(x, y, color) {
+                shockwaves.push({ x, y, radius: 5, maxRadius: 60, color, life: 20, maxLife: 20 });
+            }
+
+            // ==================== HUD ====================
+            function updateHUD() {
+                scoreDisplay.textContent = score;
+
+                const hearts = livesDisplay.querySelectorAll('.life-heart');
+                hearts.forEach((h, i) => {
+                    if (i < lives) {
+                        h.classList.remove('lost');
+                        h.textContent = '❤️';
+                    } else {
+                        h.classList.add('lost');
+                        h.textContent = '🖤';
+                    }
+                });
+
+                if (combo >= 2) {
+                    comboBox.style.display = 'flex';
+                    comboDisplay.textContent = combo;
+                } else {
+                    comboBox.style.display = 'none';
+                }
+
+                if (quizzesSpawned > 0) {
+                    quizCountBox.style.display = 'flex';
+                    quizCountDisplay.textContent = totalQuizAsked;
+                } else {
+                    quizCountBox.style.display = 'none';
+                }
+
+                powerBadge.style.display = feverTime > 0 ? 'block' : 'none';
+            }
+
+            // ==================== QUIZ ====================
+            function spawnQuiz() {
+                const quiz = pick(quizData);
+                currentQuiz = quiz;
+                const opts = quiz.opts.map((text, i) => ({ text, isCorrect: i === quiz.correct }));
+                quizOptions = shuffle(opts);
+                quizAnswerLocked = false;
+                quizResultTimer = 0;
+                quizResultCorrect = false;
+                quizzesSpawned++;
+                gameState = 'quiz';
+                updateHUD();
+
+                // Flash "QUIZ!" alert
+                quizAlert.style.display = 'block';
+                quizAlert.style.animation = 'none';
+                void quizAlert.offsetWidth;
+                quizAlert.style.animation = 'quizFlash 0.6s ease-out';
+                setTimeout(() => { quizAlert.style.display = 'none'; }, 600);
+            }
+
+            function selectQuizAnswer(idx) {
+                if (gameState !== 'quiz' || quizAnswerLocked) return;
+                quizAnswerLocked = true;
+                totalQuizAsked++;
+                const chosen = quizOptions[idx];
+                quizResultCorrect = chosen.isCorrect;
+
+                if (chosen.isCorrect) {
+                    totalQuizCorrect++;
+                    const bonus = 25 + (combo * 3);
+                    score += bonus;
+                    combo++;
+                    if (combo > bestCombo) bestCombo = combo;
+                    spawnFloatText(W / 2, H * 0.35, `+${bonus}`, '#4cc9f0');
+                    spawnParticles(W / 2, H * 0.35, '#4cc9f0', 24, 1.3);
+                    spawnShockwave(W / 2, H * 0.35, '#4cc9f0');
+                    if (combo > 0 && combo % 3 === 0) feverTime = FEVER_DURATION;
+                } else {
+                    combo = 0;
+                    spawnFloatText(W / 2, H * 0.35, `+0`, '#e63946');
+                    spawnParticles(W / 2, H * 0.35, '#e63946', 14);
+                    spawnShockwave(W / 2, H * 0.35, '#e63946');
+                    shakeIntensity = 8;
+                }
+                updateHUD();
+                quizResultTimer = 90;
+            }
+
+            function resolveQuizEnd() {
+                gameState = 'playing';
+                currentQuiz = null;
+                quizOptions = [];
+                quizAnswerLocked = false;
+                quizResultTimer = 0;
+                // Reset quiz spawn timer so next quiz can appear soon
+                framesSinceLastQuiz = 0;
+                nextQuizAt = Math.floor(rand(QUIZ_MIN_INTERVAL, QUIZ_MAX_INTERVAL));
+                updateHUD();
+            }
+
+            // ==================== GAME FLOW ====================
+            function startGame() {
+                score = 0; lives = 3; combo = 0; bestCombo = 0;
+                totalCaught = 0; totalQuizCorrect = 0; totalQuizAsked = 0;
+                quizzesSpawned = 0;
+                feverTime = 0;
+                items = []; floatTexts = []; particles = []; shockwaves = [];
+                itemSpawnTimer = 0;
+                shakeIntensity = 0;
+                framesSinceLastQuiz = 0;
+                nextQuizAt = Math.floor(rand(QUIZ_MIN_INTERVAL * 0.5, QUIZ_MIN_INTERVAL));
+                gameState = 'playing';
+                basket.x = W / 2 - basket.w / 2;
+                basket.targetX = basket.x;
+                keys = { left: false, right: false };
+
+                startScreen.classList.add('hidden');
+                endScreen.classList.add('hidden');
+                pauseBtn.style.display = 'flex';
+                updateHUD();
+                lastTime = performance.now();
+            }
+
+            function endGame() {
+                gameState = 'over';
+                pauseBtn.style.display = 'none';
+                endScreen.classList.remove('hidden');
+
+                finalScore.textContent = score;
+                finalCombo.textContent = bestCombo;
+                finalQuizzes.textContent = totalQuizAsked;
+                finalAccuracy.textContent = totalQuizAsked > 0
+                    ? Math.round((totalQuizCorrect / totalQuizAsked) * 100) + '%'
+                    : '—';
+
+                if (score > 400) {
+                    endBadge.textContent = '🏆 Legendary';
+                    endTitle.textContent = '恭喜发财!';
+                } else if (score > 200) {
+                    endBadge.textContent = '🔥 On Fire';
+                    endTitle.textContent = 'Great Run!';
+                } else if (score > 80) {
+                    endBadge.textContent = '✨ Nice';
+                    endTitle.textContent = 'Well Played!';
+                } else {
+                    endBadge.textContent = '🎮 Game Over';
+                    endTitle.textContent = 'Try Again!';
+                }
+                updateHUD();
+
+                for (let i = 0; i < 50; i++) createConfetti();
+            }
+
+            function togglePause() {
+                if (gameState === 'playing') {
+                    gameState = 'paused';
+                    pauseBtn.textContent = '▶';
+                } else if (gameState === 'paused') {
+                    gameState = 'playing';
+                    pauseBtn.textContent = '⏸';
+                    lastTime = performance.now();
+                }
+            }
+
+            function createConfetti() {
+                const c = document.createElement('div');
+                c.className = 'confetti-piece';
+                c.textContent = ['🧧', '🎉', '✨', '🏮', '⭐', '🎊', '💰'][Math.floor(Math.random() * 7)];
+                c.style.left = Math.random() * 100 + '%';
+                c.style.fontSize = (Math.random() * 1.5 + 1) + 'rem';
+                c.style.animationDuration = (Math.random() * 2 + 2.5) + 's';
+                c.style.animationDelay = (Math.random() * 0.5) + 's';
+                gameShell.appendChild(c);
+                setTimeout(() => c.remove(), 5000);
+            }
+
+            // ==================== UPDATE ====================
+            function update(dt) {
+                if (gameState !== 'playing') return;
+
+                if (keys.left) basket.targetX -= 9 * dt;
+                if (keys.right) basket.targetX += 9 * dt;
+                basket.targetX = Math.max(0, Math.min(W - basket.w, basket.targetX));
+
+                const dx = basket.targetX - basket.x;
+                basket.x += dx * 0.22 * dt;
+                basket.x = Math.max(0, Math.min(W - basket.w, basket.x));
+
+                if (feverTime > 0) feverTime -= dt;
+                if (shakeIntensity > 0) shakeIntensity *= 0.9;
+
+                // Track frames since last quiz
+                framesSinceLastQuiz += dt;
+
+                // === QUIZ SPAWNING LOGIC (much more frequent) ===
+                // Force a quiz if it's been too long
+                if (framesSinceLastQuiz >= nextQuizAt && totalQuizAsked < 30) {
+                    // Spawn a quiz item at a random position
+                    const quizType = ITEM_TYPES.QUIZ;
+                    items.push({
+                        ...quizType,
+                        x: rand(quizType.size, W - quizType.size),
+                        y: -quizType.size,
+                        vy: quizType.speed * rand(1.0, 1.3),
+                        rot: rand(-0.1, 0.1),
+                        rotSpeed: rand(-0.02, 0.02),
+                        size: quizType.size,
+                        id: Math.random()
+                    });
+                    framesSinceLastQuiz = 0;
+                    nextQuizAt = Math.floor(rand(QUIZ_MIN_INTERVAL, QUIZ_MAX_INTERVAL));
+                }
+
+                // Regular item spawning
+                itemSpawnTimer -= dt;
+                if (itemSpawnTimer <= 0) {
+                    const baseRate = Math.max(32, 58 - Math.floor(score / 120) * 3);
+                    itemSpawnTimer = baseRate + Math.random() * 30;
+
+                    const roll = Math.random();
+                    let type;
+                    // Higher quiz chance from regular spawns too
+                    if (roll < QUIZ_SPAWN_CHANCE && totalQuizAsked < 30 && framesSinceLastQuiz > QUIZ_MIN_INTERVAL * 0.4) {
+                        type = ITEM_TYPES.QUIZ;
+                        framesSinceLastQuiz = 0;
+                        nextQuizAt = Math.floor(rand(QUIZ_MIN_INTERVAL, QUIZ_MAX_INTERVAL));
+                    }
+                    else if (roll < QUIZ_SPAWN_CHANCE + 0.16) type = ITEM_TYPES.BOMB;
+                    else if (roll < QUIZ_SPAWN_CHANCE + 0.38) type = ITEM_TYPES.GOLD;
+                    else type = ITEM_TYPES.ENVELOPE;
+
+                    const speedMultiplier = feverTime > 0 ? 0.65 : 1;
+                    items.push({
+                        ...type,
+                        x: rand(type.size, W - type.size),
+                        y: -type.size,
+                        vy: type.speed * rand(0.9, 1.3) * speedMultiplier,
+                        rot: rand(-0.1, 0.1),
+                        rotSpeed: rand(-0.02, 0.02),
+                        size: type.size * (feverTime > 0 ? 1.12 : 1),
+                        id: Math.random()
+                    });
+                }
+
+                // Items
+                for (let i = items.length - 1; i >= 0; i--) {
+                    const item = items[i];
+                    item.y += item.vy * dt;
+                    item.rot += item.rotSpeed * dt;
+
+                    const bTop = basket.y;
+                    if (item.y + item.size / 2 > bTop &&
+                        item.y - item.size / 2 < bTop + basket.h &&
+                        item.x > basket.x - 10 &&
+                        item.x < basket.x + basket.w + 10) {
+                        handleCatch(item);
+                        items.splice(i, 1);
+                        continue;
+                    }
+                    if (item.y > H + 40) {
+                        if (!item.isBad && !item.isQuiz) combo = 0;
+                        items.splice(i, 1);
+                    }
+                }
+
+                // Float texts
+                for (let i = floatTexts.length - 1; i >= 0; i--) {
+                    const ft = floatTexts[i];
+                    ft.y += ft.vy * dt;
+                    ft.life -= dt;
+                    if (ft.life <= 0) floatTexts.splice(i, 1);
+                }
+
+                // Particles
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.vy += p.gravity * dt;
+                    p.life -= dt;
+                    if (p.life <= 0) particles.splice(i, 1);
+                }
+
+                // Shockwaves
+                for (let i = shockwaves.length - 1; i >= 0; i--) {
+                    const s = shockwaves[i];
+                    s.radius += 3 * dt;
+                    s.life -= dt;
+                    if (s.life <= 0) shockwaves.splice(i, 1);
+                }
+            }
+
+            function handleCatch(item) {
+                if (item.isQuiz) { spawnQuiz(); return; }
+
+                if (item.isBad) {
+                    lives--;
+                    combo = 0;
+                    shakeIntensity = 14;
+                    spawnParticles(item.x, item.y, '#e63946', 22, 1.4);
+                    spawnShockwave(item.x, item.y, '#e63946');
+                    spawnFloatText(item.x, item.y, '-1 ❤️', '#e63946');
+                    updateHUD();
+                    if (lives <= 0) endGame();
+                    return;
+                }
+
+                totalCaught++;
+                let points = item.points;
+                if (feverTime > 0) points *= 2;
+                score += points;
+                combo++;
+                if (combo > bestCombo) bestCombo = combo;
+
+                if (combo > 0 && combo % 5 === 0) {
+                    feverTime = FEVER_DURATION;
+                    spawnFloatText(W / 2, H * 0.28, '⚡ FEVER ⚡', '#f5c542');
+                }
+
+                spawnParticles(item.x, item.y, item.color, 10);
+                spawnShockwave(item.x, item.y, item.color);
+                spawnFloatText(item.x, item.y - 20, `+${points}`, item.color);
+                updateHUD();
+            }
+
+            // ==================== RENDER ====================
+            function render(time) {
+                ctx.clearRect(0, 0, W, H);
+
+                ctx.save();
+                if (shakeIntensity > 0.5) {
+                    ctx.translate(rand(-shakeIntensity, shakeIntensity), rand(-shakeIntensity, shakeIntensity));
+                }
+
+                drawBackground(time);
+
+                for (const item of items) drawItem(item);
+
+                if (gameState === 'playing' || gameState === 'paused') {
+                    drawBasket();
+                }
+
+                for (const ft of floatTexts) {
+                    const alpha = Math.min(1, ft.life / 22);
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.font = '800 24px system-ui, sans-serif';
+                    ctx.fillStyle = ft.color;
+                    ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+                    ctx.lineWidth = 4;
+                    ctx.textAlign = 'center';
+                    ctx.strokeText(ft.text, ft.x, ft.y);
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                    ctx.restore();
+                }
+
+                for (const p of particles) {
+                    const alpha = p.life / p.maxLife;
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = p.color;
+                    ctx.shadowColor = p.color;
+                    ctx.shadowBlur = 12;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.shadowBlur = 0;
+                ctx.globalAlpha = 1;
+
+                for (const s of shockwaves) {
+                    const alpha = s.life / s.maxLife;
+                    ctx.globalAlpha = alpha * 0.6;
+                    ctx.strokeStyle = s.color;
+                    ctx.lineWidth = 3 * alpha;
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                ctx.globalAlpha = 1;
+
+                if (gameState === 'quiz' && currentQuiz) drawQuizOverlay();
+
+                if (gameState === 'paused') {
+                    ctx.fillStyle = 'rgba(10, 10, 18, 0.75)';
+                    ctx.fillRect(0, 0, W, H);
+                    ctx.fillStyle = '#ffd966';
+                    ctx.font = '900 52px system-ui';
+                    ctx.textAlign = 'center';
+                    ctx.shadowColor = '#f5c542';
+                    ctx.shadowBlur = 30;
+                    ctx.fillText('PAUSED', W / 2, H / 2);
+                    ctx.shadowBlur = 0;
+                    ctx.font = '500 18px system-ui';
+                    ctx.fillStyle = 'rgba(240,238,248,0.6)';
+                    ctx.fillText('Tap ⏸ or press Esc to resume', W / 2, H / 2 + 50);
+                }
+
+                if (feverTime > 0) {
+                    const intensity = 0.12 + 0.08 * Math.sin(time * 0.008);
+                    const grad = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.85);
+                    grad.addColorStop(0, 'rgba(245, 197, 66, 0)');
+                    grad.addColorStop(1, `rgba(245, 197, 66, ${intensity})`);
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, W, H);
+                }
+
+                ctx.restore();
+            }
+
+            function drawBackground(time) {
+                const grad = ctx.createLinearGradient(0, 0, W, H);
+                grad.addColorStop(0, '#0a0a12');
+                grad.addColorStop(0.4, '#12101f');
+                grad.addColorStop(0.75, '#1a0d14');
+                grad.addColorStop(1, '#0d0608');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, W, H);
+
+                for (const s of stars) {
+                    const twinkle = Math.sin(time * 0.002 * s.twinkleSpeed + s.phase) * 0.4 + 0.6;
+                    ctx.globalAlpha = s.baseAlpha * twinkle;
+                    ctx.fillStyle = '#fff';
+                    ctx.shadowColor = '#f5c542';
+                    ctx.shadowBlur = 6;
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.shadowBlur = 0;
+                ctx.globalAlpha = 1;
+
+                const t = time * 0.0005;
+                drawGlowOrb(W * 0.2 + Math.sin(t) * 30, H * 0.3 + Math.cos(t * 1.3) * 20, 80, 'rgba(123, 47, 247, 0.12)');
+                drawGlowOrb(W * 0.8 + Math.cos(t * 0.8) * 40, H * 0.65 + Math.sin(t * 1.1) * 25, 100, 'rgba(230, 57, 70, 0.10)');
+                drawGlowOrb(W * 0.5 + Math.sin(t * 1.5) * 50, H * 0.15, 70, 'rgba(76, 201, 240, 0.06)');
+
+                const groundGrad = ctx.createLinearGradient(0, H - 60, 0, H);
+                groundGrad.addColorStop(0, 'rgba(245, 197, 66, 0)');
+                groundGrad.addColorStop(1, 'rgba(245, 197, 66, 0.06)');
+                ctx.fillStyle = groundGrad;
+                ctx.fillRect(0, H - 60, W, 60);
+            }
+
+            function drawGlowOrb(x, y, r, color) {
+                const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+                g.addColorStop(0, color);
+                g.addColorStop(1, 'transparent');
+                ctx.fillStyle = g;
+                ctx.fillRect(x - r, y - r, r * 2, r * 2);
+            }
+
+            function drawBasket() {
+                const { x, y, w, h } = basket;
+                ctx.save();
+                ctx.shadowColor = '#f5c542';
+                ctx.shadowBlur = 24;
+                ctx.shadowOffsetY = 6;
+
+                const grad = ctx.createLinearGradient(x, y, x, y + h);
+                grad.addColorStop(0, '#ffe08a');
+                grad.addColorStop(0.4, '#f5c542');
+                grad.addColorStop(1, '#b8860b');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(x, y, w, h, [10, 10, 14, 14]);
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.beginPath();
+                ctx.roundRect(x + 4, y + 2, w - 8, 5, 3);
+                ctx.fill();
+
+                ctx.fillStyle = '#e63946';
+                ctx.beginPath();
+                ctx.roundRect(x + 8, y + h * 0.38, w - 16, h * 0.24, 5);
+                ctx.fill();
+
+                ctx.fillStyle = '#fff3b0';
+                ctx.shadowBlur = 8;
+                for (let i = 0; i < 4; i++) {
+                    ctx.beginPath();
+                    ctx.arc(x + w * 0.18 + i * (w * 0.64 / 3), y + h * 0.52, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            function drawItem(item) {
+                ctx.save();
+                ctx.font = `${item.size}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                if (!item.isBad) {
+                    ctx.shadowColor = item.color;
+                    ctx.shadowBlur = feverTime > 0 ? 30 : 16;
+                } else {
+                    ctx.shadowColor = '#ff0000';
+                    ctx.shadowBlur = 14;
+                }
+
+                // Pulse quiz items to make them stand out
+                let scale = 1;
+                if (item.isQuiz) {
+                    scale = 1 + Math.sin(Date.now() * 0.008) * 0.15;
+                    ctx.shadowBlur = 25 + Math.sin(Date.now() * 0.005) * 10;
+                }
+
+                ctx.translate(item.x, item.y);
+                ctx.rotate(item.rot || 0);
+                ctx.scale(scale, scale);
+                ctx.fillText(item.emoji, 0, 0);
+                ctx.restore();
+            }
+
+            // ==================== QUIZ RENDER ====================
+            function drawQuizOverlay() {
+                ctx.fillStyle = 'rgba(10, 10, 18, 0.9)';
+                ctx.fillRect(0, 0, W, H);
+
+                const panelW = Math.min(560, W * 0.88);
+                const panelH = Math.min(380, H * 0.78);
+                const px = (W - panelW) / 2;
+                const py = (H - panelH) / 2;
+
+                ctx.save();
+                ctx.shadowColor = 'rgba(123, 47, 247, 0.3)';
+                ctx.shadowBlur = 50;
+
+                const grad = ctx.createLinearGradient(px, py, px, py + panelH);
+                grad.addColorStop(0, 'rgba(30, 28, 45, 0.98)');
+                grad.addColorStop(1, 'rgba(18, 16, 31, 0.98)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(px, py, panelW, panelH, 28);
+                ctx.fill();
+
+                ctx.strokeStyle = 'rgba(245, 197, 66, 0.25)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(px, py, panelW, panelH, 28);
+                ctx.stroke();
+                ctx.restore();
+
+                ctx.save();
+                const headerGrad = ctx.createLinearGradient(px, py, px + panelW, py);
+                headerGrad.addColorStop(0, '#7b2ff7');
+                headerGrad.addColorStop(1, '#4cc9f0');
+                ctx.fillStyle = headerGrad;
+                ctx.beginPath();
+                ctx.roundRect(px, py, panelW, 52, [28, 28, 0, 0]);
+                ctx.fill();
+
+                ctx.fillStyle = '#fff';
+                ctx.font = '800 18px system-ui, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('❓ BONUS QUIZ', px + panelW / 2, py + 26);
+                ctx.restore();
+
+                ctx.save();
+                ctx.fillStyle = '#f0eef8';
+                ctx.font = `700 ${Math.min(20, panelW * 0.042)}px system-ui, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                const words = currentQuiz.q.split(' ');
+                const lines = [];
+                let currentLine = '';
+                const maxWidth = panelW - 60;
+                for (const word of words) {
+                    const test = currentLine ? currentLine + ' ' + word : word;
+                    if (ctx.measureText(test).width > maxWidth && currentLine) {
+                        lines.push(currentLine);
+                        currentLine = word;
+                    } else {
+                        currentLine = test;
+                    }
+                }
+                if (currentLine) lines.push(currentLine);
+
+                const lineHeight = 28;
+                const qStartY = py + 88;
+                for (let i = 0; i < lines.length; i++) {
+                    ctx.fillText(lines[i], px + panelW / 2, qStartY + i * lineHeight);
+                }
+                ctx.restore();
+
+                const optStartY = qStartY + lines.length * lineHeight + 22;
+                const optH = Math.min(50, (panelH - (optStartY - py) - 38) / 3);
+                const optGap = 10;
+                const optX = px + 32;
+                const optW = panelW - 64;
+
+                for (let i = 0; i < quizOptions.length; i++) {
+                    const opt = quizOptions[i];
+                    const oy = optStartY + i * (optH + optGap);
+
+                    let bgColor = 'rgba(255, 255, 255, 0.06)';
+                    let borderColor = 'rgba(255, 255, 255, 0.12)';
+                    let textColor = '#f0eef8';
+
+                    if (quizAnswerLocked) {
+                        if (opt.isCorrect) {
+                            bgColor = 'rgba(76, 201, 240, 0.18)';
+                            borderColor = 'rgba(76, 201, 240, 0.6)';
+                            textColor = '#4cc9f0';
+                        } else if (quizResultTimer > 0 && !quizResultCorrect) {
+                            bgColor = 'rgba(255, 255, 255, 0.03)';
+                            textColor = 'rgba(240, 238, 248, 0.35)';
+                        }
+                    }
+
+                    ctx.save();
+                    ctx.fillStyle = bgColor;
+                    ctx.strokeStyle = borderColor;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.roundRect(optX, oy, optW, optH, 16);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+
+                    ctx.save();
+                    ctx.fillStyle = textColor;
+                    ctx.font = `700 ${Math.min(17, optW * 0.042)}px system-ui, sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(`${i + 1}. ${opt.text}`, optX + optW / 2, oy + optH / 2);
+                    ctx.restore();
+                }
+
+                if (quizResultTimer > 0) {
+                    quizResultTimer--;
+                    ctx.save();
+                    ctx.font = '800 22px system-ui, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    if (quizResultCorrect) {
+                        ctx.fillStyle = '#4cc9f0';
+                        ctx.shadowColor = '#4cc9f0';
+                        ctx.shadowBlur = 20;
+                        ctx.fillText('✅ Correct!', W / 2, py + panelH - 20);
+                    } else {
+                        ctx.fillStyle = '#e63946';
+                        ctx.shadowColor = '#e63946';
+                        ctx.shadowBlur = 20;
+                        ctx.fillText('❌ Wrong', W / 2, py + panelH - 20);
+                    }
+                    ctx.restore();
+
+                    if (quizResultTimer <= 0) resolveQuizEnd();
+                }
+            }
+
+            // ==================== CLICK FOR QUIZ ====================
+            canvas.addEventListener('click', (e) => {
+                if (gameState !== 'quiz' || quizAnswerLocked) return;
+                const rect = gameShell.getBoundingClientRect();
+                const mx = e.clientX - rect.left;
+                const my = e.clientY - rect.top;
+
+                const panelW = Math.min(560, W * 0.88);
+                const panelH = Math.min(380, H * 0.78);
+                const px = (W - panelW) / 2;
+                const py = (H - panelH) / 2;
+
+                ctx.save();
+                ctx.font = `700 ${Math.min(20, panelW * 0.042)}px system-ui, sans-serif`;
+                const words = currentQuiz.q.split(' ');
+                const lines = [];
+                let currentLine = '';
+                const maxWidth = panelW - 60;
+                for (const word of words) {
+                    const test = currentLine ? currentLine + ' ' + word : word;
+                    if (ctx.measureText(test).width > maxWidth && currentLine) {
+                        lines.push(currentLine);
+                        currentLine = word;
+                    } else {
+                        currentLine = test;
+                    }
+                }
+                if (currentLine) lines.push(currentLine);
+                ctx.restore();
+
+                const qStartY = py + 88;
+                const lineHeight = 28;
+                const optStartY = qStartY + lines.length * lineHeight + 22;
+                const optH = Math.min(50, (panelH - (optStartY - py) - 38) / 3);
+                const optGap = 10;
+                const optX = px + 32;
+                const optW = panelW - 64;
+
+                for (let i = 0; i < quizOptions.length; i++) {
+                    const oy = optStartY + i * (optH + optGap);
+                    if (mx >= optX && mx <= optX + optW && my >= oy && my <= oy + optH) {
+                        selectQuizAnswer(i);
+                        return;
+                    }
+                }
+            });
+
+            // ==================== BUTTONS ====================
+            pauseBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                togglePause();
+            });
+
+            startBtn.addEventListener('click', () => {
+                resizeCanvas();
+                startGame();
+            });
+
+            restartBtn.addEventListener('click', () => {
+                resizeCanvas();
+                startGame();
+            });
+
+            // ==================== GAME LOOP ====================
+            function gameLoop(timestamp) {
+                requestAnimationFrame(gameLoop);
+                const dt = Math.min(32, timestamp - lastTime) / 16.667;
+                lastTime = timestamp;
+                frameCount++;
+
+                if (gameState === 'playing') {
+                    update(dt);
+                } else if (gameState === 'quiz') {
+                    for (let i = particles.length - 1; i >= 0; i--) {
+                        const p = particles[i];
+                        p.x += p.vx; p.y += p.vy; p.vy += p.gravity; p.life--;
+                        if (p.life <= 0) particles.splice(i, 1);
+                    }
+                    for (let i = floatTexts.length - 1; i >= 0; i--) {
+                        const ft = floatTexts[i];
+                        ft.y += ft.vy; ft.life--;
+                        if (ft.life <= 0) floatTexts.splice(i, 1);
+                    }
+                    for (let i = shockwaves.length - 1; i >= 0; i--) {
+                        const s = shockwaves[i];
+                        s.radius += 3; s.life--;
+                        if (s.life <= 0) shockwaves.splice(i, 1);
+                    }
+                }
+
+                render(timestamp);
+            }
+
+            // ==================== INIT ====================
+            resizeCanvas();
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+            gameState = 'start';
+
+            if (!CanvasRenderingContext2D.prototype.roundRect) {
+                CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+                    if (typeof r === 'number') r = [r];
+                    if (r.length === 1) r = [r[0], r[0], r[0], r[0]];
+                    if (r.length === 2) r = [r[0], r[1], r[0], r[1]];
+                    if (r.length === 3) r = [r[0], r[1], r[2], r[1]];
+                    const [tl, tr, br, bl] = r.map(v => Math.min(v, w/2, h/2));
+                    this.beginPath();
+                    this.moveTo(x + tl, y);
+                    this.lineTo(x + w - tr, y);
+                    this.quadraticCurveTo(x + w, y, x + w, y + tr);
+                    this.lineTo(x + w, y + h - br);
+                    this.quadraticCurveTo(x + w, y + h, x + w - br, y + h);
+                    this.lineTo(x + bl, y + h);
+                    this.quadraticCurveTo(x, y + h, x, y + h - bl);
+                    this.lineTo(x, y + tl);
+                    this.quadraticCurveTo(x, y, x + tl, y);
+                    this.closePath();
+                    return this;
+                };
+            }
+
+        })();
+    </script>
+</body>
+</html>

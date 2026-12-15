@@ -1,0 +1,185 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>福羊小忍者</title>
+<style>
+:root{color-scheme:light dark;--card:#fffaf0;--ink:#4a1a10;--red:#c8202b;--gold:#f2b632;--soft:#f7d9b4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#561419;--ink:#ffe9c8;--soft:#7a2229}}
+:root[data-theme="dark"]{--card:#561419;--ink:#ffe9c8;--soft:#7a2229}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a0c14;font-family:"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);touch-action:none;user-select:none}
+canvas{display:block}
+#hud{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top,0px) + 8px) 8px 0;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none;font-weight:bold;font-size:13px}
+#hud>*{background:var(--card);border:2px solid var(--gold);border-radius:14px;padding:4px 9px;pointer-events:auto}
+#bar{width:90px;height:10px;padding:0;background:var(--soft);display:inline-block;vertical-align:middle;border-radius:6px;overflow:hidden}#fill{height:100%;width:0;background:var(--red)}
+#say{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 70px);max-width:90%;text-align:center;font-size:14px;line-height:1.5;background:var(--card);border:2px solid var(--gold);border-radius:14px;padding:5px 10px;pointer-events:none}
+#ctl{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:flex;justify-content:space-between;padding:0 12px}
+#ctl div{display:flex;gap:8px}
+#ctl button{width:58px;height:58px;border-radius:50%;border:3px solid var(--gold);background:var(--card);color:var(--ink);font-size:22px}
+#ctl small{display:block;font-size:10px}
+#emb{cursor:pointer;color:var(--red)}
+#em{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 84px);display:none;flex-wrap:wrap;justify-content:center;gap:8px;max-width:92%;background:var(--card);border:3px solid var(--gold);border-radius:18px;padding:10px;max-height:46vh;overflow:auto}
+.eb{font-size:15px;padding:9px 12px;border-radius:12px;border:2px solid var(--red);background:var(--soft);color:var(--ink);cursor:pointer}
+#ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);padding:14px}
+.card{background:var(--card);border:3px solid var(--red);border-radius:20px;padding:16px;max-width:460px;width:100%;max-height:90%;overflow:auto}
+.card h2{margin:0 0 6px;color:var(--red);font-size:20px}
+.fact{background:var(--soft);border-radius:12px;padding:10px;margin:8px 0;line-height:1.6}
+.opt{display:block;width:100%;margin:6px 0;padding:11px;border-radius:12px;border:2px solid var(--red);background:var(--card);color:var(--ink);font-size:16px;cursor:pointer;text-align:left}
+.opt.ok{background:#2e9e57;color:#fff;border-color:#2e9e57}.opt.no{background:var(--soft);opacity:.7}
+.btn{background:var(--red);color:#fff;border:0;border-radius:14px;padding:11px 22px;font-size:17px;cursor:pointer;margin-top:6px}
+</style></head><body>
+<div id="hud"><span id="title">🐑 福羊小忍者</span><span id="coin"></span><span id="hp"></span><span>福气值 <span id="bar"><div id="fill"></div></span></span><span id="prog"></span><span id="av">🐑</span><span id="emb">💃 舞蹈</span></div>
+<div id="say"></div>
+<div id="em"></div><div id="ctl"><div><button id="bL">◀</button><button id="bR">▶</button></div><div><button id="bJ">⬆<small>跳</small></button><button id="bC">🌀<small>分身</small></button><button id="bD">🎆<small>烟花遁</small></button></div></div>
+<div id="ov"><div class="card" id="card"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+var T=THREE,W=innerWidth,H=innerHeight,$=function(i){return document.getElementById(i)};
+var R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(W,H);document.body.prepend(R.domElement);
+var sc=new T.Scene();sc.background=new T.Color(0x2a0c14);sc.fog=new T.Fog(0x2a0c14,18,60);
+var cam=new T.PerspectiveCamera(60,W/H,.1,100);
+sc.add(new T.HemisphereLight(0xffd9b0,0x5a2030,1.1));var sun=new T.DirectionalLight(0xffffff,.5);sun.position.set(3,10,6);sc.add(sun);
+var SP=new T.SphereGeometry(1,16,12);
+function mesh(g,c,x,y,z,s){var m=new T.Mesh(g,new T.MeshLambertMaterial({color:c}));m.position.set(x||0,y||0,z||0);if(s)m.scale.set(s[0],s[1],s[2]);return m}
+function B(w,h,d){return new T.BoxGeometry(w,h,d)}
+var ground=mesh(B(12,.4,140),0x6b3a2a,0,-.2,0);sc.add(ground);
+[-1.3,1.3].forEach(function(x){ground.add(mesh(B(.08,.45,140),0xf2b632,x*1,0,0))});
+/* lamb ninja */
+var lamb=new T.Group(),fig=new T.Group(),head=new T.Group(),legs=[];lamb.add(fig);fig.rotation.y=Math.PI;
+fig.add(mesh(SP,0xfff4e6,0,.9,0,[.8,.65,.9]));head.position.set(0,1.75,.25);fig.add(head);head.add(mesh(SP,0xfffaf2,0,0,0,[.8,.75,.75]));
+[-1,1].forEach(function(s){var e=mesh(SP,0xfff4e6,s*.85,.05,0,[.4,.17,.25]);e.rotation.z=-s*.5;head.add(e);
+ head.add(mesh(SP,0x2b1410,s*.3,.05,.62,[.13,.18,.1]),mesh(SP,0xffffff,s*.26,.13,.72,[.05,.05,.04]),mesh(SP,0xff9aa8,s*.5,-.17,.55,[.15,.1,.07]));
+ var a=mesh(new T.CylinderGeometry(.12,.12,.45,8),0x7a4a35,s*.4,.22,.4),b=mesh(new T.CylinderGeometry(.12,.12,.45,8),0x7a4a35,s*.4,.22,-.4);fig.add(a,b);legs.push(a,b)});
+var hb=mesh(new T.TorusGeometry(.72,.09,8,24),0xc8202b,0,.3,0);hb.rotation.x=Math.PI/2;head.add(hb);head.add(mesh(B(.4,.28,.06),0xf2b632,0,.3,.74));
+var tail=mesh(B(.3,.1,1.4),0xc8202b,0,.3,-.95);hb.parent.add(tail);tail.position.set(0,.3,-.85);
+var scarf=mesh(B(.9,.18,.5),0xc8202b,0,1.35,.15);fig.add(scarf);lamb.scale.setScalar(1.1);sc.add(lamb);
+var cl=lamb.clone(true);cl.traverse(function(o){if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.45}});cl.visible=false;sc.add(cl);
+/* items */
+function coup(){var g=new T.Group();[-.5,.5].forEach(function(x){g.add(mesh(B(.5,1.3,.08),0xc8202b,x,0,0),mesh(B(.3,.1,.1),0xf2b632,x,.3,0))});return g}
+function dump(){var g=new T.Group();g.add(mesh(SP,0xfff6e8,0,0,0,[.85,.5,.55]),mesh(SP,0xf2b632,0,.38,0,[.22,.1,.22]));return g}
+function cake(){var g=new T.Group(),C=new T.CylinderGeometry(.6,.6,.32,16);[0xfff6e8,0xffc2cc,0xfff6e8].forEach(function(c,i){g.add(mesh(C,c,0,-.35+i*.33,0))});return g}
+function rpack(){var g=new T.Group();g.add(mesh(B(.9,1.25,.1),0xc8202b));var d=mesh(new T.CylinderGeometry(.25,.25,.05,12),0xf2b632,0,.1,.07);d.rotation.x=Math.PI/2;g.add(d);return g}
+function lant(c){var g=new T.Group(),C=new T.CylinderGeometry(.25,.25,.12,10);g.add(mesh(SP,c||0xd8222c,0,0,0,[.7,.55,.7]),mesh(C,0xf2b632,0,.55,0),mesh(C,0xf2b632,0,-.55,0));return g}
+var types=[[coup,"春联：红色象征喜庆吉祥！"],[dump,"饺子：形似金元宝，寓意招财！"],[cake,"年糕：谐音“年年高”！"],[rpack,"红包：压岁钱，装着平安的祝福！"],[lant,"灯笼：元宵节要赏花灯、猜灯谜！"]];
+var lanes=[-2.6,0,2.6],objs=[],spawnZ=-20,n=0,gold=false;
+function spawn(){var l=Math.floor(Math.random()*3),z=spawnZ,r=Math.random();
+ if(r<.3){var o=new T.Group();o.add(mesh(B(1.6,.8,.7),0x8a4b2a,0,.4,0),mesh(B(1.62,.12,.72),0xf2b632,0,.55,0));o.position.set(lanes[l],0,z);sc.add(o);objs.push({m:o,k:"obs"});
+  if(Math.random()<.7){var l2=(l+1+Math.floor(Math.random()*2))%3,t=types[n++%5],m=t[0]();m.scale.setScalar(.75);m.position.set(lanes[l2],1.2,z);sc.add(m);objs.push({m:m,k:"item",f:t[1]})}}
+ else if(n>=7&&!gold&&r<.6){gold=true;var g=lant(0xf2b632);g.scale.setScalar(.9);g.position.set(lanes[l],2.5,z);sc.add(g);objs.push({m:g,k:"gold"})}
+ else{var t2=types[n++%5],m2=t2[0]();m2.scale.setScalar(.75);m2.position.set(lanes[l],1.2,z);sc.add(m2);objs.push({m:m2,k:"item",f:t2[1]})}
+ spawnZ-=12}
+/* scenery */
+var side=[];for(var i=0;i<24;i++){var s=i%2?1:-1,h=mesh(B(3,3+Math.random()*4,4),0x3a1a22,s*9,0,0);h.add(mesh(B(3.4,.5,4.4),0xc8202b,0,0,0));h.children[0].position.y=h.geometry.parameters.height/2+.2;
+ var lp=mesh(SP,0xff5a3a,s*5.4,3,0,[.4,.35,.4]);var gg=new T.Group();gg.add(h,lp);gg.position.set(0,h.geometry.parameters.height/2,-Math.floor(i/2)*10);h.position.y=0;sc.add(gg);side.push(gg)}
+/* quiz */
+var Z=["🐭","🐮","🐯","🐰","🐲","🐍","🐴","🐑","🐒","🐔","🐶","🐷"];
+var qs=[{f:"春节前家家户户贴红色春联，红色象征喜庆吉祥。春联的前身叫“桃符”。",q:"春联为什么大多是红色？",o:["红色象征喜庆吉祥","红纸最便宜","红色最好写"],a:0},
+{f:"饺子形状像古代的金元宝，除夕或初一吃饺子寓意招财进宝。",q:"饺子的形状像什么？",o:["月亮","金元宝","小船"],a:1},
+{f:"“糕”与“高”同音，吃年糕寓意“年年高升”。",q:"吃年糕寓意什么？",o:["年年高升","天天下雨","岁岁平凡"],a:0},
+{f:"长辈给晚辈的红包叫“压岁钱”，装的是平安健康的祝福。",q:"长辈给孩子的红包又叫什么？",o:["零花钱","压岁钱","奖学金"],a:1},
+{f:"正月十五元宵节是春节庆祝的收尾，要赏花灯、猜灯谜、吃汤圆。",q:"春节庆祝的最后一天是哪个节日？",o:["端午节","中秋节","元宵节"],a:2},
+{f:"春节时人们常把“福”字倒着贴，因为“倒”和“到”同音。",q:"福字倒着贴寓意什么？",o:["福气跑了","福到了","贴错了"],a:1}];
+/* state */
+var coins=0,hp=3,chakra=0,items=0,qi=0,lane=1,y=0,vy=0,v=10,dash=0,cloneT=0,hurt=0,busy=false,eggs={},ttaps=0,vtaps=0,parts=[],won=false,fwT=0;
+function hud(){var e=Object.keys(eggs).length;$("coin").textContent="🧧 "+coins;$("hp").textContent="平安 "+"❤".repeat(hp);$("fill").style.width=chakra+"%";$("prog").textContent="结印 "+qi+"/6"+(e?" · 彩蛋 "+e+"/4":"")}
+function say(t){$("say").textContent=t;clearTimeout(say.t);say.t=setTimeout(function(){$("say").textContent=""},3200)}
+function fw(p,cols,k){for(var i=0;i<(k||30);i++){var m=new T.Mesh(SP,new T.MeshBasicMaterial({color:cols[i%cols.length]}));m.scale.setScalar(.09+Math.random()*.06);m.position.copy(p);sc.add(m);parts.push({m:m,v:new T.Vector3((Math.random()-.5)*7,Math.random()*6+2,(Math.random()-.5)*7),l:1.5})}}
+function egg(id,b,msg,cols){fw(lamb.position.clone().setY(2.5),cols,60);if(!eggs[id]){eggs[id]=1;coins+=b;say("🥚 发现彩蛋！+"+b+" 红包。"+msg)}else say(msg);hud()}
+function card(h){$("card").innerHTML=h;$("ov").style.display="flex";busy=true}
+function closeOv(){$("ov").style.display="none";busy=false}
+function quiz(){var s=qs[qi],zs=Z.slice().sort(function(){return Math.random()-.5}).slice(0,3);
+ card('<h2>🐒 结印试炼</h2><div class="fact">🐑 师父灯笼大师说：'+s.f+'</div><b>'+s.q+'</b><div id="op"></div><div id="rs"></div>');
+ s.o.forEach(function(t,i){var b=document.createElement("button");b.className="opt";b.textContent=zs[i]+" 手印："+t;b.onclick=function(){
+  if(i===s.a){b.classList.add("ok");qi++;coins+=20;chakra=Math.min(100,chakra+40);hud();fw(lamb.position.clone().setY(2),[0xf2b632,0xff6b6b,0xffffff],50);
+   Array.prototype.forEach.call($("op").children,function(x){x.disabled=true});
+   $("rs").innerHTML='<div class="fact">🎉 手印成功！+20 红包，福气值 +40！</div><button class="btn" onclick="closeOv();'+(qi===6?'win()':'')+'">继续奔跑</button>'}
+  else{b.classList.add("no");b.disabled=true;$("rs").innerHTML='<div class="fact">手印没捏对，再想想，师父相信你！</div>'}};$("op").appendChild(b)})}
+function win(){won=true;card('<div style="text-align:center;font-size:48px">🏮🐑🏮</div><h2 style="text-align:center">小忍者出师啦！</h2><div class="fact">你学会了 6 个春节知识，收获 '+coins+' 个红包，灯笼大师送你“金色福字护额”。新春快乐！</div><div style="text-align:center"><button class="btn" onclick="closeOv()">继续奔跑</button></div>');fw(lamb.position.clone().setY(2),[0xf2b632,0xff6b6b,0xffffff],90)}
+/* controls */
+function L(){if(lane>0){lane--;puff()}}function Rr(){if(lane<2){lane++;puff()}}
+function J(){if(y<.05&&!busy)vy=11}
+function C(){if(chakra>=40&&cloneT<=0){chakra-=40;cloneT=7;say("影分身之术！分身帮你收集所有跑道的物品～")}else say("福气值不够啦，多收集物品吧！");hud()}
+function D(){if(chakra>=60&&dash<=0){chakra-=60;dash=4;say("烟花遁！加速冲刺，无敌 4 秒！")}else say("福气值不够啦（需要 60）！");hud()}
+function puff(){fw(lamb.position.clone().setY(.5),[0xffffff,0xdddddd],8)}
+$("bL").onclick=L;$("bR").onclick=Rr;$("bJ").onclick=J;$("bC").onclick=C;$("bD").onclick=D;
+addEventListener("keydown",function(e){var k=e.key.toLowerCase();if(k==="arrowleft"||k==="a")L();if(k==="arrowright"||k==="d")Rr();if(k==="arrowup"||k==="w"||k===" ")J();if(k==="q")C();if(k==="e")D()});
+var sx,sy;R.domElement.addEventListener("pointerdown",function(e){sx=e.clientX;sy=e.clientY});R.domElement.addEventListener("pointerup",function(e){var dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))dx<0?L():Rr();else if(dy<-40)J()});
+$("title").onclick=function(){if(++ttaps===3)egg("c",5,"小秘密：除夕夜全家熬夜迎新年叫“守岁”，是在珍惜时光、祝福长辈。",[0xf2b632,0xff6b6b,0x6bd6ff])};
+$("av").onclick=function(){if(++vtaps===5)egg("a",5,"小秘密：十二生肖每年一个，2027 年是羊年，福宝是今年的幸运代表！",[0xff9aa8,0xf2b632])};
+addEventListener("resize",function(){W=innerWidth;H=innerHeight;R.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix()});
+/* loop */
+/* stage */
+function tex(w,h,f){var c=document.createElement("canvas");c.width=w;c.height=h;f(c.getContext("2d"),w,h);return new T.CanvasTexture(c)}
+function pl(tx,w,h,x,y,z){var m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tx,transparent:true}));m.position.set(x,y,z);m.rotation.y=Math.PI;return m}
+function ctex(s){return tex(128,512,function(x,w,h){x.fillStyle="#c8202b";x.fillRect(0,0,w,h);x.strokeStyle="#f2b632";x.lineWidth=6;x.strokeRect(5,5,w-10,h-10);x.fillStyle="#f2b632";x.font="bold 80px sans-serif";x.textAlign="center";x.textBaseline="middle";for(var i=0;i<s.length;i++)x.fillText(s[i],w/2,64+i*120)})}
+var stage=new T.Group(),ing=[],lans=[],nf=0,FACTS=["舞台背景的“福”字象征幸福，春节时人们会把福字贴在门上。","年桔树：“桔”和“吉”谐音，寓意大吉大利。","红灯笼代表红红火火，是春节最经典的装饰。","春联成对出现，寓意好事成双。","金元宝是古代的钱，寓意财源滚滚。"];
+stage.add(mesh(new T.CylinderGeometry(3.4,3.7,.5,32),0xb3151f,0,.25,0),mesh(new T.CylinderGeometry(3.5,3.5,.08,32),0xf2b632,0,.5,0),mesh(new T.CylinderGeometry(2.9,2.9,.04,32),0xc8202b,0,.54,0));
+var rg=mesh(new T.TorusGeometry(2.5,.05,8,48),0xf2b632,0,.58,0);rg.rotation.x=Math.PI/2;stage.add(rg);
+stage.add(mesh(B(9.9,6.6,.2),0xf2b632,0,3.3,3.8),mesh(B(9.6,6.2,.3),0xa8131d,0,3.3,3.6));
+stage.add(pl(tex(256,256,function(x,w,h){x.fillStyle="#a8131d";x.fillRect(0,0,w,h);x.strokeStyle="#f2b632";x.lineWidth=10;x.strokeRect(8,8,w-16,h-16);x.fillStyle="#f2b632";x.font="bold 190px sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("福",w/2,h/2+10)}),3.6,3.6,0,2.9,3.4));
+stage.add(pl(tex(512,128,function(x,w,h){x.fillStyle="#c8202b";x.fillRect(0,0,w,h);x.strokeStyle="#f2b632";x.lineWidth=8;x.strokeRect(4,4,w-8,h-8);x.fillStyle="#f2b632";x.font="bold 80px sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("春节联欢",w/2,h/2+4)}),4.4,1.1,0,5.6,3.4));
+stage.add(pl(ctex("恭喜发财"),1.1,4,-3.6,3,3.4),pl(ctex("万事如意"),1.1,4,3.6,3,3.4));
+for(var i=0;i<7;i++){var ln=lant();ln.scale.setScalar(.6);ln.position.set(-4.2+i*1.4,6.9,3.1);ln.userData.b=6.9;stage.add(ln);lans.push(ln)}
+[-4.5,4.5].forEach(function(x){var g=new T.Group();g.add(mesh(new T.CylinderGeometry(.5,.4,.6,12),0xc8202b,0,.3,0),mesh(SP,0x2f7d3a,0,1.5,0,[.95,.95,.95]));for(var k=0;k<9;k++){var a=k*2.4,hh=1.1+(k%3)*.35;g.add(mesh(SP,0xff9a1a,Math.cos(a)*.85,hh+.4,Math.sin(a)*.85-.2,[.16,.16,.16]))}g.position.set(x,0,1.6);stage.add(g)});
+for(var i=0;i<5;i++){var g=new T.Group();g.add(mesh(SP,0xf2b632,0,0,0,[.4,.22,.28]),mesh(SP,0xffd86b,0,.12,0,[.2,.1,.15]));stage.add(g);ing.push(g)}
+var sl=new T.PointLight(0xffd080,1.4,18);sl.position.set(0,5,-1);stage.add(sl);stage.visible=false;sc.add(stage);
+function stageAnim(t){ing.forEach(function(g,i){var a=t*.8+i*1.26;g.position.set(Math.cos(a)*3.9,1.4+Math.sin(t*2+i)*.3,Math.sin(a)*3.9);g.rotation.y=t});lans.forEach(function(l,i){l.position.y=l.userData.b+Math.sin(t*2+i)*.1})}
+/* emotes */
+var earL=head.children[1],earR=head.children[5],dn=null,dT=0,menu=false,seen={},nse=0;
+function spark(n,c){fw(lamb.position.clone().add(new T.Vector3((Math.random()-.5)*4,2.5+Math.random()*2,(Math.random()-.5)*3)),c,n)}
+function flap(t,k,a){earL.rotation.z=.5+Math.sin(t*k)*a;earR.rotation.z=-.5-Math.sin(t*k)*a}
+var DS=[
+["🪭 扭秧歌","新年好！扭起秧歌来～",function(t){fig.rotation.z=Math.sin(t*7)*.22;fig.position.y=Math.abs(Math.sin(t*7))*.22;head.rotation.z=Math.sin(t*7+1)*.3;flap(t,14,.5);lamb.rotation.y=Math.sin(t*3.5)*.5;legs.forEach(function(l,i){l.rotation.x=Math.sin(t*7+i)*.5})}],
+["🦁 舞狮","舞狮采青，好运来！",function(t){head.rotation.x=Math.sin(t*6)*.5;fig.position.y=Math.max(0,Math.sin(t*6))*.45;lamb.rotation.y=Math.sin(t*2)*.8;flap(t,12,.4);fig.rotation.z=Math.sin(t*3)*.12}],
+["🌀 福字转圈","转个圈，福气来！",function(t,d){lamb.rotation.y=t*9;fig.position.y=Math.abs(Math.sin(t*4.5))*.7;flap(t,18,.6);if(Math.random()<d*6)spark(8,[0xf2b632,0xc8202b])}],
+["🙏 拜年","恭喜发财，红包拿来！",function(t){var b=Math.max(0,Math.sin(t*2.4));head.rotation.x=b*.9;flap(t,2.4,0);earL.rotation.z=.5+b*.6;earR.rotation.z=-.5-b*.6;if(b>.97&&Math.random()<.5)spark(6,[0xc8202b,0xf2b632])}],
+["🎶 摇摆","摇摆摇摆，开心开心！",function(t){fig.rotation.z=Math.sin(t*5)*.3;head.rotation.z=Math.sin(t*10)*.35;fig.position.y=Math.abs(Math.sin(t*5))*.2;flap(t,10,.3);legs.forEach(function(l,i){l.rotation.x=Math.sin(t*10+i*Math.PI)*.7})}],
+["🎆 烟花舞","烟花为你绽放！",function(t,d){fig.position.y=Math.abs(Math.sin(t*4))*1.2;flap(t,16,.6);lamb.rotation.y=Math.sin(t*2)*.6;legs.forEach(function(l){l.rotation.x=-.6});if(Math.floor(t*2.5)!==Math.floor((t-d)*2.5))spark(40,[0xf2b632,0xff6b6b,0x6bd6ff,0xffffff])}],
+["🔥 科目三风","网络热舞（简化版）：科目三风，摇起来！",function(t){fig.rotation.z=Math.sin(t*4)*.3;fig.position.y=Math.abs(Math.sin(t*4))*.15;lamb.rotation.y=Math.sin(t*2)*.5;head.rotation.z=Math.sin(t*4)*.2;earL.rotation.z=.5+Math.sin(t*4)*.8;earR.rotation.z=-.5+Math.sin(t*4+Math.PI)*.8;legs.forEach(function(l,i){l.rotation.x=Math.sin(t*4+i*Math.PI)*.6})}],
+["🌸 极乐净土风","网络热舞（简化版）：极乐净土风，樱花飘飘～",function(t,d){var s=t*3.2;lamb.rotation.y=Math.sin(t*1.5)*.9;earL.rotation.z=.5+Math.sin(s);earR.rotation.z=-.5-Math.sin(s+1.6);head.rotation.z=Math.sin(s)*.35;fig.position.y=Math.abs(Math.sin(s))*.3;if(Math.random()<d*5)spark(6,[0xffb7c5,0xffffff])}],
+["🌊 海草舞","网络热舞（简化版）：海草舞，软软摇～",function(t){fig.rotation.z=Math.sin(t*3)*.35;head.rotation.z=Math.sin(t*3-.8)*.45;flap(t,3,.9)}],
+["💖 比心舞","网络热舞（简化版）：比心舞，爱你哟～",function(t,d){head.rotation.z=Math.sin(t*3)*.3;fig.position.y=Math.abs(Math.sin(t*3))*.35;lamb.rotation.y=Math.sin(t*1.5)*.5;flap(t,6,.7);if(Math.random()<d*4)spark(5,[0xff6b8a,0xff9aa8])}],
+["🍊 年桔摇摇","春节原创舞：年桔摇摇，大吉大利！",function(t,d){fig.rotation.z=Math.sin(t*2.5)*.2;head.rotation.z=Math.sin(t*2.5+.5)*.3;fig.position.y=Math.abs(Math.sin(t*5))*.25;flap(t,5,.5);if(Math.random()<d*5)spark(6,[0xff9a1a,0xf2b632])}]];
+var HT=tex(128,128,function(x,w,h){x.fillStyle="#f2b632";x.beginPath();x.arc(64,64,58,0,6.3);x.fill();x.fillStyle="#c8202b";x.font="bold 80px sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("福",64,68)});
+function human(suit,trim,sc){var r=new T.Group(),f=new T.Group(),hd=new T.Group(),lg=[],arms=[],S=0xffd9b8;f.rotation.y=Math.PI;r.add(f);
+ f.add(mesh(new T.CylinderGeometry(.38,.5,1,14),suit,0,1,0),mesh(new T.CylinderGeometry(.4,.4,.14,14),trim,0,1.52,0));
+ var pa=new T.Mesh(new T.PlaneGeometry(.45,.45),new T.MeshBasicMaterial({map:HT,transparent:true}));pa.position.set(0,1.1,.46);f.add(pa);
+ [1,-1].forEach(function(s){var l=new T.Group();l.position.set(.22*s,.55,0);l.add(mesh(new T.CylinderGeometry(.14,.14,.55,10),0x3a1a22,0,-.28,0),mesh(B(.3,.14,.4),0x1a1a1a,0,-.57,.08));f.add(l);lg.push(l);
+  var a=new T.Group();a.position.set(.55*s,1.42,0);a.rotation.z=.5*s;a.add(mesh(new T.CylinderGeometry(.13,.14,.8,10),suit,0,-.4,0),mesh(new T.CylinderGeometry(.15,.15,.08,10),trim,0,-.82,0),mesh(SP,S,0,-.95,0,[.14,.14,.14]));f.add(a);arms.push(a);
+  hd.add(mesh(SP,0x2b1410,.22*s,.05,.5,[.09,.12,.08]),mesh(SP,0xffffff,.19*s,.1,.57,[.035,.035,.03]),mesh(SP,0xff9aa8,.38*s,-.1,.45,[.13,.09,.06]));
+  var e=mesh(SP,0xfff4e6,.66*s,.52,0,[.26,.12,.18]);e.rotation.z=-s*.6;hd.add(e)});
+ hd.position.set(0,2,0);f.add(hd);hd.add(mesh(SP,S,0,0,0,[.62,.58,.58]),mesh(SP,0x1a1a1a,0,.1,-.12,[.64,.58,.55]));
+ var cap=mesh(new T.SphereGeometry(1,16,8,0,Math.PI*2,0,Math.PI/2),0x1a1a1a,0,.28,0,[.66,.5,.64]);cap.material.side=T.DoubleSide;hd.add(cap,mesh(SP,0xc8202b,0,.78,0,[.08,.08,.08]),mesh(new T.CylinderGeometry(.66,.66,.07,16),trim,0,.28,0));
+ var sm=mesh(new T.TorusGeometry(.12,.02,6,12,Math.PI),0x7a1f1f,0,-.12,.56);sm.rotation.z=Math.PI;hd.add(sm);
+ return {root:r,fig:f,head:hd,earL:arms[0],earR:arms[1],legs:lg,base:sc}}
+var HL=human(0xc8202b,0xf2b632,1.15),HA=human(0xf2b632,0xc8202b,1),HB=human(0x2f9e6a,0xf2b632,1),rigs=[HL,HA,HB],L0={root:lamb,fig:fig,head:head,earL:earL,earR:earR,legs:legs};
+rigs.forEach(function(r){r.root.visible=false;sc.add(r.root)});
+function bind(r){lamb=r.root;fig=r.fig;head=r.head;earL=r.earL;earR=r.earR;legs=r.legs}
+function rst(r){r.root.rotation.set(0,0,0);r.fig.rotation.set(0,Math.PI,0);r.fig.position.y=0;r.head.rotation.set(0,0,0);r.earL.rotation.z=.5;r.earR.rotation.z=-.5;r.legs.forEach(function(l){l.rotation.x=0})}
+function danceAll(d){rigs.forEach(function(r,j){bind(r);DS[dn][2](Math.max(0,dT-j*.22),d);var k=Math.min(1,dT/.45);r.root.scale.setScalar(r.base*(k<1?(1-Math.pow(1-k,3))+Math.sin(k*Math.PI)*.3:1))});bind(L0)}
+function hideM(){menu=false;$("em").style.display="none"}
+function stopD(){if(dn===null){if(menu)hideM();return}dn=null;lamb.rotation.y=0;fig.rotation.set(0,Math.PI,0);head.rotation.set(0,0,0);earL.rotation.z=.5;earR.rotation.z=-.5;legs.forEach(function(l){l.rotation.x=0});objs.forEach(function(o){o.m.visible=true});lamb.position.y=0;lamb.position.x=lanes[lane];fw(new T.Vector3(0,1.8,lamb.position.z),[0xffffff,0xdddddd],30);say("变回小羊啦！咩～")}
+function startD(i){hideM();dn=i;dT=0;y=0;vy=0;var z=lamb.position.z;stage.position.set(0,0,z);[[HL,0,0],[HA,-2,.2],[HB,2,.2]].forEach(function(a){rst(a[0]);a[0].root.position.set(a[1],.5,z+a[2]);a[0].root.scale.setScalar(.01);fw(new T.Vector3(a[1],1.6,z),[0xffffff,0xdddddd],26)});say("💨 变身术！福宝和分身都变成人啦～"+DS[i][1]+"（点屏幕停止）");var f=FACTS[nf++%FACTS.length];setTimeout(function(){if(dn===i)say("舞台小知识："+f)},2600);if(!seen[i]){seen[i]=1;nse++;if(nse===DS.length)egg("d",10,"舞蹈大师！所有舞步都跳过啦，灯笼大师为你鼓掌！",[0xf2b632,0xff6b6b,0x6bd6ff,0xffffff])}}
+DS.forEach(function(d,i){var b=document.createElement("button");b.className="eb";b.textContent=d[0];b.onclick=function(){startD(i)};$("em").appendChild(b)});
+$("emb").onclick=function(){if(dn!==null)return stopD();menu=!menu;$("em").style.display=menu?"flex":"none";if(menu)say("选一支舞吧！")};
+R.domElement.addEventListener("pointerdown",stopD);addEventListener("keydown",function(){if(dn!==null)stopD()});
+var clk=new T.Clock();
+function loop(){requestAnimationFrame(loop);var dt=Math.min(clk.getDelta(),.05),t=clk.elapsedTime;
+ if(!busy&&dn===null&&!menu){var sp=(v+Math.min(4,t/40))*(dash>0?1.6:1)*(hurt>0?.5:1);lamb.position.z-=sp*dt;lamb.position.x+=(lanes[lane]-lamb.position.x)*Math.min(1,dt*12);
+  vy-=30*dt;y=Math.max(0,y+vy*dt);if(y===0&&vy<0)vy=0;lamb.position.y=y;
+  if(dash>0){dash-=dt;fwT-=dt;if(fwT<=0){fwT=.12;fw(lamb.position.clone().setY(1),[0xf2b632,0xff6b6b],4)}}if(cloneT>0)cloneT-=dt;if(hurt>0)hurt-=dt;
+  while(spawnZ>lamb.position.z-70)spawn();
+  for(var i=objs.length-1;i>=0;i--){var o=objs[i],dz=o.m.position.z-lamb.position.z,dx=Math.abs(o.m.position.x-lamb.position.x);
+   if(dz>8){sc.remove(o.m);objs.splice(i,1);continue}
+   if(o.k==="obs"){if(Math.abs(dz)<.9&&dx<1.2&&y<.8&&dash<=0&&hurt<=0){hurt=1.2;hp--;vy=5;say("哎呀撞到木箱啦！小心跳过去～");if(hp<=0){hp=3;say("福宝歇一歇，满血再来！")}hud()}}
+   else if(Math.abs(dz)<(cloneT>0?2.5:1)&&(dx<1.3||cloneT>0)&&(o.k==="item"||y>.9)){sc.remove(o.m);objs.splice(i,1);
+    if(o.k==="gold"){egg("b",5,"你跳起来摘到了空中的金灯笼！",[0xf2b632,0xffffff])}
+    else{coins+=2;chakra=Math.min(100,chakra+10);items++;say(o.f);hud();fw(o.m.position,[0xf2b632],8);if(items%4===0&&qi<6&&!won)quiz()}}}
+  side.forEach(function(g){if(g.position.z>lamb.position.z+12){g.position.z-=120;g.children[0].children[0].parent.scale.y=.7+Math.random()*.6}})
+ }
+ side.forEach(function(g,i){g.children[1].material.color.setHex(i%3?0xff5a3a:0xffc040)});
+ ground.position.z=lamb.position.z-40;
+ fig.position.y=Math.abs(Math.sin(t*14))*.1*(y<.05?1:0);legs.forEach(function(l,i){l.rotation.x=Math.sin(t*14+i*1.6)*.8});tail.rotation.x=Math.sin(t*10)*.3-.2;lamb.visible=!(hurt>0&&Math.floor(t*12)%2);
+ stage.visible=dn!==null;rigs.forEach(function(r){r.root.visible=dn!==null});if(dn!==null){dT+=dt;danceAll(dt);lamb.visible=false;stageAnim(dT);objs.forEach(function(o){o.m.visible=false})}
+ cl.visible=cloneT>0&&dn===null;cl.position.set(lanes[lane===1?0:2-lane],y,lamb.position.z-.4);
+ objs.forEach(function(o,i){if(o.k!=="obs"){o.m.rotation.y=t*2+i;o.m.position.y=(o.k==="gold"?2.5:1.2)+Math.sin(t*3+i)*.15}});
+ for(var j=parts.length-1;j>=0;j--){var p=parts[j];p.v.y-=dt*7;p.m.position.addScaledVector(p.v,dt);p.l-=dt;if(p.l<=0){sc.remove(p.m);parts.splice(j,1)}}
+ cam.position.set(lamb.position.x*.6,5.2,lamb.position.z+8.5+(dash>0?1.5:0));cam.lookAt(lamb.position.x*.6,1.3,lamb.position.z-7);if(dn!==null){cam.position.set(0,3.4,lamb.position.z-9.2);cam.lookAt(0,2.2,lamb.position.z)}R.render(sc,cam)}
+hud();say("◀ ▶ 换道，⬆ 跳；收集年货，每 4 个触发结印试炼！");loop();
+</script></body></html>

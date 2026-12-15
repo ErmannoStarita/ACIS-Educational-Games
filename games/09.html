@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Panda’s Lunar New Year Courtyard</title>
+<style>
+:root{--bg:#120a14;--panel:rgba(30,12,16,.92);--ink:#fff3d6;--gold:#ffc83d;--red:#c8102e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#120a14}}
+html,body{height:100%;margin:0;background:var(--bg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;right:8px;color:var(--ink);font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none}
+#hint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);transform:translateX(-50%);display:none;gap:8px;align-items:center}
+#hint button{background:var(--red);color:var(--ink);border:2px solid var(--gold);border-radius:24px;padding:10px 18px;font-size:16px;cursor:pointer}
+#dlg{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);transform:translateX(-50%);width:min(680px,94vw);background:var(--panel);border:2px solid var(--gold);border-radius:14px;color:var(--ink);padding:12px 14px;display:none;max-height:55vh;overflow:auto}
+#log p{margin:4px 0;line-height:1.35}.you{color:#9fe3ff}.bot{color:var(--gold)}
+#opts{margin-top:8px}#opts div{font-size:12px;opacity:.8}
+#opts button{display:block;width:100%;text-align:left;margin:5px 0;background:#3a1218;color:var(--ink);border:1px solid var(--gold);border-radius:8px;padding:9px 12px;font-size:15px;cursor:pointer}
+#opts button:hover,#opts button:focus{background:var(--red)}
+</style></head><body>
+<div id="hud">🐼 Move: WASD / arrows · Look: drag mouse · Talk: press <b>I</b> near a robot</div>
+<div id="hint"><button id="ibtn">Interact (I)</button></div>
+<div id="dlg"><div id="log"></div><div id="opts"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,scene=new T.Scene();scene.background=new T.Color(0x8fd3ff);scene.fog=new T.Fog(0x8fd3ff,45,110);
+const cam=new T.PerspectiveCamera(60,innerWidth/innerHeight,.1,200);
+const ren=new T.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(ren.domElement);
+addEventListener("resize",()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+scene.add(new T.HemisphereLight(0xffffff,0x9a8a70,1.1));
+const moon=new T.DirectionalLight(0xfff2d0,.9);moon.position.set(10,30,10);scene.add(moon);
+const L=(c,i,x,y,z)=>{const l=new T.PointLight(c,i,22);l.position.set(x,y,z);scene.add(l)};
+L(0xff7040,1.2,-8,4,-4);L(0xff7040,1.2,8,4,-4);L(0xffc060,1,0,5,8);
+const M=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.6},o));
+const B=(c)=>new T.MeshBasicMaterial({color:c});
+const mesh=(g,m,x=0,y=0,z=0,p)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);if(p)p.add(o);return o};
+const RED=0xc8102e,GOLD=0xffc83d;
+// ground & carpet
+mesh(new T.CircleGeometry(24,64),M(0xb9a98a),0,0,0,scene).rotation.x=-Math.PI/2;
+let r=mesh(new T.RingGeometry(10,10.4,64),B(GOLD),0,.02,0,scene);r.rotation.x=-Math.PI/2;
+r=mesh(new T.PlaneGeometry(5,30),M(RED),0,.03,2,scene);r.rotation.x=-Math.PI/2;
+// fence
+for(let i=0;i<48;i++){const a=i/48*Math.PI*2;if(Math.abs(a-Math.PI/2)<.25)continue;mesh(new T.BoxGeometry(.5,2.2,.5),M(RED),Math.cos(a)*23.5,1.1,Math.sin(a)*23.5,scene);mesh(new T.SphereGeometry(.28,8,8),B(GOLD),Math.cos(a)*23.5,2.4,Math.sin(a)*23.5,scene)}
+// gate
+for(const s of[-1,1])mesh(new T.CylinderGeometry(.4,.4,6,12),M(RED),s*3.5,3,23.5,scene);
+mesh(new T.BoxGeometry(9.5,.8,1),M(RED),0,6,23.5,scene);mesh(new T.BoxGeometry(11,.4,2),M(GOLD,{metalness:.6}),0,6.6,23.5,scene);
+// fortune sign canvas
+function tex(txt,bg,fg,w=256,h=256,fs=170){const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle=bg;x.fillRect(0,0,w,h);x.strokeStyle=fg;x.lineWidth=8;x.strokeRect(8,8,w-16,h-16);x.fillStyle=fg;x.font=fs+"px serif";x.textAlign="center";x.textBaseline="middle";x.fillText(txt,w/2,h/2+8);return new T.CanvasTexture(c)}
+const fu=mesh(new T.PlaneGeometry(5,5),new T.MeshBasicMaterial({map:tex("福","#c8102e","#ffc83d")}),0,5,-22.8,scene);
+mesh(new T.PlaneGeometry(1.6,6),new T.MeshBasicMaterial({map:tex("新年","#c8102e","#ffc83d",128,384,90)}),-5,4,-22.8,scene);
+mesh(new T.PlaneGeometry(1.6,6),new T.MeshBasicMaterial({map:tex("快乐","#c8102e","#ffc83d",128,384,90)}),5,4,-22.8,scene);
+mesh(new T.BoxGeometry(18,12,.4),M(0x5a1020),0,6,-23.4,scene).position.z=-23.6;
+// lanterns
+const lanterns=[];
+function lantern(x,y,z){const g=new T.Group();g.position.set(x,y,z);mesh(new T.SphereGeometry(.7,16,12),B(0xe01020),0,0,0,g).scale.y=.8;mesh(new T.CylinderGeometry(.25,.25,.2,10),B(GOLD),0,.6,0,g);mesh(new T.CylinderGeometry(.25,.25,.2,10),B(GOLD),0,-.6,0,g);mesh(new T.CylinderGeometry(.03,.03,1,6),B(GOLD),0,-1.1,0,g);scene.add(g);lanterns.push(g)}
+for(let i=0;i<16;i++){const a=i/16*Math.PI*2;if(Math.abs(a-Math.PI/2)<.3)continue;const x=Math.cos(a)*16,z=Math.sin(a)*16;mesh(new T.CylinderGeometry(.08,.1,5,8),M(0x2a1a10),x,2.5,z,scene);lantern(x,4.8,z)}
+for(let i=-4;i<=4;i++)lantern(i*2.4,7+Math.abs(i)*-.15,-21);
+// zodiac drum / center: gold coin table
+mesh(new T.CylinderGeometry(1.6,1.8,.6,24),M(GOLD,{metalness:.7,roughness:.3}),0,.3,-1,scene);
+const ingot=mesh(new T.TorusGeometry(.5,.18,10,24),M(GOLD,{metalness:.8,roughness:.3}),0,1.4,-1,scene);
+// panda
+const panda=new T.Group(),W=M(0xffffff),K=M(0x181818);
+mesh(new T.SphereGeometry(.8,20,16),W,0,1.1,0,panda).scale.set(1,1.1,.9);
+mesh(new T.TorusGeometry(.62,.13,8,20),M(RED),0,1.75,0,panda).rotation.x=Math.PI/2;
+const head=new T.Group();head.position.y=2.4;panda.add(head);
+mesh(new T.SphereGeometry(.62,20,16),W,0,0,0,head);
+for(const s of[-1,1]){mesh(new T.SphereGeometry(.22,12,10),K,s*.45,.5,0,head);const p=mesh(new T.SphereGeometry(.17,10,8),K,s*.24,.08,.5,head);p.scale.set(.9,1.3,.5);p.rotation.z=s*.4;mesh(new T.SphereGeometry(.05,8,6),B(0xffffff),s*.25,.1,.56,head)}
+mesh(new T.SphereGeometry(.12,10,8),K,0,-.08,.6,head).scale.set(1.2,.8,.8);
+const hat=mesh(new T.CylinderGeometry(.28,.34,.3,16),M(RED),0,.7,0,head);mesh(new T.SphereGeometry(.07,8,8),B(GOLD),0,.9,0,head);
+const lim=[];
+for(const s of[-1,1]){const a=new T.Group();a.position.set(s*.85,1.5,0);mesh(new T.CylinderGeometry(.2,.2,.7,10),K,0,-.35,0,a);panda.add(a);const l=new T.Group();l.position.set(s*.4,.7,0);mesh(new T.CylinderGeometry(.26,.26,.5,10),K,0,-.3,0,l);panda.add(l);lim.push(a,l)}
+scene.add(panda);panda.position.set(0,0,10);
+// robots
+function label(t){const c=document.createElement("canvas");c.width=384;c.height=72;const x=c.getContext("2d");x.fillStyle="rgba(20,5,10,.75)";x.fillRect(0,0,384,72);x.strokeStyle="#ffc83d";x.lineWidth=4;x.strokeRect(2,2,380,68);x.fillStyle="#fff3d6";x.font="bold 40px sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(t,192,38);const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));s.scale.set(3.2,.6,1);return s}
+const metal=c=>M(c,{metalness:.8,roughness:.25}),glow=B(0x40e0ff);
+const swan=new T.Group();swan.position.set(-7,0,-5);
+mesh(new T.CylinderGeometry(1.4,1.6,.4,24),metal(0x888890),0,.2,0,swan);
+mesh(new T.SphereGeometry(1,20,14),metal(0xf4f4f8),0,1.2,0,swan).scale.set(1,.7,1.4);
+for(const s of[-1,1]){const w=mesh(new T.SphereGeometry(1,12,10),metal(0xdfe3ea),s*.95,1.5,-.1,swan);w.scale.set(.15,.55,1.1);w.rotation.z=s*.25}
+mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0,1.3,.9),new T.Vector3(0,1.9,1.4),new T.Vector3(0,2.5,1.1),new T.Vector3(0,3,1.25),new T.Vector3(0,3.3,1.7)]),24,.14,8),metal(0xf4f4f8),0,0,0,swan);
+mesh(new T.SphereGeometry(.28,14,10),metal(0xf4f4f8),0,3.3,1.75,swan);
+const sb=mesh(new T.ConeGeometry(.12,.5,8),M(0xff7a00),0,3.2,2.15,swan);sb.rotation.x=Math.PI/2;
+for(const s of[-1,1])mesh(new T.SphereGeometry(.06,8,6),glow,s*.17,3.38,1.95,swan);
+mesh(new T.SphereGeometry(.16,12,10),M(0x151515),0,3.3,2.02,swan).scale.set(1,.7,1);
+mesh(new T.SphereGeometry(.1,10,8),M(0x151515),0,3.45,2.12,swan).scale.set(.8,1,1.1);
+for(const p of[[1.9,1.4,.5],[2.5,1.1,.2],[3,1.25,.4]]){const rg=mesh(new T.TorusGeometry(.17,.035,6,14),metal(0x777780),0,p[0],p[1],swan);rg.rotation.x=Math.PI/2-p[2]}
+mesh(new T.TorusGeometry(.32,.03,6,16),glow,0,1.75,1.2,swan).rotation.x=Math.PI/2.4;
+const sl=label("Roboswan");sl.position.set(0,4.4,1.5);swan.add(sl);scene.add(swan);
+const osp=new T.Group();osp.position.set(7,0,-5);
+mesh(new T.CylinderGeometry(.15,.2,2.6,10),M(0x4a3020),0,1.3,0,osp);mesh(new T.CylinderGeometry(.1,.1,3,8),M(0x4a3020),0,2.6,0,osp).rotation.z=Math.PI/2;
+const ob=new T.Group();ob.position.y=3.7;osp.add(ob);
+mesh(new T.SphereGeometry(.7,16,12),metal(0x6b4a30),0,0,0,ob).scale.set(1,1.2,.9);
+mesh(new T.SphereGeometry(.5,14,10),M(0xf3eee6),0,.05,.38,ob).scale.set(.9,1.1,.5);
+for(const s of[-1,1]){const w=mesh(new T.BoxGeometry(.18,1.4,.9),metal(0x4f3522),s*.72,0,-.1,ob);w.rotation.z=s*.08}
+mesh(new T.BoxGeometry(.7,.15,1.3),metal(0x4f3522),0,-.8,-.5,ob).rotation.x=.5;
+const oh=new T.Group();oh.position.set(0,.95,.2);ob.add(oh);
+mesh(new T.SphereGeometry(.38,14,10),metal(0xf3eee6),0,0,0,oh);
+mesh(new T.BoxGeometry(.8,.1,.2),M(0x1a1008),0,.04,.2,oh);
+const ob2=mesh(new T.ConeGeometry(.1,.3,8),M(0x222222),0,-.05,.42,oh);ob2.rotation.x=Math.PI*.6;
+for(const s of[-1,1])mesh(new T.SphereGeometry(.07,8,6),B(0xff3040),s*.2,.08,.3,oh);
+const ol=label("Ospreybot");ol.position.set(0,5.9,0);osp.add(ol);scene.add(osp);
+// Accipitridz plaza (outside the gate)
+const cz=52;
+mesh(new T.CircleGeometry(12,48),M(0xb9a98a),0,.01,cz,scene).rotation.x=-Math.PI/2;
+let rr=mesh(new T.RingGeometry(8,8.3,48),B(GOLD),0,.02,cz,scene);rr.rotation.x=-Math.PI/2;
+rr=mesh(new T.PlaneGeometry(7,20),M(0xb9a98a),0,.01,31,scene);rr.rotation.x=-Math.PI/2;
+rr=mesh(new T.PlaneGeometry(4,20),M(RED),0,.03,31,scene);rr.rotation.x=-Math.PI/2;
+for(let i=0;i<10;i++){const a=i/10*Math.PI*2,x=Math.cos(a)*10,z=cz+Math.sin(a)*10;if(Math.sin(a)<-.8)continue;mesh(new T.CylinderGeometry(.08,.1,5,8),M(0x2a1a10),x,2.5,z,scene);lantern(x,4.8,z)}
+mesh(new T.PlaneGeometry(5,5),new T.MeshBasicMaterial({map:tex("福","#c8102e","#ffc83d")}),0,5,cz+11.5,scene).rotation.y=Math.PI;
+const psg=label("The Accipitridz’");psg.scale.set(5,.9,1);psg.position.set(0,9,cz+11);scene.add(psg);
+function mk(nm,kind,x,s,b,c,h,k,e,ws,wl,tl,ex){const g=new T.Group();g.position.set(x,0,cz+3);g.rotation.y=Math.PI;const q=new T.Group();q.scale.setScalar(s);g.add(q);
+mesh(new T.CylinderGeometry(.15,.2,2.6,10),M(0x4a3020),0,1.3,0,q);mesh(new T.CylinderGeometry(.1,.1,3,8),M(0x4a3020),0,2.6,0,q).rotation.z=Math.PI/2;
+const bd=new T.Group();bd.position.y=3.7;q.add(bd);
+mesh(new T.SphereGeometry(.7,16,12),metal(b),0,0,0,bd).scale.set(1,1.2,.9);
+mesh(new T.SphereGeometry(.5,14,10),M(c),0,.05,.38,bd).scale.set(.9,1.1,.5);
+for(const sd of[-1,1]){const w=mesh(new T.BoxGeometry(.18,1.4,.9),metal(b),sd*.72,0,-.1,bd);w.rotation.z=-sd*ws;w.scale.y=wl}
+mesh(new T.BoxGeometry(tl[0],.15,tl[1]),metal(b),0,-.8,-.5,bd).rotation.x=.5;
+const hd=new T.Group();hd.position.set(0,.95,.2);bd.add(hd);
+mesh(new T.SphereGeometry(.38,14,10),metal(h),0,0,0,hd);
+mesh(new T.ConeGeometry(.1,.3,8),M(k),0,-.05,.42,hd).rotation.x=Math.PI*.6;
+for(const sd of[-1,1])mesh(new T.SphereGeometry(.07,8,6),B(e),sd*.2,.08,.3,hd);
+ex(bd,hd);const lb=label(nm);lb.position.set(0,5.9*s+.4,0);g.add(lb);scene.add(g);return{name:nm,kind,obj:g}}
+const acc=[mk("Supavision","Eagle",-6,1.35,0x3b2a1c,0xe8dcc0,0xf7f7f2,0xffc400,0x40e0ff,.9,1.15,[.9,1.2],(bd,hd)=>{mesh(new T.BoxGeometry(.6,.1,.15),glow,0,.08,.36,hd);mesh(new T.BoxGeometry(1.2,1.6,.05),M(RED),0,-.2,-.5,bd)}),
+mk("Robohawk","Hawk",0,1,0x5a5f6b,0xd97a2b,0x8a8f9c,0xe0a020,0xffb000,.15,1,[.7,1.1],(bd)=>{mesh(new T.BoxGeometry(.7,.17,.2),M(RED),0,-.78,-.7,bd)}),
+mk("Robokite","Kite",6,.85,0x9aa3ad,0xd8d8dc,0xdddde2,0x222222,0xff3040,.4,1.3,[.5,1.4],(bd)=>{for(const sd of[-1,1])mesh(new T.BoxGeometry(.12,.1,1.6),metal(0x9aa3ad),sd*.2,-.9,-1,bd).rotation.y=sd*.25})];
+// fireworks
+const fw=[];
+function burst(){const n=70,g=new T.BufferGeometry(),pos=new Float32Array(n*3),vel=[],cx=(Math.random()-.5)*30,cy=13+Math.random()*6,cz=-8-Math.random()*10;
+for(let i=0;i<n;i++){pos.set([cx,cy,cz],i*3);const a=Math.random()*6.28,b=Math.acos(2*Math.random()-1),s=3+Math.random()*3;vel.push([Math.sin(b)*Math.cos(a)*s,Math.cos(b)*s,Math.sin(b)*Math.sin(a)*s])}
+g.setAttribute("position",new T.BufferAttribute(pos,3));const m=new T.PointsMaterial({color:[0xff3040,0xffc83d,0xff8040,0xffffff][Math.random()*4|0],size:.35,transparent:true});const p=new T.Points(g,m);scene.add(p);fw.push({p,vel,t:0})}
+setInterval(burst,1400);
+// input & dialogue
+const keys={};let yaw=0,pitch=.35,drag=false,talking=false,near=null;
+const dlg=document.getElementById("dlg"),log=document.getElementById("log"),opts=document.getElementById("opts"),hint=document.getElementById("hint");
+ren.domElement.addEventListener("pointerdown",()=>drag=true);addEventListener("pointerup",()=>drag=false);
+addEventListener("pointermove",e=>{if(drag&&!talking){yaw-=e.movementX*.005;pitch=Math.max(.1,Math.min(1.1,pitch+e.movementY*.004))}});
+addEventListener("keydown",e=>{keys[e.code]=1;if(e.code==="KeyI"&&!talking&&near)start(near);const n=parseInt(e.key);if(talking&&n>=1&&n<=cur.length)cur[n-1].fn()});
+addEventListener("keyup",e=>keys[e.code]=0);
+document.getElementById("ibtn").onclick=()=>{if(near&&!talking)start(near)};
+let cur=[],bot=null;
+const say=(who,t)=>{const p=document.createElement("p");p.className=who==="You"?"you":"bot";p.textContent=who+": "+t;log.appendChild(p);log.scrollTop=log.scrollHeight};
+function show(list){cur=list;opts.innerHTML="<div>Your options</div>";list.forEach((o,i)=>{const b=document.createElement("button");b.textContent=(i+1)+". "+o.label;b.onclick=o.fn;opts.appendChild(b)});dlg.scrollTop=dlg.scrollHeight}
+const chat={Supavision:["I’m the biggest of the triplets, and my visor sees everything — even a dumpling hiding across the plaza!","Supavision mode: on. My visor is festival-ready for the lantern parade.","Being an eagle robot is a big job, but I do it with style and a red cape."],Robohawk:["I’m the middle brother and the fastest on the wing. I’ve already delivered fifty red envelopes today!","Hawks are sharp-eyed. I can spot an extra tangerine from a hundred metres away.","Ospreybot is our cousin — he always forgets to visit us at New Year!"],Robokite:["I’m the youngest of the triplets and I love gliding on the festival breeze, just like a kite should!","Fun fact: my forked tail is perfect for stringing up lanterns.","Don’t tell my brothers, but I get the best dumplings."],Roboswan:["Happy Year of the Horse! My feathers are polished, my circuits are festive, and my red envelope is stuffed with spare servos.","I glide across the pond all day. Honestly? The dumplings you panda folks make are my favourite thing about the festival.","Fun fact: I’m a mute swan, which means I’m quiet in the wild, but luckily my speakers work just fine!"],
+Ospreybot:["I’ve scanned this courtyard from above — the lanterns look amazing from my perch. 99.9% auspicious.","Ospreys dive for fish, but tonight I’m only diving for tangerines. They symbolise good luck!","Tip from a bird’s-eye view: eat dumplings, hang lanterns, and don’t sweep the floor on New Year’s Day."]};
+function start(n){talking=true;bot=n.name;n.obj.lookAt(panda.position.x,n.obj.position.y,panda.position.z);dlg.style.display="block";hint.style.display="none";log.innerHTML="";say(bot,bot==="Roboswan"?"Hello, I’m Roboswan! How can I help you?":bot==="Robohawk"?"Hello, I’m Robohawk, what can I do for you user?":`Hello user, I’m ${bot} the ${n.kind}, how can I help you today?`);root()}
+function root(){show([{label:"End conversation",fn:()=>{say(bot,"Goodbye! Gong xi fa cai! 🧧");show([]);setTimeout(()=>{dlg.style.display="none";talking=false},1100)}},
+{label:"Ask questions",fn:()=>{say("You","I have questions to ask");say(bot,"Go on, I’m listening.");qs()}},
+{label:"Chit-chat",fn:()=>{chit()}}].concat(["Supavision","Robokite"].includes(bot)?[{label:"Go Back",fn:goback}]:[]))}
+const goback=()=>{dlg.style.display="none";talking=false;panda.position.set(0,0,18);panda.rotation.y=Math.PI;yaw=0;pitch=.35};
+const endc=()=>{say(bot,"Goodbye! Gong xi fa cai! 🧧");show([]);setTimeout(()=>{dlg.style.display="none";talking=false},1100)};
+const meet=()=>{dlg.style.display="none";talking=false;panda.position.set(0,0,cz-8);panda.rotation.y=0;yaw=Math.PI;pitch=.35};
+function qs(){show(([{label:"What time and date is it now?",fn:()=>{const d=new Date();say(bot,"It’s "+d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})+" on "+d.toLocaleDateString([],{weekday:"long",year:"numeric",month:"long",day:"numeric"})+".");if(bot==="Roboswan"&&d.getDay()===5&&d.getDate()===13&&d.getMonth()===1)say(bot,"This is definitely a Black Friday the 13th!");qs()}},
+{only:"Roboswan",label:"What is a Black Friday the 13th?",fn:()=>{say(bot,"A Black Friday the 13th combines Black Friday or Black Swan Event with Friday the 13th.");qs()}},
+{only:"Ospreybot",label:"Where is The Accipitridz’",fn:()=>{say("You","Where is The Accipitridz’");say(bot,"Oh, they are my 3 cousins, they are celebrating Chinese New Year somewhere else, not here.");show([{label:"Meet The Accipitridz’",fn:meet},{label:"End conversation",fn:endc},{label:"Back",fn:qs}])}},
+{label:"Back",fn:()=>{say(bot,"Sure, how else can I help?");root()}}]).filter(o=>!o.only||o.only===bot))}
+function chit(){const a=chat[bot];say(bot,a[Math.random()*a.length|0]);show([{label:"Keep chatting",fn:()=>{chit()}},{label:"Back",fn:()=>{say(bot,"Of course, how can I help?");root()}}])}
+const npcs=[{name:"Roboswan",kind:"Swan",obj:swan},{name:"Ospreybot",kind:"Osprey",obj:osp},...acc];
+// loop
+const clk=new T.Clock(),v=new T.Vector3();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clk.getDelta(),.05),t=clk.elapsedTime;
+if(!talking){if(keys.ArrowLeft)yaw+=dt*1.8;if(keys.ArrowRight)yaw-=dt*1.8;
+let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+if(f||s){v.set(s*Math.cos(yaw)-f*Math.sin(yaw),0,-s*Math.sin(yaw)-f*Math.cos(yaw)).normalize();
+const nx=panda.position.x+v.x*dt*7,nz=panda.position.z+v.z*dt*7;let ok=Math.hypot(nx,nz)<22||(Math.abs(nx)<2.8&&nz>20&&nz<40)||Math.hypot(nx,nz-cz)<11.5;
+for(const n of npcs)if(Math.hypot(nx-n.obj.position.x,nz-n.obj.position.z)<2)ok=false;if(Math.hypot(nx,nz+1)<2)ok=false;
+if(ok){panda.position.x=nx;panda.position.z=nz}
+let da=Math.atan2(v.x,v.z)-panda.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));panda.rotation.y+=da*Math.min(1,dt*12);
+const sw=Math.sin(t*12)*.7;lim[0].rotation.x=sw;lim[1].rotation.x=-sw;lim[2].rotation.x=-sw;lim[3].rotation.x=sw;panda.position.y=Math.abs(Math.sin(t*12))*.12}
+else lim.forEach(l=>l.rotation.x*=.8)}
+near=null;for(const n of npcs)if(Math.hypot(panda.position.x-n.obj.position.x,panda.position.z-n.obj.position.z)<5)near=n;
+hint.style.display=near&&!talking?"flex":"none";if(near)document.getElementById("ibtn").textContent="Talk to "+near.name+" (I)";
+const d=talking?9:12;cam.position.set(panda.position.x+Math.sin(yaw)*Math.cos(pitch)*d,panda.position.y+2+Math.sin(pitch)*d,panda.position.z+Math.cos(yaw)*Math.cos(pitch)*d);cam.lookAt(panda.position.x,panda.position.y+2,panda.position.z);
+lanterns.forEach((l,i)=>l.rotation.z=Math.sin(t*1.5+i)*.08);ingot.rotation.y=t;
+swan.children[3].position.y=1.2+Math.sin(t*2)*.05;oh.rotation.y=Math.sin(t*.8)*.6;head.rotation.y=Math.sin(t*1.2)*.15;
+for(let i=fw.length-1;i>=0;i--){const q=fw[i];q.t+=dt;const a=q.p.geometry.attributes.position;q.vel.forEach((u,j)=>{u[1]-=4*dt;a.setXYZ(j,a.getX(j)+u[0]*dt,a.getY(j)+u[1]*dt,a.getZ(j)+u[2]*dt)});a.needsUpdate=true;q.p.material.opacity=Math.max(0,1-q.t/2);if(q.t>2){scene.remove(q.p);q.p.geometry.dispose();fw.splice(i,1)}}
+ren.render(scene,cam)}
+frame();burst();
+</script></body></html>

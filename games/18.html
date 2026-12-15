@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CNY Game v3</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#cfe9ff;font-family:"Trebuchet MS","Microsoft YaHei","Noto Sans SC",sans-serif}
+  canvas{display:block}
+  .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(120,10,10,.55);z-index:10;padding:16px}
+  .overlay.show{display:flex}
+  .card{background:#fff8e6;border:6px solid #d62828;border-radius:18px;padding:22px 28px;max-width:560px;width:100%;max-height:92vh;overflow:auto;color:#4a1010;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  .card h1{margin:0 0 4px;font-size:30px;color:#b01c1c}
+  .card h2{margin:0 0 8px;color:#b01c1c}
+  .card .zh{font-size:54px;line-height:1.1;color:#d62828;margin:6px 0 0}
+  .card .py{font-size:22px;color:#8a5a00;margin:0 0 10px;font-style:italic}
+  .card p{font-size:17px;line-height:1.45;margin:8px 0}
+  .card input,.card select{width:100%;padding:10px;font-size:17px;border:3px solid #e0a800;border-radius:10px;margin:4px 0 12px;font-family:inherit;background:#fff}
+  .card label{font-weight:bold;font-size:15px}
+  button{font-family:inherit;font-size:17px;font-weight:bold;background:#d62828;color:#fff8e6;border:0;border-radius:12px;padding:10px 20px;cursor:pointer;margin:4px 6px 4px 0}
+  button:hover,button:focus-visible{background:#b01c1c;outline:3px solid #ffc300}
+  .opt{display:block;width:100%;text-align:left;background:#fff;color:#4a1010;border:3px solid #e0a800}
+  .opt:hover,.opt:focus-visible{background:#ffe9a8}
+  #msg{color:#b01c1c;font-weight:bold;min-height:24px}
+  #hud{position:fixed;top:10px;left:12px;right:12px;display:none;justify-content:space-between;pointer-events:none;z-index:5;gap:10px}
+  #hud div{background:rgba(255,248,230,.92);border:3px solid #d62828;border-radius:12px;padding:6px 12px;font-weight:bold;color:#4a1010}
+  #help{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(255,248,230,.92);border:3px solid #e0a800;border-radius:12px;padding:6px 14px;font-size:14px;color:#4a1010;display:none;z-index:5;text-align:center}
+  #toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#fff8e6;border:4px solid #e0a800;border-radius:14px;padding:10px 18px;font-weight:bold;color:#4a1010;opacity:0;transition:opacity .4s;z-index:6;max-width:90vw;text-align:center;pointer-events:none}
+  #toast.show{opacity:1}
+  ul.chg{padding-left:20px;margin:6px 0}
+  ul.chg li{margin:6px 0;font-size:16px;line-height:1.4}
+</style>
+</head>
+<body>
+
+<!-- START SCREEN -->
+<div class="overlay show" id="start">
+  <div class="card">
+    <h1>🏮 Chinese New Year 3D Adventure</h1>
+    <p>Type your name and your own game title, then start your adventure!</p>
+    <label for="gtitle">My game title</label>
+    <input id="gtitle" maxlength="40" placeholder="Type your own game title">
+    <label for="pname">My name</label>
+    <input id="pname" maxlength="30" placeholder="Type your name">
+    <label for="look">My character</label>
+    <select id="look"><option value="boy">Boy with short hair</option><option value="girl">Girl with long hair</option></select>
+    <button id="go">Start adventure</button>
+    <p style="font-size:14px">Move: W A S D or arrow keys &nbsp;|&nbsp; Press M for "My changes"</p>
+  </div>
+</div>
+
+<!-- FACT CARD -->
+<div class="overlay" id="factbox">
+  <div class="card">
+    <h2 id="f-en"></h2>
+    <div class="zh" id="f-zh"></div>
+    <div class="py" id="f-py"></div>
+    <p id="f-text"></p>
+    <button id="f-ok">Continue (Space)</button>
+  </div>
+</div>
+
+<!-- GATE QUIZ (the one required question) -->
+<div class="overlay" id="quizbox">
+  <div class="card">
+    <h2 id="q-who"></h2>
+    <p id="q-text"></p>
+    <div id="q-opts"></div>
+    <div id="msg"></div>
+  </div>
+</div>
+
+<!-- MY CHANGES -->
+<div class="overlay" id="mybox">
+  <div class="card">
+    <h2>My changes</h2>
+    <p id="my-by"></p>
+    <p><b>The things I invented:</b></p>
+    <ul class="chg" id="my-inv"></ul>
+    <p><b>What I changed today and why:</b></p>
+    <ul class="chg" id="my-chg"></ul>
+    <button id="my-ok">Close (M)</button>
+  </div>
+</div>
+
+<div id="hud"><div id="h-title"></div><div id="h-count"></div></div>
+<div id="help">Move: W A S D / arrows &nbsp;|&nbsp; Walk into lucky things to collect them &nbsp;|&nbsp; Walk up to people to say hello &nbsp;|&nbsp; M = My changes</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =====================================================
+   EDIT THIS PART TO MAKE THE GAME YOURS
+   Replace every sample below with your own ideas,
+   written in your own words.
+   ===================================================== */
+const MY = {
+  // Your inventions (character, place, reward, friend)
+  guideName: "Auntie Mei the Lantern Keeper", // CHANGE ME: a character you invented
+  placeName: "Lantern Garden",                // CHANGE ME: a place you invented
+  rewardName: "Golden Lucky Badge",           // CHANGE ME: a reward you invented
+  pandaName: "Xiao Bao the Panda",            // CHANGE ME: name your panda friend
+
+  // What you changed today and why (your own words)
+  changes: [
+    "CHANGE ME: write one thing you changed or added, and why.",
+    "CHANGE ME: write a second change and why you did it.",
+    "CHANGE ME: write a third change and why you did it."
+  ]
+};
+
+/* ---------- Facts (all true) ---------- */
+const AREA1 = [
+  {name:"Red Lantern", zh:"灯笼", py:"dēnglong", make:()=>lantern(), x:-8, z:8,
+   fact:"Red lanterns hang outside homes and streets at Chinese New Year. Red stands for good luck and happiness."},
+  {name:"Red Envelope", zh:"红包", py:"hóngbāo", make:()=>envelope(), x:10, z:2,
+   fact:"Elders give children money in red envelopes to wish them good luck and a safe, happy year."},
+  {name:"Dumpling", zh:"饺子", py:"jiǎozi", make:()=>dumpling(), x:-12, z:-6,
+   fact:"Many families in northern China eat dumplings at New Year. They look like old Chinese gold ingots, so they stand for wealth."},
+  {name:"Fish", zh:"鱼", py:"yú", make:()=>fish(), x:8, z:-13,
+   fact:"Families serve fish because 鱼 (yú) sounds like 余 (yú), which means 'extra'. The saying 年年有余 (niánnián yǒu yú) wishes for plenty left over every year."},
+  {name:"Fu Character", zh:"福", py:"fú", make:()=>plaque("福"), x:0, z:-19,
+   fact:"People paste the character 福 (fú, 'good fortune') on their doors. Many hang it upside down, because 倒 (dào, 'upside down') sounds like 到 (dào, 'arrive'). It means luck has arrived!"}
+];
+const AREA2 = [
+  {name:"Zodiac Animals", zh:"生肖", py:"shēngxiào", make:()=>plaque("生肖"), x:-10, z:-40,
+   fact:"There are 12 zodiac animals. They take turns in a 12-year cycle, and each Chinese year belongs to one animal."},
+  {name:"Sweet Rice Balls", zh:"汤圆", py:"tāngyuán", make:()=>tangyuan(), x:10, z:-50,
+   fact:"On the 15th day, the Lantern Festival (元宵节, Yuánxiāojié), families eat round, sweet tangyuan. Round shapes stand for family togetherness."},
+  {name:"New Year Cake", zh:"年糕", py:"niángāo", make:()=>niangao(), x:-8, z:-63,
+   fact:"Nian gao is a sticky rice cake. Its name sounds like 年高 (nián gāo), which means 'higher year', a wish to grow and do better every year."}
+];
+const AREA3 = [   /* Bamboo Forest */
+  {name:"Bamboo Firecracker", zh:"爆竹", py:"bàozhú", make:()=>bambooBundle(), x:-7, z:-100,
+   fact:"Long ago, people burned bamboo stalks at New Year. The bamboo popped with a loud bang, and people believed the noise chased away bad luck. That is why firecrackers are called 爆竹 (bàozhú), which means 'exploding bamboo'."},
+  {name:"Spring Couplets", zh:"春联", py:"chūnlián", make:()=>couplet(), x:7, z:-111,
+   fact:"Families paste red paper couplets, 春联 (chūnlián), on both sides of their front door. They are short poems with good wishes for the new year."}
+];
+const FINAL = {name:"Spring Festival", zh:"春节", py:"Chūnjié",
+  fact:"The Spring Festival starts on the first day of the Chinese lunar calendar. Because the moon sets the date, it changes every year, between late January and mid February."};
+
+/* The one required quiz at the gate (unlocks the next area) */
+const QUIZ = {
+  q:"Many people hang the character 福 upside down. Why?",
+  a:"Because 倒 (dào, upside down) sounds like 到 (dào, arrive), so luck arrives",
+  w:["Because the sign fell off the door","Because it keeps the house cool"]
+};
+
+/* ---------- Townspeople who walk around ----------
+   region = [xMin, xMax, zMin, zMax] where the person strolls.
+   CHANGE ME: give them your own names. */
+const TOWN = [
+  {name:"Grandpa Wang", say:"新年快乐 (xīnnián kuàilè)! It means “Happy New Year!”",
+   look:{hair:0xd0d0d6,hairStyle:'short',jacket:0x2f5d8a,pants:0x3a3a3a}, scale:.68, region:[-12,12,-26,17]},
+  {name:"Auntie Lin", say:"恭喜发财 (gōngxǐ fācái)! It wishes you good fortune.",
+   look:{hair:0x2a1b14,hairStyle:'long',jacket:0xc2185b,pants:0x2f2f45}, scale:.68, region:[-12,12,-26,17]},
+  {name:"Little Tao", say:"过年好 (guònián hǎo)! It is a happy greeting for the New Year.",
+   look:{hair:0x1b1512,hairStyle:'short',jacket:0xf2b705,pants:0x1e5aa8}, scale:.45, region:[-12,12,-26,17]},
+  {name:"Teacher Chen", say:"万事如意 (wànshì rúyì)! It means “may everything go as you wish.”",
+   look:{hair:0x1b1512,hairStyle:'bun',jacket:0x2e8b57,pants:0x3a2438,skin:0xf3cba5}, scale:.68, region:[-12,12,-26,17]},
+  {name:"Uncle Hu", say:"身体健康 (shēntǐ jiànkāng)! It wishes you good health.",
+   look:{hair:0x2b2b2b,hairStyle:'short',jacket:0x7a3b8f,pants:0x2b2b3a,skin:0xe3b48a}, scale:.72, region:[-12,12,-26,17]},
+  {name:"Mimi", say:"岁岁平安 (suìsuì píng'ān)! It wishes peace and safety every year.",
+   look:{hair:0x3b2417,hairStyle:'long',jacket:0xff7043,pants:0x2f4f6f}, scale:.5, region:[-12,12,-26,17]},
+  {name:"Sister Yan", say:"心想事成 (xīn xiǎng shì chéng)! It means “may your wishes come true.”",
+   look:{hair:0x1b1512,hairStyle:'long',jacket:0x00897b,pants:0x2b2b3a}, scale:.68, region:[-9,9,-76,-36]},
+  {name:"Grandma Liu", say:"大吉大利 (dà jí dà lì)! It wishes you great luck.",
+   look:{hair:0xe0e0e6,hairStyle:'bun',jacket:0x8d2f4f,pants:0x3a3a3a,skin:0xe9bd93}, scale:.66, region:[-9,9,-76,-36]},
+  {name:"Brother Kai", say:"新年快乐 (xīnnián kuàilè)! Happy New Year!",
+   look:{hair:0x1b1512,hairStyle:'short',jacket:0x1976d2,pants:0x2b2b3a}, scale:.7, region:[-9,9,-76,-36]}
+];
+
+/* ---------- Three.js setup (sky, light, shadows) ---------- */
+const scene = new THREE.Scene();
+(function sky(){
+  const c=document.createElement('canvas');c.width=16;c.height=512;const g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,0,512);
+  gr.addColorStop(0,'#3a8fd9');gr.addColorStop(.55,'#9fd0f5');gr.addColorStop(1,'#fff0d2');
+  g.fillStyle=gr;g.fillRect(0,0,16,512);
+  scene.background=new THREE.CanvasTexture(c);
+})();
+scene.fog = new THREE.Fog(0xe6f1fa, 55, 140);
+const cam = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, .1, 300);
+const ren = new THREE.WebGLRenderer({antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));
+ren.setSize(innerWidth, innerHeight);
+ren.shadowMap.enabled = true;
+ren.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(ren.domElement);
+
+scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x8a9a6a, .75));
+const sun = new THREE.DirectionalLight(0xfff1d6, .9);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+const sc = sun.shadow.camera; sc.left=-40; sc.right=40; sc.top=40; sc.bottom=-40; sc.near=1; sc.far=140;
+sun.shadow.bias = -0.0006;
+scene.add(sun); scene.add(sun.target);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+
+function mk(geo,col,x=0,y=0,z=0){
+  const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:col}));
+  m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;return m}
+
+function speckle(base,spread,rx,rz){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle=base;g.fillRect(0,0,256,256);
+  for(let i=0;i<6000;i++){
+    const v=(Math.random()-.5)*spread,w=v>0?255:0;
+    g.fillStyle='rgba('+w+','+w+','+w+','+(Math.abs(v)/255)+')';
+    g.fillRect(Math.random()*256,Math.random()*256,2+Math.random()*3,2+Math.random()*4);
+  }
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,rz);t.anisotropy=4;return t}
+function slab(w,d,x,y,z,h,base,spread,rx,rz){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({map:speckle(base,spread,rx,rz)}));
+  m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m}
+
+function texPlane(text,bg,fg,size){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle=bg;g.fillRect(0,0,256,256);
+  g.strokeStyle=fg;g.lineWidth=10;g.strokeRect(10,10,236,236);
+  g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';
+  g.font=(text.length>1?'bold 105px':'bold 170px')+' "Microsoft YaHei","Noto Sans SC","PingFang SC",sans-serif';
+  g.fillText(text,128,138);
+  return new THREE.Mesh(new THREE.PlaneGeometry(size,size),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.DoubleSide}));
+}
+
+/* ---------- Lucky objects ---------- */
+function lantern(){const g=new THREE.Group();const b=mk(new THREE.SphereGeometry(.7,18,14),0xd62828);b.scale.y=.85;b.material.emissive.setHex(0x5a0b0b);g.add(b);
+  g.add(mk(new THREE.CylinderGeometry(.25,.25,.15,12),0xffc300,0,.62,0));
+  g.add(mk(new THREE.CylinderGeometry(.25,.25,.15,12),0xffc300,0,-.62,0));
+  g.add(mk(new THREE.CylinderGeometry(.04,.04,.6,6),0xffc300,0,-1,0));return g}
+function envelope(){const g=new THREE.Group();g.add(mk(new THREE.BoxGeometry(1,1.4,.15),0xd62828));
+  const c=mk(new THREE.CylinderGeometry(.25,.25,.05,16),0xffc300,0,.15,.1);c.rotation.x=Math.PI/2;g.add(c);return g}
+function dumpling(){const g=new THREE.Group();const b=mk(new THREE.SphereGeometry(.8,18,14),0xfff1d0);b.scale.set(1.3,.7,.9);g.add(b);
+  g.add(mk(new THREE.TorusGeometry(.6,.07,8,16,Math.PI),0xf0dcae,0,.25,0));return g}
+function fish(){const g=new THREE.Group();const b=mk(new THREE.SphereGeometry(.7,18,14),0xff8c1a);b.scale.set(1.4,.8,.6);g.add(b);
+  const t=mk(new THREE.ConeGeometry(.5,.9,4),0xff6a00,-1.2,0,0);t.rotation.z=-Math.PI/2;g.add(t);
+  g.add(mk(new THREE.SphereGeometry(.09,8,8),0x111111,.65,.2,.33));g.add(mk(new THREE.SphereGeometry(.09,8,8),0x111111,.65,.2,-.33));return g}
+function plaque(txt){const m=texPlane(txt,'#d62828','#ffc300',1.7);m.rotation.z=Math.PI/4;const g=new THREE.Group();g.add(m);return g}
+function tangyuan(){const g=new THREE.Group();g.add(mk(new THREE.SphereGeometry(.5,16,12),0xffffff,-.45,0,0));
+  g.add(mk(new THREE.SphereGeometry(.5,16,12),0xfdf2f2,.45,0,0));g.add(mk(new THREE.SphereGeometry(.5,16,12),0xffffff,0,.7,0));return g}
+function niangao(){const g=new THREE.Group();g.add(mk(new THREE.BoxGeometry(1.4,.6,1),0x8b5a2b));g.add(mk(new THREE.BoxGeometry(1.2,.12,.8),0xc98b4a,0,.34,0));
+  g.add(mk(new THREE.CylinderGeometry(.14,.14,.14,8),0xd62828,0,.45,0));return g}
+function bambooBundle(){const g=new THREE.Group();
+  [-.28,0,.28].forEach((x,i)=>{const s=mk(new THREE.CylinderGeometry(.13,.15,2,8),0x6fae3c,x,0,i===1?.12:0);s.rotation.z=(i-1)*.08;g.add(s);
+    const ring=mk(new THREE.TorusGeometry(.14,.025,6,10),0x3d7a22,x,.4,0);ring.rotation.x=Math.PI/2;g.add(ring)});
+  g.add(mk(new THREE.CylinderGeometry(.5,.5,.22,14),0xd62828,0,-.1,.04));return g}
+function couplet(){const g=new THREE.Group();
+  [-.55,.55].forEach(x=>{g.add(mk(new THREE.BoxGeometry(.45,1.9,.08),0xd62828,x,0,0));g.add(mk(new THREE.BoxGeometry(.3,1.5,.1),0xffc300,x,0,.02))});
+  g.add(mk(new THREE.BoxGeometry(1.6,.45,.08),0xd62828,0,1.2,0));g.add(mk(new THREE.BoxGeometry(1.2,.25,.1),0xffc300,0,1.2,.02));return g}
+
+/* ---------- A person (head, face, hair, arms, legs). Faces +z ---------- */
+function human(o){
+  const g=new THREE.Group();
+  const add=(geo,c,x,y,z,p)=>{const m=mk(geo,c,x,y,z);(p||g).add(m);return m};
+  const legs=[],arms=[];
+  [-.26,.26].forEach(s=>{
+    const p=new THREE.Group();p.position.set(s,1.55,0);g.add(p);
+    add(new THREE.CylinderGeometry(.2,.16,1.5,12),o.pants,0,-.75,0,p);
+    add(new THREE.BoxGeometry(.34,.2,.6),o.shoes,0,-1.45,.1,p);
+    legs.push(p);
+  });
+  const torso=add(new THREE.CylinderGeometry(.5,.45,1.5,16),o.jacket,0,2.3,0);torso.scale.z=.62;
+  add(new THREE.CylinderGeometry(.52,.5,.14,16),o.trim,0,1.62,0).scale.z=.64;
+  for(let i=0;i<3;i++)add(new THREE.SphereGeometry(.05,8,8),o.trim,0,2.85-i*.35,.31);
+  add(new THREE.CylinderGeometry(.13,.15,.25,10),o.skin,0,3.1,0);
+  const col=add(new THREE.TorusGeometry(.19,.045,8,16),o.trim,0,3.02,0);col.rotation.x=Math.PI/2;
+  [-.62,.62].forEach(s=>{
+    const p=new THREE.Group();p.position.set(s,2.88,0);g.add(p);
+    add(new THREE.SphereGeometry(.17,12,10),o.jacket,0,0,0,p);
+    add(new THREE.CylinderGeometry(.15,.13,1.15,12),o.jacket,0,-.58,0,p);
+    add(new THREE.CylinderGeometry(.14,.14,.1,12),o.trim,0,-1.12,0,p);
+    add(new THREE.SphereGeometry(.12,12,10),o.skin,0,-1.28,0,p);
+    arms.push(p);
+  });
+  const h=new THREE.Group();h.position.set(0,3.52,0);g.add(h);
+  const head=add(new THREE.SphereGeometry(.34,24,18),o.skin,0,0,0,h);head.scale.y=1.1;
+  [-.12,.12].forEach(s=>{
+    const w=add(new THREE.SphereGeometry(.06,12,10),0xffffff,s,.04,.285,h);w.scale.z=.5;
+    add(new THREE.SphereGeometry(.036,10,8),0x1a1208,s,.04,.32,h);
+    const b=add(new THREE.BoxGeometry(.12,.022,.03),0x2a1a10,s,.14,.3,h);b.rotation.z=s>0?-.12:.12;
+    add(new THREE.SphereGeometry(.04,8,8),0xf29a8a,s*1.7,-.08,.25,h).scale.z=.4;
+    add(new THREE.SphereGeometry(.06,8,8),o.skin,s*2.85,0,0,h).scale.x=.5;
+  });
+  add(new THREE.SphereGeometry(.05,10,8),o.skin,0,-.04,.335,h).material.color.offsetHSL(0,0,-.05);
+  const mouth=add(new THREE.TorusGeometry(.08,.012,6,14,Math.PI),0x9c3a3a,0,-.12,.315,h);mouth.rotation.z=Math.PI;
+  const cap=add(new THREE.SphereGeometry(.365,20,14,0,Math.PI*2,0,Math.PI*.56),o.hair,0,.03,-.02,h);cap.rotation.x=-.28;
+  add(new THREE.SphereGeometry(.35,16,12),o.hair,0,0,-.09,h).scale.set(1,1.1,.9);
+  if(o.hairStyle==='long'){
+    add(new THREE.CylinderGeometry(.33,.26,1.05,14),o.hair,0,-.45,-.17,h).scale.z=.7;
+    [-.31,.31].forEach(s=>add(new THREE.CylinderGeometry(.06,.05,.7,8),o.hair,s,-.28,.02,h));
+  }
+  if(o.hairStyle==='bun'){add(new THREE.SphereGeometry(.17,12,10),o.hair,0,.42,-.12,h)}
+  g.userData={legs,arms,head:h};
+  return g;
+}
+const BASE={skin:0xf0c49a,hair:0x1b1512,hairStyle:'short',jacket:0xd62828,trim:0xffc300,pants:0x2b2b3a,shoes:0x15110e};
+const BOY =Object.assign({},BASE);
+const GIRL=Object.assign({},BASE,{hairStyle:'long',skin:0xf3cba5,pants:0x3a2438});
+const GUIDE=Object.assign({},BASE,{skin:0xe9bd93,hair:0xd8d8de,hairStyle:'bun',jacket:0xe8a317,trim:0xb01c1c,pants:0x7a1a1a});
+function swing(h,amt,t,freq){
+  const s=Math.sin(t*freq)*amt,u=h.userData;
+  u.legs[0].rotation.x=s*.85;u.legs[1].rotation.x=-s*.85;
+  u.arms[0].rotation.x=-s*.7;u.arms[1].rotation.x=s*.7;
+  h.position.y=Math.abs(Math.cos(t*freq))*.09*amt;
+}
+function relax(h){const u=h.userData;[u.legs[0],u.legs[1],u.arms[0],u.arms[1]].forEach(p=>p.rotation.x*=.8)}
+
+/* ---------- A giant panda (faces +z, can walk on four legs) ---------- */
+function panda(){
+  const g=new THREE.Group();const W=0xfdfdfd,K=0x161616;
+  const a=(geo,c,x,y,z,p)=>{const m=mk(geo,c,x,y,z);(p||g).add(m);return m};
+  const body=new THREE.Group();g.add(body);
+  a(new THREE.SphereGeometry(1.1,20,16),W,0,1.25,0,body).scale.set(1,1.05,.95);
+  const legs=[];
+  [-.65,.65].forEach(s=>{const p=new THREE.Group();p.position.set(s,.85,.55);g.add(p);
+    a(new THREE.SphereGeometry(.45,12,10),K,0,-.4,0,p).scale.set(1,1.05,1.25);legs.push(p)});
+  const arms=[];
+  [-1,1].forEach(s=>{const p=new THREE.Group();p.position.set(s*.95,1.9,.3);body.add(p);
+    a(new THREE.CylinderGeometry(.28,.24,1.0,10),K,0,-.45,0,p);
+    if(s===1)a(new THREE.CylinderGeometry(.07,.07,1.5,6),0x6fae3c,0,-.95,0,p);
+    arms.push(p)});
+  const h=new THREE.Group();h.position.set(0,2.9,.1);body.add(h);
+  a(new THREE.SphereGeometry(.85,22,18),W,0,0,0,h).scale.set(1.08,.95,1);
+  [-.7,.7].forEach(s=>a(new THREE.SphereGeometry(.28,10,8),K,s,.72,-.05,h));
+  [-.32,.32].forEach(s=>{
+    const p=a(new THREE.SphereGeometry(.24,10,8),K,s,.1,.7,h);p.scale.set(.9,1.2,.5);p.rotation.z=s>0?-.4:.4;
+    a(new THREE.SphereGeometry(.09,10,8),0xffffff,s,.15,.8,h);
+    a(new THREE.SphereGeometry(.05,8,8),0x000000,s,.15,.87,h)});
+  a(new THREE.SphereGeometry(.14,10,8),K,0,-.12,.84,h).scale.set(1.3,.9,.8);
+  const m=a(new THREE.TorusGeometry(.1,.015,6,12,Math.PI),K,0,-.3,.8,h);m.rotation.z=Math.PI;
+  g.userData={arms,legs,head:h,body};return g;
+}
+
+/* ---------- World ---------- */
+slab(60,58,0,-.5,-3,1,'#6fb85f',70,10,10);
+slab(60,56,0,-.5,-58,1,'#e9cf8a',60,10,10);
+slab(60,56,0,-.5,-114,1,'#5fa05a',60,10,10);
+slab(5,54,0,.03,-2,.06,'#d2b27a',80,1,10);
+slab(5,50,0,.03,-56,.06,'#e2bd6a',80,1,10);
+slab(5,52,0,.03,-112,.06,'#cdb27a',80,1,10);
+const pond=new THREE.Mesh(new THREE.CylinderGeometry(6,6,.1,32),new THREE.MeshPhongMaterial({color:0x4ab3ef,shininess:90,specular:0xffffff}));
+pond.position.set(16,.06,-52);pond.receiveShadow=true;scene.add(pond);
+
+function house(x,z,col){
+  const g=new THREE.Group();
+  g.add(mk(new THREE.BoxGeometry(6.6,.5,5.6),0x9a948a,0,.25,0));
+  g.add(mk(new THREE.BoxGeometry(6,3.2,5),col,0,2.1,0));
+  const r=mk(new THREE.ConeGeometry(5.3,2.4,4),0xa31818,0,5.0,0);r.rotation.y=Math.PI/4;g.add(r);
+  g.add(mk(new THREE.BoxGeometry(11,.2,.3),0xffc300,0,3.7,2.8));
+  g.add(mk(new THREE.BoxGeometry(1.3,2.1,.12),0x7a4a1c,0,1.55,2.55));
+  g.add(mk(new THREE.SphereGeometry(.08,8,8),0xffc300,.4,1.5,2.64));
+  [-2.1,2.1].forEach(s=>{g.add(mk(new THREE.BoxGeometry(1,1,.1),0xffe08a,s,2.3,2.52));
+    g.add(mk(new THREE.BoxGeometry(1.12,.1,.14),0xb01c1c,s,1.78,2.54))});
+  [-2.8,2.8].forEach(s=>{const l=lantern();l.scale.setScalar(.45);l.position.set(s,3.2,2.9);g.add(l)});
+  g.scale.setScalar(1.35);g.position.set(x,0,z);g.rotation.y=x<0?.25:-.25;scene.add(g)}
+house(-20,12,0xfff0c8);house(20,10,0xffe0b0);house(-21,-8,0xffe8d0);house(21,-9,0xfff0c8);house(-19,-22,0xffe0b0);house(20,-22,0xffe8d0);
+
+function tree(x,z){const g=new THREE.Group();g.add(mk(new THREE.CylinderGeometry(.35,.5,2.4,8),0x6b4220,0,1.2,0));
+  [0,1,2].forEach(k=>g.add(mk(new THREE.ConeGeometry(2.4-k*.6,2.8,9),[0x2f9e44,0x37a84c,0x42b356][k],0,3.2+k*1.5,0)));
+  g.scale.setScalar(.85+Math.random()*.4);g.position.set(x,0,z);scene.add(g)}
+for(let z=18;z>-28;z-=7){tree(-26,z);tree(26,z+3)}
+function blossom(x,z){const g=new THREE.Group();g.add(mk(new THREE.CylinderGeometry(.3,.45,2.8,8),0x5e3718,0,1.4,0));
+  [[0,4.2,0,2.1],[-1.3,3.6,.4,1.4],[1.3,3.7,-.3,1.5],[0,5.3,.2,1.3]].forEach(a=>g.add(mk(new THREE.SphereGeometry(a[3],12,10),0xffb3c7,a[0],a[1],a[2])));
+  g.position.set(x,0,z);scene.add(g)}
+for(let z=-36;z>-82;z-=7){blossom(-26,z);blossom(26,z-3)}
+
+/* Bamboo forest (clear walking space in the middle for the pandas) */
+(function bambooForest(){
+  const N=210;
+  const stalks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.13,.17,17,6),new THREE.MeshLambertMaterial({color:0x7fb23f}),N);
+  const leaves=new THREE.InstancedMesh(new THREE.SphereGeometry(1,6,4),new THREE.MeshLambertMaterial({color:0x4f9a2e}),N*2);
+  const o=new THREE.Object3D();let li=0;
+  for(let i=0;i<N;i++){
+    let x;do{x=(Math.random()-.5)*58}while(Math.abs(x)<10);
+    const z=-88-Math.random()*54,s=.8+Math.random()*.6;
+    o.position.set(x,8.5*s,z);o.rotation.set((Math.random()-.5)*.08,0,(Math.random()-.5)*.08);o.scale.set(1,s,1);o.updateMatrix();stalks.setMatrixAt(i,o.matrix);
+    for(let k=0;k<2;k++){
+      o.position.set(x+(Math.random()-.5)*1.2,17*s-1-k*2.5,z+(Math.random()-.5)*1.2);
+      o.rotation.set(0,Math.random()*6,0);o.scale.set(1.8,.35,1.1);o.updateMatrix();leaves.setMatrixAt(li++,o.matrix);
+    }
+  }
+  stalks.frustumCulled=false;leaves.frustumCulled=false;
+  stalks.castShadow=true;leaves.castShadow=true;
+  scene.add(stalks);scene.add(leaves);
+})();
+
+/* flowers and clouds */
+(function(){
+  const fc=[0xff6f91,0xffd166,0xffffff,0xff9a3c];
+  for(let i=0;i<150;i++){const x=(Math.random()-.5)*52,z=20-Math.random()*50;if(Math.abs(x)<4)continue;
+    const f=mk(new THREE.SphereGeometry(.15,6,6),fc[i%4],x,.15,z);f.castShadow=false;scene.add(f)}
+  for(let i=0;i<12;i++){const c=new THREE.Group();
+    for(let j=0;j<4;j++){const s=mk(new THREE.SphereGeometry(4+Math.random()*3,10,8),0xffffff,j*5-8,Math.random()*2,Math.random()*3);
+      s.scale.y=.5;s.castShadow=false;s.receiveShadow=false;s.material.fog=false;c.add(s)}
+    c.position.set((Math.random()-.5)*170,40+Math.random()*10,-Math.random()*150);scene.add(c)}
+})();
+
+/* gate */
+const gate = new THREE.Group();
+gate.add(mk(new THREE.CylinderGeometry(.6,.65,7.5,16),0xd62828,-4.5,3.75,0));
+gate.add(mk(new THREE.CylinderGeometry(.6,.65,7.5,16),0xd62828,4.5,3.75,0));
+gate.add(mk(new THREE.BoxGeometry(11.5,.9,1.3),0xffc300,0,7.6,0));
+gate.add(mk(new THREE.BoxGeometry(12.5,.35,1.6),0xa31818,0,8.3,0));
+const barrier = mk(new THREE.BoxGeometry(8.4,6.5,.3),0xffd35a,0,3.25,0);
+barrier.material.transparent=true;barrier.material.opacity=.5;barrier.castShadow=false;gate.add(barrier);
+gate.position.set(0,0,-30);scene.add(gate);
+
+/* hanging lanterns in the garden */
+const sway=[];
+for(let i=0;i<26;i++){const l=lantern();l.scale.setScalar(.9);
+  l.position.set((Math.random()-.5)*50,5+Math.random()*4,-34-Math.random()*46);l.userData.b=l.position.y;l.userData.p=Math.random()*6;scene.add(l);sway.push(l)}
+
+/* the guide (stands by the gate and waves) */
+const guide = new THREE.Group();
+const guideBody = human(GUIDE);guideBody.scale.setScalar(.7);guide.add(guideBody);
+guide.position.set(4.5,0,-23);scene.add(guide);
+
+/* ---------- Walkers: townspeople and pandas that wander around ---------- */
+const walkers=[];
+function rand(a,b){return a+Math.random()*(b-a)}
+function addWalker(obj,body,opt){
+  const w=Object.assign({obj,body,state:'rest',timer:rand(0,3),tx:obj.position.x,tz:obj.position.z,phase:rand(0,6),moving:0,greetAt:-99},opt);
+  scene.add(obj);walkers.push(w);return w}
+
+TOWN.forEach(d=>{
+  const body=human(Object.assign({},BASE,d.look));
+  const g=new THREE.Group();body.scale.setScalar(d.scale);g.add(body);
+  const r=d.region;g.position.set(rand(r[0],r[1]),0,rand(r[2],r[3]));g.rotation.y=rand(0,6);
+  addWalker(g,body,{kind:'person',name:d.name,say:d.say,region:r,speed:rand(1.5,2.2),radius:.9,talk:3.2});
+});
+
+const mama=panda();mama.scale.setScalar(.95);mama.position.set(4,0,-118);
+const mamaW=addWalker(mama,mama,{kind:'panda',name:MY.pandaName,region:[-8,8,-128,-93],speed:1.7,radius:1.5,talk:5});
+const baby=panda();baby.scale.setScalar(.5);baby.position.set(-3,0,-120);
+addWalker(baby,baby,{kind:'panda',name:"Baby Panda",region:[-8,8,-128,-93],speed:2.3,radius:.9,talk:0,follow:mama});
+const teen=panda();teen.scale.setScalar(.75);teen.position.set(-6,0,-104);
+addWalker(teen,teen,{kind:'panda',name:"Young Panda",region:[-8,8,-128,-93],speed:2,radius:1.2,talk:0});
+
+/* the player */
+const player = new THREE.Group();
+let me = null;
+function setLook(kind){
+  if(me)player.remove(me);
+  me = human(kind==='girl'?GIRL:BOY);me.scale.setScalar(.7);me.rotation.y=Math.PI;player.add(me);
+}
+setLook('boy');
+player.position.set(0,0,18);scene.add(player);
+let rot = 0;
+
+/* items */
+const items=[];
+function place(list){list.forEach(d=>{const m=d.make();m.position.set(d.x,1.6,d.z);m.userData={d,t:Math.random()*6,got:false};
+  m.scale.setScalar(1.15);scene.add(m);items.push(m)})}
+place(AREA1);place(AREA2);place(AREA3);
+const badge = plaque("福");badge.position.set(0,2.2,-134);badge.scale.setScalar(1.6);
+const ped = mk(new THREE.CylinderGeometry(1.6,2,1,20),0xffc300,0,.5,-134);scene.add(ped);
+badge.userData={final:true,t:0,got:false};scene.add(badge);items.push(badge);
+
+/* ---------- Game state ---------- */
+let started=false, factOpen=false, quizOpen=false, myOpen=false, ended=false;
+let gateOpen=false, quizDone=false, got=0, nearGuide=false, forestSeen=false;
+const TOTAL=AREA1.length+AREA2.length+AREA3.length;
+const $=id=>document.getElementById(id);
+const keys={};
+
+function toast(t,ms=3200){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),ms)}
+function hud(){$('h-count').textContent="Lucky things: "+got+"/"+TOTAL}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+/* start */
+$('go').onclick=()=>{
+  const t=$('gtitle').value.trim(), n=$('pname').value.trim();
+  if(!t||!n){alert("Please type your own game title and your name first.");return}
+  setLook($('look').value);
+  $('h-title').textContent=t+" — by "+n;
+  $('my-by').textContent=t+" — by "+n;
+  $('start').classList.remove('show');$('hud').style.display='flex';$('help').style.display='block';
+  started=true;hud();
+  toast("Welcome! Collect the 5 lucky things, then find "+MY.guideName+" at the gate.",5000);
+};
+
+/* fact card */
+function showFact(d,extra){
+  $('f-en').textContent=d.name;$('f-zh').textContent=d.zh;$('f-py').textContent=d.py;
+  $('f-text').textContent=d.fact+(extra?"  "+extra:"");
+  $('factbox').classList.add('show');factOpen=true;
+}
+function closeFact(){
+  $('factbox').classList.remove('show');factOpen=false;
+  if(got===AREA1.length&&!quizDone)toast("All 5 collected! Go to "+MY.guideName+" near the gate.",4500);
+  else if(got===TOTAL&&!ended)toast("Walk to the golden pedestal to get your "+MY.rewardName+"!",4500);
+}
+$('f-ok').onclick=closeFact;
+
+/* the one required quiz */
+function openGateQuiz(){
+  quizOpen=true;$('quizbox').classList.add('show');$('msg').textContent='';
+  $('q-who').textContent=MY.guideName+" asks:";$('q-text').textContent=QUIZ.q;
+  const box=$('q-opts');box.innerHTML='';
+  shuffle([{t:QUIZ.a,ok:true}].concat(QUIZ.w.map(t=>({t,ok:false})))).forEach(o=>{
+    const b=document.createElement('button');b.className='opt';b.textContent=o.t;
+    b.onclick=()=>{
+      if(o.ok){
+        $('quizbox').classList.remove('show');quizOpen=false;quizDone=true;gateOpen=true;barrier.visible=false;
+        toast("Correct! The gate to "+MY.placeName+" is open!",4500);
+      }else $('msg').textContent="Not quite. Think about the 福 fact you collected, then try again!";
+    };box.appendChild(b)});
+}
+
+/* My changes */
+function fillMy(){
+  const inv=$('my-inv');inv.innerHTML='';
+  [["Character",MY.guideName],["Place",MY.placeName],["Reward",MY.rewardName],["Panda friend",MY.pandaName]].forEach(a=>{const li=document.createElement('li');li.textContent=a[0]+": "+a[1];inv.appendChild(li)});
+  const c=$('my-chg');c.innerHTML='';
+  MY.changes.forEach(t=>{const li=document.createElement('li');li.textContent=t;c.appendChild(li)});
+}
+function toggleMy(){myOpen=!myOpen;if(myOpen)fillMy();$('mybox').classList.toggle('show',myOpen)}
+$('my-ok').onclick=toggleMy;
+
+/* keys */
+addEventListener('keydown',e=>{
+  if(!started)return;
+  const k=e.key.toLowerCase();
+  if(k==='m'){toggleMy();return}
+  if((k===' '||k==='enter')&&factOpen){closeFact();e.preventDefault();return}
+  keys[k]=true;
+  if(k.startsWith('arrow'))e.preventDefault();
+});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+
+/* ---------- Loop ---------- */
+const clock=new THREE.Clock();
+function turnTo(obj,tx,tz,dt){
+  const want=Math.atan2(tx-obj.position.x,tz-obj.position.z);
+  let diff=want-obj.rotation.y;
+  while(diff>Math.PI)diff-=Math.PI*2;while(diff<-Math.PI)diff+=Math.PI*2;
+  obj.rotation.y+=diff*Math.min(1,dt*6);
+}
+function updateWalker(w,dt,t,pp,allowTalk){
+  const o=w.obj;
+  const dPlayer=Math.hypot(pp.x-o.position.x,pp.z-o.position.z);
+  w.moving=0;
+  /* stop and look at the player when close */
+  if(dPlayer<w.talk){
+    turnTo(o,pp.x,pp.z,dt);
+    if(w.kind==='person'&&allowTalk&&t-w.greetAt>10){w.greetAt=t;toast(w.name+": "+w.say,5000)}
+    if(w.kind==='panda'&&allowTalk&&w===mamaW&&t-w.greetAt>20){w.greetAt=t;toast("🐼 "+MY.pandaName+" waves a paw at you!",3000)}
+    return;
+  }
+  if(w.follow){
+    const f=w.follow.position;
+    const d=Math.hypot(f.x-o.position.x,f.z-o.position.z);
+    if(d>3){w.tx=f.x;w.tz=f.z;w.state='walk'}else w.state='rest';
+  }else if(w.state==='rest'){
+    w.timer-=dt;
+    if(w.timer<=0){const r=w.region;w.tx=rand(r[0],r[1]);w.tz=rand(r[2],r[3]);w.state='walk'}
+  }
+  if(w.state==='walk'){
+    const dx=w.tx-o.position.x,dz=w.tz-o.position.z,d=Math.hypot(dx,dz);
+    if(d<.6){w.state='rest';w.timer=rand(2,6)}
+    else{
+      const step=Math.min(d,w.speed*dt);
+      o.position.x+=dx/d*step;o.position.z+=dz/d*step;
+      turnTo(o,w.tx,w.tz,dt);w.moving=1;
+    }
+  }
+}
+function animateWalker(w,t){
+  if(w.kind==='person'){
+    if(w.moving)swing(w.body,.75,t+w.phase,6.5);else relax(w.body);
+  }else{
+    const u=w.body.userData,s=Math.sin((t+w.phase)*6);
+    if(w.moving){
+      u.legs[0].rotation.x=s*.6;u.legs[1].rotation.x=-s*.6;
+      u.arms[0].rotation.x=-s*.6;u.arms[1].rotation.x=s*.6;
+      u.body.rotation.z=s*.05;u.body.position.y=Math.abs(s)*.06;
+      u.head.rotation.x=0;
+    }else{
+      u.legs[0].rotation.x*=.85;u.legs[1].rotation.x*=.85;u.body.rotation.z*=.85;
+      /* sitting still: munch bamboo */
+      u.arms[0].rotation.x=-1.1+Math.sin((t+w.phase)*7)*.12;
+      u.arms[1].rotation.x=-1.1+Math.sin((t+w.phase)*7+1)*.12;
+      u.head.rotation.x=Math.sin((t+w.phase)*7)*.05;
+    }
+  }
+}
+
+function loop(){
+  requestAnimationFrame(loop);
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  const busy=!started||factOpen||quizOpen||myOpen;
+  let moving=0;
+
+  if(!busy){
+    const turn=(keys['a']||keys['arrowleft']?1:0)-(keys['d']||keys['arrowright']?1:0);
+    const move=(keys['w']||keys['arrowup']?1:0)-(keys['s']||keys['arrowdown']?1:0);
+    moving=Math.abs(move)||Math.abs(turn)*.4;
+    rot+=turn*2.2*dt;
+    player.position.x+=-Math.sin(rot)*move*7*dt;
+    player.position.z+=-Math.cos(rot)*move*7*dt;
+
+    /* gently push away from people and pandas so nobody walks through each other */
+    walkers.forEach(w=>{
+      const dx=player.position.x-w.obj.position.x,dz=player.position.z-w.obj.position.z,d=Math.hypot(dx,dz),min=w.radius+.5;
+      if(d>0&&d<min){player.position.x+=dx/d*(min-d);player.position.z+=dz/d*(min-d)}
+    });
+
+    const minZ=gateOpen?-140:-28.6;
+    player.position.x=Math.max(-26,Math.min(26,player.position.x));
+    player.position.z=Math.max(minZ,Math.min(22,player.position.z));
+    player.rotation.y=rot;
+
+    items.forEach(m=>{
+      if(m.userData.got)return;
+      const dx=m.position.x-player.position.x,dz=m.position.z-player.position.z;
+      if(Math.hypot(dx,dz)<2.2){
+        m.userData.got=true;m.visible=false;
+        if(m.userData.final){ended=true;showFact(FINAL,"You earned the "+MY.rewardName+"! Happy Chinese New Year! 新年快乐 (xīnnián kuàilè)");}
+        else{got++;hud();showFact(m.userData.d)}
+      }
+    });
+
+    const gd=Math.hypot(guide.position.x-player.position.x,guide.position.z-player.position.z);
+    const near=gd<6;
+    if(near&&!nearGuide&&!quizDone){
+      if(got>=AREA1.length)openGateQuiz();
+      else toast(MY.guideName+": Collect all 5 lucky things first ("+got+"/5)!",3500);
+    }
+    if(near&&!nearGuide&&quizDone)toast(MY.guideName+": Welcome to the "+MY.placeName+"!",2500);
+    nearGuide=near;
+
+    if(!forestSeen&&player.position.z<-88){forestSeen=true;toast("Welcome to the Bamboo Forest! A panda family lives here 🐼",4500)}
+  }
+
+  /* player animation */
+  if(moving)swing(me,moving,t,9);else relax(me);
+
+  /* everyone who walks around */
+  const talkOK=started&&!busy;
+  walkers.forEach(w=>{updateWalker(w,busy?0:dt,t,player.position,talkOK);animateWalker(w,t)});
+
+  /* guide waves */
+  turnTo(guide,player.position.x,player.position.z,dt);
+  const ga=guideBody.userData.arms;
+  ga[1].rotation.z=2.45+Math.sin(t*6)*.3;ga[1].rotation.x=0;ga[0].rotation.x=0;
+  guideBody.userData.head.rotation.z=Math.sin(t*1.5)*.05;
+
+  items.forEach(m=>{if(m.visible){m.rotation.y=t*1.5+m.userData.t;m.position.y=(m.userData.final?2.2:1.6)+Math.sin(t*2+m.userData.t)*.25}});
+  sway.forEach(l=>{l.position.y=l.userData.b+Math.sin(t+l.userData.p)*.4;l.rotation.z=Math.sin(t*.8+l.userData.p)*.12});
+
+  sun.position.set(player.position.x+22,45,player.position.z+18);
+  sun.target.position.copy(player.position);
+
+  const tx=player.position.x+Math.sin(rot)*8,tz=player.position.z+Math.cos(rot)*8;
+  cam.position.x+=(tx-cam.position.x)*Math.min(1,dt*6);
+  cam.position.z+=(tz-cam.position.z)*Math.min(1,dt*6);
+  cam.position.y=5.2;
+  cam.lookAt(player.position.x,2.2,player.position.z);
+  ren.render(scene,cam);
+}
+loop();
+</script>
+</body>
+</html>

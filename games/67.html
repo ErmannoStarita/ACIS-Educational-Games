@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>🌊 First-Person Ocean Cleanup - Earth Day Adventure</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif; }
+        #hud {
+            position: absolute; top: 20px; left: 20px; color: white;
+            text-shadow: 0 0 10px #0af; font-size: 26px;
+            background: rgba(0, 20, 40, 0.75); padding: 16px 32px; border-radius: 60px;
+            border: 2px solid #7ec8ff; backdrop-filter: blur(6px);
+            z-index: 10; display: flex; gap: 40px; font-weight: bold;
+            pointer-events: none;
+        }
+        #boost-indicator {
+            position: absolute; top: 20px; right: 20px;
+            background: rgba(0,40,60,0.95); padding: 16px 28px; border-radius: 50px;
+            color: #ffaa44; font-size: 22px; border: 2px solid gold; z-index: 10;
+            backdrop-filter: blur(4px); font-weight: bold; display: flex; gap: 30px;
+            pointer-events: none;
+        }
+        #controls {
+            position: absolute; bottom: 25px; left: 25px; color: #d4f1f9;
+            background: rgba(0, 10, 20, 0.8); padding: 12px 22px; border-radius: 40px;
+            font-size: 18px; border-left: 4px solid #3fa; z-index: 10;
+            backdrop-filter: blur(5px);
+            pointer-events: none;
+        }
+        #shop-ui {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: linear-gradient(145deg, #1a4b5e, #0d3b48);
+            border: 5px solid #f9c764; border-radius: 70px;
+            padding: 30px 40px; color: #fff5e0; font-size: 28px; text-align: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 30px #3bd6ff;
+            z-index: 200;
+            display: none; flex-direction: column; gap: 30px; min-width: 680px;
+            backdrop-filter: blur(12px);
+            font-weight: bold;
+        }
+        .shop-row {
+            display: flex; gap: 28px; justify-content: center; flex-wrap: wrap;
+        }
+        .shop-btn {
+            background: #2f6d5a; border: 3px solid #f5e2b0; border-radius: 50px;
+            padding: 18px 24px; color: white; font-size: 24px; cursor: pointer;
+            transition: 0.2s; font-weight: bold; width: 210px;
+            box-shadow: 0 5px 0 #1d4236;
+        }
+        .shop-btn:hover { background: #429f82; transform: scale(1.02); border-color: #ffd966; }
+        .close-btn {
+            background: #b64926; border: none; border-radius: 60px; padding: 14px 36px;
+            font-size: 28px; color: white; cursor: pointer; margin-top: 12px;
+            font-weight: bold;
+        }
+        .close-btn:hover { background: #d45c2e; }
+        #hook-alert {
+            position: absolute; top: 130px; right: 30px; background: #a1221a;
+            color: #ffcf9f; font-size: 26px; padding: 18px 36px; border-radius: 80px;
+            border: 4px solid #ff8855; display: none; z-index: 30;
+            box-shadow: 0 0 45px rgba(255,0,0,0.7); font-weight: bold;
+        }
+        #shop-result {
+            font-size: 24px; background: #00000066; border-radius: 60px; padding: 12px;
+        }
+        @media (max-width: 700px) {
+            #shop-ui { min-width: 85%; padding: 20px; transform: translate(-50%, -50%) scale(0.9);}
+            .shop-btn { width: 170px; font-size: 18px; padding: 12px; }
+            #hud { font-size: 18px; gap: 20px; padding: 10px 20px; top: 12px; left: 12px;}
+            #boost-indicator { font-size: 16px; padding: 10px 18px; gap: 15px; top: 12px; right: 12px;}
+            #controls { font-size: 12px; bottom: 12px; left: 12px;}
+        }
+    </style>
+</head>
+<body>
+    <div id="hud">
+        <span>🌿 SEAWEED: <span id="seaweed-counter">120</span></span>
+        <span>🚮 TRASH: <span id="trash-counter">0</span></span>
+    </div>
+    <div id="boost-indicator">
+        <span>⚡ SPEED: <span id="speed-boost-timer">0</span>s</span>
+        <span>⭐ COLLECT: <span id="collect-boost-timer">0</span>s</span>
+    </div>
+    <div id="controls">🎮 WASD / arrows = swim | SPACE = escape hook | ENTER = SHOP (at reef)</div>
+    <div id="hook-alert">⚠️ HOOKED! MASH SPACE TO BREAK FREE! ⚠️</div>
+    
+    <div id="shop-ui">
+        <div style="color:#ffdfa5; font-size: 44px;">🌊 REEF UPGRADES 🌊</div>
+        <div style="font-size: 26px;">🌿 your seaweed: <span id="shop-seed"></span> 🧪</div>
+        <div class="shop-row">
+            <div class="shop-btn" id="speed-boost">⚡ SPEED BOOST<br>30s (40🌿)</div>
+            <div class="shop-btn" id="collect-boost">⭐ COLLECT BOOST<br>30s (50🌿)</div>
+        </div>
+        <div class="shop-row">
+            <div class="shop-btn" id="perma-speed">🚀 PERM +SPEED<br>(100🌿)</div>
+            <div class="shop-btn" id="perma-glow">💡 UNDERWATER LIGHT<br>(80🌿)</div>
+        </div>
+        <div id="shop-result">✨ purchase upgrades ✨</div>
+        <button class="close-btn" id="close-shop">🏊‍♂️ SWIM AWAY</button>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- setup scene ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x043a47);
+        scene.fog = new THREE.FogExp2(0x043a47, 0.005);
+
+        const camera = new THREE.PerspectiveCamera(85, window.innerWidth / window.innerHeight, 0.1, 300);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- lights ---
+        const ambientLight = new THREE.AmbientLight(0x3a6b8f, 0.7);
+        scene.add(ambientLight);
+        const mainLight = new THREE.DirectionalLight(0xfff5cf, 1.2);
+        mainLight.position.set(12, 18, 10);
+        mainLight.castShadow = true;
+        scene.add(mainLight);
+        const fillLight = new THREE.PointLight(0x44aaff, 0.6, 60);
+        fillLight.position.set(-5, 4, -12);
+        scene.add(fillLight);
+        
+        // underwater caustics effect (simple)
+        const causticsLight = new THREE.PointLight(0x88ccff, 0.4);
+        causticsLight.position.set(0, 3, 0);
+        scene.add(causticsLight);
+        
+        // bubbles
+        const bubbleGeo = new THREE.BufferGeometry();
+        const bubbleCount = 300;
+        const bubblePositions = new Float32Array(bubbleCount * 3);
+        const bubbleSpeeds = [];
+        for (let i = 0; i < bubbleCount; i++) {
+            bubblePositions[i*3] = (Math.random() - 0.5) * 240;
+            bubblePositions[i*3+1] = Math.random() * 50 - 5;
+            bubblePositions[i*3+2] = (Math.random() - 0.5) * 240;
+            bubbleSpeeds.push(0.005 + Math.random() * 0.02);
+        }
+        bubbleGeo.setAttribute('position', new THREE.BufferAttribute(bubblePositions, 3));
+        const bubbleMat = new THREE.PointsMaterial({ color: 0xaaffdd, transparent: true, opacity: 0.55, size: 0.12 });
+        const bubbles = new THREE.Points(bubbleGeo, bubbleMat);
+        scene.add(bubbles);
+
+        // ocean floor with sandy texture
+        const floorGeo = new THREE.CircleGeometry(340, 72);
+        floorGeo.rotateX(-Math.PI/2);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x5f9e7a, roughness: 0.85 });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.position.y = -2.0;
+        floor.receiveShadow = true;
+        scene.add(floor);
+        
+        // rocks and coral
+        for (let i = 0; i < 180; i++) {
+            const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + Math.random() * 0.7), 
+                new THREE.MeshStandardMaterial({ color: Math.random() > 0.6 ? 0xbf8f6a : 0x7f9a7a }));
+            rock.position.set((Math.random() - 0.5) * 270, -1.8 + Math.random() * 0.8, (Math.random() - 0.5) * 270);
+            rock.scale.set(1, 0.5 + Math.random() * 0.7, 1);
+            rock.castShadow = true;
+            scene.add(rock);
+        }
+        
+        // seaweed plants (decorative)
+        for (let i = 0; i < 80; i++) {
+            const seaweedPlant = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.35, 1.2, 4), 
+                new THREE.MeshStandardMaterial({ color: 0x6cad4a }));
+            seaweedPlant.position.set((Math.random() - 0.5) * 260, -1.9, (Math.random() - 0.5) * 260);
+            seaweedPlant.castShadow = true;
+            scene.add(seaweedPlant);
+        }
+
+        // --- NPC friendly fish (other fish swimming around)---
+        function createNPCFish(color, x, z) {
+            const group = new THREE.Group();
+            // simple fish shape
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16), new THREE.MeshStandardMaterial({ color }));
+            body.scale.set(1.4, 0.6, 0.85);
+            group.add(body);
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16), new THREE.MeshStandardMaterial({ color: 0xffaa77 }));
+            head.position.set(0.85, 0, 0);
+            group.add(head);
+            const tail = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.7, 5), new THREE.MeshStandardMaterial({ color }));
+            tail.position.set(-0.95, 0, 0);
+            group.add(tail);
+            // eye
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+            eye.position.set(1.05, 0.22, 0.45);
+            group.add(eye);
+            group.position.set(x, -0.6, z);
+            group.scale.set(0.65, 0.65, 0.65);
+            scene.add(group);
+            return { group, angle: Math.random() * Math.PI * 2, speed: 0.006 + Math.random() * 0.018, radius: 30 + Math.random() * 65, cx: x, cz: z };
+        }
+        
+        const npcs = [];
+        for (let i = 0; i < 24; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = 50 + Math.random() * 90;
+            npcs.push(createNPCFish(0xffaa66, Math.cos(a) * r, Math.sin(a) * r));
+        }
+        
+        // --- Shop Reef ---
+        const reefBase = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 9, 2.4, 24), new THREE.MeshStandardMaterial({ color: 0xbc9a6c }));
+        reefBase.position.set(62, -1.8, -52);
+        reefBase.castShadow = true;
+        scene.add(reefBase);
+        
+        // colorful coral around shop
+        for (let i = 0; i < 25; i++) {
+            const coral = new THREE.Mesh(new THREE.ConeGeometry(0.6 + Math.random()*0.4, 1.1 + Math.random()*0.8, 6), 
+                new THREE.MeshStandardMaterial({ color: Math.random() > 0.5 ? 0xff8866 : 0x77aaff }));
+            coral.position.set(62 + (Math.random() - 0.5) * 6, -1.0 + Math.random() * 1.2, -52 + (Math.random() - 0.5) * 6);
+            coral.castShadow = true;
+            scene.add(coral);
+        }
+        
+        const shopHut = new THREE.Mesh(new THREE.BoxGeometry(6.5, 4.5, 6.5), new THREE.MeshStandardMaterial({ color: 0x589b7a, emissive: 0x1a4d3a }));
+        shopHut.position.set(62, 1.3, -52);
+        shopHut.castShadow = true;
+        scene.add(shopHut);
+        
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.0, 8), new THREE.MeshStandardMaterial({ color: 0xeb9f5e }));
+        roof.position.set(62, 3.7, -52);
+        scene.add(roof);
+        
+        const sign = new CSS2DObject(document.createElement('div'));
+        sign.element.textContent = '🏪 REEF SHOP 🏪';
+        sign.element.style.background = '#155a4e';
+        sign.element.style.color = '#ffecb3';
+        sign.element.style.padding = '8px 20px';
+        sign.element.style.borderRadius = '40px';
+        sign.element.style.border = '2px solid gold';
+        sign.element.style.fontSize = '22px';
+        sign.element.style.fontWeight = 'bold';
+        sign.position.set(62, 5.6, -52);
+        scene.add(sign);
+        
+        const enterHint = new CSS2DObject(document.createElement('div'));
+        enterHint.element.textContent = 'PRESS [ENTER] TO SHOP';
+        enterHint.element.style.background = '#003c44cc';
+        enterHint.element.style.color = 'white';
+        enterHint.element.style.padding = '6px 14px';
+        enterHint.element.style.borderRadius = '30px';
+        enterHint.element.style.fontSize = '18px';
+        enterHint.position.set(62, -0.1, -52);
+        scene.add(enterHint);
+        
+        // --- Hooks (danger zones)---
+        const hooks = [];
+        const hookPositions = [[35, -46], [-64, 34], [42, 64], [-72, -60], [25, -88], [-54, -28], [86, 22], [-90, -48]];
+        hookPositions.forEach(([x, z]) => {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 5.8, 5), new THREE.MeshStandardMaterial({ color: 0x6b4c3b }));
+            pole.position.set(x, 0.7, z);
+            scene.add(pole);
+            const hookModel = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.13, 8, 24, Math.PI), new THREE.MeshStandardMaterial({ color: 0xbbaa99, metalness: 0.65 }));
+            hookModel.rotation.x = 1.2;
+            hookModel.position.set(x, -1.4, z);
+            scene.add(hookModel);
+            const warnTag = new CSS2DObject(document.createElement('div'));
+            warnTag.element.textContent = '⚠️ HOOK ⚠️';
+            warnTag.element.style.background = '#931e1e';
+            warnTag.element.style.color = '#ffd966';
+            warnTag.element.style.padding = '2px 12px';
+            warnTag.element.style.borderRadius = '30px';
+            warnTag.element.style.fontSize = '13px';
+            warnTag.position.set(x, 2.0, z);
+            scene.add(warnTag);
+            hooks.push({ pos: new THREE.Vector3(x, -1.5, z) });
+        });
+        
+        // --- Collectibles: Trash and Seaweed ---
+        const trashItems = [];
+        const seaweedItems = [];
+        
+        for (let i = 0; i < 120; i++) {
+            const t = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.75), new THREE.MeshStandardMaterial({ color: 0xbc6f45, roughness: 0.6 }));
+            t.position.set((Math.random() - 0.5) * 260, -1.65, (Math.random() - 0.5) * 260);
+            t.castShadow = true;
+            scene.add(t);
+            trashItems.push(t);
+        }
+        
+        for (let i = 0; i < 105; i++) {
+            const s = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.45, 1.1, 5), new THREE.MeshStandardMaterial({ color: 0x5fad41 }));
+            s.position.set((Math.random() - 0.5) * 260, -1.75, (Math.random() - 0.5) * 260);
+            s.castShadow = true;
+            scene.add(s);
+            seaweedItems.push(s);
+        }
+        
+        // --- Player position (camera only - no fish model!) ---
+        const playerPos = new THREE.Vector3(0, -0.2, 0);
+        let playerRotation = 0;
+        
+        // --- Game state ---
+        let seaweed = 120;
+        let trash = 0;
+        let hooked = false;
+        let hookProgress = 0;
+        let nearShop = false;
+        let speedBoost = 0;
+        let collectBoost = 0;
+        let permSpeed = 0;
+        let permLight = false;
+        
+        const keys = { w: false, a: false, s: false, d: false, space: false };
+        
+        const seaweedSpan = document.getElementById('seaweed-counter');
+        const trashSpan = document.getElementById('trash-counter');
+        const speedTimerSpan = document.getElementById('speed-boost-timer');
+        const collectTimerSpan = document.getElementById('collect-boost-timer');
+        const hookAlert = document.getElementById('hook-alert');
+        const shopPanel = document.getElementById('shop-ui');
+        
+        document.getElementById('close-shop').onclick = () => { shopPanel.style.display = 'none'; };
+        document.getElementById('speed-boost').onclick = () => {
+            if (seaweed >= 40) { seaweed -= 40; speedBoost = 30; document.getElementById('shop-result').innerText = '✅ Speed boost!'; updateUI(); }
+            else document.getElementById('shop-result').innerText = '❌ Need 40 seaweed';
+        };
+        document.getElementById('collect-boost').onclick = () => {
+            if (seaweed >= 50) { seaweed -= 50; collectBoost = 30; document.getElementById('shop-result').innerText = '⭐ Double collection!'; updateUI(); }
+            else document.getElementById('shop-result').innerText = '❌ Need 50 seaweed';
+        };
+        document.getElementById('perma-speed').onclick = () => {
+            if (seaweed >= 100) { seaweed -= 100; permSpeed += 0.18; document.getElementById('shop-result').innerText = '🚀 Speed increased!'; updateUI(); }
+            else document.getElementById('shop-result').innerText = '❌ Need 100 seaweed';
+        };
+        document.getElementById('perma-glow').onclick = () => {
+            if (seaweed >= 80 && !permLight) {
+                seaweed -= 80; permLight = true;
+                const playerLight = new THREE.PointLight(0xffaa66, 0.9, 12);
+                playerLight.position.set(0, 0, 0);
+                scene.add(playerLight);
+                // attach light to camera
+                const lightObj = new THREE.Object3D();
+                lightObj.add(playerLight);
+                scene.add(lightObj);
+                document.getElementById('shop-result').innerHTML = '💡 Underwater light! 💡';
+                updateUI();
+            } else if (permLight) document.getElementById('shop-result').innerText = '✨ Light already active ✨';
+            else document.getElementById('shop-result').innerText = '❌ Need 80 seaweed';
+        };
+        
+        function updateUI() {
+            seaweedSpan.innerText = Math.floor(seaweed);
+            trashSpan.innerText = trash;
+            document.getElementById('shop-seed').innerText = Math.floor(seaweed);
+        }
+        
+        // Input handling
+        window.addEventListener('keydown', (e) => {
+            if (shopPanel.style.display === 'flex') {
+                if (e.key === 'Enter' || e.key === 'Escape') shopPanel.style.display = 'none';
+                return;
+            }
+            if (e.key === 'w' || e.key === 'ArrowUp') keys.w = true;
+            if (e.key === 's' || e.key === 'ArrowDown') keys.s = true;
+            if (e.key === 'a' || e.key === 'ArrowLeft') keys.a = true;
+            if (e.key === 'd' || e.key === 'ArrowRight') keys.d = true;
+            if (e.key === ' ') { keys.space = true; e.preventDefault(); }
+            if (e.key === 'Enter' && nearShop) { shopPanel.style.display = 'flex'; updateUI(); }
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'w' || e.key === 'ArrowUp') keys.w = false;
+            if (e.key === 's' || e.key === 'ArrowDown') keys.s = false;
+            if (e.key === 'a' || e.key === 'ArrowLeft') keys.a = false;
+            if (e.key === 'd' || e.key === 'ArrowRight') keys.d = false;
+            if (e.key === ' ') { keys.space = false; e.preventDefault(); }
+        });
+        
+        let forward = 0;
+        const baseSpeed = 0.34;
+        
+        // Bubble animation update
+        function updateBubbles() {
+            const positions = bubbles.geometry.attributes.position.array;
+            for (let i = 0; i < bubbleCount; i++) {
+                positions[i*3+1] += bubbleSpeeds[i];
+                if (positions[i*3+1] > 8) {
+                    positions[i*3+1] = -3;
+                    positions[i*3] = (Math.random() - 0.5) * 240;
+                    positions[i*3+2] = (Math.random() - 0.5) * 240;
+                }
+            }
+            bubbles.geometry.attributes.position.needsUpdate = true;
+        }
+        
+        // Animation loop
+        function animate() {
+            const delta = Math.min(0.033, 1/40);
+            
+            // Update boost timers
+            if (speedBoost > 0) speedBoost -= delta;
+            if (collectBoost > 0) collectBoost -= delta;
+            speedTimerSpan.innerText = speedBoost > 0 ? speedBoost.toFixed(1) : '0';
+            collectTimerSpan.innerText = collectBoost > 0 ? collectBoost.toFixed(1) : '0';
+            
+            // Movement
+            let currentSpeed = baseSpeed + permSpeed;
+            if (speedBoost > 0) currentSpeed *= 1.9;
+            
+            if (!hooked) {
+                if (keys.a) playerRotation += 0.048;
+                if (keys.d) playerRotation -= 0.048;
+                
+                if (keys.w) forward = 1;
+                else if (keys.s) forward = -1;
+                else forward = 0;
+                
+                if (forward !== 0) {
+                    const move = new THREE.Vector3(0, 0, forward * currentSpeed);
+                    move.applyAxisAngle(new THREE.Vector3(0,1,0), playerRotation);
+                    playerPos.x += move.x;
+                    playerPos.z += move.z;
+                }
+            }
+            
+            // Boundaries
+            playerPos.x = Math.min(135, Math.max(-135, playerPos.x));
+            playerPos.z = Math.min(135, Math.max(-135, playerPos.z));
+            
+            // Shop proximity
+            nearShop = playerPos.distanceTo(new THREE.Vector3(62, 0, -52)) < 15;
+            
+            // Collection
+            const collectMult = collectBoost > 0 ? 2.5 : 1.0;
+            
+            for (let i = trashItems.length-1; i >= 0; i--) {
+                if (playerPos.distanceTo(trashItems[i].position) < 3.2) {
+                    scene.remove(trashItems[i]);
+                    trashItems.splice(i,1);
+                    trash += Math.floor(5 * collectMult);
+                    seaweed += Math.floor(2 * collectMult);
+                    updateUI();
+                }
+            }
+            
+            for (let i = seaweedItems.length-1; i >= 0; i--) {
+                if (playerPos.distanceTo(seaweedItems[i].position) < 3.2) {
+                    scene.remove(seaweedItems[i]);
+                    seaweedItems.splice(i,1);
+                    seaweed += Math.floor(9 * collectMult);
+                    updateUI();
+                }
+            }
+            
+            // Hook logic
+            let touchingHook = false;
+            for (let h of hooks) {
+                if (playerPos.distanceTo(h.pos) < 4.5) touchingHook = true;
+            }
+            
+            if (touchingHook && !hooked) {
+                hooked = true;
+                hookProgress = 0;
+                hookAlert.style.display = 'block';
+            } else if (!touchingHook && hooked) {
+                hooked = false;
+                hookAlert.style.display = 'none';
+            }
+            
+            if (hooked) {
+                if (keys.space) {
+                    hookProgress -= delta * 3.5;
+                    if (hookProgress <= -2.0) {
+                        hooked = false;
+                        hookAlert.style.display = 'none';
+                        hookProgress = 0;
+                    }
+                } else {
+                    hookProgress += delta;
+                    if (hookProgress >= 1.0) {
+                        seaweed = Math.max(0, seaweed - 14);
+                        updateUI();
+                        hookProgress = 0;
+                        if (seaweed <= 0) seaweed = 0;
+                    }
+                }
+            }
+            
+            // NPC fish movement
+            npcs.forEach(n => {
+                n.angle += n.speed * delta * 1.5;
+                n.group.position.x = n.cx + Math.cos(n.angle) * n.radius * 0.7;
+                n.group.position.z = n.cz + Math.sin(n.angle) * n.radius * 0.7;
+                n.group.rotation.y = n.angle + Math.PI/2;
+            });
+            
+            // Update bubbles
+            updateBubbles();
+            
+            // Animate caustics light
+            const time = Date.now() * 0.002;
+            causticsLight.position.x = Math.sin(time) * 2;
+            causticsLight.position.z = Math.cos(time * 0.7) * 2;
+            
+            // ========== FIRST-PERSON CAMERA (no fish visible) ==========
+            camera.position.copy(playerPos);
+            camera.position.y = -0.15; // eye level underwater
+            
+            const lookDir = new THREE.Vector3(0, 0.03, 1);
+            lookDir.applyAxisAngle(new THREE.Vector3(0,1,0), playerRotation);
+            camera.lookAt(camera.position.clone().add(lookDir));
+            
+            labelRenderer.render(scene, camera);
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+        
+        updateUI();
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

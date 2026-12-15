@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Chinese Lantern Festival Town - Day v6</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; background: #000; font-family: "Segoe UI", system-ui, sans-serif; }
+    #blocker {
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at center, rgba(40,15,10,0.92) 0%, rgba(0,0,0,0.95) 70%);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: #f5e6c8; text-align: center; z-index: 10;
+    }
+    #blocker h1 {
+      font-size: 2.6rem; margin-bottom: 0.3rem;
+      color: #ffd27f;
+      text-shadow: 0 0 20px rgba(255, 120, 40, 0.5);
+    }
+    #blocker p { font-size: 1.15rem; opacity: 0.9; margin: 0.35rem 0; }
+    #blocker .hint { margin-top: 1.6rem; font-size: 0.95rem; opacity: 0.65; max-width: 460px; line-height: 1.45; }
+    #blocker button {
+      margin-top: 2rem; padding: 15px 42px;
+      font-size: 1.2rem; background: linear-gradient(180deg, #d6452e, #a82e1a);
+      color: #fff; border: none; border-radius: 10px; cursor: pointer;
+      box-shadow: 0 4px 20px rgba(200, 50, 30, 0.45);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    #blocker button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 28px rgba(200, 50, 30, 0.6);
+    }
+    #hud {
+      position: absolute; bottom: 22px; left: 22px;
+      color: #f5e6c8; font-size: 0.9rem; opacity: 0.75;
+      pointer-events: none; z-index: 5;
+      text-shadow: 0 1px 4px #000;
+    }
+    #crosshair {
+      position: absolute; top: 50%; left: 50%;
+      width: 6px; height: 6px; margin: -3px 0 0 -3px;
+      border: 1px solid rgba(255,220,160,0.35);
+      border-radius: 50%;
+      pointer-events: none; z-index: 5;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <div id="blocker">
+    <h1>🏮 Lantern Festival Town</h1>
+    <p>A bright daytime stroll through the festival town • v6</p>
+    <p class="hint">Click to enter • Mouse to look • WASD to walk • Space to jump • Esc to release</p>
+    <button id="startBtn">Enter the Town</button>
+  </div>
+  <div id="hud">Daytime festival town — explore freely</div>
+  <div id="crosshair"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.168.0/build/three.module.js?v=6",
+        "three/addons/": "https://unpkg.com/three@0.168.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87CEEB);  // sky blue
+    scene.fog = new THREE.FogExp2(0xcce0f0, 0.006); // soft daytime fog
+
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 350);
+    camera.position.set(0, 1.72, 28);
+
+    const controls = new PointerLockControls(camera, document.body);
+    scene.add(controls.object);
+
+    const blocker = document.getElementById('blocker');
+    const startBtn = document.getElementById('startBtn');
+    const crosshair = document.getElementById('crosshair');
+
+    startBtn.addEventListener('click', () => controls.lock());
+    controls.addEventListener('lock', () => { blocker.style.display = 'none'; crosshair.style.opacity = '1'; });
+    controls.addEventListener('unlock', () => { blocker.style.display = 'flex'; crosshair.style.opacity = '0'; });
+
+    const move = { forward: false, backward: false, left: false, right: false };
+    const velocity = new THREE.Vector3();
+    const direction = new THREE.Vector3();
+    let canJump = true;
+    const walkSpeed = 8.2;
+    let bobTimer = 0;
+
+    document.addEventListener('keydown', (e) => {
+      switch (e.code) {
+        case 'KeyW': case 'ArrowUp':    move.forward  = true; break;
+        case 'KeyS': case 'ArrowDown':  move.backward = true; break;
+        case 'KeyA': case 'ArrowLeft':  move.left     = true; break;
+        case 'KeyD': case 'ArrowRight': move.right    = true; break;
+        case 'Space': if (canJump) { velocity.y += 11; canJump = false; } break;
+      }
+    });
+    document.addEventListener('keyup', (e) => {
+      switch (e.code) {
+        case 'KeyW': case 'ArrowUp':    move.forward  = false; break;
+        case 'KeyS': case 'ArrowDown':  move.backward = false; break;
+        case 'KeyA': case 'ArrowLeft':  move.left     = false; break;
+        case 'KeyD': case 'ArrowRight': move.right    = false; break;
+      }
+    });
+
+    // Daytime lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const sun = new THREE.DirectionalLight(0xfff5e0, 1.15);
+    sun.position.set(40, 80, 30);
+    sun.castShadow = true;
+    scene.add(sun);
+    scene.add(new THREE.HemisphereLight(0x87CEEB, 0xb8a070, 0.45));
+
+    // ===================== TOWN GROUND & STREETS =====================
+    const MAP_SIZE = 180;
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE),
+      new THREE.MeshStandardMaterial({ color: 0x3a3228, roughness: 0.9 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    function makePath(width, length, x, z, rotY = 0) {
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, length),
+        new THREE.MeshStandardMaterial({ color: 0x5a4e3c, roughness: 0.85 })
+      );
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.rotation.z = rotY;
+      mesh.position.set(x, 0.02, z);
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+
+    // Main north-south street
+    makePath(4.2, 140, 0, -20);
+    // Cross streets
+    makePath(4.0, 110, 0, -10, Math.PI / 2);
+    makePath(3.8, 90, 0, -55, Math.PI / 2);
+    // Side streets
+    makePath(3.2, 50, -28, -30, Math.PI / 2);
+    makePath(3.2, 50, 28, -30, Math.PI / 2);
+    makePath(3.0, 40, -28, -70, Math.PI / 2);
+    makePath(3.0, 40, 28, -70, Math.PI / 2);
+
+    // Central plaza
+    const plaza = new THREE.Mesh(
+      new THREE.CircleGeometry(14, 32),
+      new THREE.MeshStandardMaterial({ color: 0x2c241c, roughness: 0.86 })
+    );
+    plaza.rotation.x = -Math.PI / 2;
+    plaza.position.set(0, 0.03, -10);
+    plaza.receiveShadow = true;
+    scene.add(plaza);
+
+    // ===================== LANTERNS =====================
+    const lanternColors = [0xff2a1f, 0xff4a22, 0xff6b2e, 0xff9a30, 0xffcc44, 0xff4428, 0xffaa33, 0xff3318];
+    const lanterns = [];
+
+    function createLanternMesh(scale = 1) {
+      const group = new THREE.Group();
+      const color = lanternColors[Math.floor(Math.random() * lanternColors.length)];
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color, emissive: color, emissiveIntensity: 0.9, roughness: 0.45, metalness: 0.05
+      });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.32 * scale, 16, 12), bodyMat);
+      body.scale.set(1, 1.35, 1);
+      group.add(body);
+
+      const bandMat = new THREE.MeshStandardMaterial({ color: 0x1a0a05, roughness: 0.6 });
+      const topBand = new THREE.Mesh(new THREE.TorusGeometry(0.30 * scale, 0.025 * scale, 6, 16), bandMat);
+      topBand.rotation.x = Math.PI / 2;
+      topBand.position.y = 0.28 * scale;
+      group.add(topBand);
+      const botBand = topBand.clone();
+      botBand.position.y = -0.28 * scale;
+      group.add(botBand);
+
+      const capMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.6, roughness: 0.4 });
+      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * scale, 0.16 * scale, 0.09 * scale, 8), capMat);
+      topCap.position.y = 0.42 * scale;
+      group.add(topCap);
+      const botCap = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * scale, 0.07 * scale, 0.07 * scale, 8), capMat);
+      botCap.position.y = -0.42 * scale;
+      group.add(botCap);
+
+      const tasselMat = new THREE.MeshStandardMaterial({ color: 0x8b1515, roughness: 0.85 });
+      const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.018 * scale, 0.012 * scale, 0.42 * scale, 5), tasselMat);
+      tassel.position.y = -0.68 * scale;
+      group.add(tassel);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.035 * scale, 6, 5), tasselMat);
+      tip.position.y = -0.92 * scale;
+      group.add(tip);
+
+      const string = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.007, 0.007, 1.35 * scale, 4),
+        new THREE.MeshBasicMaterial({ color: 0x2a2a2a })
+      );
+      string.position.y = 1.05 * scale;
+      group.add(string);
+
+      group.userData.bodyMat = bodyMat;
+      group.userData.baseIntensity = 0.75 + Math.random() * 0.35;
+      group.userData.phase = Math.random() * Math.PI * 2;
+      return group;
+    }
+
+    function placeLantern(x, y, z, scale = 1) {
+      const lantern = createLanternMesh(scale);
+      lantern.position.set(x, y, z);
+      scene.add(lantern);
+      lanterns.push(lantern);
+      if (Math.random() < 0.12) {
+        const light = new THREE.PointLight(lantern.userData.bodyMat.color, 1.15, 7.5, 1.8);
+        light.position.set(x, y + 0.1, z);
+        scene.add(light);
+      }
+      return lantern;
+    }
+
+    // ===================== BUILDINGS =====================
+    function makeWindow(w, h, color) {
+      return new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshStandardMaterial({ color: 0x221810, emissive: color, emissiveIntensity: 0.55, roughness: 0.6 })
+      );
+    }
+
+    function makeBuilding(x, z, width, height, depth, baseColor) {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(width, height, depth),
+        new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.82 })
+      );
+      body.position.y = height / 2;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(width + 0.6, 0.2, depth + 0.7),
+        new THREE.MeshStandardMaterial({ color: 0x3d2414, roughness: 0.78 })
+      );
+      roof.position.y = height + 0.12;
+      roof.castShadow = true;
+      group.add(roof);
+
+      if (height > 3.2) {
+        const ridge = new THREE.Mesh(
+          new THREE.BoxGeometry(width * 0.65, 0.14, depth * 0.35),
+          new THREE.MeshStandardMaterial({ color: 0x2a180c, roughness: 0.75 })
+        );
+        ridge.position.y = height + 0.3;
+        group.add(ridge);
+      }
+
+      const winColor = new THREE.Color().setHSL(0.07 + Math.random() * 0.07, 0.85, 0.55);
+      const win1 = makeWindow(0.5, 0.65, winColor);
+      win1.position.set(-width * 0.22, height * 0.48, depth / 2 + 0.01);
+      group.add(win1);
+      const win2 = makeWindow(0.5, 0.65, winColor);
+      win2.position.set(width * 0.22, height * 0.48, depth / 2 + 0.01);
+      group.add(win2);
+
+      const little = createLanternMesh(0.4 + Math.random() * 0.18);
+      little.position.set((Math.random() - 0.5) * width * 0.45, height + 0.05, depth / 2 + 0.3);
+      group.add(little);
+
+      group.position.set(x, 0, z);
+      scene.add(group);
+    }
+
+    // Main street rows
+    for (let i = 0; i < 20; i++) {
+      const z = 28 - i * 5.6;
+      makeBuilding(-5.8 - Math.random(), z, 3.0 + Math.random() * 1.6, 2.7 + Math.random() * 2.2, 3.3, 0x251910);
+      makeBuilding( 5.8 + Math.random(), z, 3.0 + Math.random() * 1.6, 2.7 + Math.random() * 2.2, 3.3, 0x251910);
+    }
+
+    // Plaza ring
+    for (let i = 0; i < 10; i++) {
+      const angle = (i / 10) * Math.PI * 2;
+      const r = 17 + Math.random() * 3;
+      makeBuilding(Math.cos(angle) * r, -10 + Math.sin(angle) * r, 3.3 + Math.random(), 3.0 + Math.random() * 1.8, 3.4, 0x2a1c12);
+    }
+
+    // East-west buildings
+    for (let i = 0; i < 14; i++) {
+      const x = -48 + i * 7.5;
+      makeBuilding(x, -5.5, 3.4 + Math.random(), 2.8 + Math.random() * 1.7, 3.0, 0x261910);
+      makeBuilding(x, -14.5, 3.4 + Math.random(), 2.8 + Math.random() * 1.7, 3.0, 0x261910);
+    }
+    for (let i = 0; i < 11; i++) {
+      const x = -38 + i * 7.2;
+      makeBuilding(x, -51, 3.1 + Math.random(), 2.6 + Math.random() * 1.5, 2.9, 0x24180f);
+      makeBuilding(x, -59, 3.1 + Math.random(), 2.6 + Math.random() * 1.5, 2.9, 0x24180f);
+    }
+
+    // Side districts
+    for (let i = 0; i < 9; i++) {
+      makeBuilding(-33 - Math.random() * 3, -12 - i * 6.8, 3.0 + Math.random(), 2.7 + Math.random() * 1.7, 3.1, 0x22170e);
+      makeBuilding( 33 + Math.random() * 3, -12 - i * 6.8, 3.0 + Math.random(), 2.7 + Math.random() * 1.7, 3.1, 0x22170e);
+    }
+
+    // ===================== PLACE LANTERNS =====================
+    // Main street
+    for (let i = 0; i < 75; i++) {
+      const z = 32 - i * 2.0;
+      placeLantern(-3.7 - Math.random() * 0.7, 2.7 + Math.random() * 0.8, z, 0.75 + Math.random() * 0.3);
+      placeLantern( 3.7 + Math.random() * 0.7, 2.7 + Math.random() * 0.8, z, 0.75 + Math.random() * 0.3);
+      if (i % 4 === 0) placeLantern((Math.random()-0.5)*2.2, 3.7 + Math.random()*0.5, z, 1.0 + Math.random()*0.2);
+    }
+
+    // Plaza
+    for (let i = 0; i < 28; i++) {
+      const angle = (i / 28) * Math.PI * 2;
+      const r = 11 + Math.random() * 2.2;
+      placeLantern(Math.cos(angle)*r, 3.1 + Math.random()*0.7, -10 + Math.sin(angle)*r, 0.85 + Math.random()*0.35);
+    }
+    placeLantern(0, 5.3, -10, 2.2);
+    placeLantern(-4.2, 4.4, -10, 1.5);
+    placeLantern(4.2, 4.4, -10, 1.5);
+    placeLantern(0, 4.1, -5.5, 1.35);
+    placeLantern(0, 4.1, -14.5, 1.35);
+
+    // Cross streets
+    for (let i = 0; i < 32; i++) {
+      const x = -52 + i * 3.4;
+      placeLantern(x, 2.75 + Math.random()*0.6, -8.2, 0.7 + Math.random()*0.25);
+      placeLantern(x, 2.75 + Math.random()*0.6, -11.8, 0.7 + Math.random()*0.25);
+    }
+    for (let i = 0; i < 26; i++) {
+      const x = -42 + i * 3.4;
+      placeLantern(x, 2.65 + Math.random()*0.5, -53, 0.65 + Math.random()*0.25);
+      placeLantern(x, 2.65 + Math.random()*0.5, -57, 0.65 + Math.random()*0.25);
+    }
+
+    // Side alleys
+    for (let i = 0; i < 16; i++) {
+      placeLantern(-28.5, 2.55 + Math.random()*0.5, -8 - i * 4.3, 0.6 + Math.random()*0.25);
+      placeLantern( 28.5, 2.55 + Math.random()*0.5, -8 - i * 4.3, 0.6 + Math.random()*0.25);
+    }
+
+    // ===================== GATES =====================
+    function makeGate(x, z, rotY = 0) {
+      const group = new THREE.Group();
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2c1810, roughness: 0.8 });
+      for (const side of [-1, 1]) {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.6, 4.5, 0.6), pillarMat);
+        pillar.position.set(side * 4.0, 2.25, 0);
+        pillar.castShadow = true;
+        group.add(pillar);
+      }
+      const beam = new THREE.Mesh(
+        new THREE.BoxGeometry(8.8, 0.4, 0.45),
+        new THREE.MeshStandardMaterial({ color: 0x3a2012, roughness: 0.75 })
+      );
+      beam.position.y = 4.4;
+      group.add(beam);
+      group.position.set(x, 0, z);
+      group.rotation.y = rotY;
+      scene.add(group);
+      placeLantern(x - 2.4, 3.7, z, 1.2);
+      placeLantern(x + 2.4, 3.7, z, 1.2);
+      placeLantern(x, 4.8, z, 1.5);
+    }
+    makeGate(0, 34);
+    makeGate(0, -100);
+    makeGate(-50, -10, Math.PI / 2);
+    makeGate(50, -10, Math.PI / 2);
+
+    // ===================== BANNERS =====================
+    function makeBanner(x, z, rotY = 0, height = 3.7) {
+      const group = new THREE.Group();
+      const wireGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-5.2, height, 0), new THREE.Vector3(5.2, height, 0)
+      ]);
+      group.add(new THREE.Line(wireGeo, new THREE.LineBasicMaterial({ color: 0x333333 })));
+      const banner = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6 + Math.random(), 0.65),
+        new THREE.MeshStandardMaterial({ color: 0x8b1a1a, roughness: 0.75, side: THREE.DoubleSide })
+      );
+      banner.position.set((Math.random()-0.5)*1.2, height - 0.4, 0);
+      group.add(banner);
+      group.position.set(x, 0, z);
+      group.rotation.y = rotY;
+      scene.add(group);
+      for (let k = -2; k <= 2; k++) {
+        if (Math.random() > 0.35) placeLantern(x + k * 1.6, height - 0.1, z, 0.5 + Math.random()*0.2);
+      }
+    }
+    for (let i = 0; i < 14; i++) makeBanner(0, 22 - i * 9);
+    for (let i = 0; i < 9; i++)  makeBanner(-32 + i * 8, -10, Math.PI / 2);
+
+    // ===================== PARTICLES =====================
+    const particleCount = 350;
+    const particleGeo = new THREE.BufferGeometry();
+    const pPos = new Float32Array(particleCount * 3);
+    const pSpeed = new Float32Array(particleCount);
+    for (let i = 0; i < particleCount; i++) {
+      pPos[i*3] = (Math.random()-0.5)*110;
+      pPos[i*3+1] = Math.random()*6 + 0.3;
+      pPos[i*3+2] = (Math.random()-0.5)*130 - 25;
+      pSpeed[i] = 0.15 + Math.random()*0.45;
+    }
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const particles = new THREE.Points(particleGeo, new THREE.PointsMaterial({
+      color: 0xffbb66, size: 0.07, transparent: true, opacity: 0.48,
+      depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    scene.add(particles);
+
+    // Post-processing
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.35, 0.85));
+    composer.addPass(new OutputPass());
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    let prevTime = performance.now();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const time = performance.now();
+      const delta = Math.min((time - prevTime) / 1000, 0.05);
+      prevTime = time;
+      const t = clock.getElapsedTime();
+
+      if (controls.isLocked) {
+        velocity.x -= velocity.x * 7.5 * delta;
+        velocity.z -= velocity.z * 7.5 * delta;
+        velocity.y -= 9.8 * 5.0 * delta;
+
+        direction.z = Number(move.forward) - Number(move.backward);
+        direction.x = Number(move.right) - Number(move.left);
+        direction.normalize();
+
+        if (move.forward || move.backward) velocity.z -= direction.z * walkSpeed * 17 * delta;
+        if (move.left || move.right)       velocity.x -= direction.x * walkSpeed * 17 * delta;
+
+        controls.moveRight(-velocity.x * delta);
+        controls.moveForward(-velocity.z * delta);
+
+        const pos = controls.object.position;
+        if (pos.y < 1.72) {
+          velocity.y = 0;
+          pos.y = 1.72;
+          canJump = true;
+        }
+        if ((move.forward || move.backward || move.left || move.right) && canJump) {
+          bobTimer += delta * 9.5;
+          pos.y = 1.72 + Math.sin(bobTimer) * 0.035;
+        }
+        pos.x = THREE.MathUtils.clamp(pos.x, -58, 58);
+        pos.z = THREE.MathUtils.clamp(pos.z, -115, 42);
+      }
+
+      lanterns.forEach((lantern) => {
+        const mat = lantern.userData.bodyMat;
+        const pulse = 0.78 + Math.sin(t * 1.3 + lantern.userData.phase) * 0.22;
+        mat.emissiveIntensity = lantern.userData.baseIntensity * pulse;
+        lantern.rotation.z = Math.sin(t * 0.7 + lantern.userData.phase) * 0.04;
+        lantern.rotation.x = Math.cos(t * 0.55 + lantern.userData.phase * 1.3) * 0.025;
+      });
+
+      const posArr = particles.geometry.attributes.position.array;
+      for (let i = 0; i < particleCount; i++) {
+        posArr[i*3+1] += pSpeed[i] * delta * 0.35;
+        if (posArr[i*3+1] > 6.5) {
+          posArr[i*3+1] = 0.3;
+          posArr[i*3] = (Math.random()-0.5)*100;
+          posArr[i*3+2] = (Math.random()-0.5)*120 - 25;
+        }
+      }
+      particles.geometry.attributes.position.needsUpdate = true;
+
+      composer.render();
+    }
+    animate();
+  </script>
+</body>
+</html>

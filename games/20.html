@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Year of the Goat</title>
+<link rel="icon" href="/favicon.svg" />
+<style>
+  :root {
+    --lacquer: #1a0c10;
+    --night: #12080e;
+    --cream: #f6edd8;
+    --cream-dim: #d9cbb0;
+    --gold: #e6c36a;
+    --gold-deep: #a67c32;
+    --cinnabar: #b4332a;
+    --cinnabar-deep: #7d221c;
+    --ink: #14090c;
+    --line: rgba(230, 195, 106, 0.55);
+    --serif: "Iowan Old Style", Palatino, "Palatino Linotype", "Songti SC", "Noto Serif SC", "WenQuanYi Zen Hei", Georgia, serif;
+    --sans: "Avenir Next", "Segoe UI", "PingFang SC", "Noto Sans SC", "WenQuanYi Zen Hei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--night);
+    color: var(--cream);
+    font-family: var(--sans);
+  }
+  canvas, #vignette, #crosshair, #hud, #touch { touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+  button, [role="button"] { cursor: pointer; font-family: inherit; }
+  button { border: 0; }
+  #vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 45%, rgba(8, 2, 4, 0.62) 100%);
+  }
+  #crosshair {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    border: 2px solid rgba(246, 237, 216, 0.9);
+    border-radius: 50%;
+    pointer-events: none;
+    display: none;
+    z-index: 3;
+  }
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    display: none;
+  }
+  .hud-top, .hud-bot {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    padding: 16px;
+  }
+  .hud-top { top: 0; }
+  .hud-bot { bottom: 0; align-items: center; }
+  .pill {
+    background: rgba(18, 8, 14, 0.78);
+    border: 1px solid var(--line);
+    color: var(--cream);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    min-width: 88px;
+    text-align: center;
+  }
+  .pill strong { color: var(--gold); font-weight: 700; }
+  #timer { font-variant-numeric: tabular-nums; min-width: 92px; font-size: 16px; }
+  #arrow {
+    width: 0;
+    height: 0;
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-bottom: 14px solid var(--gold);
+    filter: drop-shadow(0 0 4px rgba(230, 195, 106, 0.8));
+  }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 16px;
+    overflow: auto;
+  }
+  .overlay[hidden] { display: none; }
+  .card {
+    width: min(34rem, 100%);
+    background: rgba(22, 10, 14, 0.94);
+    color: var(--cream);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 28px 26px 24px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  }
+  .seal {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 12px;
+    border-radius: 50%;
+    border: 2px solid var(--gold);
+    display: grid;
+    place-items: center;
+    color: var(--cinnabar);
+    background: var(--cream);
+    font-family: var(--serif);
+    font-size: 32px;
+    line-height: 1;
+  }
+  h1, h2 { font-family: var(--serif); font-weight: 700; letter-spacing: 0.01em; margin: 0; }
+  h1 { font-size: 40px; line-height: 1.05; text-align: center; }
+  h2 { font-size: 26px; line-height: 1.2; }
+  .sub {
+    text-align: center;
+    margin: 6px 0 0;
+    color: var(--gold);
+    letter-spacing: 0.14em;
+    font-size: 13px;
+  }
+  .who {
+    text-align: center;
+    margin: 14px 0 0;
+    font-family: var(--serif);
+    font-size: 22px;
+  }
+  .who span { display: block; margin-top: 2px; color: var(--cream-dim); font-family: var(--sans); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; }
+  .rules { margin: 18px 0 0; padding: 0; list-style: none; }
+  .rules li {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    padding: 7px 0;
+    border-top: 1px solid rgba(230, 195, 106, 0.18);
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .rules kbd {
+    font-family: var(--sans);
+    min-width: 92px;
+    color: var(--gold);
+    font-style: normal;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+  .blurb { margin: 14px 0 0; color: var(--cream-dim); font-size: 15px; line-height: 1.5; }
+  .actions { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+  .btn {
+    min-height: 48px;
+    border-radius: 999px;
+    padding: 12px 18px;
+    font-size: 16px;
+    font-weight: 700;
+    background: var(--cinnabar);
+    color: var(--cream);
+  }
+  .btn:hover { background: #c53d33; }
+  .btn:disabled { opacity: 0.55; cursor: default; }
+  .btn.ghost {
+    background: transparent;
+    color: var(--gold);
+    border: 1px solid var(--line);
+  }
+  .kicker {
+    margin: 0 0 6px;
+    color: var(--gold);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-size: 12px;
+  }
+  .en { margin: 12px 0 0; font-size: 16px; line-height: 1.5; }
+  .zh {
+    margin: 14px 0 0;
+    font-family: var(--serif);
+    font-size: 22px;
+    line-height: 1.45;
+    color: var(--cream);
+  }
+  .py { margin: 6px 0 0; color: var(--gold); font-size: 14px; line-height: 1.45; }
+  .ask { margin: 16px 0 8px; font-weight: 700; }
+  .choices { display: flex; flex-direction: column; gap: 8px; }
+  .choices button {
+    text-align: left;
+    min-height: 48px;
+    border-radius: 12px;
+    padding: 10px 14px;
+    background: #2a1618;
+    color: var(--cream);
+    border: 1px solid rgba(230, 195, 106, 0.28);
+    font-size: 15px;
+  }
+  .choices button:hover:not(:disabled) { border-color: var(--gold); }
+  .choices button.good { background: #3d3418; border-color: var(--gold); color: var(--gold); }
+  .choices button.bad { border-color: #e07a72; }
+  .feedback { min-height: 1.4em; margin: 10px 0 0; color: var(--gold); font-size: 14px; }
+  .shake { animation: shake 0.28s linear; }
+  @keyframes shake {
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  .win-time { font-variant-numeric: tabular-nums; font-size: 42px; text-align: center; margin: 8px 0 0; font-family: var(--serif); }
+  .win-meta { text-align: center; color: var(--cream-dim); margin: 6px 0 0; }
+  #touch { position: fixed; inset: 0; z-index: 5; display: none; pointer-events: none; }
+  #touch.on { display: block; }
+  #stick {
+    pointer-events: auto;
+    position: absolute;
+    left: 18px;
+    bottom: 18px;
+    width: 128px;
+    height: 128px;
+    border-radius: 50%;
+    border: 2px solid rgba(230, 195, 106, 0.55);
+    background: rgba(18, 8, 14, 0.35);
+  }
+  #nub {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 52px;
+    height: 52px;
+    margin: 0;
+    border-radius: 50%;
+    background: rgba(180, 51, 42, 0.9);
+    transform: translate(-50%, -50%);
+  }
+  #lookpad {
+    pointer-events: auto;
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 46%;
+  }
+  #lookhint {
+    position: absolute;
+    right: 16px;
+    bottom: 22px;
+    color: rgba(246, 237, 216, 0.75);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    pointer-events: none;
+  }
+  #webgl-error {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    z-index: 8;
+    background: #3a1212;
+    color: var(--cream);
+    padding: 12px 14px;
+    border-radius: 12px;
+  }
+  @media (max-width: 640px) {
+    h1 { font-size: 32px; }
+    .card { padding: 22px 16px 18px; }
+    .zh { font-size: 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .shake { animation: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="vignette"></div>
+<div id="crosshair"></div>
+<div id="hud">
+  <div class="hud-top">
+    <div class="pill">Score <strong id="score">0</strong></div>
+    <div class="pill" id="timer">00:00</div>
+    <div class="pill"><strong id="found">0</strong> / 5</div>
+  </div>
+  <div class="hud-bot">
+    <div class="pill" id="compass"><span id="arrow"></span></div>
+    <div class="pill" id="dist">Find the red envelope</div>
+  </div>
+</div>
+<div id="touch">
+  <div id="stick"><div id="nub"></div></div>
+  <div id="lookpad"></div>
+  <div id="lookhint">Drag to look</div>
+</div>
+
+<section class="overlay" id="start">
+  <div class="card">
+    <div class="seal" aria-hidden="true">羊</div>
+    <h1>Year of the Goat</h1>
+    <p class="sub">羊年灯街 · YÁNGNIÁN DĒNGJIĒ</p>
+    <p class="who">Your Name<span>Walker of the lantern street</span></p>
+    <ul class="rules">
+      <li><kbd>Click</kbd> Start, then the mouse locks</li>
+      <li><kbd>Mouse</kbd> Look around</li>
+      <li><kbd>W A S D</kbd> Walk the street</li>
+      <li><kbd>Esc</kbd> Pause</li>
+    </ul>
+    <p class="blurb">Five red envelopes are hidden along the street, one at a time. Each holds a true fact about the twelve zodiac animals, in English, Chinese characters, and pinyin. Answer the quiz and the next envelope appears. The timer runs only while you walk. The Year of the Goat, 丁未, begins on 6 February 2027.</p>
+    <div class="actions">
+      <button class="btn" id="start-btn" type="button">Start</button>
+    </div>
+  </div>
+</section>
+
+<section class="overlay" id="quiz" hidden>
+  <div class="card" id="quiz-card">
+    <p class="kicker" id="q-kicker">Red envelope 1 of 5</p>
+    <h2 id="q-title"></h2>
+    <p class="en" id="q-en"></p>
+    <p class="zh" id="q-zh"></p>
+    <p class="py" id="q-py"></p>
+    <p class="ask" id="q-ask"></p>
+    <div class="choices" id="q-choices"></div>
+    <p class="feedback" id="q-feedback" role="status"></p>
+    <div class="actions">
+      <button class="btn" id="next-btn" type="button" hidden>Show the next envelope</button>
+    </div>
+  </div>
+</section>
+
+<section class="overlay" id="pause" hidden>
+  <div class="card">
+    <p class="kicker">Paused</p>
+    <h2>The street waits</h2>
+    <p class="who">Your Name</p>
+    <p class="blurb">Score <strong id="pause-score">0</strong> · Time <strong id="pause-time">00:00</strong> · Envelopes <strong id="pause-found">0</strong> / 5</p>
+    <ul class="rules">
+      <li><kbd>Mouse</kbd> Look around</li>
+      <li><kbd>W A S D</kbd> Walk</li>
+      <li><kbd>Esc</kbd> Pause</li>
+    </ul>
+    <div class="actions">
+      <button class="btn" id="resume-btn" type="button">Resume</button>
+    </div>
+  </div>
+</section>
+
+<section class="overlay" id="win" hidden>
+  <div class="card">
+    <div class="seal" aria-hidden="true">福</div>
+    <p class="kicker">The street is bright</p>
+    <h2 style="text-align:center">All five envelopes</h2>
+    <p class="who">Your Name<span>Year of the Goat</span></p>
+    <p class="win-time" id="win-time">00:00</p>
+    <p class="win-meta" id="win-meta"></p>
+    <p class="blurb" style="text-align:center">You learned the order of the twelve animals, the character 羊, the Great Race, the twelve-year wheel, and the yin-fire year 丁未.</p>
+    <div class="actions">
+      <button class="btn" id="again-btn" type="button">Walk the street again</button>
+    </div>
+  </div>
+</section>
+<p id="webgl-error" hidden></p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  const PLAYER = "Your Name";
+  const QUESTIONS = [
+    {
+      title: "Twelve animals, one order",
+      en: "The Chinese zodiac is a cycle of twelve animals in a fixed order: Rat, Ox, Tiger, Rabbit, Dragon, Snake, Horse, Goat, Monkey, Rooster, Dog, and Pig. The Goat stands in eighth place.",
+      zh: "十二生肖：鼠、牛、虎、兔、龙、蛇、马、羊、猴、鸡、狗、猪。羊排第八。",
+      py: "Shí'èr shēngxiào: shǔ, niú, hǔ, tù, lóng, shé, mǎ, yáng, hóu, jī, gǒu, zhū. Yáng pái dì bā.",
+      ask: "Which place does the Goat hold in the zodiac?",
+      choices: ["Fourth", "Eighth", "Twelfth"],
+      answer: 1
+    },
+    {
+      title: "One character, three English names",
+      en: "This sign is written 羊 (yáng). That one character covers goat, sheep, and ram, so Year of the Goat, Year of the Sheep, and Year of the Ram all name the same year.",
+      zh: "羊年的「羊」既可以指山羊，也可以指绵羊。",
+      py: "Yángnián de “yáng” jì kěyǐ zhǐ shānyáng, yě kěyǐ zhǐ miányáng.",
+      ask: "Which character names the Goat year?",
+      choices: ["马 (mǎ), the Horse", "羊 (yáng), the Goat", "龙 (lóng), the Dragon"],
+      answer: 1
+    },
+    {
+      title: "The Great Race",
+      en: "A famous legend says the Jade Emperor held a Great Race to set the zodiac order. The Rat rode on the Ox's back, then jumped ashore first. The Ox was second. Later the Goat, the Monkey, and the Rooster shared a raft and finished eighth, ninth, and tenth.",
+      zh: "传说玉皇大帝让动物赛跑排序。老鼠骑在牛背上，先跳到岸边，所以鼠第一、牛第二。",
+      py: "Chuánshuō Yùhuáng Dàdì ràng dòngwù sàipǎo páixù. Lǎoshǔ qí zài niú bèi shàng, xiān tiào dào àn biān, suǒyǐ shǔ dì yī, niú dì èr.",
+      ask: "In that legend, which animal finished first?",
+      choices: ["The Ox (牛, niú)", "The Rat (鼠, shǔ)", "The Goat (羊, yáng)"],
+      answer: 1
+    },
+    {
+      title: "A twelve-year wheel",
+      en: "Each animal rules one lunar year, then the wheel repeats every twelve years. Recent Goat years include 1991, 2003, and 2015. The next Year of the Goat begins at Lunar New Year on 6 February 2027. The Horse year still running now began on 17 February 2026.",
+      zh: "生肖每十二年循环一次。下一个羊年从二零二七年二月六日的农历新年开始。",
+      py: "Shēngxiào měi shí'èr nián xúnhuán yī cì. Xià yí gè yángnián cóng èr líng èr qī nián èr yuè liù rì de nónglì xīnnián kāishǐ.",
+      ask: "When does the next Year of the Goat begin?",
+      choices: ["17 February 2026", "6 February 2027", "26 January 2028"],
+      answer: 1
+    },
+    {
+      title: "Yin fire on the Goat",
+      en: "Ten heavenly stems pair with the twelve animals to make a sixty-year cycle called the sixty jiazi (六十甲子). The 2027 Goat year is named 丁未 (dīng wèi): the stem 丁 is yin fire, and the branch 未 is the Goat. A person born under the Goat meets their benming nian, the year of their own animal, again in 2027. Many wear red that year for luck.",
+      zh: "二零二七年是丁未年，丁为阴火，未为羊。本命年是一个人的出生生肖再次轮到的年份。",
+      py: "Èr líng èr qī nián shì dīngwèi nián, dīng wéi yīn huǒ, wèi wéi yáng. Běnmìngnián shì yí gè rén de chūshēng shēngxiào zàicì lún dào de niánfèn.",
+      ask: "What does 丁未 (dīng wèi) name in 2027?",
+      choices: ["The yin-fire Goat year", "The yang-water Rat year", "The yin-metal Rooster year"],
+      answer: 0
+    }
+  ];
+
+  const SPOTS = [
+    { x: 2.15, z: -3.2 },
+    { x: -2.7, z: -17.4 },
+    { x: -9.4, z: -27.2 },
+    { x: 2.4, z: -48.6 },
+    { x: 0.15, z: -68.4 }
+  ];
+
+  const canvas = document.getElementById("view");
+  const els = {
+    start: document.getElementById("start"),
+    quiz: document.getElementById("quiz"),
+    pause: document.getElementById("pause"),
+    win: document.getElementById("win"),
+    hud: document.getElementById("hud"),
+    cross: document.getElementById("crosshair"),
+    touch: document.getElementById("touch"),
+    score: document.getElementById("score"),
+    timer: document.getElementById("timer"),
+    found: document.getElementById("found"),
+    dist: document.getElementById("dist"),
+    arrow: document.getElementById("arrow"),
+    compass: document.getElementById("compass")
+  };
+
+  const coarse = window.matchMedia("(pointer: coarse)").matches;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const keys = new Set();
+  let mode = "start";
+  let yaw = 0;
+  let pitch = 0;
+  let px = 0;
+  let pz = 7.2;
+  const eyeH = 1.62;
+  let horizSpeed = 0;
+  let elapsed = 0;
+  let score = 0;
+  let found = 0;
+  let answered = false;
+  let dragLook = coarse;
+  let joyStrafe = 0;
+  let joyForward = 0;
+  let dragging = false;
+  let audioCtx = null;
+
+  function fmt(t) {
+    const s = Math.max(0, Math.floor(t));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+  }
+
+  function updateHud() {
+    els.score.textContent = String(score);
+    els.found.textContent = String(found);
+    els.timer.textContent = fmt(elapsed);
+    document.getElementById("pause-score").textContent = String(score);
+    document.getElementById("pause-found").textContent = String(found);
+    document.getElementById("pause-time").textContent = fmt(elapsed);
+  }
+
+  function show(name) {
+    els.start.hidden = name !== "start";
+    els.quiz.hidden = name !== "quiz";
+    els.pause.hidden = name !== "pause";
+    els.win.hidden = name !== "win";
+    const playing = name === "play";
+    els.hud.style.display = playing || name === "quiz" ? "block" : "none";
+    els.cross.style.display = playing ? "block" : "none";
+    els.compass.style.visibility = playing ? "visible" : "hidden";
+    if (playing && (dragLook || coarse)) els.touch.classList.add("on");
+    else els.touch.classList.remove("on");
+  }
+
+  function tone(freq, dur, when, type, gain) {
+    if (!audioCtx) return;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type || "sine";
+    o.frequency.value = freq;
+    const t0 = audioCtx.currentTime + (when || 0);
+    g.gain.setValueAtTime(gain || 0.05, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g);
+    g.connect(audioCtx.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.02);
+  }
+
+  function unlockAudio() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  }
+
+  function beginPlay() {
+    mode = "play";
+    show("play");
+    updateHud();
+  }
+
+  function tryLock() {
+    if (coarse || !canvas.requestPointerLock) {
+      dragLook = true;
+      beginPlay();
+      return;
+    }
+    const p = canvas.requestPointerLock();
+    if (p && typeof p.then === "function") {
+      p.then(function () { dragLook = false; }).catch(function () {
+        dragLook = true;
+        beginPlay();
+      });
+    }
+    setTimeout(function () {
+      if (mode === "start" || mode === "pause" || mode === "quiz") {
+        if (document.pointerLockElement !== canvas) dragLook = true;
+        beginPlay();
+      }
+    }, 500);
+  }
+
+  document.getElementById("start-btn").addEventListener("click", function () {
+    unlockAudio();
+    tone(523, 0.12, 0, "triangle", 0.04);
+    tryLock();
+  });
+  document.getElementById("resume-btn").addEventListener("click", function () {
+    unlockAudio();
+    if (dragLook || coarse) beginPlay();
+    else tryLock();
+  });
+  document.getElementById("again-btn").addEventListener("click", function () {
+    location.reload();
+  });
+
+  document.addEventListener("pointerlockchange", function () {
+    const locked = document.pointerLockElement === canvas;
+    if (locked) {
+      dragLook = false;
+      if (mode === "start" || mode === "pause" || mode === "quiz") beginPlay();
+    }
+  });
+
+  window.addEventListener("keydown", function (e) {
+    keys.add(e.code);
+    if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].indexOf(e.code) >= 0) {
+      e.preventDefault();
+    }
+    if (e.code === "Escape" && mode === "play") {
+      mode = "pause";
+      show("pause");
+      updateHud();
+      if (document.pointerLockElement) document.exitPointerLock();
+    }
+    if (mode === "quiz" && !answered) {
+      if (e.code === "Digit1") choose(0);
+      if (e.code === "Digit2") choose(1);
+      if (e.code === "Digit3") choose(2);
+    }
+  });
+  window.addEventListener("keyup", function (e) { keys.delete(e.code); });
+  window.addEventListener("blur", function () { keys.clear(); joyStrafe = 0; joyForward = 0; });
+  document.addEventListener("visibilitychange", function () {
+    keys.clear();
+    joyStrafe = 0;
+    joyForward = 0;
+    if (document.hidden && mode === "play") {
+      mode = "pause";
+      show("pause");
+      updateHud();
+      if (document.pointerLockElement) document.exitPointerLock();
+    }
+  });
+
+  function applyLook(dx, dy, sens) {
+    if (mode !== "play") return;
+    sens = sens || 0.0022;
+    yaw -= dx * sens;
+    pitch -= dy * sens;
+    const lim = 1.15;
+    if (pitch > lim) pitch = lim;
+    if (pitch < -lim) pitch = -lim;
+  }
+
+  document.addEventListener("mousemove", function (e) {
+    if (document.pointerLockElement === canvas) applyLook(e.movementX, e.movementY, 0.00215);
+    else if (dragging) applyLook(e.movementX, e.movementY, 0.0024);
+  });
+  canvas.addEventListener("mousedown", function (e) {
+    if (mode === "play" && document.pointerLockElement !== canvas) {
+      dragging = true;
+      if (!coarse) {
+        const p = canvas.requestPointerLock && canvas.requestPointerLock();
+        if (p && p.catch) p.catch(function () {});
+      }
+    }
+    e.preventDefault();
+  });
+  window.addEventListener("mouseup", function () { dragging = false; });
+
+  const stick = document.getElementById("stick");
+  const nub = document.getElementById("nub");
+  const lookpad = document.getElementById("lookpad");
+  let joyId = null;
+  let lookId = null;
+  let lookX = 0;
+  let lookY = 0;
+
+  stick.addEventListener("pointerdown", function (e) {
+    joyId = e.pointerId;
+    stick.setPointerCapture(e.pointerId);
+    nudgeJoy(e);
+  });
+  stick.addEventListener("pointermove", function (e) {
+    if (e.pointerId === joyId) nudgeJoy(e);
+  });
+  function endJoy(e) {
+    if (e.pointerId !== joyId) return;
+    joyId = null;
+    joyStrafe = 0;
+    joyForward = 0;
+    nub.style.transform = "translate(-50%, -50%)";
+  }
+  stick.addEventListener("pointerup", endJoy);
+  stick.addEventListener("pointercancel", endJoy);
+  function nudgeJoy(e) {
+    const r = stick.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
+    const max = 46;
+    const mag = Math.hypot(dx, dy) || 1;
+    const clamped = Math.min(mag, max);
+    const nx = (dx / mag) * clamped;
+    const ny = (dy / mag) * clamped;
+    nub.style.transform = "translate(calc(-50% + " + nx + "px), calc(-50% + " + ny + "px))";
+    joyStrafe = nx / max;
+    joyForward = -ny / max;
+  }
+  lookpad.addEventListener("pointerdown", function (e) {
+    lookId = e.pointerId;
+    lookX = e.clientX;
+    lookY = e.clientY;
+    lookpad.setPointerCapture(e.pointerId);
+  });
+  lookpad.addEventListener("pointermove", function (e) {
+    if (e.pointerId !== lookId) return;
+    applyLook(e.clientX - lookX, e.clientY - lookY, 0.0048);
+    lookX = e.clientX;
+    lookY = e.clientY;
+  });
+  function endLook(e) { if (e.pointerId === lookId) lookId = null; }
+  lookpad.addEventListener("pointerup", endLook);
+  lookpad.addEventListener("pointercancel", endLook);
+
+  function openQuiz(index) {
+    mode = "quiz";
+    answered = false;
+    show("quiz");
+    const q = QUESTIONS[index];
+    document.getElementById("q-kicker").textContent = "Red envelope " + (index + 1) + " of 5";
+    document.getElementById("q-title").textContent = q.title;
+    document.getElementById("q-en").textContent = q.en;
+    document.getElementById("q-zh").textContent = q.zh;
+    document.getElementById("q-py").textContent = q.py;
+    document.getElementById("q-ask").textContent = q.ask;
+    document.getElementById("q-feedback").textContent = "Keys 1, 2, and 3 answer too.";
+    const box = document.getElementById("q-choices");
+    box.innerHTML = "";
+    q.choices.forEach(function (label, i) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = (i + 1) + ".  " + label;
+      b.addEventListener("click", function () { choose(i); });
+      box.appendChild(b);
+    });
+    document.getElementById("next-btn").hidden = true;
+    const card = document.getElementById("quiz-card");
+    card.classList.remove("shake");
+    if (document.pointerLockElement) document.exitPointerLock();
+    updateHud();
+  }
+
+  function choose(i) {
+    if (mode !== "quiz" || answered) return;
+    const q = QUESTIONS[found];
+    const buttons = document.getElementById("q-choices").querySelectorAll("button");
+    if (i !== q.answer) {
+      if (buttons[i]) buttons[i].classList.add("bad");
+      document.getElementById("q-feedback").textContent = "Not quite. Read the fact once more, then try again.";
+      const card = document.getElementById("quiz-card");
+      card.classList.remove("shake");
+      void card.offsetWidth;
+      card.classList.add("shake");
+      tone(196, 0.18, 0, "sawtooth", 0.03);
+      return;
+    }
+    answered = true;
+    if (buttons[i]) buttons[i].classList.add("good");
+    buttons.forEach(function (b) { b.disabled = true; });
+    score += 100;
+    found += 1;
+    tone(523, 0.1, 0, "triangle", 0.05);
+    tone(659, 0.12, 0.08, "triangle", 0.05);
+    tone(784, 0.16, 0.16, "sine", 0.05);
+    updateHud();
+    if (found >= 5) {
+      mode = "win";
+      finish();
+      return;
+    }
+    document.getElementById("q-feedback").textContent = "Correct. The next red envelope will appear when you step back onto the street.";
+    document.getElementById("next-btn").hidden = false;
+    document.getElementById("next-btn").focus();
+  }
+
+  document.getElementById("next-btn").addEventListener("click", function () {
+    unlockAudio();
+    placeEnvelope(found);
+    envelope.visible = true;
+    if (dragLook || coarse) beginPlay();
+    else tryLock();
+  });
+
+  function finish() {
+    const bestKey = "goat-year-best-ms";
+    const ms = Math.round(elapsed * 1000);
+    let prev = 0;
+    try { prev = Number(localStorage.getItem(bestKey) || 0); } catch (e) { prev = 0; }
+    let note = "Score " + score + " of 500";
+    try {
+      if (!prev || ms < prev) {
+        localStorage.setItem(bestKey, String(ms));
+        note += prev ? " · a new best time" : " · best time saved on this browser";
+      } else {
+        note += " · best " + fmt(prev / 1000);
+      }
+    } catch (e) { /* ignore private-mode storage */ }
+    document.getElementById("win-time").textContent = fmt(elapsed);
+    document.getElementById("win-meta").textContent = note;
+    show("win");
+    tone(523, 0.12, 0, "triangle", 0.05);
+    tone(659, 0.14, 0.12, "triangle", 0.05);
+    tone(784, 0.16, 0.24, "triangle", 0.05);
+    tone(1046, 0.28, 0.36, "sine", 0.05);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  if (!window.THREE) {
+    document.getElementById("webgl-error").hidden = false;
+    document.getElementById("webgl-error").textContent = "Three.js did not load. Check the network and reload.";
+    return;
+  }
+
+  const THREE = window.THREE;
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  } catch (err) {
+    document.getElementById("webgl-error").hidden = false;
+    document.getElementById("webgl-error").textContent = "This browser could not start the 3D street.";
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x140910);
+  scene.fog = new THREE.Fog(0x140910, 14, 58);
+  const camera = new THREE.PerspectiveCamera(72, 1, 0.08, 140);
+  const look = new THREE.Vector3();
+
+  const mats = {};
+  function mat(hex, extra) {
+    const key = hex + ":" + (extra ? JSON.stringify(extra) : "");
+    if (!mats[key]) {
+      const o = { color: hex, roughness: 0.78, metalness: 0.05 };
+      if (extra) Object.assign(o, extra);
+      mats[key] = new THREE.MeshStandardMaterial(o);
+    }
+    return mats[key];
+  }
+  const geos = {
+    box: new THREE.BoxGeometry(1, 1, 1),
+    sph: new THREE.SphereGeometry(1, 14, 12),
+    cyl: new THREE.CylinderGeometry(1, 1, 1, 12),
+    cone: new THREE.ConeGeometry(1, 1, 8),
+    torus: new THREE.TorusGeometry(0.72, 0.045, 8, 22)
+  };
+  function add(geo, material, x, y, z, sx, sy, sz) {
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    m.scale.set(sx || 1, sy || 1, sz || 1);
+    scene.add(m);
+    return m;
+  }
+  const colliders = [];
+  function collide(x, z, w, d) {
+    colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  }
+  function blocked(x, z) {
+    const r = 0.42;
+    for (let i = 0; i < colliders.length; i++) {
+      const b = colliders[i];
+      if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ) return true;
+    }
+    return false;
+  }
+  function tryMove(nx, nz) {
+    if (!blocked(nx, pz)) px = nx;
+    if (!blocked(px, nz)) pz = nz;
+  }
+
+  scene.add(new THREE.HemisphereLight(0xffe2b8, 0x2a120e, 0.62));
+  const moon = new THREE.DirectionalLight(0xc9d6ff, 0.38);
+  moon.position.set(16, 28, 8);
+  scene.add(moon);
+  [[2, 0], [-16, 0], [-38, 0], [-60, 0]].forEach(function (p) {
+    const L = new THREE.PointLight(0xffb066, 0.85, 18, 2);
+    L.position.set(p[1], 3.6, p[0]);
+    scene.add(L);
+  });
+
+  add(geos.box, mat(0x241910, { roughness: 0.95 }), 0, -0.25, -34, 48, 0.5, 110);
+  add(geos.box, mat(0x3a2c24, { roughness: 0.9 }), 0, 0.02, -32, 8.4, 0.05, 86);
+  add(geos.box, mat(0x7a2430, { roughness: 0.72 }), 0, 0.06, -32, 1.7, 0.04, 80);
+  add(geos.box, mat(0x3d3228, { roughness: 0.95 }), -9.2, 0.02, -26, 8.2, 0.05, 16);
+
+  const wallColors = [0x4a2026, 0x32261c, 0x5c2c30, 0x3a2a22];
+  const roof = mat(0x6e1c28, { roughness: 0.62 });
+  const eave = mat(0xd7b15d, { metalness: 0.42, roughness: 0.38 });
+  const wood = mat(0x2a160f, { roughness: 0.8 });
+  const windowMat = mat(0xffe1b0, { emissive: 0xffb45a, emissiveIntensity: 0.65, roughness: 0.32 });
+  const windowMat2 = mat(0xffd2c2, { emissive: 0xff8866, emissiveIntensity: 0.4, roughness: 0.35 });
+
+  function building(x, z, w, d, h, color) {
+    add(geos.box, mat(color, { roughness: 0.86 }), x, h / 2, z, w, h, d);
+    add(geos.box, roof, x, h + 0.22, z, w + 0.55, 0.4, d + 0.55);
+    add(geos.box, eave, x, h + 0.46, z, w + 0.95, 0.08, d + 0.95);
+    collide(x, z, w, d);
+    const sign = x > 0 ? -1 : 1;
+    const rows = Math.max(1, Math.floor((h - 1.2) / 1.8));
+    for (let r = 0; r < rows; r++) {
+      const wy = 1.55 + r * 1.85;
+      const wm = (r + (x > 0 ? 1 : 0)) % 2 ? windowMat : windowMat2;
+      add(geos.box, wm, x + sign * (w / 2 + 0.03), wy, z - 1.15, 0.08, 0.85, 0.7);
+      add(geos.box, wm, x + sign * (w / 2 + 0.03), wy, z + 1.2, 0.08, 0.85, 0.62);
+    }
+    add(geos.box, wood, x + sign * (w / 2 + 0.04), 1.05, z, 0.08, 2.05, 0.95);
+    add(geos.box, mat(0x9a2a30, { roughness: 0.5 }), x + sign * (w / 2 + 0.1), h * 0.62, z, 0.12, 0.7, 1.8);
+  }
+
+  const depth = 7.5;
+  const step = 7.2;
+  for (let i = 0; i < 12; i++) {
+    const z = 6 - i * step;
+    const h1 = 5.2 + (i % 4) * 0.85;
+    const h2 = 4.6 + ((i + 2) % 4) * 0.9;
+    building(8.5, z, 6.6, depth, h1, wallColors[i % wallColors.length]);
+    const openCourt = z < -17 && z > -34;
+    if (!openCourt) building(-8.5, z, 6.6, depth, h2, wallColors[(i + 1) % wallColors.length]);
+  }
+
+  collide(0, 12.2, 30, 1.2);
+  add(geos.box, mat(0x3a221c), 0, 1.6, 12.2, 16, 3.2, 0.6);
+  collide(0, -76.2, 30, 1.2);
+  add(geos.box, mat(0x4a181c), 0, 2.4, -75.6, 10, 4.8, 0.45);
+  add(geos.box, eave, 0, 4.9, -75.5, 11, 0.16, 0.8);
+  collide(-13.4, -26, 0.8, 18);
+  add(geos.box, mat(0x3a2420), -13.4, 1.8, -26, 0.5, 3.6, 17.4);
+  collide(-9.2, -34.6, 9, 0.7);
+  collide(-9.2, -17.4, 9, 0.7);
+  add(geos.box, mat(0x3a2420), -9.2, 1.5, -34.6, 8.6, 3, 0.45);
+  add(geos.box, mat(0x3a2420), -9.2, 1.5, -17.4, 8.6, 3, 0.45);
+
+  function gate(z) {
+    const pillar = mat(0x6a242c, { roughness: 0.55 });
+    [-3.55, 3.55].forEach(function (x) {
+      add(geos.box, pillar, x, 1.7, z, 0.55, 3.4, 0.55);
+      collide(x, z, 0.55, 0.55);
+      add(geos.sph, eave, x, 3.55, z, 0.22, 0.22, 0.22);
+    });
+    add(geos.box, mat(0x8d2a32), 0, 3.35, z, 8.2, 0.42, 0.7);
+    add(geos.box, eave, 0, 3.7, z, 9, 0.12, 1.05);
+    add(geos.box, mat(0xf2d48a, { emissive: 0x886622, emissiveIntensity: 0.25, metalness: 0.4, roughness: 0.35 }), 0, 3.95, z, 2.2, 0.28, 0.28);
+  }
+  gate(-7.5);
+  gate(-40.5);
+
+  function stall(x, z) {
+    add(geos.box, wood, x, 0.72, z, 1.5, 0.12, 0.9);
+    [[-0.6, -0.32], [0.6, -0.32], [-0.6, 0.32], [0.6, 0.32]].forEach(function (p) {
+      add(geos.cyl, wood, x + p[0], 0.34, z + p[1], 0.06, 0.68, 0.06);
+    });
+    collide(x, z, 1.55, 0.95);
+    add(geos.sph, mat(0xe07a2a, { roughness: 0.55 }), x - 0.35, 0.95, z, 0.16, 0.16, 0.16);
+    add(geos.sph, mat(0xe07a2a, { roughness: 0.55 }), x - 0.12, 0.95, z + 0.12, 0.16, 0.16, 0.16);
+    add(geos.sph, mat(0xf0a040, { roughness: 0.5 }), x - 0.22, 1.18, z + 0.02, 0.15, 0.15, 0.15);
+    add(geos.cyl, mat(0xf4efe4, { roughness: 0.4 }), x + 0.38, 0.95, z, 0.14, 0.28, 0.14);
+  }
+  stall(3.35, -12.2);
+  stall(-3.25, -23.5);
+  stall(3.3, -44.2);
+  stall(-3.2, -58.5);
+
+  const beamMat = mat(0x3a2618, { roughness: 0.7 });
+  const lanterns = [];
+  const banners = [];
+  const lanternBody = mat(0xd32630, { emissive: 0xff2c38, emissiveIntensity: 0.62, roughness: 0.38 });
+  const lanternCap = mat(0xf0d48a, { metalness: 0.45, roughness: 0.32, emissive: 0xaa7722, emissiveIntensity: 0.2 });
+  const tasselMat = mat(0xf2d78c, { emissive: 0xcc8833, emissiveIntensity: 0.25, roughness: 0.4 });
+  function lantern(x, y, z) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(geos.cyl, lanternBody);
+    body.scale.set(0.28, 0.46, 0.28);
+    const cap = new THREE.Mesh(geos.cone, lanternCap);
+    cap.scale.set(0.24, 0.16, 0.24);
+    cap.position.y = 0.3;
+    const cap2 = new THREE.Mesh(geos.cone, lanternCap);
+    cap2.scale.set(0.2, 0.14, 0.2);
+    cap2.rotation.x = Math.PI;
+    cap2.position.y = -0.28;
+    const tassel = new THREE.Mesh(geos.cyl, tasselMat);
+    tassel.scale.set(0.025, 0.32, 0.025);
+    tassel.position.y = -0.52;
+    const knot = new THREE.Mesh(geos.sph, tasselMat);
+    knot.scale.set(0.06, 0.06, 0.06);
+    knot.position.y = -0.7;
+    g.add(body, cap, cap2, tassel, knot);
+    g.position.set(x, y, z);
+    g.userData.base = y;
+    scene.add(g);
+    lanterns.push(g);
+  }
+  for (let z = 3; z >= -72; z -= 5) {
+    add(geos.box, beamMat, 0, 4.25, z, 6.4, 0.08, 0.1);
+    lantern(-2.35, 3.55, z);
+    lantern(2.35, 3.55, z);
+    if (((z / 5) | 0) % 2 === 0) {
+      const banner = add(geos.box, mat(0xb4332a, { roughness: 0.5, emissive: 0x661116, emissiveIntensity: 0.2 }), 0, 3.35, z, 0.55, 1.15, 0.05);
+      banner.userData.baseZ = z;
+      banners.push(banner);
+    }
+  }
+
+  function tree(x, z) {
+    add(geos.cyl, wood, x, 0.7, z, 0.12, 1.4, 0.12);
+    add(geos.cone, mat(0x1e4a34, { roughness: 0.85 }), x, 1.7, z, 0.55, 1.1, 0.55);
+    add(geos.cone, mat(0x246044, { roughness: 0.85 }), x, 2.35, z, 0.4, 0.9, 0.4);
+    collide(x, z, 0.5, 0.5);
+  }
+  tree(-12.2, -22);
+  tree(-12.2, -30);
+  tree(6.2, 2);
+  tree(-6.3, -63);
+
+  add(geos.cyl, mat(0x5c5148, { roughness: 0.9 }), -9.4, 0.35, -30.5, 0.55, 0.7, 0.55);
+  add(geos.cyl, mat(0x2a2118), -9.4, 0.8, -30.5, 0.28, 0.35, 0.28);
+  const smokeMat = new THREE.MeshBasicMaterial({ color: 0xd9d0c4, transparent: true, opacity: 0.35, depthWrite: false });
+  const smokes = [];
+  for (let i = 0; i < 3; i++) {
+    const s = add(geos.sph, smokeMat, -9.4, 1.15 + i * 0.35, -30.5, 0.12, 0.12, 0.12);
+    smokes.push(s);
+  }
+
+  const cream = mat(0xf3e6c8, { roughness: 0.82 });
+  const horn = mat(0x6a4630, { roughness: 0.48 });
+  const hoof = mat(0x241810);
+  const goat = new THREE.Group();
+  function part(geo, material, x, y, z, sx, sy, sz, rz, rx) {
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    if (rz) m.rotation.z = rz;
+    if (rx) m.rotation.x = rx;
+    goat.add(m);
+    return m;
+  }
+  part(geos.box, cream, 0, 1.15, 0, 0.72, 0.68, 1.25);
+  part(geos.box, cream, 0, 1.55, 0.62, 0.36, 0.48, 0.4);
+  part(geos.box, cream, 0, 1.9, 0.95, 0.46, 0.4, 0.55);
+  part(geos.box, cream, 0, 1.74, 1.25, 0.28, 0.22, 0.28);
+  part(geos.box, cream, -0.24, 2.12, 0.82, 0.1, 0.22, 0.08);
+  part(geos.box, cream, 0.24, 2.12, 0.82, 0.1, 0.22, 0.08);
+  part(geos.cone, horn, -0.16, 2.25, 0.78, 0.08, 0.48, 0.08, 0.35);
+  part(geos.cone, horn, 0.16, 2.25, 0.78, 0.08, 0.48, 0.08, -0.35);
+  part(geos.sph, cream, 0, 1.28, -0.72, 0.16, 0.16, 0.16);
+  part(geos.cone, cream, 0, 1.42, 1.28, 0.07, 0.28, 0.07, 0, 3.1);
+  const eye = mat(0x1a100c);
+  part(geos.sph, eye, -0.14, 1.96, 1.2, 0.045, 0.045, 0.045);
+  part(geos.sph, eye, 0.14, 1.96, 1.2, 0.045, 0.045, 0.045);
+  [[-0.24, 0.38], [0.24, 0.38], [-0.24, -0.32], [0.24, -0.32]].forEach(function (p) {
+    part(geos.cyl, cream, p[0], 0.55, p[1], 0.09, 0.72, 0.09);
+    part(geos.box, hoof, p[0], 0.16, p[1], 0.12, 0.1, 0.16);
+  });
+  goat.position.set(0, 0.55, -72.6);
+  scene.add(goat);
+  add(geos.cyl, mat(0x6a5a48, { roughness: 0.92 }), 0, 0.28, -72.6, 1.45, 0.55, 1.45);
+  collide(0, -72.6, 2.1, 2.2);
+  add(geos.box, eave, 0, 0.62, -72.6, 2.5, 0.08, 2.5);
+
+  const moonMesh = new THREE.Mesh(
+    geos.sph,
+    new THREE.MeshBasicMaterial({ color: 0xfff3d2, fog: false })
+  );
+  moonMesh.position.set(10, 18, -30);
+  moonMesh.scale.set(3.2, 3.2, 3.2);
+  scene.add(moonMesh);
+
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = new Float32Array(180 * 3);
+  for (let i = 0; i < 180; i++) {
+    starPos[i * 3] = (Math.random() - 0.5) * 80;
+    starPos[i * 3 + 1] = 8 + Math.random() * 22;
+    starPos[i * 3 + 2] = -70 + Math.random() * 90;
+  }
+  starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xfff6e4, size: 0.08, fog: false }));
+  scene.add(stars);
+
+  const emberGeo = new THREE.BufferGeometry();
+  const emberCount = 36;
+  const emberPos = new Float32Array(emberCount * 3);
+  const emberBase = [];
+  for (let i = 0; i < emberCount; i++) {
+    emberBase.push({ x: (Math.random() - 0.5) * 5, z: -4 - Math.random() * 68, y: Math.random() * 3 });
+    emberPos[i * 3] = emberBase[i].x;
+    emberPos[i * 3 + 1] = emberBase[i].y;
+    emberPos[i * 3 + 2] = emberBase[i].z;
+  }
+  emberGeo.setAttribute("position", new THREE.BufferAttribute(emberPos, 3));
+  scene.add(new THREE.Points(emberGeo, new THREE.PointsMaterial({
+    color: 0xffb060, size: 0.07, transparent: true, opacity: 0.85, depthWrite: false
+  })));
+
+  const envelope = new THREE.Group();
+  const envMat = mat(0xe4252e, { emissive: 0xff3340, emissiveIntensity: 0.55, roughness: 0.34 });
+  const body = new THREE.Mesh(geos.box, envMat);
+  body.scale.set(0.74, 1.08, 0.07);
+  const flap = new THREE.Mesh(geos.cone, lanternCap);
+  flap.scale.set(0.32, 0.2, 0.08);
+  flap.rotation.x = Math.PI;
+  flap.position.set(0, 0.32, 0.02);
+  const seal = new THREE.Mesh(geos.cyl, mat(0xf6d78a, { metalness: 0.55, roughness: 0.28, emissive: 0xffcc66, emissiveIntensity: 0.55 }));
+  seal.scale.set(0.16, 0.05, 0.16);
+  seal.rotation.x = Math.PI / 2;
+  seal.position.set(0, -0.02, 0.07);
+  const diamond = new THREE.Mesh(geos.box, mat(0x9a1e24, { emissive: 0xff4450, emissiveIntensity: 0.35 }));
+  diamond.scale.set(0.1, 0.1, 0.025);
+  diamond.rotation.z = Math.PI / 4;
+  diamond.position.set(0, -0.02, 0.1);
+  const beamMat2 = new THREE.MeshBasicMaterial({ color: 0xffd56a, transparent: true, opacity: 0.16, depthWrite: false });
+  const beam = new THREE.Mesh(geos.cyl, beamMat2);
+  beam.scale.set(0.42, 7.5, 0.42);
+  beam.position.y = 3.1;
+  const ring = new THREE.Mesh(geos.torus, mat(0xf0d48a, { emissive: 0xffcc77, emissiveIntensity: 0.7, metalness: 0.4, roughness: 0.3 }));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -1.05;
+  const envLight = new THREE.PointLight(0xff6644, 1.35, 11, 2);
+  envLight.position.set(0, 0.4, 0.4);
+  envelope.add(body, flap, seal, diamond, beam, ring, envLight);
+  scene.add(envelope);
+
+  function placeEnvelope(index) {
+    const s = SPOTS[index];
+    envelope.position.set(s.x, 1.25, s.z);
+    envelope.userData.baseY = 1.25;
+  }
+  placeEnvelope(0);
+
+  function resize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    camera.aspect = w / Math.max(1, h);
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function collectIfNear() {
+    if (mode !== "play" || !envelope.visible) return;
+    const dx = envelope.position.x - px;
+    const dz = envelope.position.z - pz;
+    if (dx * dx + dz * dz < 1.35 * 1.35) {
+      envelope.visible = false;
+      tone(392, 0.08, 0, "sine", 0.04);
+      openQuiz(found);
+    }
+  }
+
+  const qa = new URLSearchParams(location.search).has("qa") || true;
+  if (qa) {
+    window.__controlsTest = {
+      getYaw: function () { return yaw; },
+      getSpeed: function () { return horizSpeed; },
+      getPos: function () { return { x: px, z: pz }; },
+      setKeys: function (codes) {
+        keys.clear();
+        (codes || []).forEach(function (c) { keys.add(c); });
+      },
+      setYaw: function (y) { yaw = y; pitch = 0; },
+      setPos: function (x, z) { px = x; pz = z; },
+      forcePlay: function () {
+        mode = "play";
+        show("play");
+      }
+    };
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    let dt = (now - last) / 1000;
+    last = now;
+    if (dt > 0.1) dt = 0.1;
+    const t = now / 1000;
+
+    if (mode === "play") elapsed += dt;
+
+    let forwardAmt = 0;
+    let strafeAmt = 0;
+    if (keys.has("KeyW") || keys.has("ArrowUp")) forwardAmt += 1;
+    if (keys.has("KeyS") || keys.has("ArrowDown")) forwardAmt -= 1;
+    if (keys.has("KeyD") || keys.has("ArrowRight")) strafeAmt += 1;
+    if (keys.has("KeyA") || keys.has("ArrowLeft")) strafeAmt -= 1;
+    if (mode === "play") {
+      forwardAmt += joyForward;
+      strafeAmt += joyStrafe;
+    }
+    const mag = Math.hypot(forwardAmt, strafeAmt);
+    if (mag > 1) {
+      forwardAmt /= mag;
+      strafeAmt /= mag;
+    }
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+    const spd = 6;
+    const vx = (fx * forwardAmt + rx * strafeAmt) * spd;
+    const vz = (fz * forwardAmt + rz * strafeAmt) * spd;
+    horizSpeed = Math.hypot(vx, vz);
+    if (mode === "play") tryMove(px + vx * dt, pz + vz * dt);
+
+    const sway = reduceMotion ? 0 : 1;
+    for (let i = 0; i < lanterns.length; i++) {
+      lanterns[i].rotation.z = Math.sin(t * 1.15 + i * 0.7) * 0.09 * sway;
+      lanterns[i].position.y = lanterns[i].userData.base + Math.sin(t * 1.4 + i) * 0.04 * sway;
+    }
+    for (let i = 0; i < banners.length; i++) {
+      banners[i].rotation.y = Math.sin(t * 0.9 + i) * 0.18 * sway;
+    }
+    for (let i = 0; i < smokes.length; i++) {
+      smokes[i].position.y = 1.15 + ((t * 0.35 + i * 0.35) % 1.1);
+    }
+    if (!reduceMotion) {
+      const attr = emberGeo.attributes.position;
+      for (let i = 0; i < emberCount; i++) {
+        emberBase[i].y += dt * 0.55;
+        if (emberBase[i].y > 3.4) emberBase[i].y = 0.2;
+        attr.setY(i, emberBase[i].y);
+      }
+      attr.needsUpdate = true;
+    }
+    if (envelope.visible) {
+      envelope.rotation.y = t * 0.7;
+      envelope.position.y = envelope.userData.baseY + Math.sin(t * 2.2) * (reduceMotion ? 0 : 0.1);
+    }
+
+    const bob = mode === "play" && horizSpeed > 0.4 && !reduceMotion ? Math.sin(t * 10) * 0.03 : 0;
+    camera.position.set(px, eyeH + bob, pz);
+    const cp = Math.cos(pitch);
+    look.set(
+      px + (-Math.sin(yaw) * cp),
+      eyeH + bob + Math.sin(pitch),
+      pz + (-Math.cos(yaw) * cp)
+    );
+    camera.lookAt(look);
+
+    if (mode === "play" && envelope.visible) {
+      const dx = envelope.position.x - px;
+      const dz = envelope.position.z - pz;
+      const dist = Math.hypot(dx, dz);
+      els.dist.textContent = dist < 2.2 ? "Step up to the envelope" : Math.round(dist) + " m to the envelope";
+      const dotR = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+      const dotF = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
+      els.arrow.style.transform = "rotate(" + Math.atan2(dotR, dotF) + "rad)";
+    }
+    if (mode === "play") {
+      els.timer.textContent = fmt(elapsed);
+      collectIfNear();
+    }
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  show("start");
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>

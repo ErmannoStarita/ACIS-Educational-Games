@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lantern Street · First Person v18</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; background: #050208; font-family: "Segoe UI", sans-serif; color: #ffe9b0; }
+    canvas { display: block; }
+    #ui { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+    #crosshair {
+      position: absolute; top: 50%; left: 50%; width: 6px; height: 6px;
+      margin: -3px 0 0 -3px; background: rgba(255,210,120,0.85); border-radius: 50%;
+      opacity: 0; transition: opacity 0.3s;
+    }
+    #hud {
+      position: absolute; top: 14px; left: 14px;
+      background: rgba(0,0,0,0.75); padding: 12px 16px; border-radius: 10px;
+      border: 1px solid #c9a22755; font-size: 13px; line-height: 1.55;
+    }
+    #hint {
+      position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.8); padding: 10px 22px; border-radius: 22px;
+      border: 1px solid #c9a22777; font-size: 13px; white-space: nowrap;
+    }
+    #start-screen {
+      position: absolute; inset: 0; background: #0a0408;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 20; text-align: center;
+    }
+    #start-screen h1 {
+      font-size: 40px; color: #ffd27a; margin-bottom: 8px; letter-spacing: 2px;
+      text-shadow: 0 0 24px rgba(255,180,50,0.5);
+    }
+    #start-screen .ver { color: #aa8844; font-size: 13px; margin-bottom: 14px; }
+    #start-screen p { color: #c9a87a; margin-bottom: 26px; font-size: 14px; line-height: 1.7; max-width: 460px; }
+    #start-btn {
+      pointer-events: auto; cursor: pointer;
+      background: linear-gradient(180deg, #9b1e1e, #6a1212); color: #ffe9b0;
+      border: 1px solid #c9a227; padding: 13px 40px; font-size: 16px;
+      border-radius: 8px; font-family: inherit;
+    }
+    #start-btn:hover { background: linear-gradient(180deg, #b52828, #8a1a1a); }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <div id="crosshair"></div>
+    <div id="hud">
+      <b>Lantern Festival · First Person</b><br>
+      WASD — Move &nbsp;|&nbsp; Mouse — Look &nbsp;|&nbsp; Space — Jump<br>
+      <span id="count">Golden Lanterns: 0 / 12</span><br>
+      <span id="score">Score: 0</span>
+    </div>
+    <div id="hint">Click Start, then click the game to lock mouse</div>
+  </div>
+
+  <div id="start-screen">
+    <h1>Lantern Street</h1>
+    <div class="ver">v18 · Better Dragon & Grand House</div>
+    <p>
+      First-person explore a large bright festival.<br>
+      Collect 12 golden lanterns, enjoy lots of fireworks,<br>
+      and enter the grand house at the far end.
+    </p>
+    <button id="start-btn">Start Exploring</button>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+    // ===================== SCENE (BRIGHT) =====================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x12101a);
+    scene.fog = new THREE.FogExp2(0x12101a, 0.006);
+
+    const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 250);
+    camera.position.set(0, 1.7, 100);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    document.body.appendChild(renderer.domElement);
+
+    // ===================== UI =====================
+    const startScreen = document.getElementById('start-screen');
+    const startBtn = document.getElementById('start-btn');
+    const hint = document.getElementById('hint');
+    const countEl = document.getElementById('count');
+    const scoreEl = document.getElementById('score');
+    const crosshair = document.getElementById('crosshair');
+    let score = 0;
+    let collected = 0;
+
+    // ===================== FIRST PERSON CONTROLS =====================
+    const controls = new PointerLockControls(camera, document.body);
+
+    startBtn.addEventListener('click', () => {
+      startScreen.style.display = 'none';
+      controls.lock();
+    });
+
+    controls.addEventListener('lock', () => {
+      crosshair.style.opacity = '1';
+      hint.textContent = 'WASD move · Mouse look · Space jump · Collect golden lanterns';
+    });
+    controls.addEventListener('unlock', () => {
+      crosshair.style.opacity = '0';
+      hint.textContent = 'Click the game to continue';
+      // keep start screen hidden so they can re-lock by clicking canvas
+    });
+
+    // Click canvas to re-lock
+    renderer.domElement.addEventListener('click', () => {
+      if (!controls.isLocked) controls.lock();
+    });
+
+    // ===================== BRIGHT LIGHTS =====================
+    scene.add(new THREE.AmbientLight(0xffe4c8, 1.15));
+    const moon = new THREE.DirectionalLight(0xc8d8f0, 0.4);
+    moon.position.set(-25, 45, 15);
+    scene.add(moon);
+    const hemi = new THREE.HemisphereLight(0xffd8b0, 0x1a1018, 0.55);
+    scene.add(hemi);
+
+    // Realistic Moon
+    const moonGroup = new THREE.Group();
+    // main body - slightly warm gray, receives light
+    const moonMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(11, 32, 32),
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xfff5e0,
+        emissiveIntensity: 0.75,
+        roughness: 0.7,
+        metalness: 0.0
+      })
+    );
+    moonGroup.add(moonMesh);
+    // subtle craters (darker patches)
+    const craterMat = new THREE.MeshStandardMaterial({
+      color: 0xd8d4c8, roughness: 0.85, metalness: 0, emissive: 0x888070, emissiveIntensity: 0.35
+    });
+    const craterData = [
+      [3.5, 4, 2, 2.2], [-4, 2, -3, 1.8], [2, -5, 1, 2.5],
+      [-2.5, -3, 4, 1.5], [5, 1, -2, 1.3], [-1, 6, -1, 1.6],
+      [0, -2, -5, 2.0], [4, -3, 3, 1.4]
+    ];
+    craterData.forEach(([cx, cy, cz, r]) => {
+      const c = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 10), craterMat);
+      c.position.set(cx, cy, cz);
+      // push slightly outward so it sits on surface
+      c.position.normalize().multiplyScalar(11.05);
+      moonGroup.add(c);
+    });
+    // soft atmosphere glow layers
+    const glow1 = new THREE.Mesh(
+      new THREE.SphereGeometry(12.5, 20, 20),
+      new THREE.MeshBasicMaterial({ color: 0xfff5e0, transparent: true, opacity: 0.08, depth: THREE.BackSide })
+    );
+    moonGroup.add(glow1);
+    const glow2 = new THREE.Mesh(
+      new THREE.SphereGeometry(15, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffe8c0, transparent: true, opacity: 0.04, depth: THREE.BackSide })
+    );
+    moonGroup.add(glow2);
+    moonGroup.position.set(-55, 60, -40);
+    scene.add(moonGroup);
+    // gentle moonlight
+    const moonLight = new THREE.DirectionalLight(0xfff8f0, 0.5);
+    moonLight.position.set(-55, 60, -40);
+    scene.add(moonLight);
+
+    // ===================== GROUND =====================
+    // Large base ground
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(140, 300),
+      new THREE.MeshLambertMaterial({ color: 0x2a2018 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    // Main stone road (center)
+    const road = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 280),
+      new THREE.MeshLambertMaterial({ color: 0x4a3a2e })
+    );
+    road.rotation.x = -Math.PI / 2;
+    road.position.y = 0.01;
+    scene.add(road);
+
+    // Sidewalks
+    const walkMat = new THREE.MeshLambertMaterial({ color: 0x3a3028 });
+    [-11, 11].forEach(x => {
+      const walk = new THREE.Mesh(new THREE.PlaneGeometry(6, 280), walkMat);
+      walk.rotation.x = -Math.PI / 2;
+      walk.position.set(x, 0.015, 0);
+      scene.add(walk);
+    });
+
+    // Road stone lines
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0x2e241c });
+    for (let z = -130; z < 140; z += 3.5) {
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(15.5, 0.08), lineMat);
+      line.rotation.x = -Math.PI / 2;
+      line.position.set(0, 0.025, z);
+      scene.add(line);
+    }
+
+    // ===================== BUILDINGS =====================
+    const solidBoxes = []; // collision volumes for buildings
+
+    function building(x, z, w, h, d, color) {
+      const bodyMat = new THREE.MeshLambertMaterial({ color });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bodyMat);
+      body.position.set(x, h / 2, z);
+      scene.add(body);
+
+      // dark base plinth
+      const plinth = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.3, 0.25, d + 0.3),
+        new THREE.MeshLambertMaterial({ color: 0x2a2018 })
+      );
+      plinth.position.set(x, 0.12, z);
+      scene.add(plinth);
+
+      // multi-tier roof (traditional feel)
+      const roofMat = new THREE.MeshLambertMaterial({ color: 0x4a1515 });
+      const roof1 = new THREE.Mesh(new THREE.BoxGeometry(w + 1.0, 0.22, d + 0.9), roofMat);
+      roof1.position.set(x, h + 0.1, z);
+      scene.add(roof1);
+      const roof2 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.18, d + 0.5), roofMat);
+      roof2.position.set(x, h + 0.35, z);
+      scene.add(roof2);
+      if (h > 6.5) {
+        const roof3 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.15, d + 0.2), new THREE.MeshLambertMaterial({ color: 0x5a1818 }));
+        roof3.position.set(x, h + 0.55, z);
+        scene.add(roof3);
+      }
+
+      // ridge
+      const ridge = new THREE.Mesh(
+        new THREE.BoxGeometry(w * 0.3, 0.2, d + 0.6),
+        new THREE.MeshLambertMaterial({ color: 0x3a1010 })
+      );
+      ridge.position.set(x, h + (h > 6.5 ? 0.7 : 0.5), z);
+      scene.add(ridge);
+
+      // windows with frames
+      const side = x > 0 ? -1 : 1;
+      const winYs = h > 6.5 ? [2.4, 4.6] : [2.7];
+      winYs.forEach(wy => {
+        // frame
+        const frame = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.0, 1.15),
+          new THREE.MeshLambertMaterial({ color: 0x3a2a18 })
+        );
+        frame.position.set(x + side * (w / 2 + 0.03), wy, z);
+        frame.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+        scene.add(frame);
+        // glowing glass
+        const glass = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.7, 0.85),
+          new THREE.MeshBasicMaterial({ color: 0xffb060 })
+        );
+        glass.position.set(x + side * (w / 2 + 0.05), wy, z);
+        glass.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+        scene.add(glass);
+      });
+
+      // door
+      if (Math.random() > 0.35) {
+        const doorZ = z + (Math.random() - 0.5) * Math.min(1.5, d * 0.3);
+        const doorFrame = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.15, 2.0),
+          new THREE.MeshLambertMaterial({ color: 0x3a2010 })
+        );
+        doorFrame.position.set(x + side * (w / 2 + 0.03), 1.05, doorZ);
+        doorFrame.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+        scene.add(doorFrame);
+        const door = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.85, 1.7),
+          new THREE.MeshLambertMaterial({ color: 0x2a1208 })
+        );
+        door.position.set(x + side * (w / 2 + 0.05), 0.95, doorZ);
+        door.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+        scene.add(door);
+      }
+
+      solidBoxes.push({ x, z, hw: w / 2 - 0.05, hd: d / 2 - 0.05 });
+    }
+
+        for (let i = 0; i < 22; i++) {
+      const z = -110 + i * 11;
+      building(-14 - Math.random() * 3, z, 5 + Math.random() * 2, 5 + Math.random() * 4, 6 + Math.random() * 2, 0x4a3428);
+      building(14 + Math.random() * 3, z + 3, 5 + Math.random() * 2, 5 + Math.random() * 4, 6 + Math.random() * 2, 0x4a3428);
+    }
+    for (let i = 0; i < 8; i++) {
+      building(-28, -80 + i * 22, 6, 6 + Math.random() * 3, 8, 0x403028);
+      building(28, -70 + i * 22, 6, 6 + Math.random() * 3, 8, 0x403028);
+    }
+
+    // ===================== LANTERNS =====================
+    const collectibles = [];
+    const redMat = new THREE.MeshLambertMaterial({ color: 0xff3333, emissive: 0xff2200, emissiveIntensity: 0.7 });
+    const goldMat = new THREE.MeshLambertMaterial({ color: 0xffcc44, emissive: 0xffaa22, emissiveIntensity: 1.0 });
+
+    function makeLantern(x, y, z, isGold = false) {
+      const g = new THREE.Group();
+      const scale = isGold ? 1.35 : 1.0;
+      const bodyMat = isGold ? goldMat.clone() : redMat;
+      // traditional lantern body (stretched sphere / capsule look)
+      const body = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28 * scale, 10, 8),
+        bodyMat
+      );
+      body.scale.y = 1.25;
+      g.add(body);
+      // top cap
+      const capMat = new THREE.MeshLambertMaterial({ color: 0x2a1a10 });
+      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.12*scale, 0.2*scale, 0.12*scale, 8), capMat);
+      topCap.position.y = 0.38 * scale;
+      g.add(topCap);
+      // bottom cap
+      const botCap = new THREE.Mesh(new THREE.CylinderGeometry(0.18*scale, 0.1*scale, 0.1*scale, 8), capMat);
+      botCap.position.y = -0.35 * scale;
+      g.add(botCap);
+      // tassel
+      const tassel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.03*scale, 0.01*scale, 0.4*scale, 5),
+        new THREE.MeshLambertMaterial({ color: isGold ? 0xcc9944 : 0xaa8822 })
+      );
+      tassel.position.y = -0.58 * scale;
+      g.add(tassel);
+      // thin ring
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.22*scale, 0.02, 6, 12),
+        capMat
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.15 * scale;
+      g.add(ring);
+
+      g.position.set(x, y, z);
+      scene.add(g);
+
+      if (isGold) {
+        const light = new THREE.PointLight(0xffcc66, 3.0, 14);
+        light.position.set(x, y, z);
+        scene.add(light);
+        collectibles.push({ mesh: g, light, collected: false, baseY: y });
+      }
+    }
+
+    for (let i = 0; i < 65; i++) {
+      makeLantern((Math.random() - 0.5) * 50, 3.5 + Math.random() * 5, -120 + Math.random() * 240, false);
+    }
+    for (let row = 0; row < 3; row++) {
+      for (let i = 0; i < 25; i++) {
+        makeLantern(-8 + row * 8, 8 + row * 0.4, -115 + i * 10, false);
+      }
+    }
+
+    const goldSpots = [
+      [0, 2.4, 90], [8, 2.4, 60], [-10, 2.4, 40],
+      [5, 2.4, 15], [-12, 2.4, -10], [15, 2.4, -35],
+      [-8, 2.4, -55], [0, 2.4, -75], [12, 2.4, -95],
+      [-15, 2.4, -50], [20, 2.4, 20], [-20, 2.4, 70]
+    ];
+    goldSpots.forEach(([x, y, z]) => makeLantern(x, y, z, true));
+
+    // Stronger area lights
+    for (const [x, z] of [[0, 60], [0, 10], [0, -40], [0, -90], [-18, 30], [18, -20], [0, -120]]) {
+      const L = new THREE.PointLight(0xff6644, 2.8, 40);
+      L.position.set(x, 8, z);
+      scene.add(L);
+    }
+
+    // ===================== PEOPLE =====================
+    const people = [];
+    function makePerson(x, z, color, canWalk = true) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.35, 3, 5), new THREE.MeshLambertMaterial({ color }));
+      body.position.y = 0.9; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 5), new THREE.MeshLambertMaterial({ color: 0xf0c8a0 }));
+      head.position.y = 1.4; g.add(head);
+      const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.25, 2, 4), new THREE.MeshLambertMaterial({ color }));
+      armL.position.set(-0.28, 1.05, 0); g.add(armL);
+      const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.25, 2, 4), new THREE.MeshLambertMaterial({ color }));
+      armR.position.set(0.28, 1.05, 0); g.add(armR);
+      const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.28, 2, 4), new THREE.MeshLambertMaterial({ color: 0x2a2a40 }));
+      legL.position.set(-0.1, 0.35, 0); g.add(legL);
+      const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.28, 2, 4), new THREE.MeshLambertMaterial({ color: 0x2a2a40 }));
+      legR.position.set(0.1, 0.35, 0); g.add(legR);
+      g.position.set(x, 0, z);
+      scene.add(g);
+      const dir = Math.random() > 0.5 ? 1 : -1; // walk along +/- Z
+      people.push({
+        g, armL, armR, legL, legR,
+        phase: Math.random() * 6,
+        canWalk,
+        dir,
+        speed: 1.2 + Math.random() * 1.8,
+        baseX: x,
+        minZ: z - 25 - Math.random() * 20,
+        maxZ: z + 25 + Math.random() * 20
+      });
+    }
+    const colors = [0xc42828, 0xe8b020, 0x2a6a2a, 0x2a4a8a, 0x8a2a6a, 0xd45a1a];
+    // Sidewalk people
+    for (let i = 0; i < 16; i++) {
+      makePerson(-11 - Math.random() * 2, 100 - i * 14, colors[i % 6]);
+      makePerson(11 + Math.random() * 2, 95 - i * 14, colors[(i + 2) % 6]);
+    }
+    // People in the middle of the road (celebrating)
+    for (let i = 0; i < 12; i++) {
+      const zx = (Math.random() - 0.5) * 6;
+      const zz = 85 - i * 16 + (Math.random() - 0.5) * 4;
+      makePerson(zx, zz, colors[i % 6]);
+    }
+    // More dense mid-road crowds
+    for (let i = 0; i < 18; i++) {
+      makePerson((Math.random()-0.5)*8, 90 - i * 11 + (Math.random()-0.5)*3, colors[i % 6]);
+    }
+
+    // ===== Realistic mid-road decorations =====
+    const woodMat = new THREE.MeshLambertMaterial({ color: 0x4a3220 });
+    const darkWood = new THREE.MeshLambertMaterial({ color: 0x2e2014 });
+    const stoneMat = new THREE.MeshLambertMaterial({ color: 0x6a6058 });
+    const redCloth = new THREE.MeshLambertMaterial({ color: 0x9a1a1a, side: THREE.DoubleSide });
+
+    // Stone-base lantern poles along both sides of center path
+    for (let i = 0; i < 12; i++) {
+      const z = 100 - i * 18;
+      for (const x of [-5.2, 5.2]) {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.35, 0.7), stoneMat);
+        base.position.set(x, 0.18, z); scene.add(base);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 6.5, 6), darkWood);
+        pole.position.set(x, 3.4, z); scene.add(pole);
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.1), woodMat);
+        beam.position.set(x, 6.5, z); scene.add(beam);
+        makeLantern(x - 0.6, 5.9, z, false);
+        makeLantern(x + 0.6, 5.9, z, false);
+        makeLantern(x, 6.8, z, false);
+      }
+    }
+
+    // Red festival banners across the street
+    for (let i = 0; i < 7; i++) {
+      const z = 95 - i * 32;
+      const banner = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.9), redCloth);
+      banner.position.set(0, 7.8, z); scene.add(banner);
+      for (const x of [-4.8, 4.8]) {
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 4), darkWood);
+        rope.position.set(x, 7.2, z); scene.add(rope);
+      }
+    }
+
+    // Wooden benches with legs and backrest
+    function bench(x, z, rot = 0) {
+      const g = new THREE.Group();
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.12, 0.55), woodMat);
+      seat.position.y = 0.45; g.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.5, 0.1), woodMat);
+      back.position.set(0, 0.75, -0.22); g.add(back);
+      [[-0.85, -0.2], [0.85, -0.2], [-0.85, 0.2], [0.85, 0.2]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.45, 0.1), darkWood);
+        leg.position.set(lx, 0.22, lz); g.add(leg);
+      });
+      g.position.set(x, 0, z);
+      g.rotation.y = rot;
+      scene.add(g);
+    }
+    for (let i = 0; i < 9; i++) {
+      const z = 80 - i * 20;
+      bench((i % 2 === 0 ? -3.2 : 3.2), z, i % 2 === 0 ? 0.12 : -0.12);
+    }
+
+    // Flower pots
+    const potMat = new THREE.MeshLambertMaterial({ color: 0x8a4030 });
+    const leafMat = new THREE.MeshLambertMaterial({ color: 0x2a6a2a });
+    for (let i = 0; i < 16; i++) {
+      const z = 100 - i * 13;
+      const x = (i % 2 === 0) ? -4.2 : 4.2;
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.4, 8), potMat);
+      pot.position.set(x, 0.2, z); scene.add(pot);
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 5), leafMat);
+      leaf.position.set(x, 0.55, z); scene.add(leaf);
+    }
+
+    // Low street lantern stands down the center
+    for (let i = 0; i < 10; i++) {
+      const z = 90 - i * 20;
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 1.2, 6), stoneMat);
+      stand.position.set(0, 0.6, z); scene.add(stand);
+      makeLantern(0, 1.6, z, false);
+    }
+
+        // ===================== OBSTACLES =====================
+    const obstacles = [];
+    function box(x, z, w = 1.5, h = 1.15) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 1.3), new THREE.MeshLambertMaterial({ color: 0x5a3a22 }));
+      m.position.set(x, h / 2, z); scene.add(m);
+      obstacles.push({ x, z, w, h });
+    }
+    [[0, 70], [3, 45], [-4, 20], [0, -5], [5, -30], [-3, -60], [2, -90]].forEach(([x, z]) => box(x, z));
+
+    // Market carts (more detailed)
+    function cart(x, z) {
+      const g = new THREE.Group();
+      // body
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 1.0), new THREE.MeshLambertMaterial({ color: 0x5a3a22 }));
+      base.position.y = 0.55; g.add(base);
+      // red canopy
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 1.15), new THREE.MeshLambertMaterial({ color: 0x8b1a1a }));
+      canopy.position.y = 1.35; g.add(canopy);
+      // canopy poles
+      [[-0.65, -0.4], [0.65, -0.4], [-0.65, 0.4], [0.65, 0.4]].forEach(([px, pz]) => {
+        const pol = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 5), new THREE.MeshLambertMaterial({ color: 0x3a2818 }));
+        pol.position.set(px, 0.95, pz); g.add(pol);
+      });
+      // wheels
+      const wheelMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
+      for (const wx of [-0.55, 0.55]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 10), wheelMat);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(wx, 0.22, 0.55); g.add(wheel);
+        const wheel2 = wheel.clone(); wheel2.position.z = -0.55; g.add(wheel2);
+      }
+      // goods box
+      const goods = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.3, 0.5), new THREE.MeshLambertMaterial({ color: 0xc45a2a }));
+      goods.position.set(0, 0.95, 0); g.add(goods);
+      g.position.set(x, 0, z);
+      scene.add(g);
+      const light = new THREE.PointLight(0xffaa55, 1.3, 6);
+      light.position.set(x, 1.5, z); scene.add(light);
+      obstacles.push({ x, z, w: 1.6, h: 1.2 });
+    }
+    for (let i = 0; i < 8; i++) {
+      cart((i % 2 === 0 ? -3.5 : 3.5), 80 - i * 22);
+    }
+
+
+    // ===================== STALLS =====================
+    function stall(x, z) {
+      const t = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 1.3), new THREE.MeshLambertMaterial({ color: 0x5a3a22 }));
+      t.position.set(x, 1, z); scene.add(t);
+      const c = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.08, 1.7), new THREE.MeshLambertMaterial({ color: 0x8b1a1a }));
+      c.position.set(x, 2.25, z); scene.add(c);
+      const p = new THREE.PointLight(0xff8833, 1.8, 8);
+      p.position.set(x, 1.5, z); scene.add(p);
+    }
+    [[-12, 80], [12, 55], [-12, 25], [12, -15], [-12, -50], [12, -85], [0, -110]].forEach(([x, z]) => stall(x, z));
+
+    // ===================== DRAGON (more detailed) =====================
+    const dragon = [];
+    const dragonGroup = new THREE.Group();
+    // body segments
+    for (let i = 0; i < 14; i++) {
+      const r = 0.42 - i * 0.018;
+      const seg = new THREE.Mesh(
+        new THREE.SphereGeometry(r, 8, 6),
+        new THREE.MeshLambertMaterial({
+          color: i === 0 ? 0xffcc44 : (i % 2 === 0 ? 0xcc2222 : 0xaa1a1a),
+          emissive: i === 0 ? 0xaa8800 : 0x551100,
+          emissiveIntensity: i === 0 ? 0.5 : 0.3
+        })
+      );
+      seg.position.set(0, 1.9, 32 - i * 0.75);
+      dragonGroup.add(seg);
+      dragon.push(seg);
+      // small fin on top of body
+      if (i > 0 && i < 12) {
+        const fin = new THREE.Mesh(
+          new THREE.ConeGeometry(0.12, 0.35, 4),
+          new THREE.MeshLambertMaterial({ color: 0xffcc44, emissive: 0xaa8800, emissiveIntensity: 0.3 })
+        );
+        fin.position.set(0, r + 0.2, 0);
+        seg.add(fin);
+      }
+    }
+    // head details on first segment
+    const head = dragon[0];
+    // eyes
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffee44 });
+    [-1, 1].forEach(s => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), eyeMat);
+      eye.position.set(s * 0.22, 0.15, 0.3);
+      head.add(eye);
+    });
+    // horns
+    [-1, 1].forEach(s => {
+      const horn = new THREE.Mesh(
+        new THREE.ConeGeometry(0.06, 0.4, 5),
+        new THREE.MeshLambertMaterial({ color: 0xffe0a0 })
+      );
+      horn.position.set(s * 0.18, 0.4, 0.05);
+      horn.rotation.z = s * -0.3;
+      head.add(horn);
+    });
+    // jaw
+    const jaw = new THREE.Mesh(
+      new THREE.SphereGeometry(0.2, 6, 5),
+      new THREE.MeshLambertMaterial({ color: 0xaa8811, emissive: 0x665500, emissiveIntensity: 0.3 })
+    );
+    jaw.position.set(0, -0.2, 0.25);
+    jaw.scale.set(1, 0.6, 1);
+    head.add(jaw);
+    scene.add(dragonGroup);
+
+    // ===================== GRAND HOUSE (detailed) =====================
+    const house = new THREE.Group();
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0x5a3228 });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x6a1818 });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x3a2010 });
+    const goldTrim = new THREE.MeshLambertMaterial({ color: 0xc9a227, emissive: 0x665510, emissiveIntensity: 0.25 });
+
+    // Main walls
+    [[0, 4.5, -138, 18, 9, 0.5], [-9, 4.5, -130, 0.5, 9, 16], [9, 4.5, -130, 0.5, 9, 16]].forEach(([x, y, z, w, h, d]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+      m.position.set(x, y, z); house.add(m);
+    });
+    // Front walls with door gap
+    const fl = new THREE.Mesh(new THREE.BoxGeometry(6.5, 9, 0.5), wallMat);
+    fl.position.set(-5.75, 4.5, -122); house.add(fl);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(6.5, 9, 0.5), wallMat);
+    fr.position.set(5.75, 4.5, -122); house.add(fr);
+    const ft = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.2, 0.5), wallMat);
+    ft.position.set(0, 8.1, -122); house.add(ft);
+
+    // Door frame (gold)
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.3, 0.35), goldTrim);
+    doorFrame.position.set(0, 6.9, -121.7); house.add(doorFrame);
+    [-2.1, 2.1].forEach(x => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 7, 0.35), goldTrim);
+      post.position.set(x, 3.5, -121.7); house.add(post);
+    });
+
+    // Steps
+    for (let i = 0; i < 3; i++) {
+      const step = new THREE.Mesh(
+        new THREE.BoxGeometry(5.5 - i * 0.3, 0.25, 1.0),
+        new THREE.MeshLambertMaterial({ color: 0x4a3a2e })
+      );
+      step.position.set(0, 0.12 + i * 0.25, -120.5 - i * 0.5);
+      house.add(step);
+    }
+
+    // Multi-tier roof
+    const roof1 = new THREE.Mesh(new THREE.BoxGeometry(22, 0.4, 20), roofMat);
+    roof1.position.set(0, 9.4, -130); house.add(roof1);
+    const roof2 = new THREE.Mesh(new THREE.BoxGeometry(18, 0.35, 16), roofMat);
+    roof2.position.set(0, 9.9, -130); house.add(roof2);
+    const roof3 = new THREE.Mesh(new THREE.BoxGeometry(12, 0.3, 12), new THREE.MeshLambertMaterial({ color: 0x5a1212 }));
+    roof3.position.set(0, 10.35, -130); house.add(roof3);
+    // ridge
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(2, 0.4, 14), darkMat);
+    ridge.position.set(0, 10.7, -130); house.add(ridge);
+
+    // Corner pillars
+    [[-8.5, -122.5], [8.5, -122.5], [-8.5, -137.5], [8.5, -137.5]].forEach(([px, pz]) => {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 9, 8), darkMat);
+      pillar.position.set(px, 4.5, pz); house.add(pillar);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.25, 0.9), goldTrim);
+      cap.position.set(px, 9.1, pz); house.add(cap);
+    });
+
+    // Front windows
+    [-6.5, 6.5].forEach(x => {
+      const frame = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.8), darkMat);
+      frame.position.set(x, 4.5, -121.7); house.add(frame);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.4), new THREE.MeshBasicMaterial({ color: 0xffc070 }));
+      glass.position.set(x, 4.5, -121.6); house.add(glass);
+    });
+
+    // Floor
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(17, 15), new THREE.MeshLambertMaterial({ color: 0x5a4030 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.03, -130); house.add(floor);
+
+    // Interior lights
+    const houseLight = new THREE.PointLight(0xffe0b0, 4.5, 28);
+    houseLight.position.set(0, 6, -130); house.add(houseLight);
+
+    // Dining table + legs
+    const table = new THREE.Mesh(new THREE.BoxGeometry(5, 0.2, 2.2), new THREE.MeshLambertMaterial({ color: 0x5a3a22 }));
+    table.position.set(0, 1.2, -132); house.add(table);
+    [[-2, -0.8], [2, -0.8], [-2, 0.8], [2, 0.8]].forEach(([tx, tz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.15, 0.15), darkMat);
+      leg.position.set(tx, 0.57, -132 + tz); house.add(leg);
+    });
+
+    // Red wall scrolls
+    [-4, 4].forEach(x => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(1.5, 4, 0.1), new THREE.MeshLambertMaterial({ color: 0xaa1111 }));
+      p.position.set(x, 4.5, -137.5); house.add(p);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.15, 0.12), goldTrim);
+      trim.position.set(x, 6.6, -137.5); house.add(trim);
+    });
+
+    // Center plaque
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.2, 0.12), goldTrim);
+    plaque.position.set(0, 5.5, -137.5); house.add(plaque);
+
+    // Hanging lanterns inside
+    [[-5, 7, -126], [5, 7, -126], [0, 7.5, -132], [-5, 7, -134], [5, 7, -134]].forEach(([x, y, z]) => {
+      const l = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 8, 6),
+        new THREE.MeshLambertMaterial({ color: 0xff3333, emissive: 0xff2200, emissiveIntensity: 0.9 })
+      );
+      l.scale.y = 1.2;
+      l.position.set(x, y, z); house.add(l);
+      const pl = new THREE.PointLight(0xff5533, 1.6, 9);
+      pl.position.set(x, y, z); house.add(pl);
+    });
+
+    // Roof corner lanterns outside
+    [[-9, -122], [9, -122], [-9, -138], [9, -138]].forEach(([x, z]) => {
+      const l = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 8, 6),
+        new THREE.MeshLambertMaterial({ color: 0xffcc44, emissive: 0xffaa22, emissiveIntensity: 0.8 })
+      );
+      l.position.set(x, 10.2, z); house.add(l);
+    });
+
+    scene.add(house);
+
+    // House exterior solid (so you enter only through the door gap)
+    solidBoxes.push({ x: -5.75, z: -122, hw: 3.25, hd: 0.4 });
+    solidBoxes.push({ x: 5.75, z: -122, hw: 3.25, hd: 0.4 });
+    solidBoxes.push({ x: 0, z: -138, hw: 9, hd: 0.4 });
+    solidBoxes.push({ x: -9, z: -130, hw: 0.4, hd: 8 });
+    solidBoxes.push({ x: 9, z: -130, hw: 0.4, hd: 8 });
+
+    // Push any person stuck inside solids out to the nearest safe spot
+    function resolvePeopleStuck() {
+      for (const p of people) {
+        for (let tries = 0; tries < 8; tries++) {
+          let stuck = false;
+          for (const b of solidBoxes) {
+            const dx = p.g.position.x - b.x;
+            const dz = p.g.position.z - b.z;
+            const ox = b.hw + 0.5 - Math.abs(dx);
+            const oz = b.hd + 0.5 - Math.abs(dz);
+            if (ox > 0 && oz > 0) {
+              stuck = true;
+              // push out along smaller overlap axis
+              if (ox < oz) {
+                p.g.position.x += Math.sign(dx || 1) * (ox + 0.2);
+              } else {
+                p.g.position.z += Math.sign(dz || 1) * (oz + 0.2);
+              }
+              p.baseX = p.g.position.x;
+            }
+          }
+          if (!stuck) break;
+        }
+        // keep road people near center
+        if (Math.abs(p.baseX) < 9) {
+          p.g.position.x = Math.max(-7.5, Math.min(7.5, p.g.position.x));
+          p.baseX = p.g.position.x;
+        }
+      }
+    }
+    resolvePeopleStuck();
+
+
+    // ===================== MORE FIREWORKS =====================
+    const fireworks = [];
+    const fwColors = [0xff4422, 0xffcc44, 0x44aaff, 0xff66cc, 0x66ff88, 0xffffff, 0xff8800, 0xaa66ff];
+
+    function launchFirework(forceX, forceZ) {
+      const origin = new THREE.Vector3(
+        forceX !== undefined ? forceX : (Math.random() - 0.5) * 100,
+        0.5,
+        forceZ !== undefined ? forceZ : (-130 + Math.random() * 250)
+      );
+      const color = fwColors[Math.floor(Math.random() * fwColors.length)];
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.3, 6, 4), new THREE.MeshBasicMaterial({ color }));
+      core.position.copy(origin);
+      scene.add(core);
+      fireworks.push({
+        core, origin, vy: 32 + Math.random() * 16, life: 0, phase: 'rise', particles: [], color, mat
+      });
+    }
+
+    function explode(fw) {
+      const pos = fw.core.position.clone();
+      scene.remove(fw.core);
+      const count = 90 + Math.floor(Math.random() * 70);
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(
+          new THREE.SphereGeometry(0.1 + Math.random() * 0.12, 4, 3),
+          fw.mat.clone()
+        );
+        p.position.copy(pos);
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.random() * Math.PI;
+        const speed = 8 + Math.random() * 14;
+        p.userData.vel = new THREE.Vector3(
+          Math.sin(phi) * Math.cos(theta) * speed,
+          Math.cos(phi) * speed * 0.85,
+          Math.sin(phi) * Math.sin(theta) * speed
+        );
+        p.userData.life = 1.4 + Math.random() * 1.0;
+        scene.add(p);
+        fw.particles.push(p);
+      }
+      // secondary smaller burst
+      if (Math.random() > 0.4) {
+        const color2 = fwColors[Math.floor(Math.random() * fwColors.length)];
+        const mat2 = new THREE.MeshBasicMaterial({ color: color2, transparent: true, opacity: 1 });
+        for (let i = 0; i < 25; i++) {
+          const p = new THREE.Mesh(new THREE.SphereGeometry(0.08, 3, 2), mat2);
+          p.position.copy(pos);
+          const theta = Math.random() * Math.PI * 2;
+          const speed = 4 + Math.random() * 8;
+          p.userData.vel = new THREE.Vector3(Math.cos(theta) * speed, Math.random() * 6, Math.sin(theta) * speed);
+          p.userData.life = 0.9 + Math.random() * 0.6;
+          scene.add(p);
+          fw.particles.push(p);
+        }
+      }
+      fw.phase = 'burst';
+    }
+
+    // Frequent launches
+    setInterval(() => {
+      if (!controls.isLocked) return;
+      if (fireworks.length < 28) {
+        launchFirework();
+        launchFirework();
+        if (Math.random() > 0.3) setTimeout(() => launchFirework(), 120);
+        if (Math.random() > 0.4) setTimeout(() => launchFirework(), 280);
+        if (Math.random() > 0.5) setTimeout(() => launchFirework(), 400);
+      }
+    }, 550);
+
+    // ===================== MOVEMENT =====================
+    const key = {};
+    document.addEventListener('keydown', e => {
+      key[e.code] = true;
+      if (e.code === 'Space') e.preventDefault();
+    });
+    document.addEventListener('keyup', e => key[e.code] = false);
+
+    const velocity = new THREE.Vector3();
+    const direction = new THREE.Vector3();
+    let canJump = true;
+    const MOVE_SPEED = 80;
+    const playerPos = camera.position; // first person: camera is the "player"
+
+    // ===================== LOOP =====================
+    let prev = performance.now();
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min((now - prev) / 1000, 0.05);
+      prev = now;
+      const t = now * 0.001;
+
+      if (controls.isLocked) {
+        velocity.x -= velocity.x * 10 * dt;
+        velocity.z -= velocity.z * 10 * dt;
+        velocity.y -= 28 * dt;
+
+        direction.set(0, 0, 0);
+        if (key['KeyW'] || key['ArrowUp']) direction.z = 1;   // forward
+        if (key['KeyS'] || key['ArrowDown']) direction.z = -1; // back
+        if (key['KeyA'] || key['ArrowLeft']) direction.x = -1;
+        if (key['KeyD'] || key['ArrowRight']) direction.x = 1;
+        direction.normalize();
+
+        if (direction.z !== 0) velocity.z -= direction.z * MOVE_SPEED * dt;
+        if (direction.x !== 0) velocity.x -= direction.x * MOVE_SPEED * dt;
+
+        controls.moveRight(-velocity.x * dt);
+        controls.moveForward(-velocity.z * dt);
+        camera.position.y += velocity.y * dt;
+
+        // Solid buildings: push player out if overlapping
+        const pr = 0.45; // player radius
+        for (const b of solidBoxes) {
+          const dx = camera.position.x - b.x;
+          const dz = camera.position.z - b.z;
+          const ox = b.hw + pr - Math.abs(dx);
+          const oz = b.hd + pr - Math.abs(dz);
+          if (ox > 0 && oz > 0) {
+            if (ox < oz) {
+              camera.position.x += Math.sign(dx || 1) * ox;
+            } else {
+              camera.position.z += Math.sign(dz || 1) * oz;
+            }
+          }
+        }
+
+        // ground + boxes
+        let onSurface = false;
+        const feetY = 1.7;
+        for (const o of obstacles) {
+          if (Math.abs(camera.position.x - o.x) < o.w / 2 + 0.4 &&
+              Math.abs(camera.position.z - o.z) < 0.9) {
+            if (camera.position.y >= o.h + feetY - 0.3 && velocity.y <= 0) {
+              camera.position.y = o.h + feetY;
+              velocity.y = 0;
+              canJump = true;
+              onSurface = true;
+            }
+          }
+        }
+        if (!onSurface) {
+          if (camera.position.y < feetY) {
+            camera.position.y = feetY;
+            velocity.y = 0;
+            canJump = true;
+          }
+        }
+
+        if (key['Space'] && canJump) {
+          velocity.y = 11;
+          canJump = false;
+        }
+
+        // bounds
+        camera.position.x = Math.max(-40, Math.min(40, camera.position.x));
+        camera.position.z = Math.max(-140, Math.min(130, camera.position.z));
+
+        // collect (use camera position)
+        for (const c of collectibles) {
+          if (c.collected) continue;
+          if (camera.position.distanceTo(c.mesh.position) < 2.8) {
+            c.collected = true;
+            collected++;
+            score += 100;
+            c.mesh.visible = false;
+            c.light.intensity = 0;
+            countEl.textContent = `Golden Lanterns: ${collected} / 12`;
+            scoreEl.textContent = `Score: ${score}`;
+            hint.textContent = collected === 12
+              ? 'All 12 collected! Enter the grand house'
+              : `Collected! (${collected}/12) +100`;
+            setTimeout(() => {
+              if (controls.isLocked) hint.textContent = 'WASD move · Mouse look · Space jump · Collect lanterns';
+            }, 1600);
+          }
+        }
+
+        if (camera.position.z < -122 && Math.abs(camera.position.x) < 2.8) {
+          hint.textContent = collected === 12
+            ? `Inside Grand House · Perfect · Score ${score}`
+            : `Inside Grand House · ${collected}/12 · Score ${score}`;
+        }
+      }
+
+      // people walk + animate (no walking through walls)
+      people.forEach(p => {
+        if (p.canWalk) {
+          const prevZ = p.g.position.z;
+          const prevX = p.g.position.x;
+          p.g.position.z += p.dir * p.speed * dt;
+
+          // collide with solid buildings — push out and turn
+          const pr = 0.4;
+          for (const b of solidBoxes) {
+            const dx = p.g.position.x - b.x;
+            const dz = p.g.position.z - b.z;
+            const ox = b.hw + pr - Math.abs(dx);
+            const oz = b.hd + pr - Math.abs(dz);
+            if (ox > 0 && oz > 0) {
+              // revert move and turn around
+              p.g.position.z = prevZ;
+              p.g.position.x = prevX;
+              p.dir *= -1;
+              // extra nudge away from building center
+              p.g.position.x += Math.sign(prevX - b.x || 1) * 0.15;
+              break;
+            }
+          }
+
+          // turn around at range ends
+          if (p.g.position.z > p.maxZ) { p.dir = -1; }
+          if (p.g.position.z < p.minZ) { p.dir = 1; }
+
+          // stay on sidewalk / road lane (don't enter building rows)
+          if (Math.abs(p.baseX) >= 10) {
+            // sidewalk people: clamp away from building line
+            if (p.baseX < 0) p.g.position.x = Math.min(p.baseX, -10.5);
+            else p.g.position.x = Math.max(p.baseX, 10.5);
+          } else {
+            // road people: stay in middle
+            p.g.position.x = Math.max(-7, Math.min(7, p.baseX));
+          }
+
+          // face walk direction
+          p.g.rotation.y = p.dir < 0 ? 0 : Math.PI;
+
+          // walk cycle
+          const swing = Math.sin(t * 8 * p.speed + p.phase) * 0.7;
+          p.armL.rotation.x = swing;
+          p.armR.rotation.x = -swing;
+          p.legL.rotation.x = -swing * 0.9;
+          p.legR.rotation.x = swing * 0.9;
+          p.g.position.y = Math.abs(Math.sin(t * 8 * p.speed + p.phase)) * 0.05;
+        } else {
+          // idle wave
+          const w = Math.sin(t * 3 + p.phase) * 0.45;
+          p.armL.rotation.z = 0.85 + w;
+          p.armR.rotation.z = -0.85 - w;
+        }
+      });
+
+      dragon.forEach((seg, i) => {
+        seg.position.x = Math.sin(t * 1.2 + i * 0.65) * 1.6;
+        seg.position.y = 1.8 + Math.sin(t * 1.5 + i * 0.55) * 0.35;
+      });
+
+      collectibles.forEach((c, i) => {
+        if (!c.collected) c.mesh.position.y = c.baseY + Math.sin(t * 2.3 + i) * 0.2;
+      });
+
+      // fireworks
+      for (let i = fireworks.length - 1; i >= 0; i--) {
+        const fw = fireworks[i];
+        fw.life += dt;
+        if (fw.phase === 'rise') {
+          fw.core.position.y += fw.vy * dt;
+          fw.vy -= 20 * dt;
+          if (fw.vy <= 0 || fw.core.position.y > 42 + Math.random() * 25) explode(fw);
+        } else {
+          let alive = 0;
+          for (const p of fw.particles) {
+            p.userData.life -= dt;
+            if (p.userData.life <= 0) { scene.remove(p); continue; }
+            alive++;
+            p.userData.vel.y -= 14 * dt;
+            p.position.addScaledVector(p.userData.vel, dt);
+            p.material.opacity = Math.max(0, p.userData.life * 0.7);
+            p.scale.setScalar(0.5 + p.userData.life * 0.5);
+          }
+          if (alive === 0) fireworks.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+  </script>
+</body>
+</html>

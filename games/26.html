@@ -1,0 +1,2494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JADE STRIDE // Bamboo Realm 3D Parkour</title>
+    <!-- Tailwind CSS for crisp, responsive HUD -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #091712;
+            font-family: 'Rajdhani', sans-serif;
+            color: #f8fafc;
+        }
+        #game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .hud-glass {
+            background: rgba(10, 24, 18, 0.78);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(110, 231, 183, 0.24);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+        .btn-parkour {
+            transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .btn-parkour:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 22px rgba(16, 185, 129, 0.45);
+        }
+        #speed-vignette {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 5;
+            background: radial-gradient(circle at center, transparent 60%, rgba(16, 185, 129, 0.22) 100%);
+            opacity: 0;
+            transition: opacity 0.15s ease-out;
+        }
+        .crosshair-ring {
+            transition: transform 0.12s ease-out, border-color 0.15s ease;
+        }
+    </style>
+</head>
+<body>
+    <!-- 3D Viewport Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Dynamic Speed Vignette -->
+    <div id="speed-vignette"></div>
+
+    <!-- Center Dynamic Reticle & Action Prompts -->
+    <div id="crosshair" class="fixed inset-0 pointer-events-none z-10 flex items-center justify-center">
+        <div id="crosshair-ring" class="crosshair-ring w-7 h-7 rounded-full border border-white/45 flex items-center justify-center">
+            <div id="crosshair-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></div>
+        </div>
+        <!-- Wall-run / Slide / Flight context badge -->
+        <div id="context-badge" class="absolute mt-14 px-3 py-0.5 rounded-full bg-emerald-950/90 border border-emerald-400/60 text-emerald-300 text-xs font-bold tracking-widest uppercase opacity-0 transition-opacity duration-150">
+            WALLRUN
+        </div>
+        <!-- Panda Ride / Flight Prompt -->
+        <div id="panda-prompt" class="absolute mt-28 px-4 py-1.5 rounded-xl bg-amber-950/90 border border-amber-400/70 text-amber-200 text-sm font-extrabold tracking-wider uppercase opacity-0 transition-all duration-150 shadow-lg flex items-center gap-2">
+            <span>🐼</span>
+            <span id="panda-prompt-text">Press [F] to Ride Giant Panda</span>
+        </div>
+    </div>
+
+    <!-- Top-Center Click-to-Look Banner -->
+    <div id="click-to-lock-banner" class="fixed top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+        <button id="btn-lock-pointer" class="hud-glass px-5 py-2.5 rounded-full border border-emerald-400/60 text-emerald-200 font-bold text-sm tracking-wider uppercase flex items-center gap-2.5 hover:bg-emerald-500/25 transition shadow-xl cursor-pointer">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            <span>CLICK ANYWHERE TO LOCK MOUSE & LOOK AROUND (OR USE Q/E & ARROWS)</span>
+        </button>
+    </div>
+
+    <!-- Main In-Game HUD -->
+    <div id="hud" class="fixed inset-0 pointer-events-none z-20 p-3 sm:p-5 flex flex-col justify-between">
+        
+        <!-- Top Row: Region, Course Timer & Quick Controls -->
+        <div class="flex flex-wrap items-start justify-between gap-2.5">
+            
+            <!-- Left: Region & Quick Toggles -->
+            <div class="hud-glass rounded-2xl px-3.5 py-2 flex items-center gap-2.5 pointer-events-auto">
+                <div class="w-2 h-8 rounded-full bg-gradient-to-b from-emerald-400 to-amber-400"></div>
+                <div>
+                    <div class="text-[10px] uppercase tracking-widest text-emerald-200/75 font-bold">VALLEY REGION</div>
+                    <div id="hud-district" class="text-base sm:text-lg font-bold tracking-wide text-white leading-tight">BAMBOO PANDA SANCTUARY</div>
+                </div>
+                <div class="h-7 w-px bg-white/10 mx-0.5"></div>
+                <button id="btn-theme" title="Cycle Time of Day (T)" class="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-xs font-bold tracking-wider text-amber-300 transition flex items-center gap-1.5 cursor-pointer">
+                    <span id="theme-icon">☀️</span>
+                    <span id="theme-label" class="hidden sm:inline">MISTY MORNING</span>
+                </button>
+                <button id="btn-camera" title="Toggle 1st / 3rd Person (V)" class="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-xs font-bold tracking-wider text-emerald-300 transition cursor-pointer">
+                    <span id="cam-label">3RD PERSON</span>
+                </button>
+            </div>
+
+            <!-- Center: Active Course Time Trial HUD -->
+            <div id="course-hud" class="hud-glass rounded-2xl px-4 py-2 flex flex-col items-center min-w-[215px] border-t-2 border-t-emerald-400">
+                <div class="flex items-center gap-2">
+                    <span id="course-badge" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="hud-course-name" class="text-[11px] font-bold uppercase tracking-widest text-emerald-300">WILD FREE ROAM</span>
+                </div>
+                <div id="hud-timer" class="mono text-xl sm:text-2xl font-extrabold tracking-tight text-white">00:00.00</div>
+                <div class="flex items-center gap-3 text-[11px] text-slate-300 mono">
+                    <span id="hud-checkpoint">CP: --/--</span>
+                    <span class="text-slate-600">|</span>
+                    <span id="hud-pb" class="text-amber-300">PB: --:--.--</span>
+                </div>
+            </div>
+
+            <!-- Right: Tutorial Toggle, Mute & Course Menu -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="btn-toggle-tutorial" title="Toggle Tutorial Guide (H)" class="hud-glass rounded-2xl px-3.5 py-2.5 hover:bg-amber-500/20 border-amber-400/40 text-amber-300 font-bold tracking-wider text-xs sm:text-sm transition flex items-center gap-1.5 cursor-pointer">
+                    <span>📜 TUTORIAL</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-slate-300 mono">H</span>
+                </button>
+
+                <button id="btn-mute" title="Toggle Sound (M)" class="hud-glass rounded-2xl p-2.5 hover:bg-white/10 transition text-slate-200 cursor-pointer">
+                    <span id="mute-icon">🔊</span>
+                </button>
+
+                <button id="btn-open-menu" class="hud-glass rounded-2xl px-3.5 py-2.5 hover:bg-emerald-500/25 border-emerald-400/40 text-emerald-300 font-bold tracking-wider text-xs sm:text-sm transition flex items-center gap-1.5 cursor-pointer">
+                    <span>PORTALS</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-slate-300 mono">TAB</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Interactive Step-by-Step Tutorial Overlay (Non-blocking Left Panel) -->
+        <div id="tutorial-panel" class="hud-glass rounded-2xl p-4 w-full max-w-[345px] border-l-4 border-l-amber-400 pointer-events-auto my-auto transition-all duration-200">
+            <div class="flex items-center justify-between border-b border-white/10 pb-2 mb-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="text-base">🐼</span>
+                    <span class="text-xs font-extrabold uppercase tracking-widest text-amber-300">SANCTUARY TRAINING</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="tutorial-progress" class="mono text-xs font-bold text-emerald-300">0/6</span>
+                    <button id="btn-hide-tutorial" class="text-xs px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-300 font-bold cursor-pointer">HIDE [H]</button>
+                </div>
+            </div>
+            <ul id="tutorial-steps-list" class="flex flex-col gap-2 text-xs">
+                <!-- Populated dynamically -->
+            </ul>
+        </div>
+
+        <!-- Toast Notification Banner -->
+        <div id="toast-container" class="self-center flex flex-col items-center gap-2 pointer-events-none"></div>
+
+        <!-- Bottom Row: Controls Guide & Speed/Mount Meter -->
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            
+            <!-- Bottom Left: Compact Keybind Legend -->
+            <div class="hud-glass rounded-2xl px-3.5 py-2.5 hidden md:flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
+                <div><span class="px-1.5 py-0.5 rounded bg-white/10 text-white font-bold mono">WASD</span> Move</div>
+                <div><span class="px-1.5 py-0.5 rounded bg-white/10 text-white font-bold mono">SPACE</span> Jump / Wall-Kick / Panda Fly</div>
+                <div><span class="px-1.5 py-0.5 rounded bg-white/10 text-white font-bold mono">SHIFT</span> Sprint / Flight Boost</div>
+                <div><span class="px-1.5 py-0.5 rounded bg-white/10 text-white font-bold mono">C / CTRL</span> Slide / Descend</div>
+                <div><span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 font-bold mono">F</span> Ride / Dismount Panda</div>
+                <div><span class="px-1.5 py-0.5 rounded bg-white/10 text-white font-bold mono">R</span> Reset CP</div>
+            </div>
+
+            <!-- Bottom Right: Speedometer & Stance/Flight Status -->
+            <div class="hud-glass rounded-2xl px-4 py-3 min-w-[235px] ml-auto flex flex-col gap-1.5">
+                <div class="flex items-baseline justify-between">
+                    <div>
+                        <span id="hud-speed" class="mono text-3xl sm:text-4xl font-extrabold text-white tracking-tighter">0</span>
+                        <span class="text-xs font-bold text-emerald-400 tracking-widest ml-1">KM/H</span>
+                    </div>
+                    <div class="text-right">
+                        <div id="hud-mode-label" class="text-[10px] uppercase tracking-widest text-emerald-200/75 font-bold">ON FOOT // PARKOUR</div>
+                        <div id="hud-flow-rank" class="text-xs font-extrabold tracking-wider text-emerald-300">READY</div>
+                    </div>
+                </div>
+
+                <!-- Momentum Progress Bar -->
+                <div class="w-full h-2 rounded-full bg-slate-950/90 overflow-hidden p-0.5">
+                    <div id="hud-momentum-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-amber-400 transition-all duration-75" style="width: 10%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Course Portals & Guide Modal -->
+    <div id="menu-overlay" class="fixed inset-0 z-30 bg-emerald-950/80 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="max-w-4xl w-full hud-glass rounded-3xl border border-emerald-400/30 p-6 sm:p-8 shadow-2xl flex flex-col gap-5 max-h-[92vh] overflow-y-auto">
+            
+            <!-- Modal Header -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-bold tracking-widest uppercase mb-1.5">
+                        <span>🌀 MYSTICAL PAIFANG PORTALS & FLYING PANDAS</span>
+                    </div>
+                    <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+                        JADE STRIDE <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300">// BAMBOO REALM</span>
+                    </h1>
+                    <p class="text-emerald-100/80 text-sm mt-1">
+                        Walk directly into any glowing Paifang Gate Portal in the Bamboo Sanctuary to begin a parkour course, use the Return Portal at the end of each course to teleport back, or press <strong class="text-amber-300">[F]</strong> near any Giant Panda to fly through the karst valley!
+                    </p>
+                </div>
+
+                <button id="btn-resume" class="btn-parkour px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-extrabold text-base tracking-wider uppercase shadow-lg shrink-0 cursor-pointer">
+                    ▶ RESUME PLAY
+                </button>
+            </div>
+
+            <!-- Course Selection Grid -->
+            <div>
+                <div class="text-xs font-bold uppercase tracking-widest text-emerald-300 mb-3">SELECT PORTAL DESTINATION OR FREE ROAM</div>
+                <div id="course-cards" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+            </div>
+
+            <!-- Mechanics & Controls Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-2 border-t border-white/10">
+                <div class="bg-white/5 rounded-2xl p-3.5 border border-white/10">
+                    <div class="text-emerald-400 font-bold text-sm uppercase tracking-wider mb-1">🏃 Parkour Slide & Wall-Run</div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        Sprint with <strong class="text-white">SHIFT</strong> and press <strong class="text-white">C</strong> or <strong class="text-white">CTRL</strong> to slide under bamboo arches. Jump alongside green bamboo wall-panels and press <strong class="text-white">SPACE</strong> to wall-kick!
+                    </p>
+                </div>
+                <div class="bg-white/5 rounded-2xl p-3.5 border border-white/10">
+                    <div class="text-amber-400 font-bold text-sm uppercase tracking-wider mb-1">🐼 Wingless Flying Pandas</div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        Walk up to any Giant Panda and press <strong class="text-white">F</strong> to ride it. Hold <strong class="text-white">SPACE</strong> to soar upward into the sky, <strong class="text-white">C</strong> to descend, and <strong class="text-white">SHIFT</strong> to fly faster!
+                    </p>
+                </div>
+                <div class="bg-white/5 rounded-2xl p-3.5 border border-white/10">
+                    <div class="text-cyan-400 font-bold text-sm uppercase tracking-wider mb-1">🌀 Paifang Course Portals</div>
+                    <p class="text-xs text-slate-300 leading-relaxed">
+                        Each ceremonial red Paifang Gate holds a glowing portal that starts its course. Reach the summit portal at the end of a course to teleport safely back to the Sanctuary!
+                    </p>
+                </div>
+            </div>
+
+            <!-- Footer Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-400 uppercase font-bold tracking-wider">Atmosphere:</span>
+                    <button data-theme-set="day" class="theme-choice px-3 py-1.5 rounded-lg bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-xs font-bold cursor-pointer">☀️ Misty Morning</button>
+                    <button data-theme-set="sunset" class="theme-choice px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 text-xs font-bold cursor-pointer">🌅 Golden Sunset</button>
+                    <button data-theme-set="neon" class="theme-choice px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 text-xs font-bold cursor-pointer">🏮 Lantern Night</button>
+                </div>
+                <button id="btn-reset-progress" class="text-xs text-rose-400 hover:text-rose-300 font-bold uppercase tracking-wider underline cursor-pointer">
+                    Reset Best Times & Tutorial
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        'use strict';
+
+        // =========================================================================
+        // 1. PERSISTENT SAVE DATA (Best Course Times & Tutorial Completion)
+        // =========================================================================
+        const SAVE_KEY = 'jade_stride_bamboo_save_v3';
+        let saveData = { bestTimes: {}, tutorialDone: {} };
+        try {
+            const raw = localStorage.getItem(SAVE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    saveData.bestTimes = parsed.bestTimes || {};
+                    saveData.tutorialDone = parsed.tutorialDone || {};
+                }
+            }
+        } catch (e) {}
+
+        function persistSave() {
+            try {
+                localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // 2. PROCEDURAL WEB AUDIO ENGINE
+        // =========================================================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.stepTimer = 0;
+            }
+            init() {
+                if (this.ctx) return;
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                } catch (e) {}
+            }
+            resume() {
+                this.init();
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            }
+            playTone(freq, endFreq, duration, type = 'sine', volume = 0.12) {
+                if (this.muted) return;
+                this.resume();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+                    if (endFreq && endFreq !== freq) {
+                        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+                    }
+                    gain.gain.setValueAtTime(volume, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration);
+                } catch (e) {}
+            }
+            playJump(isWallKick = false) {
+                this.playTone(isWallKick ? 320 : 210, isWallKick ? 580 : 390, 0.18, 'triangle', 0.12);
+            }
+            playSlide() {
+                this.playTone(300, 110, 0.28, 'sine', 0.11);
+            }
+            playStep(isPanda = false) {
+                if (isPanda) {
+                    this.playTone(95, 55, 0.08, 'sine', 0.11);
+                } else {
+                    this.playTone(155 + Math.random() * 35, 70, 0.05, 'triangle', 0.055);
+                }
+            }
+            playPandaChirp() {
+                this.playTone(390, 560, 0.14, 'sine', 0.13);
+                setTimeout(() => this.playTone(460, 320, 0.16, 'sine', 0.11), 90);
+            }
+            playPortalWarp() {
+                this.playTone(330, 880, 0.35, 'sine', 0.14);
+                setTimeout(() => this.playTone(495, 1180, 0.32, 'triangle', 0.11), 80);
+            }
+            playCheckpoint() {
+                this.playTone(523.25, 659.25, 0.15, 'sine', 0.13);
+                setTimeout(() => this.playTone(783.99, 1046.5, 0.22, 'sine', 0.13), 90);
+            }
+            playCourseFinish() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+                    setTimeout(() => this.playTone(f, f * 1.05, 0.26, 'triangle', 0.14), idx * 95);
+                });
+            }
+        }
+        const sound = new SoundEngine();
+
+        // =========================================================================
+        // 3. THREE.JS SCENE, RENDERER & ATMOSPHERE SETUP
+        // =========================================================================
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+
+        const scene = new THREE.Scene();
+        const fog = new THREE.FogExp2(0xbce3d8, 0.0023);
+        scene.fog = fog;
+
+        const camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.15, 1000);
+
+        // Lighting
+        const hemiLight = new THREE.HemisphereLight(0xecfdf5, 0x365314, 1.05);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.9);
+        dirLight.position.set(85, 145, 75);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 10;
+        dirLight.shadow.camera.far = 420;
+        const dShadow = 145;
+        dirLight.shadow.camera.left = -dShadow;
+        dirLight.shadow.camera.right = dShadow;
+        dirLight.shadow.camera.top = dShadow;
+        dirLight.shadow.camera.bottom = -dShadow;
+        dirLight.shadow.bias = -0.0005;
+        scene.add(dirLight);
+
+        // Gradient Sky Dome
+        const skyGeo = new THREE.SphereGeometry(720, 24, 16);
+        const skyMat = new THREE.ShaderMaterial({
+            side: THREE.BackSide,
+            depthWrite: false,
+            uniforms: {
+                topColor: { value: new THREE.Color(0x0ea5e9) },
+                midColor: { value: new THREE.Color(0x7dd3fc) },
+                bottomColor: { value: new THREE.Color(0xd1fae5) }
+            },
+            vertexShader: `
+                varying vec3 vWorldPosition;
+                void main() {
+                    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+                    vWorldPosition = worldPosition.xyz;
+                    gl_Position = projectionMatrix * viewMatrix * worldPosition;
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 topColor;
+                uniform vec3 midColor;
+                uniform vec3 bottomColor;
+                varying vec3 vWorldPosition;
+                void main() {
+                    float h = normalize(vWorldPosition).y;
+                    vec3 col = mix(bottomColor, midColor, smoothstep(-0.1, 0.25, h));
+                    col = mix(col, topColor, smoothstep(0.25, 0.85, h));
+                    gl_FragColor = vec4(col, 1.0);
+                }
+            `
+        });
+        const skyDome = new THREE.Mesh(skyGeo, skyMat);
+        scene.add(skyDome);
+
+        const THEMES = {
+            day: {
+                name: 'MISTY MORNING',
+                icon: '☀️',
+                top: 0x0ea5e9,
+                mid: 0x7dd3fc,
+                bottom: 0xd1fae5,
+                fog: 0xbce3d8,
+                sunColor: 0xfffbeb,
+                sunIntensity: 1.9,
+                hemiSky: 0xecfdf5,
+                hemiGround: 0x365314,
+                hemiIntensity: 1.05
+            },
+            sunset: {
+                name: 'GOLDEN SUNSET',
+                icon: '🌅',
+                top: 0x1e1b4b,
+                mid: 0xb45309,
+                bottom: 0xfde68a,
+                fog: 0x452724,
+                sunColor: 0xfbbf24,
+                sunIntensity: 1.85,
+                hemiSky: 0xfef3c7,
+                hemiGround: 0x1c1917,
+                hemiIntensity: 0.9
+            },
+            neon: {
+                name: 'LANTERN NIGHT',
+                icon: '🏮',
+                top: 0x020617,
+                mid: 0x064e3b,
+                bottom: 0x0f766e,
+                fog: 0x061a17,
+                sunColor: 0x6ee7b7,
+                sunIntensity: 0.95,
+                hemiSky: 0x34d399,
+                hemiGround: 0x052e16,
+                hemiIntensity: 0.8
+            }
+        };
+        let currentThemeKey = 'day';
+
+        function applyTheme(key) {
+            const t = THEMES[key] || THEMES.day;
+            currentThemeKey = key;
+            skyMat.uniforms.topColor.value.setHex(t.top);
+            skyMat.uniforms.midColor.value.setHex(t.mid);
+            skyMat.uniforms.bottomColor.value.setHex(t.bottom);
+            fog.color.setHex(t.fog);
+            dirLight.color.setHex(t.sunColor);
+            dirLight.intensity = t.sunIntensity;
+            hemiLight.color.setHex(t.hemiSky);
+            hemiLight.groundColor.setHex(t.hemiGround);
+            hemiLight.intensity = t.hemiIntensity;
+
+            document.getElementById('theme-icon').textContent = t.icon;
+            document.getElementById('theme-label').textContent = t.name;
+
+            document.querySelectorAll('.theme-choice').forEach(btn => {
+                if (btn.dataset.themeSet === key) {
+                    btn.className = 'theme-choice px-3 py-1.5 rounded-lg bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-xs font-bold cursor-pointer';
+                } else {
+                    btn.className = 'theme-choice px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 text-xs font-bold cursor-pointer';
+                }
+            });
+        }
+
+        // =========================================================================
+        // 4. PROCEDURAL CANVAS TEXTURES & MATERIALS
+        // =========================================================================
+        function createProceduralTextures() {
+            const textures = {};
+
+            // 1. Flagstone Courtyard & Temple Terrace
+            {
+                const c = document.createElement('canvas');
+                c.width = 512; c.height = 512;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#57534e';
+                ctx.fillRect(0, 0, 512, 512);
+                for (let i = 0; i < 6000; i++) {
+                    ctx.fillStyle = Math.random() > 0.84 ? 'rgba(77, 124, 15, 0.35)' : 'rgba(120, 113, 108, 0.25)';
+                    ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+                }
+                ctx.strokeStyle = 'rgba(28, 25, 23, 0.65)';
+                ctx.lineWidth = 4;
+                for (let x = 0; x <= 512; x += 128) {
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0, x); ctx.lineTo(512, x); ctx.stroke();
+                }
+                const tex = new THREE.CanvasTexture(c);
+                tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+                textures.flagstone = tex;
+            }
+
+            // 2. Karst Limestone Cliff Face with Moss
+            {
+                const c = document.createElement('canvas');
+                c.width = 512; c.height = 512;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#44403c';
+                ctx.fillRect(0, 0, 512, 512);
+                for (let x = 0; x < 512; x += 8) {
+                    const shade = 60 + Math.floor(Math.random() * 34);
+                    ctx.fillStyle = `rgb(${shade},${shade - 3},${shade - 7})`;
+                    ctx.fillRect(x, 0, 8, 512);
+                    if (Math.random() > 0.6) {
+                        ctx.fillStyle = 'rgba(63, 98, 18, 0.45)';
+                        ctx.fillRect(x, Math.random() * 160, 7, 160 + Math.random() * 200);
+                    }
+                }
+                const tex = new THREE.CanvasTexture(c);
+                tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+                textures.karstRock = tex;
+            }
+
+            // 3. Woven Bamboo Plank Bridge & Parkour Deck
+            {
+                const c = document.createElement('canvas');
+                c.width = 256; c.height = 256;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#a16207';
+                ctx.fillRect(0, 0, 256, 256);
+                for (let y = 0; y < 256; y += 32) {
+                    ctx.fillStyle = y % 64 === 0 ? '#ca8a04' : '#b45309';
+                    ctx.fillRect(0, y + 2, 256, 28);
+                    ctx.fillStyle = '#451a03';
+                    ctx.fillRect(0, y, 256, 3);
+                }
+                ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
+                ctx.lineWidth = 4;
+                for (let y = 32; y < 256; y += 64) {
+                    ctx.beginPath();
+                    ctx.moveTo(96, y + 16);
+                    ctx.lineTo(128, y);
+                    ctx.lineTo(160, y + 16);
+                    ctx.stroke();
+                }
+                const tex = new THREE.CanvasTexture(c);
+                tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+                textures.bambooPlank = tex;
+            }
+
+            // 4. Imperial Red Lacquer Wood & Gold Trim
+            {
+                const c = document.createElement('canvas');
+                c.width = 256; c.height = 256;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#991b1b';
+                ctx.fillRect(0, 0, 256, 256);
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(0, 0, 256, 18);
+                ctx.fillRect(0, 238, 256, 18);
+                const tex = new THREE.CanvasTexture(c);
+                tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+                textures.redLacquer = tex;
+            }
+
+            // 5. Wall-Run Bamboo Screen (Vertical Green Stalks + Chevrons)
+            {
+                const c = document.createElement('canvas');
+                c.width = 512; c.height = 256;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#14532d';
+                ctx.fillRect(0, 0, 512, 256);
+                for (let x = 0; x < 512; x += 28) {
+                    const grad = ctx.createLinearGradient(x, 0, x + 26, 0);
+                    grad.addColorStop(0, '#15803d');
+                    grad.addColorStop(0.5, '#4ade80');
+                    grad.addColorStop(1, '#166534');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(x + 1, 0, 24, 256);
+                }
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 6;
+                for (let x = 64; x < 480; x += 96) {
+                    ctx.beginPath();
+                    ctx.moveTo(x - 18, 86);
+                    ctx.lineTo(x + 14, 128);
+                    ctx.lineTo(x - 18, 170);
+                    ctx.stroke();
+                }
+                const tex = new THREE.CanvasTexture(c);
+                tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+                textures.wallRunBamboo = tex;
+            }
+
+            // 6. Lush Mossy Meadow Grass
+            {
+                const c = document.createElement('canvas');
+                c.width = 256; c.height = 256;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#3f6212';
+                ctx.fillRect(0, 0, 256, 256);
+                for (let i = 0; i < 4200; i++) {
+                    const g = 95 + Math.floor(Math.random() * 55);
+                    ctx.fillStyle = `rgb(${Math.floor(g * 0.45)}, ${g}, ${Math.floor(g * 0.22)})`;
+                    ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 5);
+                }
+                const tex = new THREE.CanvasTexture(c);
+                tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+                textures.meadowGrass = tex;
+            }
+
+            return textures;
+        }
+
+        const textures = createProceduralTextures();
+
+        const matFlagstone = new THREE.MeshStandardMaterial({ map: textures.flagstone, roughness: 0.78 });
+        const matKarstRock = new THREE.MeshStandardMaterial({ map: textures.karstRock, roughness: 0.85 });
+        const matBambooPlank = new THREE.MeshStandardMaterial({ map: textures.bambooPlank, roughness: 0.55 });
+        const matRedLacquer = new THREE.MeshStandardMaterial({ map: textures.redLacquer, roughness: 0.42 });
+        const matWallPanel = new THREE.MeshStandardMaterial({
+            map: textures.wallRunBamboo,
+            emissive: 0x10b981,
+            emissiveMap: textures.wallRunBamboo,
+            emissiveIntensity: 0.3,
+            roughness: 0.45
+        });
+        const matMeadow = new THREE.MeshStandardMaterial({ map: textures.meadowGrass, roughness: 0.85 });
+        const matStone = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.7 });
+        const matEmeraldTrim = new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 1.0 });
+        const matLanternRed = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.35 });
+        const matGoldTrim = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 1.0 });
+        const matRoofTile = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.3 });
+
+        // =========================================================================
+        // 5. COLLISION WORLD SYSTEM (AABBs + Ramps)
+        // =========================================================================
+        const colliders = []; // { minX, maxX, minY, maxY, minZ, maxZ, wallRunnable, vaultable, tag }
+        const ramps = [];     // { minX, maxX, minZ, maxZ, baseY, height, axis, dir }
+
+        function addBlock(x, y, z, w, h, d, material, opts = {}) {
+            const geo = new THREE.BoxGeometry(w, h, d);
+            let mat = material;
+            if (material && material.map && opts.tileScale !== false) {
+                const scale = opts.tileScale || 0.25;
+                mat = material.clone();
+                mat.map = material.map.clone();
+                mat.map.needsUpdate = true;
+                mat.map.repeat.set(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(d * scale)));
+            }
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = opts.castShadow !== false;
+            mesh.receiveShadow = opts.receiveShadow !== false;
+            scene.add(mesh);
+
+            if (opts.solid !== false) {
+                colliders.push({
+                    minX: x - w / 2,
+                    maxX: x + w / 2,
+                    minY: y - h / 2,
+                    maxY: y + h / 2,
+                    minZ: z - d / 2,
+                    maxZ: z + d / 2,
+                    wallRunnable: Boolean(opts.wallRunnable),
+                    vaultable: Boolean(opts.vaultable),
+                    tag: opts.tag || 'block'
+                });
+            }
+            return mesh;
+        }
+
+        function addSlideBarrier(x, floorY, z, spanWidth, alongZ = false, tag = 'slide_barrier') {
+            // Clearance underneath is 1.25m (player standing height is 1.8m, sliding height is 0.85m!)
+            const beamHeight = 0.85;
+            const clearance = 1.25;
+            const beamCenterY = floorY + clearance + beamHeight / 2;
+            const postHeight = clearance + beamHeight + 0.35;
+            const postCenterY = floorY + postHeight / 2;
+
+            if (alongZ) {
+                addBlock(x, beamCenterY, z, 0.65, beamHeight, spanWidth, matRedLacquer, { tag });
+                addBlock(x, postCenterY, z - spanWidth / 2 + 0.25, 0.45, postHeight, 0.45, matRedLacquer);
+                addBlock(x, postCenterY, z + spanWidth / 2 - 0.25, 0.45, postHeight, 0.45, matRedLacquer);
+            } else {
+                addBlock(x, beamCenterY, z, spanWidth, beamHeight, 0.65, matRedLacquer, { tag });
+                addBlock(x - spanWidth / 2 + 0.25, postCenterY, z, 0.45, postHeight, 0.45, matRedLacquer);
+                addBlock(x + spanWidth / 2 - 0.25, postCenterY, z, 0.45, postHeight, 0.45, matRedLacquer);
+            }
+        }
+
+        function addRamp(x, baseY, z, w, h, d, axis, dir, material) {
+            const shape = new THREE.Shape();
+            const len = axis === 'z' ? d : w;
+            const span = axis === 'z' ? w : d;
+
+            if (dir === 1) {
+                shape.moveTo(-len / 2, 0);
+                shape.lineTo(len / 2, 0);
+                shape.lineTo(len / 2, h);
+                shape.closePath();
+            } else {
+                shape.moveTo(-len / 2, 0);
+                shape.lineTo(len / 2, 0);
+                shape.lineTo(-len / 2, h);
+                shape.closePath();
+            }
+
+            const extrudeGeo = new THREE.ExtrudeGeometry(shape, { depth: span, bevelEnabled: false });
+            extrudeGeo.translate(0, 0, -span / 2);
+
+            const mesh = new THREE.Mesh(extrudeGeo, material || matBambooPlank);
+            mesh.position.set(x, baseY, z);
+            if (axis === 'z') {
+                mesh.rotation.y = -Math.PI / 2;
+            }
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+
+            ramps.push({
+                minX: x - w / 2,
+                maxX: x + w / 2,
+                minZ: z - d / 2,
+                maxZ: z + d / 2,
+                baseY,
+                height: h,
+                axis,
+                dir
+            });
+        }
+
+        function addTerrace(x, z, w, topY, d, topMat = matMeadow, trimMat = matEmeraldTrim) {
+            const depth = topY + 45;
+            const centerY = topY - depth / 2;
+            addBlock(x, centerY - 0.4, z, w, depth - 0.8, d, matKarstRock, {
+                wallRunnable: true,
+                vaultable: false,
+                tag: 'cliff',
+                tileScale: 0.06
+            });
+            addBlock(x, topY - 0.4, z, w + 0.5, 0.8, d + 0.5, topMat, {
+                wallRunnable: false,
+                vaultable: false,
+                tag: 'terrace',
+                tileScale: 0.14
+            });
+            const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.14, d + 0.6), trimMat);
+            trim.position.set(x, topY - 0.1, z);
+            scene.add(trim);
+        }
+
+        // =========================================================================
+        // 6. SCENIC CHINESE NATURE & WINGLESS FLYING GIANT PANDAS
+        // =========================================================================
+        const swayingBamboos = [];
+        const rideablePandas = [];
+        const animatedRedPandas = [];
+        const animatedCranes = [];
+        const animatedKoi = [];
+        const flightParticles = [];
+
+        const matBambooCulm = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.45 });
+        const matBambooDark = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.55 });
+        const matBambooLeaf = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.65, side: THREE.DoubleSide });
+        const matBlossomPink = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.7 });
+        const matPineGreen = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.8 });
+        const matBark = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
+
+        function addBambooStalk(x, y, z, height = 10, radius = 0.14) {
+            const group = new THREE.Group();
+            group.position.set(x, y, z);
+
+            const stalk = new THREE.Mesh(
+                new THREE.CylinderGeometry(radius * 0.85, radius, height, 7),
+                Math.random() > 0.4 ? matBambooCulm : matBambooDark
+            );
+            stalk.position.y = height / 2;
+            stalk.castShadow = true;
+            group.add(stalk);
+
+            const segments = Math.floor(height / 2.4);
+            for (let s = 1; s <= segments; s++) {
+                const sy = (s / segments) * height;
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.05, 0.025, 5, 8), matBambooDark);
+                ring.rotation.x = Math.PI / 2;
+                ring.position.y = sy;
+                group.add(ring);
+
+                if (s >= segments * 0.45) {
+                    for (let b = 0; b < 2; b++) {
+                        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.45, 4), matBambooLeaf);
+                        const angle = s * 1.9 + b * Math.PI;
+                        leaf.position.set(Math.cos(angle) * 0.45, sy + 0.15, Math.sin(angle) * 0.45);
+                        leaf.rotation.z = Math.cos(angle) * 0.85;
+                        leaf.rotation.x = Math.sin(angle) * 0.85;
+                        group.add(leaf);
+                    }
+                }
+            }
+            scene.add(group);
+            swayingBamboos.push({ group, phase: Math.random() * Math.PI * 2, speed: 0.8 + Math.random() * 0.6 });
+        }
+
+        function addBambooGrove(cx, y, cz, count = 10, spread = 4.0, minH = 8, maxH = 14) {
+            for (let i = 0; i < count; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const r = 0.6 + Math.random() * spread;
+                const h = minH + Math.random() * (maxH - minH);
+                addBambooStalk(cx + Math.cos(a) * r, y, cz + Math.sin(a) * r, h, 0.11 + Math.random() * 0.05);
+            }
+        }
+
+        function addScenicTree(x, y, z, type = 'blossom', scale = 1.0) {
+            const tree = new THREE.Group();
+            tree.position.set(x, y, z);
+            tree.scale.setScalar(scale);
+
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 3.5, 8), matBark);
+            trunk.position.y = 1.75;
+            trunk.castShadow = true;
+            tree.add(trunk);
+
+            if (type === 'blossom') {
+                [
+                    [0, 4.1, 0, 2.0],
+                    [-1.2, 3.5, 0.7, 1.45],
+                    [1.2, 3.6, -0.6, 1.5],
+                    [0.2, 3.4, 1.2, 1.35]
+                ].forEach(([px, py, pz, pr]) => {
+                    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(pr, 1), matBlossomPink);
+                    crown.position.set(px, py, pz);
+                    crown.castShadow = true;
+                    tree.add(crown);
+                });
+            } else {
+                [
+                    [0, 3.3, 0, 2.3, 0.7],
+                    [-1.0, 4.1, 0.6, 1.6, 0.6],
+                    [1.0, 4.5, -0.5, 1.5, 0.6],
+                    [0, 5.2, 0, 1.2, 0.55]
+                ].forEach(([px, py, pz, pr, ph]) => {
+                    const pad = new THREE.Mesh(new THREE.CylinderGeometry(pr * 0.6, pr, ph, 9), matPineGreen);
+                    pad.position.set(px, py, pz);
+                    pad.castShadow = true;
+                    tree.add(pad);
+                });
+            }
+            scene.add(tree);
+        }
+
+        function addPavilion(x, topY, z) {
+            [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]].forEach(([lx, lz]) => {
+                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 3.4, 10), matRedLacquer);
+                pillar.position.set(x + lx, topY + 1.7, z + lz);
+                pillar.castShadow = true;
+                scene.add(pillar);
+            });
+            const roof1 = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.4, 4), matRoofTile);
+            roof1.rotation.y = Math.PI / 4;
+            roof1.position.set(x, topY + 3.9, z);
+            scene.add(roof1);
+
+            const roof2 = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.1, 4), matRoofTile);
+            roof2.rotation.y = Math.PI / 4;
+            roof2.position.set(x, topY + 4.8, z);
+            scene.add(roof2);
+
+            const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), matLanternRed);
+            lantern.position.set(x, topY + 2.8, z);
+            scene.add(lantern);
+        }
+
+        function addPaifangGate(x, y, z, rotY = 0, width = 8.0) {
+            const gate = new THREE.Group();
+            gate.position.set(x, y, z);
+            gate.rotation.y = rotY;
+
+            const halfW = width / 2;
+            [-halfW, halfW].forEach(px => {
+                const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 5.2, 10), matRedLacquer);
+                col.position.set(px, 2.6, 0);
+                col.castShadow = true;
+                gate.add(col);
+            });
+
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(width + 1.4, 0.65, 0.9), matRedLacquer);
+            beam.position.set(0, 5.1, 0);
+            gate.add(beam);
+
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 2.4, 0.35, 1.35), matRoofTile);
+            roof.position.set(0, 5.55, 0);
+            gate.add(roof);
+
+            [-halfW + 0.5, halfW - 0.5].forEach(lx => {
+                const l = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 10), matLanternRed);
+                l.position.set(lx, 4.45, 0);
+                gate.add(l);
+            });
+
+            scene.add(gate);
+        }
+
+        /**
+         * Creates a pure, wingless, rideable & flying 3D Giant Panda
+         */
+        function addRideablePanda(x, y, z, yaw = 0, wander = true) {
+            const panda = new THREE.Group();
+            panda.position.set(x, y, z);
+            panda.rotation.y = yaw;
+
+            const matWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72 });
+            const matBlack = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.8 });
+
+            // Plump White Body (NO wings)
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 14), matWhite);
+            body.scale.set(1.05, 0.92, 1.32);
+            body.position.set(0, 0.78, 0);
+            body.castShadow = true;
+            panda.add(body);
+
+            // Black Shoulder Band
+            const shoulders = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.76, 0.46, 16), matBlack);
+            shoulders.rotation.x = Math.PI / 2;
+            shoulders.position.set(0, 0.85, 0.32);
+            panda.add(shoulders);
+
+            // Ornamental Saddle Blanket on Back
+            const saddle = new THREE.Mesh(
+                new THREE.BoxGeometry(0.95, 0.14, 0.88),
+                new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.5 })
+            );
+            saddle.position.set(0, 1.44, -0.05);
+            panda.add(saddle);
+
+            const saddleTrim = new THREE.Mesh(
+                new THREE.BoxGeometry(1.02, 0.06, 0.94),
+                matGoldTrim
+            );
+            saddleTrim.position.set(0, 1.4, -0.05);
+            panda.add(saddleTrim);
+
+            // Round Panda Head
+            const head = new THREE.Group();
+            head.position.set(0, 1.18, 0.88);
+            const skull = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 14), matWhite);
+            skull.castShadow = true;
+            head.add(skull);
+
+            // Round Black Ears
+            [-0.36, 0.36].forEach(ex => {
+                const ear = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), matBlack);
+                ear.position.set(ex, 0.42, -0.05);
+                head.add(ear);
+            });
+
+            // Eye Patches & Eyes
+            [-0.19, 0.19].forEach(ex => {
+                const patch = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), matBlack);
+                patch.scale.set(1.1, 1.3, 0.5);
+                patch.position.set(ex, 0.08, 0.43);
+                head.add(patch);
+
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+                eye.position.set(ex * 0.92, 0.1, 0.48);
+                head.add(eye);
+            });
+
+            // Cute Nose & Bamboo Snack
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), matBlack);
+            nose.position.set(0, -0.06, 0.49);
+            head.add(nose);
+
+            const bambooStick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.75, 8), matBambooCulm);
+            bambooStick.rotation.z = Math.PI / 2.4;
+            bambooStick.position.set(0.18, -0.16, 0.46);
+            head.add(bambooStick);
+
+            panda.add(head);
+
+            // 4 Sturdy Black Legs
+            const legFL = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.62, 10), matBlack);
+            legFL.position.set(-0.38, 0.31, 0.48);
+            const legFR = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.62, 10), matBlack);
+            legFR.position.set(0.38, 0.31, 0.48);
+            const legBL = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.62, 10), matBlack);
+            legBL.position.set(-0.38, 0.31, -0.48);
+            const legBR = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.62, 10), matBlack);
+            legBR.position.set(0.38, 0.31, -0.48);
+
+            // Cute Fluffy White Tail
+            const tail = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), matWhite);
+            tail.position.set(0, 0.78, -0.96);
+
+            panda.add(legFL, legFR, legBL, legBR, tail);
+            scene.add(panda);
+
+            rideablePandas.push({
+                group: panda,
+                head,
+                legFL,
+                legFR,
+                legBL,
+                legBR,
+                pos: new THREE.Vector3(x, y, z),
+                vel: new THREE.Vector3(0, 0, 0),
+                yaw,
+                onGround: true,
+                wander,
+                homeX: x,
+                homeZ: z,
+                homeY: y,
+                phase: Math.random() * Math.PI * 2
+            });
+        }
+
+        function spawnFlightLeafParticle(x, y, z) {
+            const p = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.28, 0.14),
+                new THREE.MeshBasicMaterial({ color: 0xa7f3d0, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+            );
+            p.position.set(x + (Math.random() - 0.5) * 1.1, y + 0.15, z + (Math.random() - 0.5) * 1.1);
+            p.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+            scene.add(p);
+            flightParticles.push({
+                mesh: p,
+                vel: new THREE.Vector3((Math.random() - 0.5) * 1.6, -1.8 - Math.random() * 1.5, (Math.random() - 0.5) * 1.6),
+                life: 0.55
+            });
+        }
+
+        function addRedPanda(x, y, z, yaw = 0) {
+            const rp = new THREE.Group();
+            rp.position.set(x, y, z);
+            rp.rotation.y = yaw;
+
+            const matRust = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.7 });
+            const matCream = new THREE.MeshStandardMaterial({ color: 0xffedd5, roughness: 0.7 });
+
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), matRust);
+            body.scale.set(0.9, 0.85, 1.45);
+            body.position.y = 0.26;
+            rp.add(body);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), matRust);
+            head.position.set(0, 0.42, 0.38);
+            rp.add(head);
+
+            const tail = new THREE.Group();
+            tail.position.set(0, 0.28, -0.35);
+            for (let t = 0; t < 5; t++) {
+                const seg = new THREE.Mesh(new THREE.SphereGeometry(0.11 - t * 0.01, 8, 8), t % 2 === 0 ? matRust : matCream);
+                seg.position.set(0, -t * 0.03, -0.14 - t * 0.15);
+                tail.add(seg);
+            }
+            rp.add(tail);
+            scene.add(rp);
+            animatedRedPandas.push({ group: rp, tail, head, phase: Math.random() * 6.28 });
+        }
+
+        function addFlyingCrane(cx, cy, cz, radius = 42, speed = 0.24) {
+            const crane = new THREE.Group();
+            const matFeather = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+            const body = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.1, 8), matFeather);
+            body.rotation.x = Math.PI / 2;
+            crane.add(body);
+
+            const wingL = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.04, 0.42), matFeather);
+            wingL.position.set(-0.7, 0.05, 0.1);
+            const wingR = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.04, 0.42), matFeather);
+            wingR.position.set(0.7, 0.05, 0.1);
+            crane.add(wingL, wingR);
+
+            scene.add(crane);
+            animatedCranes.push({ group: crane, wingL, wingR, cx, cy, cz, radius, speed, phase: Math.random() * 6.28 });
+        }
+
+        // =========================================================================
+        // 7. NATURAL WILDERNESS WORLD & 100% REACHABLE PARKOUR COURSES
+        //    Standard Jump Height = 3.5m, Jump Distance = ~8.5m (with reduced speed)
+        //    All course gaps <= 4.8m and height steps <= 2.2m so every jump is fair!
+        // =========================================================================
+        function buildOpenWorld() {
+            // Valley River & Mossy Floor below cliffs
+            const valleyFloor = new THREE.Mesh(
+                new THREE.PlaneGeometry(1600, 1600),
+                new THREE.MeshStandardMaterial({ color: 0x163324, roughness: 0.9 })
+            );
+            valleyFloor.rotation.x = -Math.PI / 2;
+            valleyFloor.position.y = -20;
+            scene.add(valleyFloor);
+
+            const jadeRiver = new THREE.Mesh(
+                new THREE.PlaneGeometry(1400, 1400),
+                new THREE.MeshStandardMaterial({
+                    color: 0x0d9488,
+                    emissive: 0x0f766e,
+                    emissiveIntensity: 0.25,
+                    roughness: 0.18,
+                    metalness: 0.6,
+                    transparent: true,
+                    opacity: 0.88
+                })
+            );
+            jadeRiver.rotation.x = -Math.PI / 2;
+            jadeRiver.position.y = -15;
+            scene.add(jadeRiver);
+
+            // Distant Misty Zhangjiajie / Guilin Limestone Karst Peaks
+            for (let i = 0; i < 64; i++) {
+                const angle = (i / 64) * Math.PI * 2;
+                const dist = 210 + (i % 5) * 46;
+                const bx = Math.cos(angle) * dist;
+                const bz = Math.sin(angle) * dist;
+                const bh = 70 + ((i * 37) % 125);
+                const bw = 16 + ((i * 19) % 20);
+
+                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(bw * 0.62, bw * 0.92, bh, 9), matKarstRock);
+                pillar.position.set(bx, bh / 2 - 22, bz);
+                scene.add(pillar);
+
+                const cap = new THREE.Mesh(new THREE.DodecahedronGeometry(bw * 0.72, 1), matPineGreen);
+                cap.scale.set(1.1, 0.45, 1.1);
+                cap.position.set(bx, bh - 21, bz);
+                scene.add(cap);
+            }
+
+            // ---------------------------------------------------------------------
+            // HUB: BAMBOO PANDA SANCTUARY TERRACE (Spawn at X: 0, Y: 10, Z: 10)
+            // ---------------------------------------------------------------------
+            addTerrace(0, 0, 42, 10, 42, matMeadow, matEmeraldTrim);
+
+            // Lush Bamboo Groves & Cherry Blossoms framing the Sanctuary
+            addBambooGrove(-16, 10, 15, 12, 3.0, 9, 14);
+            addBambooGrove(16, 10, 15, 12, 3.0, 9, 14);
+            addBambooGrove(-16, 10, -15, 10, 2.8, 9, 14);
+            addBambooGrove(16, 10, -15, 10, 2.8, 9, 14);
+            addScenicTree(-14, 10, 8, 'blossom', 1.15);
+            addScenicTree(14, 10, 8, 'pine', 1.15);
+            addPavilion(0, 10, 18);
+
+            // Dedicated Tutorial Stations right in the Starting Sanctuary!
+            // 1. Tutorial Slide Limbo Gate at (X: -8, Z: 6)
+            addSlideBarrier(-8, 10, 6, 4.6, false, 'tutorial_slide');
+            // 2. Tutorial Jump Step Platform at (X: 0, Z: 2)
+            addBlock(0, 10.75, 2, 4.5, 1.5, 3.5, matStone, { tag: 'tutorial_step' });
+            // 3. Tutorial Bamboo Wall-Run Screen at (X: 8.5, Z: 4)
+            addBlock(8.5, 12.2, 4, 0.65, 4.4, 8.5, matWallPanel, { wallRunnable: true, tag: 'tutorial_wall' });
+
+            // Rideable & Flying Giant Pandas right in the Starting Sanctuary!
+            addRideablePanda(-6.0, 10, -4.0, 0.6, true);
+            addRideablePanda(6.5, 10, -4.5, -0.7, true);
+            addRedPanda(0, 13.4, 18, Math.PI);
+
+            // Three Ceremonial Paifang Gates with Mystical Course Portals:
+            // 1. East Gate (X=19, Z=0) -> Course 01: Bamboo Canopy Flow
+            addPaifangGate(19, 10, 0, Math.PI / 2, 7.2);
+            // 2. West Gate (X=-19, Z=0) -> Course 02: Karst Cliffside Run
+            addPaifangGate(-19, 10, 0, Math.PI / 2, 7.2);
+            // 3. North Gate (X=0, Z=-19) -> Course 03: Imperial Pagoda Ascent
+            addPaifangGate(0, 10, -19, 0, 8.0);
+
+            // ---------------------------------------------------------------------
+            // COURSE 01 (EAST): BAMBOO CANOPY FLOW (Smooth, 100% reachable)
+            // ---------------------------------------------------------------------
+            addBlock(27, 9.8, 0, 10, 0.7, 5.5, matBambooPlank);
+            addTerrace(45, 0, 24, 10.4, 26, matMeadow, matEmeraldTrim);
+            addBambooGrove(52, 10.4, 9, 10, 2.6, 8, 13);
+            addScenicTree(38, 10.4, -9, 'blossom', 1.1);
+            addRideablePanda(49, 10.4, -6, -1.2, true);
+
+            // Koi Pond in Garden
+            const koiPond = new THREE.Mesh(
+                new THREE.CylinderGeometry(3.8, 3.8, 0.12, 24),
+                new THREE.MeshStandardMaterial({ color: 0x0d9488, emissive: 0x115e59, emissiveIntensity: 0.4, roughness: 0.15 })
+            );
+            koiPond.position.set(45, 10.46, 3);
+            scene.add(koiPond);
+            for (let k = 0; k < 6; k++) {
+                const fish = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.14, 0.52, 6),
+                    new THREE.MeshStandardMaterial({ color: k % 2 === 0 ? 0xf97316 : 0xfef2f2 })
+                );
+                fish.rotation.x = Math.PI / 2;
+                fish.position.set(45, 10.54, 3);
+                scene.add(fish);
+                animatedKoi.push({ mesh: fish, cx: 45, cz: 3, radius: 1.1 + (k % 3) * 0.75, speed: 0.95, phase: k * 1.05 });
+            }
+
+            // Vaultable Hurdle & Slide-Under Barrier on Koi Terrace
+            addBlock(44, 10.9, -4.5, 5.5, 1.0, 0.7, matBambooPlank, { vaultable: true });
+            addSlideBarrier(51, 10.4, -1.0, 5.6, true);
+
+            // Stepping Stones + Flanking Bamboo Wall-Run Screen (Gaps = 2.8m each)
+            addBlock(62, 11.0, 0, 6.5, 0.8, 6.0, matBambooPlank);
+            addBlock(71.5, 11.7, 0, 6.5, 0.8, 6.0, matBambooPlank);
+            addBlock(67, 13.8, -4.0, 14, 4.6, 0.7, matWallPanel, { wallRunnable: true });
+            addBlock(81, 12.4, 0, 6.5, 0.8, 6.0, matBambooPlank);
+
+            // East Sanctuary Finish Terrace (X=98, Z=0, Y=13.0) -> gap = 2.0m
+            addTerrace(98, 0, 24, 13.0, 26, matFlagstone, matGoldTrim);
+            addPavilion(105, 13.0, 0);
+            addBambooGrove(93, 13.0, 9, 10, 2.5, 9, 14);
+            addRideablePanda(94, 13.0, -7, 0.5, true);
+
+            // ---------------------------------------------------------------------
+            // COURSE 02 (WEST): KARST CLIFFSIDE RUN (Natural rock steps & cliff bridges)
+            // ---------------------------------------------------------------------
+            addBlock(-27, 9.8, 0, 10, 0.7, 5.5, matBambooPlank);
+            addTerrace(-45, 0, 24, 10.8, 26, matMeadow, matGoldTrim);
+            addBambooGrove(-51, 10.8, 9, 10, 2.5, 8, 13);
+            addScenicTree(-39, 10.8, -9, 'pine', 1.2);
+            addRideablePanda(-47, 10.8, -6, 1.0, true);
+
+            // Natural Karst Ramp & Slide Barrier
+            addRamp(-45, 10.8, 3, 6.0, 2.0, 8.0, 'z', 1, matBambooPlank);
+            addBlock(-45, 12.4, 10.5, 8.0, 0.8, 7.0, matBambooPlank);
+            addSlideBarrier(-52, 12.8, 8.0, 5.2, true);
+
+            // Suspended Canyon Plank Bridge + Flanking Bamboo Wall-Run (Gaps = 3.0m)
+            addBlock(-63, 13.2, 6, 10.5, 0.8, 5.5, matBambooPlank);
+            addBlock(-63, 15.8, 10.0, 12.0, 4.8, 0.7, matWallPanel, { wallRunnable: true });
+            addBlock(-77, 13.8, 2, 10.5, 0.8, 5.5, matBambooPlank);
+
+            // High Karst Summit Terrace 2B (X=-96, Z=0, Y=14.4) -> gap = 2.0m
+            addTerrace(-96, 0, 24, 14.4, 28, matFlagstone, matEmeraldTrim);
+            addPavilion(-103, 14.4, 0);
+            addScenicTree(-91, 14.4, 10, 'blossom', 1.2);
+            addRideablePanda(-92, 14.4, -8, -0.4, true);
+            addRedPanda(-103, 17.8, 0, 0.5);
+
+            // ---------------------------------------------------------------------
+            // COURSE 03 (NORTH): IMPERIAL PAGODA ASCENT (100% reachable without jump pads!)
+            // ---------------------------------------------------------------------
+            addBlock(0, 9.8, -27, 6.0, 0.7, 10, matBambooPlank);
+            addTerrace(0, -45, 26, 10.8, 22, matFlagstone, matEmeraldTrim);
+            addBambooGrove(-9, -45, -50, 8, 2.2, 8, 12);
+            addBambooGrove(9, -45, -50, 8, 2.2, 8, 12);
+            addRideablePanda(-7, -45, -40, 0.4, true);
+
+            // Ramp up to Temple Bridge (Z=-56 to -68)
+            addRamp(0, 10.8, -58, 7.0, 2.0, 8.0, 'z', -1, matBambooPlank);
+            addBlock(0, 12.4, -66, 9.0, 0.8, 9.0, matBambooPlank);
+
+            // Twin Bamboo Wall-Run Corridor with Center Bridge
+            addBlock(0, 13.0, -79, 6.5, 0.8, 13.0, matBambooPlank);
+            addBlock(-4.8, 15.6, -79, 0.7, 5.0, 13.0, matWallPanel, { wallRunnable: true });
+            addBlock(4.8, 15.6, -79, 0.7, 5.0, 13.0, matWallPanel, { wallRunnable: true });
+
+            // Middle Pagoda Terrace (X=0, Z=-100, Y=13.8)
+            addTerrace(0, -100, 28, 13.8, 24, matFlagstone, matGoldTrim);
+            addScenicTree(-10, -100, -94, 'blossom', 1.2);
+            addScenicTree(10, -100, -94, 'blossom', 1.2);
+            addSlideBarrier(0, 13.8, -105, 6.4, false);
+
+            // Grand Timber Staircase / Stepping Terraces up to Summit (Zero launch pads needed!)
+            addBlock(0, 15.2, -115, 7.5, 0.8, 5.5, matBambooPlank);
+            addBlock(0, 16.8, -122, 7.5, 0.8, 5.5, matBambooPlank);
+
+            // Grand Imperial Pagoda Summit Terrace (X=0, Z=-138, Y=18.2)
+            addTerrace(0, -138, 26, 18.2, 24, matRedLacquer, matGoldTrim);
+            addPavilion(0, 18.2, -144);
+            addRideablePanda(7, 18.2, -134, -0.7, true);
+
+            // Soaring White Cranes overhead
+            addFlyingCrane(0, 32, -45, 52, 0.22);
+            addFlyingCrane(-50, 30, 0, 45, 0.25);
+            addFlyingCrane(50, 30, 0, 45, 0.23);
+        }
+
+        buildOpenWorld();
+
+        // =========================================================================
+        // 8. COURSES & MYSTICAL PAIFANG PORTALS + RETURN PORTALS
+        // =========================================================================
+        const COURSES = [
+            {
+                id: 'freeroam',
+                name: 'WILD FREE ROAM',
+                difficulty: 'SANDBOX',
+                portalColor: 0x34d399,
+                portalRingColor: 0xfde68a,
+                description: 'Explore the entire bamboo & karst valley freely, ride & fly Giant Pandas ([F]), or step into any Paifang Gate Portal.',
+                spawn: { x: 0, y: 11.2, z: 10, yaw: 0 },
+                checkpoints: []
+            },
+            {
+                id: 'bamboo_flow',
+                name: '01 // BAMBOO CANOPY FLOW',
+                difficulty: 'BEGINNER',
+                portalColor: 0x10b981,
+                portalRingColor: 0xa7f3d0,
+                description: 'Enter the East Emerald Portal to flow across bamboo bridges, Koi Garden hurdles, slide barriers, and bamboo wall-runs.',
+                spawn: { x: 21.5, y: 11.2, z: 0, yaw: -Math.PI / 2 },
+                portalPos: { x: 19, y: 11.2, z: 0, rotY: Math.PI / 2 },
+                returnPortalPos: { x: 98, y: 14.2, z: 0, rotY: Math.PI / 2 },
+                checkpoints: [
+                    { x: 27, y: 10.6, z: 0 },
+                    { x: 44, y: 11.6, z: -4.5 },
+                    { x: 51, y: 11.0, z: -1.0 },
+                    { x: 62, y: 12.0, z: 0 },
+                    { x: 71.5, y: 12.7, z: 0 },
+                    { x: 81, y: 13.4, z: 0 },
+                    { x: 98, y: 13.8, z: 0 }
+                ]
+            },
+            {
+                id: 'karst_run',
+                name: '02 // KARST CLIFFSIDE RUN',
+                difficulty: 'INTERMEDIATE',
+                portalColor: 0xf59e0b,
+                portalRingColor: 0xfef08a,
+                description: 'Enter the West Amber Portal to leap across suspended canyon planks, slide arches, and misty karst summit cliffs.',
+                spawn: { x: -21.5, y: 11.2, z: 0, yaw: Math.PI / 2 },
+                portalPos: { x: -19, y: 11.2, z: 0, rotY: Math.PI / 2 },
+                returnPortalPos: { x: -96, y: 15.6, z: 0, rotY: Math.PI / 2 },
+                checkpoints: [
+                    { x: -27, y: 10.6, z: 0 },
+                    { x: -45, y: 11.5, z: 0 },
+                    { x: -45, y: 13.5, z: 10.5 },
+                    { x: -63, y: 14.2, z: 6 },
+                    { x: -77, y: 14.8, z: 2 },
+                    { x: -96, y: 15.2, z: 0 }
+                ]
+            },
+            {
+                id: 'pagoda_ascent',
+                name: '03 // IMPERIAL PAGODA ASCENT',
+                difficulty: 'EXPERT',
+                portalColor: 0xf43f5e,
+                portalRingColor: 0xfbbf24,
+                description: 'Enter the North Crimson Portal to ascend temple courtyards, twin bamboo wall-runs, and timber steps to the Imperial Pagoda.',
+                spawn: { x: 0, y: 11.2, z: -21.5, yaw: 0 },
+                portalPos: { x: 0, y: 11.2, z: -19, rotY: 0 },
+                returnPortalPos: { x: 0, y: 19.4, z: -138, rotY: 0 },
+                checkpoints: [
+                    { x: 0, y: 10.6, z: -27 },
+                    { x: 0, y: 11.5, z: -45 },
+                    { x: 0, y: 13.5, z: -66 },
+                    { x: 0, y: 14.2, z: -79 },
+                    { x: 0, y: 14.5, z: -100 },
+                    { x: 0, y: 17.8, z: -122 },
+                    { x: 0, y: 19.0, z: -138 }
+                ]
+            }
+        ];
+
+        // Build 3D Swirly Portals in the Sanctuary Gates & Return Portals at Course Summits
+        const worldPortals = []; // { type: 'course' | 'return', course, pos, mesh, swirl, outerRing }
+
+        function createMysticalPortal(posObj, mainColor, ringColor, type, course) {
+            const g = new THREE.Group();
+            g.position.set(posObj.x, posObj.y + 1.2, posObj.z);
+            g.rotation.y = posObj.rotY || 0;
+
+            const outerRing = new THREE.Mesh(
+                new THREE.TorusGeometry(2.05, 0.14, 12, 36),
+                new THREE.MeshBasicMaterial({ color: ringColor })
+            );
+            g.add(outerRing);
+
+            const innerRing = new THREE.Mesh(
+                new THREE.TorusGeometry(1.75, 0.08, 10, 32),
+                new THREE.MeshBasicMaterial({ color: mainColor })
+            );
+            g.add(innerRing);
+
+            const swirl = new THREE.Mesh(
+                new THREE.CircleGeometry(1.72, 28),
+                new THREE.MeshBasicMaterial({
+                    color: mainColor,
+                    transparent: true,
+                    opacity: 0.34,
+                    side: THREE.DoubleSide
+                })
+            );
+            g.add(swirl);
+
+            scene.add(g);
+            worldPortals.push({
+                type,
+                course,
+                pos: new THREE.Vector3(posObj.x, posObj.y, posObj.z),
+                mesh: g,
+                swirl,
+                outerRing
+            });
+        }
+
+        COURSES.slice(1).forEach(course => {
+            createMysticalPortal(course.portalPos, course.portalColor, course.portalRingColor, 'course', course);
+            createMysticalPortal(course.returnPortalPos, 0x38bdf8, 0xfef08a, 'return', course);
+        });
+
+        let activeCourse = COURSES[0];
+        let activeCpIndex = 0;
+        let courseTimer = 0;
+        let courseRunning = false;
+        let portalCooldown = 0;
+
+        // Active Checkpoint Beacon in 3D World
+        const cpGroup = new THREE.Group();
+        const cpTorus = new THREE.Mesh(
+            new THREE.TorusGeometry(2.1, 0.14, 12, 32),
+            new THREE.MeshBasicMaterial({ color: 0x34d399 })
+        );
+        cpTorus.rotation.x = Math.PI / 2;
+        const cpBeam = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.7, 1.7, 12, 20, 1, true),
+            new THREE.MeshBasicMaterial({
+                color: 0x10b981,
+                transparent: true,
+                opacity: 0.18,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            })
+        );
+        cpBeam.position.y = 6;
+        cpGroup.add(cpTorus, cpBeam);
+        cpGroup.visible = false;
+        scene.add(cpGroup);
+
+        // =========================================================================
+        // 9. INTERACTIVE TUTORIAL SYSTEM
+        // =========================================================================
+        const TUTORIAL_STEPS = [
+            { id: 'move', label: 'Move & Look Around', hint: 'WASD + Mouse' },
+            { id: 'slide', label: 'Sprint & Slide under bamboo gate', hint: 'SHIFT + C' },
+            { id: 'jump', label: 'Jump onto the stone step', hint: 'SPACE' },
+            { id: 'wallrun', label: 'Wall-run the green bamboo panel', hint: 'Run + SPACE' },
+            { id: 'pandafly', label: 'Mount a Panda & fly into the sky', hint: 'F then hold SPACE' },
+            { id: 'portal', label: 'Walk into any Paifang Course Portal', hint: 'Enter Gate' }
+        ];
+
+        let tutorialVisible = true;
+
+        function renderTutorialHUD() {
+            const list = document.getElementById('tutorial-steps-list');
+            list.innerHTML = '';
+            let doneCount = 0;
+            TUTORIAL_STEPS.forEach((step, idx) => {
+                const done = Boolean(saveData.tutorialDone[step.id]);
+                if (done) doneCount++;
+                const li = document.createElement('li');
+                li.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border transition ${
+                    done
+                        ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200 line-through opacity-75'
+                        : 'bg-white/5 border-white/10 text-white'
+                }`;
+                li.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold ${done ? 'text-emerald-400' : 'text-amber-300'}">${done ? '✓' : idx + 1 + '.'}</span>
+                        <span class="font-semibold">${step.label}</span>
+                    </div>
+                    <span class="mono text-[10px] px-1.5 py-0.5 rounded bg-black/40 text-amber-300 shrink-0">${step.hint}</span>
+                `;
+                list.appendChild(li);
+            });
+            document.getElementById('tutorial-progress').textContent = `${doneCount}/${TUTORIAL_STEPS.length}`;
+        }
+
+        function completeTutorialStep(stepId, toastMsg) {
+            if (saveData.tutorialDone[stepId]) return;
+            saveData.tutorialDone[stepId] = true;
+            persistSave();
+            renderTutorialHUD();
+            sound.playCheckpoint();
+            if (toastMsg) showToast(`TUTORIAL COMPLETE: ${toastMsg}`, 'amber');
+        }
+
+        function setTutorialVisibility(visible) {
+            tutorialVisible = visible;
+            const panel = document.getElementById('tutorial-panel');
+            panel.style.display = visible ? 'block' : 'none';
+        }
+
+        // =========================================================================
+        // 10. PLAYER CHARACTER, CAMERA RIG & PARKOUR + FLYING PANDA PHYSICS
+        //     (Slightly reduced speeds for tighter, more accurate control)
+        // =========================================================================
+        const player = {
+            pos: new THREE.Vector3(0, 11.2, 11),
+            vel: new THREE.Vector3(0, 0, 0),
+            yaw: 0,
+            pitch: -0.06,
+            radius: 0.44,
+            height: 1.8,
+            eyeHeight: 1.62,
+            onGround: false,
+            coyoteTimer: 0,
+            jumpBufferTimer: 0,
+            isSliding: false,
+            slideTimer: 0,
+            wallRunSide: 0,
+            wallRunNormal: new THREE.Vector3(),
+            cameraTilt: 0,
+            thirdPerson: true,
+            mountedPanda: null
+        };
+
+        // 3rd-Person Stylized Jade Runner Avatar
+        const runnerMesh = new THREE.Group();
+        const matTunic = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.5 });
+        const matTrimGold = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.35 });
+        const matPants = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+        const matSkin = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.76, 0.32), matTunic);
+        torso.position.y = 1.08;
+        torso.castShadow = true;
+        const belt = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.12, 0.34), matTrimGold);
+        belt.position.y = 0.78;
+        const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), matSkin);
+        headMesh.position.y = 1.72;
+        headMesh.castShadow = true;
+        const headband = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.42), matLanternRed);
+        headband.position.y = 1.8;
+
+        const legLeft = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.72, 0.22), matPants);
+        legLeft.position.set(-0.16, 0.36, 0);
+        const legRight = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.72, 0.22), matPants);
+        legRight.position.set(0.16, 0.36, 0);
+
+        const armLeft = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.64, 0.17), matTunic);
+        armLeft.position.set(-0.39, 1.08, 0);
+        const armRight = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.64, 0.17), matTunic);
+        armRight.position.set(0.39, 1.08, 0);
+
+        runnerMesh.add(torso, belt, headMesh, headband, legLeft, legRight, armLeft, armRight);
+        scene.add(runnerMesh);
+
+        // =========================================================================
+        // 11. HUD & UI HELPER FUNCTIONS
+        // =========================================================================
+        const toastContainer = document.getElementById('toast-container');
+        function showToast(msg, color = 'emerald') {
+            const el = document.createElement('div');
+            const colorMap = {
+                emerald: 'border-emerald-400/70 text-emerald-200 bg-emerald-950/90',
+                amber: 'border-amber-400/70 text-amber-200 bg-amber-950/90',
+                cyan: 'border-cyan-400/70 text-cyan-200 bg-cyan-950/90'
+            };
+            el.className = `px-4 py-1.5 rounded-full border text-xs sm:text-sm font-extrabold tracking-wider uppercase shadow-xl transition-all duration-300 ${colorMap[color] || colorMap.emerald}`;
+            el.textContent = msg;
+            toastContainer.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-8px)';
+                setTimeout(() => el.remove(), 300);
+            }, 2200);
+        }
+
+        function formatTime(sec) {
+            if (!isFinite(sec) || sec < 0) return '--:--.--';
+            const mins = Math.floor(sec / 60);
+            const rem = sec % 60;
+            const s = Math.floor(rem);
+            const cs = Math.floor((rem - s) * 100);
+            return `${String(mins).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+        }
+
+        function updateCourseHUD() {
+            document.getElementById('hud-course-name').textContent = activeCourse.name;
+            const pb = saveData.bestTimes[activeCourse.id];
+            document.getElementById('hud-pb').textContent = pb ? `PB: ${formatTime(pb)}` : 'PB: --:--.--';
+
+            if (activeCourse.checkpoints.length === 0) {
+                document.getElementById('hud-checkpoint').textContent = 'CP: FREE';
+                cpGroup.visible = false;
+            } else {
+                document.getElementById('hud-checkpoint').textContent = `CP: ${activeCpIndex}/${activeCourse.checkpoints.length}`;
+                const target = activeCourse.checkpoints[Math.min(activeCpIndex, activeCourse.checkpoints.length - 1)];
+                cpGroup.position.set(target.x, target.y, target.z);
+                cpGroup.visible = true;
+            }
+        }
+
+        function startCourse(course, warpToStart = true) {
+            if (player.mountedPanda && warpToStart) {
+                dismountPanda(false);
+            }
+            activeCourse = course;
+            activeCpIndex = 0;
+            courseTimer = 0;
+            courseRunning = course.checkpoints.length > 0;
+            portalCooldown = 1.4;
+
+            if (warpToStart) {
+                player.pos.set(course.spawn.x, course.spawn.y, course.spawn.z);
+                player.vel.set(0, 0, 0);
+                player.yaw = course.spawn.yaw || 0;
+                player.pitch = -0.05;
+                player.onGround = false;
+                player.wallRunSide = 0;
+            }
+
+            if (course.id !== 'freeroam') {
+                completeTutorialStep('portal', 'Course Portal Entered!');
+            }
+
+            updateCourseHUD();
+            showToast(course.checkpoints.length > 0 ? `PORTAL ACTIVE: ${course.name}` : 'RETURNED TO SANCTUARY', 'emerald');
+        }
+
+        function resetToCheckpoint() {
+            if (player.mountedPanda) {
+                dismountPanda(false);
+            }
+            if (activeCourse.checkpoints.length > 0 && activeCpIndex > 0) {
+                const cp = activeCourse.checkpoints[activeCpIndex - 1];
+                player.pos.set(cp.x, cp.y + 0.5, cp.z);
+            } else {
+                player.pos.set(activeCourse.spawn.x, activeCourse.spawn.y, activeCourse.spawn.z);
+                player.yaw = activeCourse.spawn.yaw || 0;
+            }
+            player.vel.set(0, 0, 0);
+            player.wallRunSide = 0;
+            showToast('RESET TO CHECKPOINT', 'cyan');
+        }
+
+        function renderCourseCards() {
+            const container = document.getElementById('course-cards');
+            container.innerHTML = '';
+            COURSES.forEach(course => {
+                const isSelected = activeCourse.id === course.id;
+                const pb = saveData.bestTimes[course.id];
+                const card = document.createElement('div');
+                card.className = `rounded-2xl p-4 border transition cursor-pointer flex flex-col justify-between gap-2.5 ${
+                    isSelected
+                        ? 'bg-emerald-500/20 border-emerald-400 shadow-lg'
+                        : 'bg-white/5 border-white/10 hover:bg-white/10'
+                }`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="text-xs font-extrabold tracking-widest uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">${course.difficulty}</span>
+                            <span class="mono text-xs text-amber-300 font-bold">${pb ? 'BEST: ' + formatTime(pb) : 'NO RECORD'}</span>
+                        </div>
+                        <div class="text-lg font-extrabold text-white">${course.name}</div>
+                        <p class="text-xs text-slate-300 mt-1 leading-relaxed">${course.description}</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-white/10">
+                        <span class="mono text-[11px] text-slate-400">${course.checkpoints.length > 0 ? course.checkpoints.length + ' CHECKPOINTS' : 'SANCTUARY HUB'}</span>
+                        <span class="text-xs font-extrabold text-emerald-300 uppercase tracking-wider">TELEPORT & START ▶</span>
+                    </div>
+                `;
+                card.addEventListener('click', () => {
+                    sound.playPortalWarp();
+                    startCourse(course, true);
+                    toggleMenu(false);
+                });
+                container.appendChild(card);
+            });
+        }
+
+        // =========================================================================
+        // 12. INPUT HANDLING & POINTER LOCK
+        // =========================================================================
+        const keys = {};
+        const menuOverlay = document.getElementById('menu-overlay');
+        const lockBanner = document.getElementById('click-to-lock-banner');
+        let isMenuOpen = false;
+
+        function toggleMenu(forceState) {
+            isMenuOpen = typeof forceState === 'boolean' ? forceState : !isMenuOpen;
+            if (isMenuOpen) {
+                renderCourseCards();
+                menuOverlay.classList.remove('hidden');
+                menuOverlay.classList.add('flex');
+                if (document.pointerLockElement) {
+                    document.exitPointerLock();
+                }
+            } else {
+                menuOverlay.classList.add('hidden');
+                menuOverlay.classList.remove('flex');
+                requestPointerLockSafe();
+            }
+        }
+
+        function requestPointerLockSafe() {
+            sound.resume();
+            if (!isMenuOpen && canvas.requestPointerLock) {
+                try {
+                    canvas.requestPointerLock();
+                } catch (e) {}
+            }
+        }
+
+        document.addEventListener('pointerlockchange', () => {
+            const locked = document.pointerLockElement === canvas;
+            lockBanner.style.display = locked || isMenuOpen ? 'none' : 'block';
+        });
+
+        canvas.addEventListener('click', () => {
+            if (!isMenuOpen && document.pointerLockElement !== canvas) {
+                requestPointerLockSafe();
+            }
+        });
+
+        document.getElementById('btn-lock-pointer').addEventListener('click', () => {
+            requestPointerLockSafe();
+        });
+
+        document.addEventListener('mousemove', e => {
+            if (isMenuOpen) return;
+            if (document.pointerLockElement === canvas) {
+                const sens = 0.0021;
+                player.yaw -= e.movementX * sens;
+                player.pitch = Math.max(-1.35, Math.min(1.25, player.pitch - e.movementY * sens));
+            }
+        });
+
+        window.addEventListener('keydown', e => {
+            const code = e.code;
+            if (code === 'Tab' || code === 'Escape') {
+                e.preventDefault();
+                toggleMenu();
+                return;
+            }
+            keys[code] = true;
+
+            if (isMenuOpen) return;
+
+            if (code === 'Space') {
+                e.preventDefault();
+                player.jumpBufferTimer = 0.16;
+            } else if (code === 'KeyF') {
+                handlePandaInteract();
+            } else if (code === 'KeyH') {
+                setTutorialVisibility(!tutorialVisible);
+            } else if (code === 'KeyR') {
+                resetToCheckpoint();
+            } else if (code === 'KeyV') {
+                player.thirdPerson = !player.thirdPerson;
+                document.getElementById('cam-label').textContent = player.thirdPerson ? '3RD PERSON' : '1ST PERSON';
+                showToast(player.thirdPerson ? '3RD PERSON VIEW' : '1ST PERSON VIEW', 'cyan');
+            } else if (code === 'KeyT') {
+                const order = ['day', 'sunset', 'neon'];
+                applyTheme(order[(order.indexOf(currentThemeKey) + 1) % order.length]);
+            } else if (code === 'KeyM') {
+                sound.muted = !sound.muted;
+                document.getElementById('mute-icon').textContent = sound.muted ? '🔇' : '🔊';
+            }
+        });
+
+        window.addEventListener('keyup', e => {
+            keys[e.code] = false;
+        });
+
+        // HUD Button Bindings
+        document.getElementById('btn-open-menu').addEventListener('click', () => toggleMenu(true));
+        document.getElementById('btn-resume').addEventListener('click', () => toggleMenu(false));
+        document.getElementById('btn-toggle-tutorial').addEventListener('click', () => setTutorialVisibility(!tutorialVisible));
+        document.getElementById('btn-hide-tutorial').addEventListener('click', () => setTutorialVisibility(false));
+        document.getElementById('btn-theme').addEventListener('click', () => {
+            const order = ['day', 'sunset', 'neon'];
+            applyTheme(order[(order.indexOf(currentThemeKey) + 1) % order.length]);
+        });
+        document.getElementById('btn-camera').addEventListener('click', () => {
+            player.thirdPerson = !player.thirdPerson;
+            document.getElementById('cam-label').textContent = player.thirdPerson ? '3RD PERSON' : '1ST PERSON';
+        });
+        document.getElementById('btn-mute').addEventListener('click', () => {
+            sound.muted = !sound.muted;
+            document.getElementById('mute-icon').textContent = sound.muted ? '🔇' : '🔊';
+        });
+        document.querySelectorAll('.theme-choice').forEach(btn => {
+            btn.addEventListener('click', () => applyTheme(btn.dataset.themeSet));
+        });
+        document.getElementById('btn-reset-progress').addEventListener('click', () => {
+            saveData = { bestTimes: {}, tutorialDone: {} };
+            persistSave();
+            renderTutorialHUD();
+            updateCourseHUD();
+            renderCourseCards();
+            showToast('BEST TIMES & TUTORIAL RESET', 'amber');
+        });
+
+        // =========================================================================
+        // 13. PANDA MOUNTING & WINGLESS FLIGHT LOGIC
+        // =========================================================================
+        function findNearestPanda(maxDist = 4.2) {
+            let best = null;
+            let bestD = maxDist;
+            for (const p of rideablePandas) {
+                const d = player.pos.distanceTo(p.pos);
+                if (d < bestD) {
+                    bestD = d;
+                    best = p;
+                }
+            }
+            return best;
+        }
+
+        function handlePandaInteract() {
+            if (player.mountedPanda) {
+                dismountPanda(true);
+            } else {
+                const nearest = findNearestPanda(4.2);
+                if (nearest) {
+                    mountPanda(nearest);
+                }
+            }
+        }
+
+        function mountPanda(panda) {
+            player.mountedPanda = panda;
+            player.wallRunSide = 0;
+            player.isSliding = false;
+            player.vel.set(0, 0, 0);
+            panda.vel.set(0, 0, 0);
+            sound.playPandaChirp();
+            document.getElementById('hud-mode-label').textContent = 'FLYING PANDA // SKY MOUNT';
+            showToast('MOUNTED GIANT PANDA! HOLD [SPACE] TO FLY • [C] DESCEND • [F] DISMOUNT', 'amber');
+        }
+
+        function dismountPanda(hopOff = true) {
+            const p = player.mountedPanda;
+            if (!p) return;
+            player.mountedPanda = null;
+            player.pos.set(p.pos.x + Math.cos(p.yaw) * 1.4, p.pos.y + 0.4, p.pos.z - Math.sin(p.yaw) * 1.4);
+            player.vel.set(0, hopOff ? 5.5 : 0, 0);
+            document.getElementById('hud-mode-label').textContent = 'ON FOOT // PARKOUR';
+            if (hopOff) showToast('DISMOUNTED GIANT PANDA', 'cyan');
+        }
+
+        // =========================================================================
+        // 14. COLLISION RESOLUTION & PHYSICS ENGINE (Tuned Slightly Slower Speed)
+        // =========================================================================
+        function resolveEntityCollisions(pos, vel, radius, height, dt, isPlayer = false, isSliding = false) {
+            let onGround = false;
+            let wallSide = 0;
+            const wallNormal = new THREE.Vector3();
+
+            // 1. Check Ramps
+            for (const r of ramps) {
+                if (pos.x + radius > r.minX && pos.x - radius < r.maxX &&
+                    pos.z + radius > r.minZ && pos.z - radius < r.maxZ) {
+                    let t = 0;
+                    if (r.axis === 'z') {
+                        t = (pos.z - r.minZ) / (r.maxZ - r.minZ);
+                    } else {
+                        t = (pos.x - r.minX) / (r.maxX - r.minX);
+                    }
+                    if (r.dir === -1) t = 1 - t;
+                    t = Math.max(0, Math.min(1, t));
+                    const surfaceY = r.baseY + t * r.height;
+                    if (pos.y <= surfaceY + 0.35 && pos.y >= r.baseY - 0.5 && vel.y <= 1.0) {
+                        pos.y = surfaceY;
+                        vel.y = 0;
+                        onGround = true;
+                    }
+                }
+            }
+
+            // 2. Check AABB Colliders
+            for (const box of colliders) {
+                const overlapX = Math.min(pos.x + radius, box.maxX) - Math.max(pos.x - radius, box.minX);
+                const overlapZ = Math.min(pos.z + radius, box.maxZ) - Math.max(pos.z - radius, box.minZ);
+                const overlapY = Math.min(pos.y + height, box.maxY) - Math.max(pos.y, box.minY);
+
+                if (overlapX > 0 && overlapZ > 0 && overlapY > 0) {
+                    if (overlapY <= overlapX && overlapY <= overlapZ) {
+                        if (pos.y + height * 0.5 >= (box.minY + box.maxY) * 0.5 && vel.y <= 0) {
+                            pos.y = box.maxY;
+                            vel.y = 0;
+                            onGround = true;
+                            if (isPlayer && box.tag === 'tutorial_step') {
+                                completeTutorialStep('jump', 'Stone Step Jump!');
+                            }
+                        } else if (pos.y < box.minY && vel.y > 0) {
+                            pos.y = box.minY - height;
+                            vel.y = 0;
+                        }
+                    } else {
+                        // Auto-Vault / Ledge-Mantle Assist when not sliding
+                        const stepHeight = box.maxY - pos.y;
+                        if (isPlayer && !isSliding && stepHeight > 0 && stepHeight <= 1.25 && vel.y >= -3.5) {
+                            pos.y = box.maxY + 0.02;
+                            vel.y = Math.max(vel.y, 2.2);
+                            onGround = true;
+                            if (box.tag === 'tutorial_step') {
+                                completeTutorialStep('jump', 'Stone Step Jump!');
+                            }
+                            continue;
+                        }
+
+                        // Horizontal push-out
+                        if (overlapX < overlapZ) {
+                            const sign = pos.x < (box.minX + box.maxX) * 0.5 ? -1 : 1;
+                            pos.x += sign * overlapX;
+                            vel.x = 0;
+                            if (box.wallRunnable) {
+                                wallNormal.set(sign, 0, 0);
+                                wallSide = 1;
+                            }
+                        } else {
+                            const sign = pos.z < (box.minZ + box.maxZ) * 0.5 ? -1 : 1;
+                            pos.z += sign * overlapZ;
+                            vel.z = 0;
+                            if (box.wallRunnable) {
+                                wallNormal.set(0, 0, sign);
+                                wallSide = 1;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return { onGround, wallSide, wallNormal };
+        }
+
+        function updatePlayerAndPandas(dt) {
+            if (portalCooldown > 0) portalCooldown = Math.max(0, portalCooldown - dt);
+
+            // Keyboard turning fallback (Arrow keys / Q / E)
+            if (keys['ArrowLeft'] || keys['KeyQ']) player.yaw += 2.0 * dt;
+            if (keys['ArrowRight'] || keys['KeyE']) player.yaw -= 2.0 * dt;
+            if (keys['ArrowUp']) player.pitch = Math.min(1.1, player.pitch + 1.4 * dt);
+            if (keys['ArrowDown']) player.pitch = Math.max(-1.2, player.pitch - 1.4 * dt);
+
+            if (player.jumpBufferTimer > 0) player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+
+            // Movement input relative to camera yaw
+            let moveForward = 0;
+            let moveRight = 0;
+            if (keys['KeyW']) moveForward += 1;
+            if (keys['KeyS']) moveForward -= 1;
+            if (keys['KeyD']) moveRight += 1;
+            if (keys['KeyA']) moveRight -= 1;
+
+            const fwdX = -Math.sin(player.yaw);
+            const fwdZ = -Math.cos(player.yaw);
+            const rightX = Math.cos(player.yaw);
+            const rightZ = -Math.sin(player.yaw);
+
+            let wishX = fwdX * moveForward + rightX * moveRight;
+            let wishZ = fwdZ * moveForward + rightZ * moveRight;
+            const wishLen = Math.hypot(wishX, wishZ);
+            if (wishLen > 0.001) {
+                wishX /= wishLen;
+                wishZ /= wishLen;
+                completeTutorialStep('move', 'Movement & Look Mastered!');
+            }
+
+            // -----------------------------------------------------------------
+            // CASE A: RIDING & FLYING A WINGLESS GIANT PANDA
+            // -----------------------------------------------------------------
+            if (player.mountedPanda) {
+                const panda = player.mountedPanda;
+                const isBoosting = keys['ShiftLeft'] || keys['ShiftRight'];
+                const isAscending = keys['Space'];
+                const isDescending = keys['KeyC'] || keys['ControlLeft'];
+                const maxFlySpeed = isBoosting ? 13.0 : 8.5; // Slightly slower, smoother speed
+
+                if (wishLen > 0.01) {
+                    const targetYaw = Math.atan2(wishX, wishZ);
+                    let diff = targetYaw - panda.yaw;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    panda.yaw += diff * Math.min(1, dt * 8.0);
+
+                    const accel = panda.onGround ? 36 : 26;
+                    panda.vel.x += wishX * accel * dt;
+                    panda.vel.z += wishZ * accel * dt;
+                } else {
+                    const drag = panda.onGround ? 0.001 : 0.08;
+                    panda.vel.x *= Math.pow(drag, dt);
+                    panda.vel.z *= Math.pow(drag, dt);
+                }
+
+                // Clamp horizontal panda speed
+                const hSpeed = Math.hypot(panda.vel.x, panda.vel.z);
+                if (hSpeed > maxFlySpeed) {
+                    panda.vel.x = (panda.vel.x / hSpeed) * maxFlySpeed;
+                    panda.vel.z = (panda.vel.z / hSpeed) * maxFlySpeed;
+                }
+
+                // Wingless Sky Flight Controls!
+                if (isAscending) {
+                    // Smooth upward lift when holding Space
+                    panda.vel.y = THREE.MathUtils.lerp(panda.vel.y, isBoosting ? 11.5 : 8.8, dt * 7.5);
+                    panda.onGround = false;
+                    if (Math.random() < 0.45) {
+                        spawnFlightLeafParticle(panda.pos.x, panda.pos.y, panda.pos.z);
+                    }
+                    if (panda.pos.y > 14.5) {
+                        completeTutorialStep('pandafly', 'Panda Sky Flight!');
+                    }
+                } else if (isDescending && !panda.onGround) {
+                    panda.vel.y = THREE.MathUtils.lerp(panda.vel.y, -9.5, dt * 7.0);
+                } else if (!panda.onGround) {
+                    // Gentle buoyant glide gravity so flying feels floaty & easy to control
+                    panda.vel.y = THREE.MathUtils.lerp(panda.vel.y, -2.4, dt * 3.5);
+                } else {
+                    panda.vel.y -= 18.0 * dt;
+                }
+
+                // Soft sky ceiling
+                if (panda.pos.y > 85) {
+                    panda.pos.y = 85;
+                    panda.vel.y = Math.min(0, panda.vel.y);
+                }
+
+                panda.pos.addScaledVector(panda.vel, dt);
+                const res = resolveEntityCollisions(panda.pos, panda.vel, 0.75, 1.6, dt, true, false);
+                panda.onGround = res.onGround;
+
+                // Respawn safely if fallen into the river below
+                if (panda.pos.y < -12) {
+                    panda.pos.set(panda.homeX, panda.homeY + 0.5, panda.homeZ);
+                    panda.vel.set(0, 0, 0);
+                    dismountPanda(false);
+                    resetToCheckpoint();
+                }
+
+                // Sync panda mesh & rider position on saddle
+                panda.group.position.copy(panda.pos);
+                panda.group.rotation.y = panda.yaw;
+                // Slight pitch tilt during flight!
+                panda.group.rotation.x = !panda.onGround ? THREE.MathUtils.clamp(-panda.vel.y * 0.025, -0.25, 0.25) : 0;
+
+                player.pos.set(panda.pos.x, panda.pos.y + 1.48, panda.pos.z);
+                player.vel.copy(panda.vel);
+
+                // Animate Panda Gallop / Air-Paddle
+                const animSpeed = !panda.onGround ? 11 : (isBoosting ? 11 : 7);
+                const animIntensity = !panda.onGround ? 0.45 : Math.min(1, hSpeed / 5) * 0.55;
+                const gait = Math.sin(clock.elapsedTime * animSpeed) * animIntensity;
+                panda.legFL.rotation.x = gait;
+                panda.legBR.rotation.x = gait;
+                panda.legFR.rotation.x = -gait;
+                panda.legBL.rotation.x = -gait;
+                panda.head.rotation.x = Math.sin(clock.elapsedTime * 5) * 0.07;
+
+                if (panda.onGround && hSpeed > 2.2) {
+                    sound.stepTimer -= dt * (hSpeed / 5.5);
+                    if (sound.stepTimer <= 0) {
+                        sound.stepTimer = 0.38;
+                        sound.playStep(true);
+                    }
+                }
+            }
+            // -----------------------------------------------------------------
+            // CASE B: ON-FOOT PARKOUR RUNNER (Tuned Slightly Slower Speed)
+            // -----------------------------------------------------------------
+            else {
+                const isSprinting = keys['ShiftLeft'] || keys['ShiftRight'];
+                const wantsSlide = keys['KeyC'] || keys['ControlLeft'];
+                const baseSpeed = isSprinting ? 9.8 : 6.8; // Slightly reduced from 12.5 / 8.2 for precise platforming
+
+                // Sliding state & initial burst
+                const hSpeedBefore = Math.hypot(player.vel.x, player.vel.z);
+                if (wantsSlide && player.onGround && hSpeedBefore > 4.2) {
+                    if (!player.isSliding) {
+                        player.isSliding = true;
+                        player.slideTimer = 0.75;
+                        sound.playSlide();
+                        // Give a crisp slide impulse in facing/movement direction
+                        const dirX = wishLen > 0.1 ? wishX : fwdX;
+                        const dirZ = wishLen > 0.1 ? wishZ : fwdZ;
+                        player.vel.x = dirX * Math.max(hSpeedBefore * 1.15, 10.6);
+                        player.vel.z = dirZ * Math.max(hSpeedBefore * 1.15, 10.6);
+                    }
+                } else if (!wantsSlide) {
+                    player.isSliding = false;
+                }
+
+                if (player.isSliding) {
+                    player.slideTimer -= dt;
+                    // Check if passing under the Sanctuary tutorial slide gate!
+                    if (Math.abs(player.pos.x - (-8)) < 2.6 && Math.abs(player.pos.z - 6) < 1.6 && player.pos.y < 11) {
+                        completeTutorialStep('slide', 'Bamboo Limbo Slide!');
+                    }
+                    // Smooth low-friction slide deceleration
+                    player.vel.x *= Math.pow(0.32, dt);
+                    player.vel.z *= Math.pow(0.32, dt);
+                    if (Math.hypot(player.vel.x, player.vel.z) < 2.5 && !wantsSlide) {
+                        player.isSliding = false;
+                    }
+                } else if (wishLen > 0.01) {
+                    const accel = player.onGround ? 48 : 22;
+                    player.vel.x += wishX * accel * dt;
+                    player.vel.z += wishZ * accel * dt;
+
+                    const hSpeed = Math.hypot(player.vel.x, player.vel.z);
+                    if (hSpeed > baseSpeed) {
+                        const damped = THREE.MathUtils.lerp(hSpeed, baseSpeed, Math.min(1, dt * 7));
+                        player.vel.x = (player.vel.x / hSpeed) * damped;
+                        player.vel.z = (player.vel.z / hSpeed) * damped;
+                    }
+                } else if (player.onGround) {
+                    player.vel.x *= Math.pow(0.0008, dt);
+                    player.vel.z *= Math.pow(0.0008, dt);
+                }
+
+                // Wall-Running Gravity Reduction & Camera Tilt
+                if (player.wallRunSide !== 0 && !player.onGround && wishLen > 0.1) {
+                    player.vel.y = Math.max(player.vel.y - 5.5 * dt, -1.5);
+                    const crossY = fwdX * player.wallRunNormal.z - fwdZ * player.wallRunNormal.x;
+                    player.cameraTilt = THREE.MathUtils.lerp(player.cameraTilt, crossY > 0 ? 0.16 : -0.16, dt * 10);
+                    completeTutorialStep('wallrun', 'Bamboo Wall-Run!');
+                } else {
+                    player.vel.y -= 21.5 * dt;
+                    player.cameraTilt = THREE.MathUtils.lerp(player.cameraTilt, 0, dt * 10);
+                }
+
+                // Coyote Time & Jump / Wall-Kick Execution (No Chi Double-Jump)
+                if (player.onGround) {
+                    player.coyoteTimer = 0.16;
+                } else {
+                    player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+                }
+
+                if (player.jumpBufferTimer > 0) {
+                    if (player.wallRunSide !== 0 && !player.onGround) {
+                        // Wall-Kick Boost!
+                        player.vel.y = 9.8;
+                        player.vel.x += player.wallRunNormal.x * 7.5 + fwdX * 3.8;
+                        player.vel.z += player.wallRunNormal.z * 7.5 + fwdZ * 3.8;
+                        player.wallRunSide = 0;
+                        player.jumpBufferTimer = 0;
+                        sound.playJump(true);
+                    } else if (player.coyoteTimer > 0) {
+                        // Primary Parkour Jump
+                        player.vel.y = 10.6;
+                        player.onGround = false;
+                        player.coyoteTimer = 0;
+                        player.jumpBufferTimer = 0;
+                        player.isSliding = false;
+                        sound.playJump(false);
+                    }
+                }
+
+                // Integrate Position & Resolve Collisions
+                player.pos.addScaledVector(player.vel, dt);
+                const curHeight = player.isSliding ? 0.85 : player.height;
+                const res = resolveEntityCollisions(player.pos, player.vel, player.radius, curHeight, dt, true, player.isSliding);
+                player.onGround = res.onGround;
+                player.wallRunSide = !res.onGround ? res.wallSide : 0;
+                if (res.wallSide !== 0) {
+                    player.wallRunNormal.copy(res.wallNormal);
+                }
+
+                // Footstep Audio
+                const hSpeed = Math.hypot(player.vel.x, player.vel.z);
+                if (player.onGround && !player.isSliding && hSpeed > 2.0) {
+                    sound.stepTimer -= dt * (hSpeed / 7);
+                    if (sound.stepTimer <= 0) {
+                        sound.stepTimer = 0.36;
+                        sound.playStep(false);
+                    }
+                }
+
+                // Safety Respawn if fallen into valley river
+                if (player.pos.y < -12) {
+                    resetToCheckpoint();
+                }
+            }
+
+            // Update Idle Wandering Pandas
+            for (const p of rideablePandas) {
+                if (p === player.mountedPanda || !p.wander) continue;
+                const t = clock.elapsedTime * 0.38 + p.phase;
+                const nx = p.homeX + Math.cos(t) * 2.2;
+                const nz = p.homeZ + Math.sin(t) * 2.2;
+                const dx = nx - p.pos.x;
+                const dz = nz - p.pos.z;
+                p.pos.x = nx;
+                p.pos.z = nz;
+                p.yaw = Math.atan2(dx, dz);
+                p.group.position.copy(p.pos);
+                p.group.rotation.y = p.yaw;
+
+                const waddle = Math.sin(clock.elapsedTime * 4.2 + p.phase) * 0.35;
+                p.legFL.rotation.x = waddle;
+                p.legBR.rotation.x = waddle;
+                p.legFR.rotation.x = -waddle;
+                p.legBL.rotation.x = -waddle;
+            }
+        }
+
+        // =========================================================================
+        // 15. PORTAL TELEPORTATION, CHECKPOINTS & CAMERA / HUD UPDATES
+        // =========================================================================
+        function checkPortalsAndCheckpoints(dt, elapsed) {
+            // 1. Animate & Check World Portals
+            for (const portal of worldPortals) {
+                portal.outerRing.rotation.z = elapsed * 1.4;
+                portal.swirl.rotation.z = -elapsed * 2.2;
+
+                if (portalCooldown <= 0) {
+                    const dist = player.pos.distanceTo(portal.pos);
+                    if (dist < 2.6) {
+                        sound.playPortalWarp();
+                        if (portal.type === 'course') {
+                            startCourse(portal.course, true);
+                        } else if (portal.type === 'return') {
+                            startCourse(COURSES[0], true);
+                        }
+                        break;
+                    }
+                }
+            }
+
+            // 2. Active Course Checkpoint Progression
+            if (activeCourse.checkpoints.length > 0 && courseRunning) {
+                courseTimer += dt;
+                cpTorus.rotation.z = elapsed * 2.4;
+
+                const target = activeCourse.checkpoints[activeCpIndex];
+                if (target) {
+                    const dist = player.pos.distanceTo(new THREE.Vector3(target.x, target.y, target.z));
+                    if (dist < 3.4) {
+                        activeCpIndex++;
+                        if (activeCpIndex >= activeCourse.checkpoints.length) {
+                            courseRunning = false;
+                            sound.playCourseFinish();
+                            const prevBest = saveData.bestTimes[activeCourse.id];
+                            if (!prevBest || courseTimer < prevBest) {
+                                saveData.bestTimes[activeCourse.id] = courseTimer;
+                                persistSave();
+                                showToast(`NEW RECORD! ${activeCourse.name}: ${formatTime(courseTimer)} — STEP INTO BLUE PORTAL TO RETURN`, 'amber');
+                            } else {
+                                showToast(`COURSE COMPLETE! ${formatTime(courseTimer)} — STEP INTO BLUE PORTAL TO RETURN`, 'emerald');
+                            }
+                            activeCpIndex = 0;
+                        } else {
+                            sound.playCheckpoint();
+                            showToast(`CHECKPOINT ${activeCpIndex}/${activeCourse.checkpoints.length}`, 'cyan');
+                        }
+                        updateCourseHUD();
+                    }
+                }
+            }
+        }
+
+        function updateCameraAndAvatar(dt, elapsed) {
+            const hSpeed = Math.hypot(player.vel.x, player.vel.z);
+            runnerMesh.position.copy(player.pos);
+
+            if (player.mountedPanda) {
+                runnerMesh.visible = true;
+                runnerMesh.position.y = player.mountedPanda.pos.y + 1.05;
+                runnerMesh.rotation.y = player.mountedPanda.yaw;
+                runnerMesh.scale.y = 1.0;
+                legLeft.rotation.x = -Math.PI / 2.6;
+                legLeft.rotation.z = -0.25;
+                legRight.rotation.x = -Math.PI / 2.6;
+                legRight.rotation.z = 0.25;
+                armLeft.rotation.x = -0.55;
+                armRight.rotation.x = -0.55;
+            } else {
+                runnerMesh.visible = player.thirdPerson;
+                runnerMesh.rotation.y = player.yaw + Math.PI;
+                legLeft.rotation.z = 0;
+                legRight.rotation.z = 0;
+
+                if (player.isSliding) {
+                    runnerMesh.scale.y = 0.52;
+                    legLeft.rotation.x = -0.9;
+                    legRight.rotation.x = 0.6;
+                    armLeft.rotation.x = 0.4;
+                    armRight.rotation.x = -0.4;
+                } else {
+                    runnerMesh.scale.y = 1.0;
+                    const stride = player.onGround ? Math.sin(elapsed * 11) * Math.min(1, hSpeed / 7) * 0.75 : 0.45;
+                    legLeft.rotation.x = stride;
+                    legRight.rotation.x = -stride;
+                    armLeft.rotation.x = -stride * 0.85;
+                    armRight.rotation.x = stride * 0.85;
+                }
+            }
+
+            // Camera Positioning
+            const useThirdPerson = player.thirdPerson || Boolean(player.mountedPanda);
+            const euler = new THREE.Euler(player.pitch, player.yaw, player.cameraTilt, 'YXZ');
+            camera.quaternion.setFromEuler(euler);
+
+            if (useThirdPerson) {
+                const dist = player.mountedPanda ? 5.6 : 4.2;
+                const heightOffset = player.mountedPanda ? 2.1 : (player.isSliding ? 1.15 : 1.72);
+                const backward = new THREE.Vector3(0, 0, 1).applyEuler(new THREE.Euler(player.pitch * 0.65, player.yaw, 0, 'YXZ'));
+                const targetCamPos = new THREE.Vector3(
+                    player.pos.x + backward.x * dist,
+                    player.pos.y + heightOffset + backward.y * dist,
+                    player.pos.z + backward.z * dist
+                );
+                targetCamPos.y = Math.max(player.pos.y + 0.55, targetCamPos.y);
+                camera.position.lerp(targetCamPos, Math.min(1, dt * 18));
+            } else {
+                const eyeOff = player.isSliding ? 0.78 : player.eyeHeight;
+                const bob = player.onGround && !player.isSliding && hSpeed > 2 ? Math.sin(elapsed * 13) * 0.045 : 0;
+                camera.position.set(player.pos.x, player.pos.y + eyeOff + bob, player.pos.z);
+            }
+
+            // Subtle Dynamic FOV
+            const targetFov = 74 + Math.min(12, Math.max(0, (hSpeed - 6.5) * 1.1));
+            camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 8);
+            camera.updateProjectionMatrix();
+
+            document.getElementById('speed-vignette').style.opacity = Math.min(0.75, Math.max(0, (hSpeed - 8.5) / 8));
+        }
+
+        function updateHUD() {
+            const hSpeed = Math.hypot(player.vel.x, player.vel.z);
+            const kmh = Math.round(hSpeed * 3.6);
+            document.getElementById('hud-speed').textContent = kmh;
+
+            const pct = Math.min(100, Math.round((hSpeed / 14) * 100));
+            document.getElementById('hud-momentum-bar').style.width = `${Math.max(8, pct)}%`;
+
+            let rank = 'WALKING';
+            if (player.mountedPanda) {
+                rank = !player.mountedPanda.onGround ? 'SKY FLIGHT' : (kmh > 32 ? 'PANDA GALLOP' : 'PANDA CRUISE');
+            } else if (player.isSliding) {
+                rank = 'SLIDING';
+            } else if (kmh > 30) {
+                rank = 'SPRINTING';
+            } else if (kmh > 12) {
+                rank = 'RUNNING';
+            }
+            document.getElementById('hud-flow-rank').textContent = rank;
+
+            if (courseRunning) {
+                document.getElementById('hud-timer').textContent = formatTime(courseTimer);
+            }
+
+            // Region Indicator
+            const x = player.pos.x;
+            const z = player.pos.z;
+            let region = 'BAMBOO PANDA SANCTUARY';
+            if (z < -22) region = 'IMPERIAL PAGODA PEAK';
+            else if (x > 22) region = 'ZEN KOI GARDENS';
+            else if (x < -22) region = 'MISTY KARST CLIFFS';
+            document.getElementById('hud-district').textContent = region;
+
+            // Context badge
+            const badge = document.getElementById('context-badge');
+            if (player.wallRunSide !== 0) {
+                badge.textContent = 'WALLRUN // PRESS [SPACE] TO KICK';
+                badge.style.opacity = '1';
+            } else if (player.isSliding) {
+                badge.textContent = 'SLIDING UNDER BARRIERS';
+                badge.style.opacity = '0.95';
+            } else {
+                badge.style.opacity = '0';
+            }
+
+            // Panda Ride / Flight Prompt
+            const pandaPrompt = document.getElementById('panda-prompt');
+            const pandaPromptText = document.getElementById('panda-prompt-text');
+            if (player.mountedPanda) {
+                pandaPromptText.textContent = 'Hold [SPACE] to Fly • [C] Descend • [F] Dismount';
+                pandaPrompt.style.opacity = '1';
+            } else if (findNearestPanda(4.2)) {
+                pandaPromptText.textContent = 'Press [F] to Ride & Fly Giant Panda';
+                pandaPrompt.style.opacity = '1';
+            } else {
+                pandaPrompt.style.opacity = '0';
+            }
+        }
+
+        // =========================================================================
+        // 16. MAIN ANIMATION LOOP & WINDOW RESIZE
+        // =========================================================================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.elapsedTime;
+
+            // Animate Swaying Bamboo, Red Pandas, Cranes & Koi Fish
+            for (let i = 0; i < swayingBamboos.length; i++) {
+                const b = swayingBamboos[i];
+                b.group.rotation.z = Math.sin(elapsed * b.speed + b.phase) * 0.04;
+                b.group.rotation.x = Math.cos(elapsed * b.speed * 0.8 + b.phase) * 0.03;
+            }
+            for (let i = 0; i < animatedRedPandas.length; i++) {
+                const rp = animatedRedPandas[i];
+                rp.tail.rotation.y = Math.sin(elapsed * 2.8 + rp.phase) * 0.35;
+                rp.head.rotation.z = Math.sin(elapsed * 1.9 + rp.phase) * 0.2;
+            }
+            for (let i = 0; i < animatedCranes.length; i++) {
+                const c = animatedCranes[i];
+                const a = elapsed * c.speed + c.phase;
+                const nx = c.cx + Math.cos(a) * c.radius;
+                const nz = c.cz + Math.sin(a) * c.radius;
+                const dx = nx - c.group.position.x;
+                const dz = nz - c.group.position.z;
+                c.group.position.set(nx, c.cy + Math.sin(elapsed * 1.5 + c.phase) * 1.2, nz);
+                c.group.rotation.y = Math.atan2(dx, dz);
+                const flap = Math.sin(elapsed * 5.2 + c.phase) * 0.35;
+                c.wingL.rotation.z = flap;
+                c.wingR.rotation.z = -flap;
+            }
+            for (let i = 0; i < animatedKoi.length; i++) {
+                const f = animatedKoi[i];
+                const a = elapsed * f.speed + f.phase;
+                const nx = f.cx + Math.cos(a) * f.radius;
+                const nz = f.cz + Math.sin(a) * f.radius;
+                f.mesh.position.x = nx;
+                f.mesh.position.z = nz;
+                f.mesh.rotation.z = -Math.atan2(nx - f.mesh.position.x, nz - f.mesh.position.z);
+            }
+
+            // Animate Panda Flight Leaf Particles
+            for (let i = flightParticles.length - 1; i >= 0; i--) {
+                const fp = flightParticles[i];
+                fp.life -= dt;
+                fp.mesh.position.addScaledVector(fp.vel, dt);
+                fp.mesh.rotation.x += dt * 4;
+                fp.mesh.rotation.y += dt * 5;
+                fp.mesh.material.opacity = Math.max(0, fp.life / 0.55);
+                if (fp.life <= 0) {
+                    scene.remove(fp.mesh);
+                    flightParticles.splice(i, 1);
+                }
+            }
+
+            if (!isMenuOpen) {
+                updatePlayerAndPandas(dt);
+                checkPortalsAndCheckpoints(dt, elapsed);
+                updateCameraAndAvatar(dt, elapsed);
+                updateHUD();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Boot directly into the live 3D Bamboo Sanctuary!
+        window.onload = function () {
+            applyTheme('day');
+            renderTutorialHUD();
+            updateCourseHUD();
+            renderCourseCards();
+            updateCameraAndAvatar(0.016, 0);
+            showToast('WELCOME TO BAMBOO REALM! FOLLOW THE TUTORIAL OR ENTER ANY PAIFANG PORTAL', 'emerald');
+            animate();
+        };
+    })();
+    </script>
+</body>
+</html>

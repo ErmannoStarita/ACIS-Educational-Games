@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lucky Lantern Walk – Chinese New Year</title>
+<style>
+html,body{margin:0;height:100%;background:#0b1030;overflow:hidden;font-family:"Trebuchet MS",system-ui,sans-serif;color:#fff}
+canvas{display:block}
+#hud{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 0;display:flex;justify-content:space-between;pointer-events:none;font-weight:bold;text-shadow:0 2px 4px #000}
+#hud span{background:rgba(120,10,10,.75);border:2px solid #ffc83d;border-radius:20px;padding:6px 14px}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ffc83d99;pointer-events:none}
+#panel{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translate(-50%,30px);width:min(640px,92vw);box-sizing:border-box;background:rgba(130,12,12,.93);border:3px solid #ffc83d;border-radius:18px;padding:14px 18px;opacity:0;transition:.3s;pointer-events:none;box-shadow:0 6px 30px #000a}
+#panel.on{opacity:1;transform:translate(-50%,0)}
+#panel h2{margin:0 0 6px;color:#ffd75e;font-size:20px}
+#panel p{margin:0;font-size:17px;line-height:1.4}
+#ov{position:fixed;inset:0;background:rgba(8,10,40,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;box-sizing:border-box}
+#ov h1{color:#ffd75e;font-size:clamp(28px,6vw,48px);margin:0 0 6px}
+#ov p{max-width:520px;font-size:18px;line-height:1.5;margin:6px 0}
+#ov button{margin-top:16px;font-size:22px;font-weight:bold;padding:12px 34px;border-radius:30px;border:3px solid #ffc83d;background:#c8161d;color:#fff;cursor:pointer}
+#quiz{position:fixed;inset:0;background:rgba(8,10,40,.8);display:none;align-items:center;justify-content:center;z-index:5;padding:16px;box-sizing:border-box}
+#qb{background:#8a1010;border:4px solid #ffc83d;border-radius:20px;padding:20px 24px;max-width:540px;width:100%;text-align:center;font-size:19px}
+#qb h2{color:#ffd75e;margin:0 0 8px}
+#qb p{margin:6px 0}
+#qb button{display:block;width:100%;margin:10px 0 0;padding:12px;font-size:18px;font-weight:bold;border-radius:14px;border:3px solid #ffc83d;background:#c8161d;color:#fff;cursor:pointer}
+#qb button:hover{background:#e8363d}
+kbd{background:#ffc83d;color:#600;border-radius:6px;padding:1px 8px;font-weight:bold}
+</style></head><body>
+<div id="hud"><span>🏮 Facts found: <b id="cnt">0</b>/12</span><span>🐼 <b id="pd">–</b></span><span>🔔 <b id="nc">5</b> chances</span><span>⭐ <b id="sc">0</b></span></div>
+<div id="cross"></div>
+<div id="quiz"><div id="qb"></div></div><div id="panel"><h2 id="pt"></h2><p id="pp"></p></div>
+<div id="ov"><h1>🏮 Lucky Lantern Walk 🏮</h1><h1 style="font-size:26px">新年快乐!</h1>
+<p>Welcome to a Chinese New Year morning! Walk around the festival and visit every object to learn a true fact about the celebration.</p>
+<p>Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · look with the mouse (drag, or click to lock) or the arrow keys. Hold <kbd>Shift</kbd> to run!</p><p>🐼 A giant panda wanders around and can’t see you. But careful: stepping on the 🥁 drums and gongs makes noise, and the panda will chase you for 10 seconds! If it catches you, answer a question to go free. You only have 5 noise chances, and a 6th noise loses the game! Finish all the <b>📋 New Year Tasks</b> (top-left) to win: collect coins, light lanterns, gather red envelopes and dumplings, and feed the panda bamboo. The world never ends, so keep exploring!</p>
+<button id="go">Start Walking</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fcfff);scene.fog=new THREE.Fog(0xd4ecff,15,68);
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,200);cam.rotation.order='YXZ';cam.position.set(0,1.7,0);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(innerWidth,innerHeight);document.body.prepend(ren.domElement);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+scene.add(new THREE.HemisphereLight(0xffffff,0x4a8a3a,1.15));
+const moonL=new THREE.DirectionalLight(0xfff2cc,.9);moonL.position.set(-20,40,-30);scene.add(moonL);
+const glow=new THREE.PointLight(0xffa860,.25,24);cam.add(glow);scene.add(cam);
+
+const M=(c,e,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,emissive:e||0,roughness:.6},o||{}));
+const S=r=>new THREE.SphereGeometry(r,20,14),C=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,20),B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+function add(g,geo,mat,x,y,z,sc){const m=new THREE.Mesh(geo,mat);m.position.set(x||0,y||0,z||0);if(sc)m.scale.set(...sc);g.add(m);return m}
+const red=M(0xd91e18,0x500808),gold=M(0xffc83d,0x4a3300),white=M(0xfff4e0),black=M(0x111111),green=M(0x1f9d3a),orange=M(0xff8c1a,0x331500);
+
+// ground & scenery
+const gnd0=add(scene,new THREE.PlaneGeometry(400,400),M(0x2f7a30),0,0,0);gnd0.rotation.x=-Math.PI/2;
+[[6,70,0],[70,6,0]].forEach(d=>{const p=add(scene,new THREE.PlaneGeometry(d[0],d[1]),M(0x8a1c1c),0,.01,0);p.rotation.x=-Math.PI/2});
+const st=new Float32Array(1200);for(let i=0;i<400;i++){const a=Math.random()*6.28,e=Math.random()*1.3+.15,r=90;st[i*3]=Math.cos(a)*Math.cos(e)*r;st[i*3+1]=Math.sin(e)*r;st[i*3+2]=Math.sin(a)*Math.cos(e)*r}
+const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(st,3));
+scene.add(new THREE.Points(sg,new THREE.PointsMaterial({size:1.2,color:0xffffff,fog:false,transparent:true,opacity:0})));
+const sunM=add(scene,S(7),new THREE.MeshBasicMaterial({color:0xffe36b,fog:false}),-30,45,-70);
+for(let i=0;i<20;i++){const a=i/20*6.283,x=Math.sin(a)*31,z=Math.cos(a)*31,g=new THREE.Group();g.position.set(x,0,z);
+ add(g,C(.08,.08,3.4),M(0x5a2a10),0,1.7,0);add(g,S(.6),red,0,3.2,0,[1,.85,1]);add(g,C(.2,.2,.15),gold,0,3.8,0);add(g,C(.05,.05,.5),gold,0,2.5,0);scene.add(g)}
+
+// canvas textures
+const FONT='"Noto Sans CJK SC","PingFang SC","Microsoft YaHei","Heiti SC",sans-serif';
+function tex(txt,fg,bg,w,h,sz){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,w,h);x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.font='bold '+sz+'px '+FONT;
+ const t=[...txt];if(h>w){t.forEach((ch,i)=>x.fillText(ch,w/2,h/(t.length)*(i+.5)))}else x.fillText(txt,w/2,h/2+4);return new THREE.CanvasTexture(c)}
+const pl=(w,h,t)=>new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide}));
+
+// builders
+const build={
+lantern(g){add(g,C(.07,.07,2),M(0x5a2a10),0,1,0);add(g,S(.8),red,0,2.5,0,[1,.85,1]);add(g,C(.3,.3,.15),gold,0,3.2,0);add(g,C(.3,.3,.15),gold,0,1.85,0);add(g,C(.04,.04,.6),gold,0,1.5,0)},
+hongbao(g){add(g,C(.8,.9,.5),M(0x5a2a10),0,.25,0);const e=new THREE.Group();add(e,B(1.1,1.6,.1),red,0,0,0);add(e,B(1.1,.35,.12),gold,0,.65,0);add(e,C(.3,.3,.03),gold,0,.05,.06).rotation.x=Math.PI/2;e.position.y=1.5;g.add(e);g.userData.u=t=>{e.rotation.y=t*.8;e.position.y=1.5+Math.sin(t*2)*.12}},
+dumpling(g){add(g,C(1.5,1.4,.12),M(0x9fc6e8),0,.06,0);[[-.7,0],[.7,.1],[0,-.9]].forEach((p,i)=>{const d=new THREE.Group();add(d,S(.6),M(0xfff1d6),0,.4,0,[1.1,.65,.8]);add(d,B(.9,.1,.1),M(0xf0dcb0),0,.75,0);d.position.set(p[0],.1,p[1]);d.rotation.y=i;g.add(d)})},
+fish(g){add(g,C(1.5,1.4,.1),white,0,.05,0);const f=new THREE.Group();add(f,S(.7),orange,0,0,0,[1.6,.8,.5]);const t=add(f,new THREE.ConeGeometry(.5,.9,4),orange,-1.3,0,0);t.rotation.z=Math.PI/2;add(f,S(.1),black,.8,.15,.3);add(f,S(.1),black,.8,.15,-.3);f.position.y=.7;g.add(f)},
+niangao(g){add(g,C(.9,1,.5),M(0x5a2a10),0,.25,0);add(g,B(1.6,.5,1.6),M(0x8a4b1f),0,.75,0);add(g,B(1.2,.4,1.2),M(0xc77d3a),0,1.2,0);add(g,B(1.3,.1,.25),red,0,1.45,0)},
+fu(g){add(g,C(.06,.06,2.2),M(0x5a2a10),0,1.1,0);const d=add(g,B(1.3,1.3,.08),red,0,2.2,0);d.rotation.z=Math.PI/4;
+ [[0,0],[Math.PI,.07]].forEach(a=>{const p=pl(.9,.9,tex('福','#ffd75e','#d91e18',256,256,200));p.position.set(0,2.2,.06*(a[0]?-1:1));p.rotation.z=Math.PI;p.rotation.y=a[0];g.add(p)})},
+firecracker(g){add(g,C(.6,.7,.3),M(0x333333),0,.15,0);for(let i=0;i<7;i++){const a=i/7*6.28,r=i?.25:0;const c=add(g,C(.12,.12,1.3),red,Math.cos(a)*r,.9,Math.sin(a)*r);add(g,C(.13,.13,.15),gold,Math.cos(a)*r,1.5,Math.sin(a)*r);add(g,C(.13,.13,.15),gold,Math.cos(a)*r,.5,Math.sin(a)*r)}add(g,C(.02,.02,.4),M(0x222222),0,1.8,0)},
+lion(g){const L=new THREE.Group();add(L,B(1.5,1,1),red,0,1,-.5);[[-.6,-.9],[.6,-.9],[-.6,0],[.6,0]].forEach(p=>add(L,C(.15,.15,.6),M(0xffc83d),p[0],.3,p[1]));
+ const h=new THREE.Group();add(h,S(.8),red,0,0,0);const m=add(h,new THREE.TorusGeometry(.75,.18,10,24),gold,0,0,-.1);add(h,S(.22),white,-.3,.2,.65);add(h,S(.22),white,.3,.2,.65);add(h,S(.1),black,-.3,.2,.84);add(h,S(.1),black,.3,.2,.84);add(h,S(.18),gold,0,-.1,.78);add(h,new THREE.ConeGeometry(.12,.5,8),gold,0,.85,.2);h.position.set(0,1.9,.3);L.add(h);g.add(L);
+ g.userData.u=t=>{h.rotation.y=Math.sin(t*2)*.4;h.rotation.z=Math.sin(t*3)*.1}},
+dragon(g){const segs=[];for(let i=0;i<11;i++){const s=add(g,S(i?.5-i*.02:.7),i%2?gold:M(0x1f9d3a,0x052a0e),0,1.2,0);segs.push(s)}
+ const h=segs[0];add(h,S(.15),white,.3,.25,.55);add(h,S(.15),white,-.3,.25,.55);add(h,new THREE.ConeGeometry(.12,.7,8),gold,.3,.7,0);add(h,new THREE.ConeGeometry(.12,.7,8),gold,-.3,.7,0);add(h,S(.18),red,0,-.2,.65);
+ g.userData.u=t=>segs.forEach((s,i)=>{s.position.set((i-5)*.9,1.3+Math.sin(t*3-i*.6)*.4,Math.sin(t*2-i*.5)*.5)});g.userData.dragon=1},
+zodiac(g){add(g,C(2,2.1,.3),M(0x5a2a10),0,.15,0);const r=new THREE.Group();const cols=[0x8a8a8a,0x6b4a2a,0xff9a1a,0xf5f5f5,0x1f9d3a,0x7acb3a,0xb5651d,0xeeeeee,0xc08a3a,0xd92d2d,0xc7a36b,0xff9fb5];
+ cols.forEach((c,i)=>{const a=i/12*6.283;add(r,S(.3),M(c,0x111111),Math.sin(a)*1.5,.7,Math.cos(a)*1.5)});add(r,C(.15,.15,1.6),gold,0,1,0);add(r,S(.3),gold,0,1.9,0);g.add(r);g.userData.u=t=>r.rotation.y=t*.5},
+tangerine(g){add(g,C(1.3,1.4,.3),M(0x5a2a10),0,.15,0);[[-.5,-.3,0],[.5,-.3,0],[0,-.3,.8],[0,.2,.5],[-.3,.2,-.4]].forEach((p,i)=>add(g,S(.42),orange,p[0],.6+p[1]+.3,p[2]-.2));add(g,S(.42),orange,.3,1.1,0);add(g,S(.2),green,.3,1.5,0,[1.8,.3,1])},
+couplet(g){add(g,B(.3,3.4,.3),red,-1.6,1.7,0);add(g,B(.3,3.4,.3),red,1.6,1.7,0);add(g,B(3.5,.4,.3),red,0,3.5,0);
+ const a=pl(.6,2.6,tex('万事如意','#ffd75e','#b01212',128,512,100));a.position.set(-1.6,1.7,.17);g.add(a);const b=pl(.6,2.6,tex('身体健康','#ffd75e','#b01212',128,512,100));b.position.set(1.6,1.7,.17);g.add(b);
+ const c=pl(2.8,.4,tex('恭喜发财','#ffd75e','#b01212',512,80,64));c.position.set(0,3.5,.17);g.add(c)}
+};
+const F=[
+['lantern','Red Lantern · 红灯笼 (hóng dēnglong)','Red lanterns are hung everywhere at Chinese New Year to bring good luck. The celebrations end on the 15th day with the Lantern Festival, when people light lanterns and eat sweet rice balls called tangyuan.'],
+['hongbao','Red Envelope · 红包 (hóngbāo)','Elders give children red envelopes with money inside. The money is called yā suì qián and is meant to protect kids through the year. Amounts with an 8 are popular, because 8 (bā) sounds like “getting rich” (fā).'],
+['dumpling','Dumplings · 饺子 (jiǎozi)','Dumplings are a classic New Year food in northern China. Their shape looks like old Chinese gold ingots, so eating them is a wish for wealth. Families often make them together on New Year’s Eve.'],
+['fish','Fish · 鱼 (yú)','Many families serve a whole fish at the New Year’s Eve dinner. The word for fish, 鱼 (yú), sounds like “surplus”, so it is a wish to have more than enough every year.'],
+['niangao','Nian Gao · 年糕','Nian gao is a sticky rice cake. Its name sounds like “higher year”, so eating it is a wish to grow taller, learn more and do better each year.'],
+['fu','The Upside-Down Fu · 福','The character 福 (fú) means good fortune. People often hang it upside down on purpose! “Upside down” (倒 dào) sounds like “arrive” (到 dào), so it means “good luck has arrived”.'],
+['firecracker','Firecrackers & the Nian Monster','Legend says a monster called Nián came out on New Year’s Eve, but it feared the colour red and loud noises. So people used red decorations and firecrackers to scare it away. Nián is also the Chinese word for “year”.'],
+['lion','Lion Dance · 舞狮 (wǔshī)','Lion dancers perform with loud drums and cymbals to chase away bad spirits and bring good luck. Two people work together inside one lion costume: one moves the head, the other the body and legs.'],
+['dragon','Dragon Dance · 舞龙 (wǔlóng)','The dragon is a symbol of strength, power and good luck in Chinese culture. In a dragon dance, a team of people holds the long dragon up on poles, and some dragons are over 100 metres long!'],
+['zodiac','Chinese Zodiac · 生肖 (shēngxiào)','There are 12 zodiac animals that repeat every 12 years: Rat, Ox, Tiger, Rabbit, Dragon, Snake, Horse, Goat, Monkey, Rooster, Dog and Pig. Legend says the order comes from a great race across a river. 2026 is the Year of the Horse.'],
+['tangerine','Tangerines · 桔子 (júzi)','Tangerines and oranges are golden like coins, so they are popular gifts. In Cantonese, the word for tangerine (桔) sounds like “luck” (吉) and the word 柑 sounds like “gold” (金).'],
+['couplet','Spring Couplets · 春联 (chūnlián)','Spring couplets are pairs of poetic lines written on red paper and pasted on both sides of a door, with a short line across the top. They wish the family good health, happiness and fortune.']];
+const items=[];
+F.forEach((f,i)=>{const r=i<6?9:19,a=(i<6?i/6:(i-6)/6+.08)*6.283+(i<6?.4:0),x=Math.sin(a)*r,z=-Math.cos(a)*r;
+ const g=new THREE.Group();build[f[0]](g);g.position.set(x,0,z);g.rotation.y=Math.atan2(-x,-z);scene.add(g);
+ const ring=add(scene,new THREE.RingGeometry(1.6,1.9,32),new THREE.MeshBasicMaterial({color:0xffc83d,transparent:true,opacity:.6,side:THREE.DoubleSide}),x,.03,z);ring.rotation.x=-Math.PI/2;
+ items.push({g,f,x,z,ring,seen:false})});
+
+// fireworks
+const fw=[];
+function burst(){const n=70,p=new Float32Array(n*3),v=[],a=Math.random()*6.28,d=28+Math.random()*14,cx=cam.position.x+Math.sin(a)*d,cz=cam.position.z-Math.cos(a)*d,cy=20+Math.random()*12;
+ for(let i=0;i<n;i++){p[i*3]=cx;p[i*3+1]=cy;p[i*3+2]=cz;const u=Math.random()*6.28,w=Math.acos(2*Math.random()-1),s=5+Math.random()*3;v.push([Math.sin(w)*Math.cos(u)*s,Math.cos(w)*s,Math.sin(w)*Math.sin(u)*s])}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(p,3));
+ const m=new THREE.PointsMaterial({size:.9,color:new THREE.Color().setHSL(Math.random(),1,.6),transparent:true,fog:false,depthWrite:false,blending:THREE.NormalBlending});
+ const pt=new THREE.Points(geo,m);scene.add(pt);fw.push({pt,v,life:1,n})}
+
+// ---- scenery, panda, coins, quiz
+const ft=document.createElement('canvas');ft.width=ft.height=128;{const x=ft.getContext('2d');x.fillStyle='#3f9a3a';x.fillRect(0,0,128,128);x.strokeStyle='#2f7a2c';x.lineWidth=5;x.strokeRect(0,0,128,128);x.beginPath();x.moveTo(64,0);x.lineTo(64,128);x.moveTo(0,64);x.lineTo(128,64);x.stroke()}
+const FT=new THREE.CanvasTexture(ft);FT.wrapS=FT.wrapT=THREE.RepeatWrapping;FT.repeat.set(120,120);
+const gnd=add(scene,new THREE.PlaneGeometry(300,300),new THREE.MeshStandardMaterial({map:FT,roughness:.9}),0,.005,0);gnd.rotation.x=-Math.PI/2;
+const mt=new THREE.Group();scene.add(mt);for(let i=0;i<14;i++){const a=i/14*6.283,h=16+(i*7%12);add(mt,new THREE.ConeGeometry(12+(i*5%8),h,6),new THREE.MeshBasicMaterial({color:i%2?0x5b9a6a:0x6fae7c,fog:false}),Math.sin(a)*68,h/2-1,-Math.cos(a)*68)}
+function pagoda(x,z){const g=new THREE.Group();for(let i=0;i<4;i++){const w=7-i*1.3;add(g,B(w,2.6,w),red,0,1.3+i*3.2,0);add(g,B(w*.5,1.1,.1),M(0xffe08a,0xffc040),0,1.4+i*3.2,w/2+.06);add(g,new THREE.ConeGeometry(w*.95,1.8,4),M(0x6b4a14),0,3.5+i*3.2,0).rotation.y=Math.PI/4}add(g,C(.1,.1,2),gold,0,15,0);g.position.set(x,0,z);g.rotation.y=Math.atan2(-x,-z);scene.add(g)}
+[[-38,-30],[38,-30],[-40,25],[40,22],[0,-48]].forEach(p=>pagoda(p[0],p[1]));
+{const g=new THREE.Group();[-4,4].forEach(x=>add(g,C(.35,.4,6),red,x,3,0));add(g,B(10,.6,.7),red,0,6,0);add(g,B(11,.3,1.2),M(0x6b4a14),0,6.5,0);const p=pl(4,1.2,tex('新年快乐','#ffd75e','#a01010',512,150,110));p.position.set(0,5.1,.4);g.add(p);g.position.set(0,0,-26);scene.add(g)}
+for(let i=0;i<24;i++){const r=i%2?14:25,a=i*.62+.3,g=new THREE.Group();add(g,C(.15,.28,2.4),M(0x4a2a14),0,1.2,0);[[0,3,0,1.3],[.9,2.5,.3,.9],[-.8,2.6,-.3,.95],[.2,3.6,-.5,.8]].forEach(b=>add(g,S(b[3]),M(0xffa6c9,0x401428),b[0],b[1],b[2]));g.position.set(Math.sin(a)*r,0,-Math.cos(a)*r);scene.add(g)}
+const skyL=[];for(let i=0;i<30;i++){const s=add(scene,S(.35),new THREE.MeshBasicMaterial({color:0xff9a3a}),(Math.random()-.5)*80,Math.random()*40,(Math.random()-.5)*80,[1,1.3,1]);s.userData={v:.5+Math.random()*.6,p:Math.random()*6};skyL.push(s)}
+const panda=new THREE.Group();{const w=M(0xffffff,0x222222),k=M(0x111111);add(panda,S(.9),w,0,1.1,0,[1,1.15,.9]);add(panda,S(.92),k,0,1.65,0,[1.08,.32,.95]);[-.5,.5].forEach(x=>{add(panda,S(.4),k,x,.4,.25,[1,1.3,1]);add(panda,C(.27,.24,1),k,x*1.9,1.3,.1).rotation.z=x>0?-.35:.35;add(panda,S(.25),k,x*1.05,3.0,0);add(panda,S(.17),k,x*.55,2.58,.58,[1,1.3,.5]);add(panda,S(.065),M(0xffffff,0xffffff),x*.55,2.6,.68)});add(panda,S(.72),w,0,2.4,0);add(panda,S(.11),k,0,2.38,.7,[1.2,.8,.8]);add(panda,S(.3),M(0xffd9a0),0,2.25,.55,[1,.6,.6])}
+panda.scale.set(1.3,1.3,1.3);panda.position.set(15,0,15);scene.add(panda);
+const coinsArr=[];for(let i=0;i<18;i++){const g=new THREE.Group();add(g,C(.4,.4,.1),gold,0,0,0).rotation.x=Math.PI/2;add(g,B(.18,.18,.14),red,0,0,0);const a=Math.random()*6.28,r=6+Math.random()*21;g.position.set(Math.sin(a)*r,.9,-Math.cos(a)*r);scene.add(g);coinsArr.push(g)}
+let quiz=false,pg=8,stars=0,caught=0,used=[],coinsGot=0,won=false;
+const pdEl=document.getElementById('pd'),scEl=document.getElementById('sc'),qb=document.getElementById('qb'),quizEl=document.getElementById('quiz');
+function addStars(n){stars+=n;scEl.textContent=stars}
+function gotCoin(k){if(k==='env'){env++;toast('🧧 Red envelope! '+Math.min(env,4)+'/4')}else if(k==='dump'){dump++;toast('🥟 Dumpling! '+Math.min(dump,6)+'/6')}else if(k==='bam'){bam++;toast('🎋 Bamboo! '+Math.min(bam,3)+'/3 – the panda loves it!')}else coinsGot++}
+function winGame(){if(!won){won=true;quiz=true;if(document.exitPointerLock)document.exitPointerLock();for(const k in keys)keys[k]=false;
+ qb.innerHTML='<h2>🎉 You Win! 新年快乐! 🎉</h2><p>You finished every New Year task! You collected '+coinsGot+' gold coins, earned '+stars+' ⭐ and found '+found+'/12 facts!</p><p>The panda is so proud of you that it gives you a giant hug! 🐼💕</p><p>Gōng xǐ fā cái (恭喜发财): wishing you luck and good fortune in the new year!</p>';
+ const a=document.createElement('button');a.textContent='🎮 Play again';a.onclick=()=>location.reload();qb.appendChild(a);const b=document.createElement('button');b.textContent='Keep exploring';b.onclick=()=>{quizEl.style.display='none';quiz=false;pg=12;relocate();try{ren.domElement.requestPointerLock()}catch(e){}};qb.appendChild(b);quizEl.style.display='flex'}}
+const Q=[[-1,'Which color is the luckiest at Chinese New Year?','Red','Blue','Black'],[-1,'What does 新年快乐 (xīnnián kuàilè) mean?','Happy New Year!','Good morning!','Happy Birthday!'],
+[0,'Which festival ends the New Year celebrations on the 15th day?','The Lantern Festival','The Moon Festival','The Dragon Boat Festival'],[1,'What is inside a red envelope?','Money','Candy','A toy'],[2,'Dumplings look like old Chinese what?','Gold ingots','Moons','Fish'],
+[3,'Why do families serve a whole fish?','Its name sounds like “surplus”','Fish can swim','Fish are red'],[4,'What does eating nian gao wish for?','To grow and do better each year','To run faster','To sleep more'],
+[5,'Why is the 福 character hung upside down?','“Upside down” sounds like “arrive”: luck has arrived!','It fell off','It is a secret code'],[6,'In the legend, firecrackers scared away which monster?','Nián','Dragon','Giant bat'],
+[7,'How many people work inside one lion dance costume?','Two','Ten','One'],[8,'What do people use to hold up a dragon in the dragon dance?','Long poles','Balloons','Wheels'],[9,'How many animals are in the Chinese zodiac?','12','7','20'],
+[10,'Why are tangerines given as gifts?','They look golden and sound like luck','They are very sour','They are the cheapest fruit'],[11,'What are spring couplets written on?','Red paper','Blue cloth','Glass']];
+function relocate(){const a=Math.random()*6.28;let x=cam.position.x+Math.sin(a)*24,z=cam.position.z-Math.cos(a)*24;panda.position.set(x,0,z)}
+function startQuiz(){quiz=true;if(document.exitPointerLock)document.exitPointerLock();for(const k in keys)keys[k]=false;caught++;
+ const ok=q=>q[0]<0||items[q[0]].seen;let pool=Q.filter(q=>ok(q)&&!used.includes(q));if(!pool.length){used=[];pool=Q.filter(ok)}const q=pool[Math.floor(Math.random()*pool.length)];used.push(q);
+ qb.innerHTML='<h2>🐼 The panda caught you!</h2><p>Answer to get a panda hug and keep exploring:</p><p><b>'+q[1]+'</b></p>';
+ [q[2],q[3],q[4]].sort(()=>Math.random()-.5).forEach(o=>{const b=document.createElement('button');b.textContent=o;b.onclick=()=>answer(o===q[2],q);qb.appendChild(b)});quizEl.style.display='flex'}
+function answer(ok,q){qb.innerHTML='<h2>'+(ok?'🎉 Correct! +10 ⭐':'🐼 Not quite!')+'</h2><p>'+(ok?'The panda gives you a big hug and wanders off to munch bamboo.':'The right answer is: <b>'+q[2]+'</b>. The panda gives you another chance!')+'</p>';
+ const b=document.createElement('button');b.textContent='Keep exploring';b.onclick=()=>{quizEl.style.display='none';quiz=false;mode='wander';wt=rp();relocate();try{ren.domElement.requestPointerLock()}catch(e){}};qb.appendChild(b);if(ok)addStars(10)}
+// ---- noise instruments, wandering panda
+let mode='wander',chaseT=0,lost=false,noiseN=0,ac=null,toastT=0;
+function rp(){const a=Math.random()*6.283,r=12+Math.random()*24;return{x:cam.position.x+Math.sin(a)*r,z:cam.position.z-Math.cos(a)*r}}
+let wt=rp();
+const ncEl=document.getElementById('nc'),inst=[];
+const toastEl=document.createElement('div');toastEl.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);background:rgba(200,22,29,.95);border:3px solid #ffc83d;border-radius:16px;padding:10px 18px;font-weight:bold;font-size:18px;z-index:4;opacity:0;transition:.3s;pointer-events:none;max-width:90vw;text-align:center';document.body.appendChild(toastEl);
+function toast(s){toastEl.textContent=s;toastEl.style.opacity=1;toastT=3.5}
+for(let i=0;i<10;i++){const g=new THREE.Group(),gong=i%2===0;
+ if(gong){add(g,C(1,1,.15),gold,0,.08,0);add(g,C(.35,.4,.2),red,0,.15,0)}
+ else{add(g,C(1,1,.45),red,0,.22,0);add(g,C(.98,.98,.05),M(0xfff1d6),0,.46,0);add(g,new THREE.TorusGeometry(1,.06,8,24),gold,0,.4,0).rotation.x=Math.PI/2}
+ add(g,new THREE.RingGeometry(1.15,1.4,28),new THREE.MeshBasicMaterial({color:0xff3030,transparent:true,opacity:.55,side:THREE.DoubleSide}),0,.03,0).rotation.x=-Math.PI/2;
+ const a=Math.random()*6.283,r=6+Math.random()*20;g.position.set(Math.sin(a)*r,0,-Math.cos(a)*r);scene.add(g);inst.push({g,gong,on:false,pulse:0})}
+function playSound(gong){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=gong?'sine':'triangle';o.frequency.setValueAtTime(gong?220:160,t);if(!gong)o.frequency.exponentialRampToValueAtTime(60,t+.3);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+(gong?2:.5));o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+2.1);
+ if(gong){const o2=ac.createOscillator(),g2=ac.createGain();o2.frequency.value=331;g2.gain.setValueAtTime(.25,t);g2.gain.exponentialRampToValueAtTime(.001,t+1.5);o2.connect(g2);g2.connect(ac.destination);o2.start(t);o2.stop(t+1.6)}}catch(e){}}
+function lose(){lost=true;quiz=true;if(document.exitPointerLock)document.exitPointerLock();for(const k in keys)keys[k]=false;
+ qb.innerHTML='<h2>😢 Too much noise!</h2><p>You stepped on the instruments more than 5 times and the panda heard you every time.</p><p>You collected '+coinsGot+' gold coins and found '+found+'/12 facts. Try again and tiptoe around the drums and gongs!</p>';
+ const a=document.createElement('button');a.textContent='🎮 Play again';a.onclick=()=>location.reload();qb.appendChild(a);quizEl.style.display='flex'}
+function stepOn(p){p.on=true;p.pulse=.5;noiseN++;playSound2(p.g.userData.ty??(p.gong?0:1));if(noiseN>5){lose();return}
+ mode='chase';chaseT=10;const left=5-noiseN;ncEl.textContent=left;toast(left>0?'🔔 BONG! The panda heard you! Noise chances left: '+left:'🔔 BONG! No chances left. One more noise and you lose!')}
+function gameTick(dt,t){toastT-=dt;if(toastT<0)toastEl.style.opacity=0;
+ lanArr.forEach(l=>{if(!l.userData.lit&&Math.hypot(cam.position.x-l.position.x,cam.position.z-l.position.z)<1.8)lightUp(l)});
+ inst.forEach(p=>{const dd=Math.hypot(cam.position.x-p.g.position.x,cam.position.z-p.g.position.z);if(!won&&!lost&&!p.on&&dd<1.1)stepOn(p);if(p.on&&dd>1.8)p.on=false;
+  if(p.pulse>0){p.pulse-=dt;p.g.scale.setScalar(1+Math.sin(p.pulse*30)*.12)}else p.g.scale.setScalar(1)});
+ if(quiz)return;
+ const dx=cam.position.x-panda.position.x,dz=cam.position.z-panda.position.z,d=Math.hypot(dx,dz)||1;let vx,vz,sp;
+ if(bam>=3&&!fed&&d<3.2){fed=true;mode='wander';wt=rp();addStars(10);toast('🐼 Yum! The panda loves the bamboo and waves happily!')}
+ if(mode==='chase'){chaseT-=dt;if(chaseT<=0){mode='wander';wt=rp();toast('🐼 The panda lost you and goes back to wandering')}}
+ if(mode==='chase'){vx=dx/d;vz=dz/d;sp=Math.min(5.5+caught*.4,8.5)}else{const ex=wt.x-panda.position.x,ez=wt.z-panda.position.z,e=Math.hypot(ex,ez);if(e<1)wt=rp();vx=ex/(e||1);vz=ez/(e||1);sp=2}
+ panda.position.x+=vx*sp*dt;panda.position.z+=vz*sp*dt;panda.rotation.y=Math.atan2(vx,vz);
+ const hs=mode==='chase'?8:4;panda.position.y=Math.abs(Math.sin(t*hs))*.15;panda.rotation.z=Math.sin(t*hs)*.08;
+ pdEl.textContent=mode==='chase'?'CHASE '+Math.ceil(chaseT)+'s':Math.round(d)+'m 😌';
+ if(mode==='chase'&&d<1.9)startQuiz()}
+// ---- infinite world
+Object.assign(build,{
+tangyuan(g){add(g,C(.9,.55,.6),M(0xc9e3f5),0,.35,0);add(g,C(.85,.85,.05),M(0xf5e6c0),0,.64,0);[[-.3,-.2],[.3,-.2],[0,.3],[0,-.05]].forEach((p,i)=>add(g,S(.3),white,p[0],.8+(i>2?.2:0),p[1]))},
+cutting(g){add(g,C(.05,.05,2),M(0x5a2a10),0,1,0);const p=pl(1.2,1.2,tex('春','#ffe9c0','#d91e18',256,256,200));p.position.y=2.2;g.add(p);add(g,B(1.3,.05,.05),gold,0,2.9,0)},
+knot(g){add(g,C(.06,.06,3),M(0x5a2a10),0,1.5,-.4);const k=add(g,new THREE.TorusKnotGeometry(.5,.13,80,10,2,3),red,0,2.1,0);add(g,C(.04,.04,.9),red,0,1.2,0);add(g,S(.15),gold,0,.7,0);g.userData.u=t=>k.rotation.y=t},
+springroll(g){add(g,C(1.3,1.2,.1),white,0,.05,0);const m=M(0xe0a030);[[.3,-.4],[.3,0],[.3,.4],[.65,-.2],[.65,.2]].forEach(p=>{add(g,C(.22,.22,1.1),m,0,p[0],p[1]).rotation.z=Math.PI/2})},
+broom(g){add(g,C(.05,.05,2.2),M(0x8a5a2a),0,1.1,0).rotation.z=.12;add(g,B(.7,.8,.35),M(0xd9b45a),.12,.4,0)}});
+const FW=F.concat([
+['tangyuan','Tangyuan · 汤圆 (tāngyuán)','Tangyuan are sweet, round rice balls eaten at the Lantern Festival. Their round shape and the word tuányúan (团圆, “reunion”) remind families to stay together.'],
+['cutting','Paper Cuttings · 窗花 (chuānghūa)','People cut animals, flowers and lucky characters out of red paper and stick them on windows. The red color is meant to welcome good luck into the home.'],
+['knot','Chinese Knot · 中国结 (zhōngguó jié)','Chinese knots are made by tying a single cord into beautiful patterns. They are hung up at New Year as a wish for luck, and the looping cord stands for togetherness.'],
+['springroll','Spring Rolls · 春卷 (chūnjuǎn)','Spring rolls are crispy and golden, like little gold bars, so eating them is a wish for wealth. They are especially popular in southern China.'],
+['broom','Cleaning the House · 扫尘 (sǎochén)','Before New Year, families clean their homes to sweep away the bad luck of the old year. But nobody sweeps on New Year’s Day itself, so the good luck doesn’t get swept out!']]);
+const SG=new Set(),shr=x=>(SG.add(x),x),gTr=shr(C(.15,.28,2.4)),gBl=shr(S(1)),gCn=shr(new THREE.ConeGeometry(1,2,8)),gBb=shr(C(.08,.1,6));
+const mBr=M(0x4a2a14),mPk=M(0xffa6c9,0x401428),mPn=M(0x1d7a3a),mBb=M(0x6dbb3a),gotIds=new Set(),chunks=new Map();
+function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function mkPagoda(){const g=new THREE.Group();for(let i=0;i<4;i++){const w=7-i*1.3;add(g,B(w,2.6,w),red,0,1.3+i*3.2,0);add(g,B(w*.5,1.1,.1),M(0xffe08a,0xffc040),0,1.4+i*3.2,w/2+.06);add(g,new THREE.ConeGeometry(w*.95,1.8,4),M(0x6b4a14),0,3.5+i*3.2,0).rotation.y=Math.PI/4}add(g,C(.1,.1,2),gold,0,15,0);return g}
+function mkPad(gong){const g=new THREE.Group();g.userData.gong=gong;
+ if(gong){add(g,C(1,1,.15),gold,0,.08,0);add(g,C(.35,.4,.2),red,0,.15,0)}else{add(g,C(1,1,.45),red,0,.22,0);add(g,C(.98,.98,.05),M(0xfff1d6),0,.46,0);add(g,new THREE.TorusGeometry(1,.06,8,24),gold,0,.4,0).rotation.x=Math.PI/2}
+ add(g,new THREE.RingGeometry(1.15,1.4,28),new THREE.MeshBasicMaterial({color:0xff3030,transparent:true,opacity:.55,side:THREE.DoubleSide}),0,.03,0).rotation.x=-Math.PI/2;return g}
+function mkCoin(){const g=new THREE.Group();add(g,C(.4,.4,.1),gold,0,0,0).rotation.x=Math.PI/2;add(g,B(.18,.18,.14),red,0,0,0);return g}
+function genChunk(ix,iz){const R=rng((ix*73856093)^(iz*19349663)),g=new THREE.Group(),rec={g,it:[],co:[],pd:[],ln:[]};scene.add(g);if(!ix&&!iz){spawnPick(g,rec,R,ix,iz,'h',10,['coin','env','dump','bam','lan','lan']);for(let i=0;i<6;i++){const x=-27+R()*54,z=-27+R()*54,ty=i%5;if(Math.hypot(x,z)<5)continue;const p=mkPad2(ty);p.position.set(x,0,z);g.add(p);const o={g:p,gong:ty===0,on:false,pulse:0};inst.push(o);rec.pd.push(o)}return rec}
+ const x0=ix*60-30,z0=iz*60-30,X=()=>x0+R()*60,Z=()=>z0+R()*60;
+ for(let i=0;i<14;i++){const x=X(),z=Z(),k=R(),s=.8+R()*.5;
+  if(k<.4){add(g,gTr,mBr,x,1.2*s,z,[s,s,s]);add(g,gBl,mPk,x,3*s,z,[1.3*s,1.2*s,1.3*s]);add(g,gBl,mPk,x+.7*s,2.5*s,z+.3,[.9*s,.8*s,.9*s])}
+  else if(k<.75){add(g,gTr,mBr,x,1.2*s,z,[s,s,s]);add(g,gCn,mPn,x,2.6*s,z,[1.4*s,1.5*s,1.4*s]);add(g,gCn,mPn,x,4*s,z,[s,1.2*s,s])}
+  else for(let j=0;j<4;j++)add(g,gBb,mBb,x+R()*1.2,3*s,z+R()*1.2,[1,s,1])}
+ if(R()<.5){const p=mkPagoda();p.position.set(X(),0,Z());p.rotation.y=R()*6.28;g.add(p)}
+ for(let i=0;i<3;i++){const l=new THREE.Group();build.lantern(l);l.position.set(X(),0,Z());g.add(l);l.userData.id='L'+ix+','+iz+','+i;if(gotIds.has(l.userData.id))lightUp(l,true);lanArr.push(l);rec.ln.push(l)}
+ const nI=2+(R()<.5?1:0);for(let i=0;i<nI;i++){const f=FW[Math.floor(R()*FW.length)],ig=new THREE.Group();build[f[0]](ig);const x=X(),z=Z();ig.position.set(x,0,z);ig.rotation.y=R()*6.28;g.add(ig);
+  const ring=add(g,new THREE.RingGeometry(1.6,1.9,32),new THREE.MeshBasicMaterial({color:0xffc83d,transparent:true,opacity:.6,side:THREE.DoubleSide}),x,.03,z);ring.rotation.x=-Math.PI/2;
+  const id='i'+ix+','+iz+','+i,it={g:ig,f,x,z,ring,seen:gotIds.has(id),wild:true,id};items.push(it);rec.it.push(it)}
+ for(let i=0;i<3;i++){const ty=Math.floor(R()*5),p=mkPad2(ty);p.position.set(X(),0,Z());g.add(p);const o={g:p,gong:ty===0,on:false,pulse:0};inst.push(o);rec.pd.push(o)}
+ for(let i=0;i<3;i++){const id='c'+ix+','+iz+','+i,x=X(),z=Z();if(gotIds.has(id))continue;const c=mkCoin();c.position.set(x,.9,z);c.userData.id=id;g.add(c);coinsArr.push(c);rec.co.push(c)}
+ spawnPick(g,rec,R,ix,iz,'n',6,['env','dump','bam','coin']);
+ return rec}
+function unload(r){scene.remove(r.g);r.g.traverse(o=>{if(o.geometry&&!SG.has(o.geometry))o.geometry.dispose()});
+ r.it.forEach(it=>{const i=items.indexOf(it);if(i>=0)items.splice(i,1)});r.co.forEach(c=>{const i=coinsArr.indexOf(c);if(i>=0)coinsArr.splice(i,1)});r.ln.forEach(l=>{const i=lanArr.indexOf(l);if(i>=0)lanArr.splice(i,1)});r.pd.forEach(p=>{const i=inst.indexOf(p);if(i>=0)inst.splice(i,1)})}
+function updateChunks(){const ci=Math.floor((cam.position.x+30)/60),cj=Math.floor((cam.position.z+30)/60);
+ for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){const k=i+','+j;if(!chunks.has(k))chunks.set(k,genChunk(i,j))}
+ for(const [k,r] of chunks){const p=k.split(',');if(Math.abs(p[0]-ci)>1||Math.abs(p[1]-cj)>1){unload(r);chunks.delete(k)}}}
+function worldFollow(){const x=cam.position.x,z=cam.position.z;gnd.position.set(Math.round(x/2.5)*2.5,.005,Math.round(z/2.5)*2.5);gnd0.position.set(x,0,z);mt.position.set(x,0,z);sunM.position.set(x-30,45,z-70);updateChunks()}
+// ---- tasks, more instruments
+const lanArr=[],litMat=M(0xffd24a,0xffa820);let lit=0,env=0,dump=0,bam=0,fed=false,lastT='';
+const tEl=document.createElement('div');tEl.style.cssText='position:fixed;left:14px;top:calc(58px + env(safe-area-inset-top,0px));background:rgba(120,10,10,.78);border:2px solid #ffc83d;border-radius:14px;padding:8px 12px;font-size:14px;line-height:1.5;z-index:3;pointer-events:none';document.body.appendChild(tEl);
+function refreshTasks(){const T=[['🪙 Gold coins',coinsGot,10],['🏮 Light lanterns',lit,5],['🧧 Red envelopes',env,4],['🥟 Dumplings for dinner',dump,6],['🎋 Bamboo snacks',bam,3],['🐼 Feed the panda',fed?1:0,1],['📖 Learn the 12 facts',found,12]];
+ const s='<b>📋 New Year Tasks</b> <small>(H = help)</small><br>'+T.map(t=>(t[1]>=t[2]?'✅ ':'⬜ ')+t[0]+' '+Math.min(t[1],t[2])+'/'+t[2]).join('<br>');if(s!==lastT){lastT=s;tEl.innerHTML=s}
+ if(!won&&T.every(t=>t[1]>=t[2]))winGame()}
+function lightUp(l,quiet){l.userData.lit=true;if(l.children[1])l.children[1].material=litMat;if(!quiet){gotIds.add(l.userData.id);lit++;addStars(2);toast('🏮 Lantern lit! '+Math.min(lit,5)+'/5')}}
+function mkEnv(){const g=new THREE.Group();add(g,B(.5,.8,.06),red,0,0,0);add(g,B(.5,.18,.08),gold,0,.32,0);add(g,C(.12,.12,.02),gold,0,-.05,.04).rotation.x=Math.PI/2;return g}
+function mkDump(){const g=new THREE.Group();add(g,S(.38),M(0xfff1d6),0,0,0,[1.2,.7,.9]);add(g,B(.5,.07,.07),M(0xf0dcb0),0,.25,0);return g}
+function mkBam(){const g=new THREE.Group(),m=M(0x4caf2a);[[0,0],[.2,.1],[-.2,.1]].forEach((p,i)=>add(g,C(.07,.08,.9+i*.15),m,p[0],0,p[1]));add(g,S(.15),M(0x2f8a1f),0,.55,0,[2,.3,1]);return g}
+function spawnPick(g,rec,R,ix,iz,tag,n,kinds){const x0=ix*60-30,z0=iz*60-30;for(let i=0;i<n;i++){const x=x0+R()*60,z=z0+R()*60,k=kinds[Math.floor(R()*kinds.length)],id='p'+tag+ix+','+iz+','+i;if(gotIds.has(id))continue;
+ if(k==='lan'){const l=new THREE.Group();build.lantern(l);l.position.set(x,0,z);l.userData.id='L'+id;if(gotIds.has(l.userData.id))lightUp(l,true);g.add(l);lanArr.push(l);rec.ln.push(l);continue}
+ const c=k==='env'?mkEnv():k==='dump'?mkDump():k==='bam'?mkBam():mkCoin();c.userData.kind=k;c.userData.id=id;c.position.set(x,.9,z);g.add(c);coinsArr.push(c);rec.co.push(c)}}
+function mkPad2(ty){const g=new THREE.Group();g.userData.ty=ty;
+ if(ty===0){add(g,C(1,1,.15),gold,0,.08,0);add(g,C(.35,.4,.2),red,0,.15,0)}
+ else if(ty===1){add(g,C(1,1,.45),red,0,.22,0);add(g,C(.98,.98,.05),M(0xfff1d6),0,.46,0);add(g,new THREE.TorusGeometry(1,.06,8,24),gold,0,.4,0).rotation.x=Math.PI/2}
+ else if(ty===2){add(g,C(.9,.9,.05),gold,0,.05,0);add(g,C(.9,.9,.05),M(0xe8b030),0,.2,0).rotation.z=.15;add(g,S(.15),red,0,.3,0)}
+ else if(ty===3){add(g,C(.9,.9,.12),M(0x5a2a10),0,.06,0);add(g,C(.3,.75,.9),M(0xb87333,0x331a00),0,.57,0);add(g,S(.12),gold,0,1.05,0)}
+ else{add(g,B(1.8,.1,1.2),M(0x5a2a10),0,.05,0);[0,1,2,3,4].forEach(i=>add(g,B(.28,.12,1.05),M([0xd91e18,0xff8c1a,0xffc83d,0x4caf2a,0x2f7ad9][i]),-.7+i*.35,.15,0))}
+ add(g,new THREE.RingGeometry(1.15,1.4,28),new THREE.MeshBasicMaterial({color:0xff3030,transparent:true,opacity:.55,side:THREE.DoubleSide}),0,.03,0).rotation.x=-Math.PI/2;return g}
+function playSound2(ty){if(ty===undefined||ty<=1)return playSound(ty===0);
+ try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const t=ac.currentTime,out=ac.destination;
+ const tone=(f,type,d,v)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.05)};
+ if(ty===2){const n=Math.floor(ac.sampleRate*.7),b=ac.createBuffer(1,n,ac.sampleRate),dd=b.getChannelData(0);for(let i=0;i<n;i++)dd[i]=(Math.random()*2-1)*(1-i/n);const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();f.type='highpass';f.frequency.value=5000;g.gain.value=.5;s.buffer=b;s.connect(f);f.connect(g);g.connect(out);s.start(t)}
+ else if(ty===3){tone(660,'sine',1.6,.4);tone(1320,'sine',1,.2);tone(1980,'sine',.6,.1)}
+ else{tone(880,'square',.15,.2);tone(660,'square',.2,.2)}}catch(e){}}
+// ---- help screen
+const hEl=document.createElement('div');hEl.style.cssText='position:fixed;inset:0;background:rgba(8,10,40,.85);display:none;align-items:center;justify-content:center;z-index:6;padding:14px;box-sizing:border-box';
+hEl.innerHTML='<div style="background:#8a1010;border:4px solid #ffc83d;border-radius:20px;padding:16px 22px;max-width:620px;max-height:92vh;overflow:auto;font-size:16px;line-height:1.45"><h2 style="color:#ffd75e;margin:0 0 8px;text-align:center">❓ How to Play</h2>'+
+'<p><b>Move:</b> W A S D · <b>Look:</b> mouse or arrow keys · <b>Run:</b> hold Shift</p>'+
+'<p>🪙 <b>Gold coins:</b> walk into 10 spinning gold coins.</p>'+
+'<p>🏮 <b>Light lanterns:</b> walk up close to 5 red lantern posts. They glow gold when lit.</p>'+
+'<p>🧧 <b>Red envelopes:</b> walk into 4 floating red envelopes.</p>'+
+'<p>🥟 <b>Dumplings:</b> walk into 6 floating dumplings.</p>'+
+'<p>🎋 <b>Bamboo:</b> walk into 3 green bamboo bundles.</p>'+
+'<p>🐼 <b>Feed the panda:</b> after you have 3 bamboo, walk up close to the panda. It can even stop a chase!</p>'+
+'<p>📖 <b>Learn 12 facts:</b> visit the 12 objects with gold rings around the start area (lantern, dragon, fish, and more).</p>'+
+'<p>🥁 <b>Careful!</b> Red-ringed drums, gongs, bells, cymbals and xylophones are noisy. Stepping on one makes the panda chase you for 10 seconds, and you only have 5 noise chances. If the panda catches you, answer a question to go free.</p>'+
+'<p style="text-align:center"><b>Press H to close</b></p></div>';document.body.appendChild(hEl);
+let helpOpen=false;addEventListener('keydown',e=>{if(e.code!=='KeyH'||!started)return;if(helpOpen){helpOpen=false;hEl.style.display='none';quiz=false}else if(!quiz){helpOpen=true;quiz=true;if(document.exitPointerLock)document.exitPointerLock();for(const k in keys)keys[k]=false;hEl.style.display='flex'}});
+function updateGame(dt,t){refreshTasks();worldFollow();skyL.forEach(s=>{s.position.y+=dt*s.userData.v;s.position.x+=Math.sin(t+s.userData.p)*dt*.5;if(s.position.y>45)s.position.y=2;if(s.position.x-cam.position.x>45)s.position.x-=90;if(s.position.x-cam.position.x<-45)s.position.x+=90;if(s.position.z-cam.position.z>45)s.position.z-=90;if(s.position.z-cam.position.z<-45)s.position.z+=90});
+ coinsArr.forEach(c=>{c.rotation.y=t*2;if(c.visible&&started&&Math.hypot(cam.position.x-c.position.x,cam.position.z-c.position.z)<1.4){c.visible=false;if(c.userData.id)gotIds.add(c.userData.id);addStars(5);gotCoin(c.userData.kind)}});
+ if(!started||quiz||lost)return;gameTick(dt,t);return;const dx=cam.position.x-panda.position.x,dz=cam.position.z-panda.position.z,d=Math.hypot(dx,dz)||1;
+ panda.rotation.y=Math.atan2(dx,dz);if(pg<=0){const sp=Math.min(5.5+caught*.4,8.5);panda.position.x+=dx/d*sp*dt;panda.position.z+=dz/d*sp*dt}
+ panda.position.y=Math.abs(Math.sin(t*8))*.15;panda.rotation.z=Math.sin(t*8)*.08;pdEl.textContent=pg>0?'safe':Math.round(d)+'m';if(d<1.9&&pg<=0)startQuiz()}
+
+// controls
+const keys={};let yaw=0,pitch=0,started=false,drag=false;
+addEventListener('keydown',e=>keys[e.code]=true);addEventListener('keyup',e=>keys[e.code]=false);
+function look(dx,dy){yaw-=dx*.0028;pitch=Math.max(-1.3,Math.min(1.3,pitch-dy*.0028))}
+addEventListener('mousemove',e=>{if(!started)return;if(document.pointerLockElement||drag)look(e.movementX,e.movementY)});
+ren.domElement.addEventListener('mousedown',()=>{drag=true;try{ren.domElement.requestPointerLock()}catch(e){}});
+addEventListener('mouseup',()=>drag=false);
+let lx=null,ly=null;addEventListener('touchstart',e=>{lx=e.touches[0].clientX;ly=e.touches[0].clientY});
+addEventListener('touchmove',e=>{if(lx!==null&&started){look(e.touches[0].clientX-lx,e.touches[0].clientY-ly);lx=e.touches[0].clientX;ly=e.touches[0].clientY}});
+document.getElementById('go').onclick=()=>{started=true;document.getElementById('ov').style.display='none';try{ren.domElement.requestPointerLock()}catch(e){}};
+
+// loop
+const panel=document.getElementById('panel'),pt=document.getElementById('pt'),pp=document.getElementById('pp'),cnt=document.getElementById('cnt');
+let found=0,cur=null,fwT=0,done=false;const clock=new THREE.Clock();
+function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+ if(started&&!quiz){if(keys.ArrowLeft)yaw+=1.8*dt;if(keys.ArrowRight)yaw-=1.8*dt;if(keys.ArrowUp)pitch=Math.min(1.3,pitch+1.2*dt);if(keys.ArrowDown)pitch=Math.max(-1.3,pitch-1.2*dt);
+  const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+  if(f||s){const l=Math.hypot(f,s),sp=(keys.ShiftLeft||keys.ShiftRight?9.5:6)*dt/l;cam.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp;cam.position.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*sp}
+  items.forEach(it=>{const dx=cam.position.x-it.x,dz=cam.position.z-it.z,d=Math.hypot(dx,dz);if(d<1.5){cam.position.x=it.x+dx/d*1.5;cam.position.z=it.z+dz/d*1.5}});
+  }
+ cam.rotation.set(pitch,yaw,0);
+ let near=null,nd=3.6;items.forEach(it=>{const d=Math.hypot(cam.position.x-it.x,cam.position.z-it.z);if(d<nd){nd=d;near=it}
+  if(it.g.userData.u)it.g.userData.u(t);it.ring.material.opacity=it.seen?.2:.45+Math.sin(t*4)*.25});
+ if(near!==cur){cur=near;if(near){pt.textContent=near.f[1];pp.textContent=near.f[2];panel.classList.add('on');
+  if(!near.seen){near.seen=true;if(near.wild){addStars(3);gotIds.add(near.id)}else{found++;cnt.textContent=found}if(found===12&&!done){done=true;setTimeout(()=>{pt.textContent='🎉 新年快乐! Happy New Year!';pp.textContent='You found all 12 facts! Gōng xǐ fā cái (恭喜发财) means “wishing you wealth and good fortune”. Keep exploring and enjoy the fireworks!';panel.classList.add('on')},6000)}}}else panel.classList.remove('on')}
+ fwT-=dt;if(fwT<0){burst();fwT=(found>=12||won)?.4:1.6}
+ for(let i=fw.length-1;i>=0;i--){const f=fw[i],p=f.pt.geometry.attributes.position;f.life-=dt*.5;
+  for(let k=0;k<f.n;k++){f.v[k][1]-=4*dt;p.array[k*3]+=f.v[k][0]*dt;p.array[k*3+1]+=f.v[k][1]*dt;p.array[k*3+2]+=f.v[k][2]*dt}
+  p.needsUpdate=true;f.pt.material.opacity=Math.max(0,f.life);if(f.life<=0){scene.remove(f.pt);f.pt.geometry.dispose();f.pt.material.dispose();fw.splice(i,1)}}
+ updateGame(dt,t);ren.render(scene,cam)}
+tick();
+</script></body></html>

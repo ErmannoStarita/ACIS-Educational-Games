@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新年问答 Chinese New Year Quiz 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #12040a; color: #ffe9b0; font-family: "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", Georgia, serif; font-weight: bold; }
+  canvas { display: block; }
+  .panel { position: fixed; top: 14px; padding: 10px 18px; border: 1px solid rgba(255,210,74,.35); border-radius: 12px; background: linear-gradient(180deg, rgba(60,10,16,.62), rgba(30,5,10,.55)); backdrop-filter: blur(6px); box-shadow: 0 6px 24px rgba(0,0,0,.35), inset 0 0 18px rgba(255,60,40,.12); text-shadow: 0 0 12px #ff3b30; }
+  .panel:empty { display: none; }
+  #hud { left: 16px; font-size: 32px; line-height: 1.15; }
+  #hud small { font-size: 15px; color: #ffb4a8; letter-spacing: .04em; }
+  #right { right: 16px; text-align: right; font-size: 28px; line-height: 1.3; min-width: 150px; }
+  .tbar { width: 100%; height: 6px; background: rgba(255,255,255,.15); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .tbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd24a, #ff6a3a); }
+  .pop { position: fixed; transform: translate(-50%, -50%); font-size: 26px; color: #fff4c4; text-shadow: 0 0 10px #ff3b30, 0 2px 0 #5a0a10; pointer-events: none; animation: rise .9s ease-out forwards; }
+  .pop.gold { color: #ffd24a; font-size: 34px; }
+  .pop.bad { color: #ff7a5a; }
+  @keyframes rise { from { opacity: 1; transform: translate(-50%, -50%) scale(.8); } to { opacity: 0; transform: translate(-50%, -200%) scale(1.15); } }
+  #center { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(80px, 18vw, 200px); color: #ffd24a; text-shadow: 0 0 40px #ff2a2a, 0 0 80px #ff2a2a; pointer-events: none; opacity: 0; }
+  #center.bump { animation: bump .8s ease-out; }
+  @keyframes bump { from { transform: scale(1.6); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1); } }
+  #quiz { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: min(600px, 46vw); box-sizing: border-box; text-align: center; padding: 10px 18px; border-radius: 14px; border: 1px solid rgba(255,210,74,.45); background: rgba(40,8,12,.8); backdrop-filter: blur(6px); font-size: clamp(16px, 2.3vw, 26px); line-height: 1.3; opacity: 0; transition: opacity .3s; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #quiz small { display: block; font-size: 12px; color: #ffb4a8; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 3px; }
+  #quiz .ok { color: #9dff8a; } #quiz .bad { color: #ff8a7a; }
+  #quiz .note { display: block; font-size: 15px; font-weight: normal; margin-top: 4px; color: #ffe9b0; }
+  #mute { position: fixed; right: 16px; bottom: 16px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,210,74,.4); background: rgba(40,8,12,.7); color: #ffe9b0; font-size: 20px; cursor: pointer; z-index: 5; }
+  #flash { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(transparent 35%, rgba(255,120,20,.75)); opacity: 0; transition: opacity .25s; }
+  #screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(18,4,10,.72); padding: 24px; }
+  #screen h1 { font-size: clamp(44px, 9vw, 96px); margin: 0; color: #ffd24a; text-shadow: 0 0 30px #ff2a2a, 0 0 60px #ff2a2a; letter-spacing: .08em; }
+  #screen h2 { font-size: clamp(20px, 3.4vw, 34px); margin: 4px 0 18px; color: #ff8a7a; font-weight: bold; }
+  #screen p { font-size: clamp(15px, 2vw, 20px); margin: 6px 0; font-weight: normal; max-width: 660px; line-height: 1.55; }
+  #screen .go { margin-top: 28px; padding: 12px 30px; border: 2px solid #ffd24a; border-radius: 40px; font-size: 22px; color: #ffd24a; font-weight: bold; background: rgba(255,60,40,.18); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 28px rgba(255,210,74,.6); } }
+</style>
+</head>
+<body>
+<div id="hud" class="panel"></div><div id="right" class="panel"></div><div id="flash"></div><div id="center"></div><div id="quiz"></div>
+<button id="mute" aria-label="Toggle sound">🔊</button>
+<div id="screen"><h1></h1><h2></h2><p id="l1"></p><p id="l2"></p><p class="go"></p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+if (typeof THREE === 'undefined') {
+  document.body.innerHTML = '<p style="padding:40px;font-size:22px">The 3D engine (three.js) could not load. Connect to the internet and reload this page.</p>';
+  throw new Error('three.js missing');
+}
+const $ = id => document.getElementById(id), R = (a, b) => a + Math.random() * (b - a);
+const GOLD = 0xffd24a, RED = 0xd01a24, AX = 11, AZ = 8, DURATION = 60;
+
+// ---------- audio (synthesized, no files) ----------
+const AC = window.AudioContext || window.webkitAudioContext; let ac = null, muted = false;
+try { muted = localStorage.getItem('cnyMute') === '1'; } catch (e) {}
+function initAudio() { if (!ac && AC) ac = new AC(); if (ac && ac.state === 'suspended') ac.resume(); }
+function tone(f, d, type = 'sine', vol = 0.15, slide = 0, delay = 0) {
+  if (muted || !ac) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+}
+function noise(d, vol = 0.25) {
+  if (muted || !ac) return;
+  const n = Math.floor(ac.sampleRate * d), b = ac.createBuffer(1, n, ac.sampleRate), ch = b.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g).connect(ac.destination); s.start();
+}
+const sfx = {
+  env: c => { tone(660 + Math.min(c, 10) * 40, 0.12, 'triangle', 0.14); tone(990 + Math.min(c, 10) * 40, 0.16, 'sine', 0.08, 0, 0.05); },
+  gold: () => [784, 988, 1319].forEach((f, i) => tone(f, 0.25, 'triangle', 0.13, 0, i * 0.06)),
+  boom: () => { noise(0.45, 0.35); tone(120, 0.4, 'sawtooth', 0.18, -80); },
+  miss: () => tone(180, 0.15, 'sine', 0.08, -60),
+  fw: () => { noise(0.25, 0.12); tone(420, 0.3, 'sine', 0.06, -200); },
+  tick: () => tone(880, 0.1, 'square', 0.06),
+  go: () => tone(1320, 0.3, 'triangle', 0.15),
+  end: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, 'triangle', 0.12, 0, i * 0.12))
+};
+const muteBtn = $('mute'), syncMute = () => { muteBtn.textContent = muted ? '🔇' : '🔊'; };
+function toggleMute() { muted = !muted; try { localStorage.setItem('cnyMute', muted ? '1' : '0'); } catch (e) {} syncMute(); initAudio(); }
+muteBtn.onclick = toggleMute; syncMute();
+function showCenter(t) { const c = $('center'); c.textContent = t; c.classList.remove('bump'); void c.offsetWidth; if (t) c.classList.add('bump'); c.style.opacity = t ? 1 : 0; }
+function popup(txt, pos, cls = '') {
+  const v = pos.clone().project(camera), el = document.createElement('div');
+  el.className = 'pop ' + cls; el.textContent = txt;
+  el.style.left = ((v.x * 0.5 + 0.5) * innerWidth) + 'px'; el.style.top = ((-v.y * 0.5 + 0.5) * innerHeight) + 'px';
+  document.body.appendChild(el); setTimeout(() => el.remove(), 900);
+}
+
+// ---------- scene ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x12040a); scene.fog = new THREE.FogExp2(0x1a050c, 0.011);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+document.body.prepend(renderer.domElement);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 300);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+scene.add(new THREE.HemisphereLight(0xff9a7a, 0x200808, 0.65));
+const key = new THREE.DirectionalLight(0xffd9a0, 0.6); key.position.set(10, 25, 15); scene.add(key);
+{
+  const sp = new Float32Array(500 * 3);
+  for (let i = 0; i < 500; i++) { const th = R(0, 6.283), ph = Math.acos(R(0.08, 1)), r = 220; sp.set([r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph), -Math.abs(r * Math.sin(ph) * Math.sin(th))], i * 3); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffeedd, size: 1.7, sizeAttenuation: false, fog: false })));
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(9, 40), new THREE.MeshBasicMaterial({ color: 0xffe9b0, fog: false })); moon.position.set(-60, 70, -200); scene.add(moon);
+}
+const mat = (c, e, r = 0.7) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: e || 0x000000 });
+const glow = c => new THREE.MeshBasicMaterial({ color: c });
+
+// plaza
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 70), mat(0x2a0d12)); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const grid = new THREE.GridHelper(26, 13, 0x8a3a20, 0x4a1a14); grid.position.set(0, 0.02, 0); scene.add(grid);
+const border = new THREE.Mesh(new THREE.BoxGeometry(AX * 2 + 3, 0.1, 0.25), glow(GOLD)); border.position.set(0, 0.04, AZ + 2); scene.add(border);
+const border2 = border.clone(); border2.position.z = -AZ - 2; scene.add(border2);
+
+// buildings with golden roofs
+for (const [bx, bz, w, h] of [[-26, -22, 10, 12], [-12, -26, 12, 15], [4, -28, 10, 11], [18, -25, 12, 14], [30, -20, 10, 12], [-34, -8, 9, 10], [36, -6, 9, 11]]) {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 9), mat(0x7a1118)); b.position.set(bx, h / 2, bz); scene.add(b);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 4, 4), mat(GOLD, 0x6a4a00)); roof.rotation.y = Math.PI / 4; roof.position.set(bx, h + 2, bz); scene.add(roof);
+  for (let i = 0; i < 4; i++) { const wn = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.8), glow(0xffb84d)); wn.position.set(bx - w * 0.33 + i * w * 0.22, h * 0.55, bz + 4.52); scene.add(wn); }
+}
+
+// lantern strings
+const lanterns = [], lGeo = new THREE.SphereGeometry(0.8, 14, 12), lMat = new THREE.MeshStandardMaterial({ color: 0xff2a22, emissive: 0xff1a10, emissiveIntensity: 0.9 });
+const tGeo = new THREE.CylinderGeometry(0.06, 0.12, 0.9, 6), tMat = glow(GOLD);
+for (const [z, y] of [[-12, 12], [-4, 14], [4, 12.5]]) {
+  const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 50, 4), glow(0x442222)); wire.rotation.z = Math.PI / 2; wire.position.set(0, y + 0.8, z); scene.add(wire);
+  for (let i = -5; i <= 5; i++) {
+    const g = new THREE.Group(), l = new THREE.Mesh(lGeo, lMat); l.scale.y = 1.15;
+    const t = new THREE.Mesh(tGeo, tMat); t.position.y = -1.3; g.add(l, t);
+    g.position.set(i * 4.4, y, z); scene.add(g); lanterns.push({ g, ph: R(0, 6) });
+  }
+}
+for (const [x, z] of [[-9, -6], [9, -6], [0, -14]]) { const pl = new THREE.PointLight(0xff5a30, 1.2, 28, 2); pl.position.set(x, 9, z); scene.add(pl); }
+
+// ---------- player ----------
+const player = new THREE.Group();
+const robe = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.9, 12), mat(0xc4161c, 0x300000)); robe.position.y = 0.95;
+const trim = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.07, 6, 20), glow(GOLD)); trim.rotation.x = Math.PI / 2; trim.position.y = 0.12;
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 12), mat(0xffd9a8)); head.position.y = 2.15;
+const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.46, 0.5, 12), mat(RED, 0x300000)); hat.position.y = 2.65;
+const knob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), glow(GOLD)); knob.position.y = 3;
+const ring = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.07, 6, 40), glow(GOLD)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.06;
+player.add(robe, trim, head, hat, knob, ring); scene.add(player);
+
+// ---------- particles ----------
+const N = 900, pPos = new Float32Array(N * 3), pCol = new Float32Array(N * 3), pVel = new Float32Array(N * 3), pBase = new Float32Array(N * 3), pLife = new Float32Array(N), pMax = new Float32Array(N); let pPtr = 0;
+const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pg.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.6, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+pts.frustumCulled = false; scene.add(pts);
+function burst(pos, n, hexes, speed, life = 1) {
+  for (let k = 0; k < n; k++) {
+    const i = pPtr++ % N, c = new THREE.Color(hexes[(Math.random() * hexes.length) | 0]);
+    const d = new THREE.Vector3(R(-1, 1), R(-1, 1), R(-1, 1)).normalize().multiplyScalar(R(0.25, 1) * speed);
+    pPos.set([pos.x, pos.y, pos.z], i * 3); pVel.set([d.x, d.y, d.z], i * 3); pBase.set([c.r, c.g, c.b], i * 3); pLife[i] = pMax[i] = life * R(0.7, 1.2);
+  }
+}
+const firework = (x = R(-12, 12), y = R(14, 21), z = R(-16, -4)) => {
+  const sets = [[0xff3b30, GOLD], [GOLD, 0xffffff], [0xff4fa0, 0xff9a3c], [0x4ff0ff, 0xffffff]];
+  burst(new THREE.Vector3(x, y, z), 80, sets[(Math.random() * 4) | 0], 9, 1.6);
+};
+
+// ---------- game ----------
+let state = 'title', score = 0, combo = 0, lives = 3, timeLeft = DURATION, best = 0, items = [], spawnT = 0, elapsed = 0, shake = 0, fwT = 1, px = 0, pz = 2;
+try { best = +localStorage.getItem('cnyBest') || 0; } catch (e) {}
+const keys = {}, touch = { on: false, x: 0, z: 0 };
+let countT = 0, lastN = 99, newBest = false;
+let deck = [], qi = 0, nQ = 10, qPhase = 'wait', qTimer = 0, cur = null, right = 0;
+const mult = () => 1 + Math.min(4, Math.floor(combo / 2));
+
+const envGeo = new THREE.BoxGeometry(0.75, 1.1, 0.12), envMat = mat(RED, 0x500000, 0.4), dotGeo = new THREE.CircleGeometry(0.2, 14), goldMat = new THREE.MeshStandardMaterial({ color: GOLD, emissive: 0xaa7a00, roughness: 0.3 });
+const ingGeo = new THREE.CylinderGeometry(0.55, 0.38, 0.5, 6), fcGeo = new THREE.CylinderGeometry(0.2, 0.2, 1.1, 8), fcMat = mat(0x2a0a0a, 0x200000), flameGeo = new THREE.ConeGeometry(0.2, 0.5, 6), flameMat = glow(0xff8a1a);
+function makeItem(type) {
+  const g = new THREE.Group();
+  if (type === 'env') {
+    g.add(new THREE.Mesh(envGeo, envMat)); const d = new THREE.Mesh(dotGeo, glow(GOLD)); d.position.z = 0.07; g.add(d); const d2 = d.clone(); d2.position.z = -0.07; d2.rotation.y = Math.PI; g.add(d2);
+  } else if (type === 'gold') {
+    const m = new THREE.Mesh(ingGeo, goldMat); m.scale.set(1.5, 1, 1); g.add(m);
+  } else {
+    for (const o of [-0.22, 0, 0.22]) { const c = new THREE.Mesh(fcGeo, fcMat); c.position.x = o; g.add(c); }
+    const f = new THREE.Mesh(flameGeo, flameMat); f.position.y = 0.8; g.add(f);
+  }
+  return g;
+}
+const mkColor = { env: 0xff6a5a, gold: GOLD, cracker: 0xff8a1a };
+// ---------- quiz ----------
+const BANK = [
+  { q: 'What does 福 (fú) mean?', o: ['Good fortune', 'Dragon', 'Mountain'], n: '福 is hung on doors, often upside down: 倒 (dào) sounds like 到 (dào), “arrives”.' },
+  { q: 'Which zodiac animal rules the New Year of 2027?', o: ['Goat\n羊 yáng', 'Horse\n马 mǎ', 'Monkey\n猴 hóu'], n: '2027 is the Year of the Goat. 2026 was the Year of the Horse.' },
+  { q: 'What is usually inside a 红包 (hóngbāo)?', o: ['Money', 'Fireworks', 'Dumplings'], n: 'Red envelopes carry money as a blessing for the year ahead.' },
+  { q: 'What does 新年快乐 (xīnnián kuàilè) mean?', o: ['Happy New Year', 'Good night', 'Thank you'], n: 'It is the everyday New Year greeting.' },
+  { q: 'What does 恭喜发财 (gōngxǐ fācái) wish you?', o: ['Wealth and prosperity', 'A long trip', 'Good grades'], n: 'A classic greeting wishing you prosperity.' },
+  { q: 'What does 饺子 (jiǎozi) mean?', o: ['Dumplings', 'Noodles', 'Rice'], n: 'Dumplings are a New Year favourite, especially in northern China.' },
+  { q: 'Which festival on the 15th day closes the New Year celebrations?', o: ['Lantern Festival\n元宵节', 'Dragon Boat\n端午节', 'Mid-Autumn\n中秋节'], n: 'The Lantern Festival (元宵节, Yuánxiāo Jié) ends the season with lanterns.' },
+  { q: 'What does 龙 (lóng) mean?', o: ['Dragon', 'Tiger', 'Rabbit'], n: 'Tiger is 虎 (hǔ) and rabbit is 兔 (tù).' },
+  { q: 'Which colour is the luckiest at Chinese New Year?', o: ['Red\n红 hóng', 'White\n白 bái', 'Black\n黑 hēi'], n: 'Red stands for luck and joy, and is said to scare away the monster Nian.' },
+  { q: 'How do you say “thank you” in Chinese?', o: ['谢谢\nxièxie', '再见\nzàijiàn', '你好\nnǐ hǎo'], n: '谢谢 is thank you, 再见 is goodbye, and 你好 is hello.' },
+  { q: 'What does 年 (nián) mean?', o: ['Year', 'Water', 'Mountain'], n: '年 means year. It is also the name of the legendary monster in the New Year story.' },
+  { q: 'What is 年夜饭 (niányèfàn)?', o: ['Reunion dinner', 'Dragon dance', 'Firework'], n: 'Families gather for this dinner on New Year’s Eve.' }
+];
+function makeLabel(text) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 200; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(60,8,14,.88)'; g.strokeStyle = '#ffd24a'; g.lineWidth = 6;
+  g.beginPath(); g.moveTo(24, 6); g.arcTo(506, 6, 506, 194, 22); g.arcTo(506, 194, 6, 194, 22); g.arcTo(6, 194, 6, 6, 22); g.arcTo(6, 6, 506, 6, 22); g.closePath(); g.fill(); g.stroke();
+  const lines = text.split('\n'), face = '"Songti SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff4c4';
+  lines.forEach((ln, i) => {
+    let size = lines.length > 1 ? (i ? 44 : 66) : 64;
+    do { g.font = `700 ${size}px ${face}`; size -= 2; } while (g.measureText(ln).width > 450 && size > 20);
+    g.fillStyle = i ? '#ffd24a' : '#fff4c4';
+    g.fillText(ln, 256, lines.length > 1 ? (i ? 138 : 66) : 100);
+  });
+  const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false }));
+  sp.scale.set(6.4, 2.5, 1); sp.renderOrder = 10; return sp;
+}
+function disposeItem(o) {
+  scene.remove(o.g); scene.remove(o.mk);
+  o.g.traverse(c => { if (c.isSprite) { c.material.map.dispose(); c.material.dispose(); } });
+}
+function clearItems() { items.forEach(disposeItem); items = []; }
+function askQuestion() {
+  cur = deck[qi]; qPhase = 'fall';
+  const opts = cur.o.map((t, i) => ({ t, ok: i === 0 })).sort(() => Math.random() - 0.5);
+  const xs = [-8, 0, 8].sort(() => Math.random() - 0.5), z = R(-3, 3);
+  opts.forEach((o, i) => {
+    const g = makeItem('env'); g.scale.setScalar(1.5); g.position.set(xs[i] + R(-1, 1), 20, z + R(-2, 2)); scene.add(g);
+    const lab = makeLabel(o.t); lab.position.set(0, 1.9, 0); g.add(lab);
+    const mk = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.0, 24), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.3, side: THREE.DoubleSide }));
+    mk.rotation.x = -Math.PI / 2; mk.position.set(g.position.x, 0.05, g.position.z); scene.add(mk);
+    items.push({ g, mk, ok: o.ok, vy: 4.2 + qi * 0.15, landed: false });
+  });
+  $('quiz').innerHTML = `<small>Question ${qi + 1} of ${nQ}</small>${cur.q}`;
+}
+function resolve(it) {
+  qPhase = 'feedback'; qTimer = 2.6;
+  const ok = !!(it && it.ok), at = it ? it.g.position.clone() : player.position.clone().setY(2);
+  if (ok) {
+    combo++; right++; const m = mult(), pts = 100 * m; score += pts;
+    burst(at, 40, [GOLD, 0xffffff, 0xff6a5a], 8, 0.9); sfx.gold(); popup('+' + pts + (m > 1 ? '  x' + m : ''), at, 'gold');
+    if (combo % 3 === 0) { firework(px + R(-4, 4), R(10, 14), pz - 8); sfx.fw(); }
+  } else {
+    lives--; combo = 0; shake = 0.35; burst(at, 40, [0xff3b30, 0xff8a1a], 9, 0.8); sfx.boom(); popup(it ? '✗' : '⏱', at, 'bad');
+    $('flash').style.opacity = 1; setTimeout(() => $('flash').style.opacity = 0, 180);
+  }
+  for (let i = items.length - 1; i >= 0; i--) {
+    const o = items[i];
+    if (o.ok && o !== it) { o.landed = true; o.g.position.y = 1.2; o.mk.visible = false; }
+    else { if (!o.ok && o !== it) burst(o.g.position, 10, [0x999999], 3, 0.5); disposeItem(o); items.splice(i, 1); }
+  }
+  $('quiz').innerHTML = `<b class="${ok ? 'ok' : 'bad'}">${ok ? '正确! Correct' : (it ? '不对 Not quite' : '时间到 Too slow')}</b><span class="note">Answer: ${cur.o[0].replace('\n', ' ')}. ${cur.n}</span>`;
+}
+function start() {
+  clearItems(); score = 0; combo = 0; lives = 3; right = 0; qi = 0; qPhase = 'wait'; qTimer = 0.4;
+  deck = BANK.slice().sort(() => Math.random() - 0.5).slice(0, nQ);
+  $('quiz').innerHTML = '<small>Get ready</small>准备好了吗? Are you ready?';
+  px = 0; pz = 2; state = 'count'; countT = 3; lastN = 99; showScreen(null); initAudio();
+}
+function end(why) {
+  state = 'over'; newBest = score > best && score > 0; best = Math.max(best, score); try { localStorage.setItem('cnyBest', best); } catch (e) {}
+  sfx.end();
+  for (let i = 0; i < 6; i++) setTimeout(() => { firework(); sfx.fw(); }, i * 250);
+  showScreen(why);
+}
+function showScreen(k) {
+  const s = $('screen'); if (!k) { s.style.display = 'none'; return; } s.style.display = 'flex';
+  const T = k === 'pause' ? ['Paused 暂停', 'Take a breath', 'Your lanterns are waiting.', 'P or Esc to resume    M to mute', 'Press P to resume']
+    : k === 'title'
+    ? ['新年问答', 'Chinese New Year Quiz  ·  Year of the Goat 羊年' + (best ? '  ·  Best ' + best : ''), 'A question appears at the top. Three red envelopes fall, each carrying a possible answer. Catch the right one.',
+       'WASD or arrows to move. A wrong or missed answer costs a lantern 🏮. 10 questions, 3 lanterns. Keep a streak for bonus points.', 'Press Space to begin']
+    : [k === 'lives' ? '再接再厉' : '新年快乐!', k === 'lives' ? 'Out of lanterns' : 'Quiz complete',
+       `Score ${score}    Best ${best}${newBest ? '    ★ New best!' : ''}`,
+       `${right} of ${nQ} correct.  ` + (right >= 9 ? '状元! Top scholar!' : right >= 6 ? '很好! Well done!' : '加油! Keep going!'), 'Press Space to play again'];
+  s.querySelector('h1').textContent = T[0]; s.querySelector('h2').textContent = T[1]; $('l1').textContent = T[2]; $('l2').textContent = T[3]; s.querySelector('.go').textContent = T[4];
+}
+addEventListener('keydown', e => {
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return; keys[e.code] = true;
+  if (e.code === 'KeyM') { toggleMute(); return; }
+  if (e.code === 'KeyP' || e.code === 'Escape') { togglePause(); return; }
+  if (state === 'pause' && (e.code === 'Space' || e.code === 'Enter')) { togglePause(); return; }
+  if ((state === 'title' || state === 'over') && (e.code === 'Space' || e.code === 'Enter')) start();
+});
+function togglePause() {
+  if (state === 'play') { state = 'pause'; showScreen('pause'); }
+  else if (state === 'pause') { state = 'play'; showScreen(null); }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') togglePause(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+function ptr(e) { touch.on = true; touch.x = (e.clientX / innerWidth - 0.5) * AX * 2.4; touch.z = (e.clientY / innerHeight - 0.35) * AZ * 2.4; }
+addEventListener('pointerdown', e => {
+  if (e.target.closest && e.target.closest('button')) return;
+  initAudio();
+  if (state === 'title' || state === 'over') start(); else if (state === 'pause') togglePause();
+  ptr(e);
+});
+addEventListener('pointermove', e => { if (e.buttons) ptr(e); });
+addEventListener('pointerup', () => { touch.on = false; });
+
+function update(dt) {
+  const tm = performance.now() / 1000;
+  lanterns.forEach(l => l.g.rotation.z = Math.sin(tm * 1.2 + l.ph) * 0.06);
+  for (let i = 0; i < N; i++) {
+    if (pLife[i] > 0) {
+      pLife[i] -= dt; const k = Math.max(0, pLife[i] / pMax[i]); pVel[i * 3 + 1] -= 6 * dt;
+      for (let a = 0; a < 3; a++) { pPos[i * 3 + a] += pVel[i * 3 + a] * dt; pCol[i * 3 + a] = pBase[i * 3 + a] * k; }
+    } else pCol.fill(0, i * 3, i * 3 + 3);
+  }
+  pg.attributes.position.needsUpdate = pg.attributes.color.needsUpdate = true;
+  fwT -= dt; if (fwT <= 0) { fwT = R(1.8, 3.5); firework(); }
+  if (shake > 0) shake -= dt;
+  if (state === 'count') {
+    const n = Math.ceil(countT);
+    if (n !== lastN) { lastN = n; showCenter(n > 0 ? String(n) : '开始!'); if (n > 0) sfx.tick(); else sfx.go(); }
+    countT -= dt;
+    if (countT <= -0.5) { state = 'play'; showCenter(''); }
+    return;
+  }
+  if (state !== 'play') return;
+
+  elapsed += dt; timeLeft -= dt;
+  let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  if (!mx && !mz && touch.on) { const dx = touch.x - px, dz = touch.z - pz, d = Math.hypot(dx, dz); if (d > 0.3) { mx = dx / d; mz = dz / d; } }
+  const len = Math.hypot(mx, mz) || 1;
+  px = Math.max(-AX, Math.min(AX, px + mx / len * 10 * dt)); pz = Math.max(-AZ, Math.min(AZ, pz + mz / len * 10 * dt));
+  player.position.set(px, Math.abs(Math.sin(tm * 12)) * 0.06 * (mx || mz ? 1 : 0), pz);
+  if (mx || mz) player.rotation.y = Math.atan2(mx, mz);
+  ring.scale.setScalar(1 + 0.03 * Math.sin(tm * 6));
+
+  if (qPhase === 'wait') { qTimer -= dt; if (qTimer <= 0) askQuestion(); }
+  else if (qPhase === 'fall') {
+    for (const it of items) {
+      const p = it.g.position;
+      if (!it.landed) { p.y -= it.vy * dt; if (p.y <= 0.25) { p.y = 0.25; it.landed = true; } }
+      it.mk.material.opacity = 0.25 + 0.55 * (1 - Math.min(1, p.y / 20));
+    }
+    const hit = items.find(it => !it.landed && it.g.position.y < 2.8 && Math.hypot(it.g.position.x - px, it.g.position.z - pz) < 2.2);
+    if (hit) resolve(hit); else if (items.every(it => it.landed)) resolve(null);
+  } else if (qPhase === 'feedback') {
+    qTimer -= dt;
+    if (qTimer <= 0) {
+      clearItems(); qi++;
+      if (lives <= 0) end('lives'); else if (qi >= nQ) end('done'); else askQuestion();
+    }
+  }
+}
+
+function render() {
+  const k = shake > 0 ? 0.35 : 0;
+  camera.position.set(px * 0.45 + (Math.random() - 0.5) * k, 12 + (Math.random() - 0.5) * k, pz * 0.3 + 19);
+  camera.lookAt(px * 0.45, 3, pz * 0.3 - 2);
+  $('hud').innerHTML = state === 'title' ? '' : `${score}<br><small>STREAK ${combo} &nbsp;·&nbsp; x${mult()} &nbsp;·&nbsp; BEST ${best}</small>`;
+  const pct = Math.min(100, qi / nQ * 100);
+  $('right').innerHTML = state === 'title' ? '' : `Q ${Math.min(qi + 1, nQ)}/${nQ} &nbsp;${'🏮'.repeat(Math.max(0, lives))}<div class="tbar"><i style="width:${pct}%"></i></div>`;
+  $('quiz').style.opacity = (state === 'play' || state === 'pause' || state === 'count') ? 1 : 0;
+  renderer.render(scene, camera);
+}
+let last = performance.now();
+function loop(t) { const dt = Math.min(0.05, (t - last) / 1000); last = t; update(dt); render(); requestAnimationFrame(loop); }
+showScreen('title'); requestAnimationFrame(loop);
+</script>
+</body>
+</html>

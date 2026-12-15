@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Panda Sky Run</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{overflow:hidden;background:#87CEEB;font-family:Nunito,sans-serif;color:#333;touch-action:none}
+#canvas-container{position:fixed;inset:0;z-index:1}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:0;left:0;width:100%;padding:14px 18px;display:flex;justify-content:space-between;z-index:10;pointer-events:none;background:linear-gradient(to bottom,rgba(255,255,255,.55),transparent)}
+.stat{background:rgba(255,255,255,.75);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.9);border-radius:16px;padding:8px 14px;min-width:92px;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.stat-label{font-size:.6rem;letter-spacing:1px;color:#5a7a9a;text-transform:uppercase}
+.stat-value{font-size:1.3rem;font-weight:800;color:#2a4a6a}
+#shield-ind{position:fixed;top:68px;left:50%;transform:translateX(-50%);background:rgba(120,200,255,.35);border:1px solid #6ab0e8;color:#2a6aaa;padding:4px 14px;border-radius:20px;font-size:.75rem;font-weight:700;z-index:10;opacity:0;transition:opacity .3s;pointer-events:none}
+#shield-ind.on{opacity:1}
+#speed-bar{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:180px;height:6px;background:rgba(255,255,255,.4);border-radius:4px;overflow:hidden;z-index:10}
+#speed-fill{height:100%;width:0;background:linear-gradient(90deg,#7ec8e3,#a8e6cf);border-radius:4px;transition:width .25s}
+#combo-pop{position:fixed;top:36%;left:50%;transform:translate(-50%,-50%);font-size:2.2rem;font-weight:800;color:#ff8fab;text-shadow:0 2px 10px rgba(255,140,170,.4);opacity:0;pointer-events:none;z-index:20;transition:opacity .12s}
+#overlay{position:fixed;inset:0;background:linear-gradient(160deg,#c8e8f8 0%,#e8f4fc 40%,#fff5f0 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;transition:opacity .3s;overflow-y:auto;padding:16px}
+#overlay.hidden{opacity:0;pointer-events:none}
+.title{font-size:clamp(1.8rem,5.5vw,3rem);font-weight:800;color:#2a5a7a;text-align:center;margin-bottom:4px;text-shadow:0 2px 0 rgba(255,255,255,.8)}
+.subtitle{font-size:1rem;color:#5a8aaa;letter-spacing:1px;margin-bottom:20px}
+.btn{background:linear-gradient(135deg,#7ec8e3,#a8e6cf);border:none;color:#1a4a5a;font-family:inherit;font-size:1.05rem;font-weight:800;padding:13px 34px;border-radius:50px;cursor:pointer;box-shadow:0 6px 18px rgba(100,180,200,.35);transition:all .2s;margin:5px}
+.btn:hover{transform:scale(1.05);box-shadow:0 8px 22px rgba(100,180,200,.45)}
+.btn.sec{background:linear-gradient(135deg,#d0d8e0,#b8c4d0);color:#3a4a5a}
+.btn.shop{background:linear-gradient(135deg,#ffb7c5,#ffc9a8);color:#6a3a4a;box-shadow:0 6px 18px rgba(255,150,160,.3)}
+#final-score{font-size:2.2rem;color:#2a5a7a;margin:12px 0 4px;font-weight:800}
+.hint{margin-top:16px;color:#6a8aaa;font-size:.8rem;text-align:center;line-height:1.55}
+#shop{display:none;width:100%;max-width:400px;margin-top:10px}
+#shop.open{display:block}
+.shop-title{font-size:1.25rem;color:#2a5a7a;margin-bottom:10px;text-align:center;font-weight:800}
+.coins{text-align:center;color:#d4a017;font-size:1.1rem;margin-bottom:12px;font-weight:700}
+.up-item{background:rgba(255,255,255,.7);border:1px solid rgba(180,210,230,.6);border-radius:14px;padding:11px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.up-info h4{font-size:.95rem;color:#2a5a7a;margin-bottom:2px}
+.up-info p{font-size:.72rem;color:#6a8aaa}
+.up-btn{background:linear-gradient(135deg,#7ec8e3,#a8e6cf);border:none;color:#1a4a5a;font-family:inherit;font-size:.78rem;font-weight:700;padding:8px 14px;border-radius:20px;cursor:pointer;white-space:nowrap}
+.up-btn:disabled{background:#d0d8e0;color:#889;cursor:default}
+.up-btn.owned{background:#a8e6cf;color:#2a6a4a}
+#mobi{position:fixed;bottom:34px;left:0;width:100%;display:none;justify-content:space-between;padding:0 22px;z-index:15;pointer-events:none}
+.mbtn{width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.7);border:2px solid rgba(120,180,210,.6);color:#2a5a7a;font-size:1.35rem;display:flex;align-items:center;justify-content:center;pointer-events:auto;user-select:none;box-shadow:0 4px 12px rgba(0,0,0,.1)}
+@media(max-width:800px){#mobi{display:flex}.stat{min-width:78px;padding:6px 10px}.stat-value{font-size:1.15rem}}
+</style>
+</head>
+<body>
+<div id="canvas-container"></div>
+<div id="hud">
+  <div class="stat"><div class="stat-label">Score</div><div class="stat-value" id="score">0</div></div>
+  <div class="stat"><div class="stat-label">Combo</div><div class="stat-value" id="combo">0</div></div>
+  <div class="stat"><div class="stat-label">Distance</div><div class="stat-value" id="dist">0m</div></div>
+</div>
+<div id="shield-ind">SHIELD ACTIVE</div>
+<div id="speed-bar"><div id="speed-fill"></div></div>
+<div id="combo-pop">COMBO!</div>
+<div id="overlay">
+  <div class="title">🐼 Panda Sky Run</div>
+  <div class="subtitle">Endless Parkour</div>
+  <button class="btn" id="startBtn">START RUN</button>
+  <button class="btn shop" id="shopBtn">SHOP</button>
+  <div class="hint">← → / A D : Change lanes<br>SPACE / ↑ : Jump &nbsp; S / ↓ : Duck<br>Collect bamboo leaves • Avoid the pandas!</div>
+  <div id="shop">
+    <div class="shop-title">Shop</div>
+    <div class="coins">Coins: <span id="coins">0</span></div>
+    <div id="upList"></div>
+    <button class="btn sec" id="closeShop">BACK</button>
+  </div>
+</div>
+<div id="mobi">
+  <div class="mbtn" id="mLeft">←</div>
+  <div class="mbtn" id="mDuck">↓</div>
+  <div class="mbtn" id="mJump">↑</div>
+  <div class="mbtn" id="mRight">→</div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ===== SAVE =====
+const KEY = 'panda_sky_run_v1';
+let save = { coins: 0, up: { shield: 0, magnet: 0, extraLife: 0, doubleScore: 0 } };
+try {
+  const r = localStorage.getItem(KEY);
+  if (r) save = { ...save, ...JSON.parse(r) };
+} catch (e) {}
+function persist() { localStorage.setItem(KEY, JSON.stringify(save)); }
+
+const UPDEFS = [
+  { id: 'shield', name: 'Leaf Shield', desc: 'Absorb 1 hit per run', cost: 80, max: 1 },
+  { id: 'magnet', name: 'Leaf Magnet', desc: 'Pull nearby leaves', cost: 120, max: 1 },
+  { id: 'extraLife', name: 'Extra Life', desc: 'Survive one extra hit', cost: 150, max: 1 },
+  { id: 'doubleScore', name: 'Double Score', desc: '2x points from leaves', cost: 200, max: 1 }
+];
+
+// ===== STATE =====
+let score = 0, combo = 0, maxCombo = 0, distance = 0, lives = 1;
+let hasShield = false, hasMagnet = false, doubleScore = false;
+let running = false, gameSpeed = 12.5, baseSpeed = 12.5;
+const clock = new THREE.Clock();
+const LW = 3.2, LANES = [-LW, 0, LW];
+
+// DOM
+const scoreEl = document.getElementById('score');
+const comboEl = document.getElementById('combo');
+const distEl = document.getElementById('dist');
+const speedFill = document.getElementById('speed-fill');
+const comboPop = document.getElementById('combo-pop');
+const shieldInd = document.getElementById('shield-ind');
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('startBtn');
+const shopBtn = document.getElementById('shopBtn');
+const shop = document.getElementById('shop');
+const closeShop = document.getElementById('closeShop');
+const coinsEl = document.getElementById('coins');
+const upList = document.getElementById('upList');
+
+// ===== THREE =====
+const cont = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0xb8dcf0, 0.008);
+
+const cam = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 300);
+cam.position.set(0, 5.6, 11);
+
+const ren = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+ren.setSize(innerWidth, innerHeight);
+ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+ren.shadowMap.enabled = true;
+ren.shadowMap.type = THREE.PCFSoftShadowMap;
+ren.toneMapping = THREE.ACESFilmicToneMapping;
+ren.toneMappingExposure = 1.15;
+cont.appendChild(ren.domElement);
+
+// ===== BEAUTIFUL SKY BACKGROUND =====
+// Soft gradient sky
+const skyGeo = new THREE.SphereGeometry(220, 40, 28);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  uniforms: {
+    topColor: { value: new THREE.Color(0x4a90c8) },
+    midColor: { value: new THREE.Color(0x87ceeb) },
+    botColor: { value: new THREE.Color(0xd4eef8) },
+    sunDir: { value: new THREE.Vector3(0.4, 0.7, -0.5).normalize() }
+  },
+  vertexShader: `varying vec3 vP;varying vec3 vW;void main(){vP=position;vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: `
+    uniform vec3 topColor,midColor,botColor,sunDir;
+    varying vec3 vP;varying vec3 vW;
+    void main(){
+      float h = normalize(vW + vec3(0.,30.,0.)).y;
+      float t = max(pow(max(h,0.),0.65),0.);
+      vec3 c = mix(botColor, midColor, smoothstep(0.,0.4,t));
+      c = mix(c, topColor, smoothstep(0.25,1.,t));
+      // soft sun glow
+      float sun = max(dot(normalize(vW), sunDir), 0.);
+      c += vec3(1.,0.92,0.7) * pow(sun, 18.) * 0.55;
+      c += vec3(1.,0.85,0.6) * pow(sun, 6.) * 0.18;
+      gl_FragColor = vec4(c,1.);
+    }`
+});
+scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+// Soft volumetric-looking clouds (billboards)
+const cloudGroup = new THREE.Group();
+function makeCloud(x, y, z, s = 1) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.78 });
+  const parts = [
+    [0, 0, 0, 1.6], [1.3, 0.15, 0.2, 1.2], [-1.2, 0.1, -0.15, 1.3],
+    [0.4, 0.5, 0.1, 1.0], [-0.5, 0.4, 0.2, 0.9], [0.9, -0.2, -0.3, 0.8]
+  ];
+  parts.forEach(p => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(p[3] * s, 10, 10), mat);
+    m.position.set(p[0] * s, p[1] * s, p[2] * s);
+    g.add(m);
+  });
+  g.position.set(x, y, z);
+  cloudGroup.add(g);
+  return g;
+}
+for (let i = 0; i < 28; i++) {
+  makeCloud(
+    (Math.random() - 0.5) * 160,
+    12 + Math.random() * 28,
+    -40 - Math.random() * 160,
+    0.8 + Math.random() * 1.6
+  );
+}
+scene.add(cloudGroup);
+
+// Distant soft mountains
+const mountains = new THREE.Group();
+const mtColors = [0x8ab8a0, 0x7aa890, 0x9ac0a8, 0x6a9880];
+for (let i = 0; i < 16; i++) {
+  const h = 8 + Math.random() * 18;
+  const w = 14 + Math.random() * 28;
+  const m = new THREE.Mesh(
+    new THREE.ConeGeometry(w * 0.55, h, 6),
+    new THREE.MeshStandardMaterial({
+      color: mtColors[i % mtColors.length],
+      metalness: 0.05, roughness: 0.85,
+      emissive: 0x3a6050, emissiveIntensity: 0.08
+    })
+  );
+  m.position.set((i - 8) * 26 + (Math.random() - 0.5) * 12, h * 0.38 - 1.5, -130 - Math.random() * 50);
+  m.rotation.y = Math.random() * 0.6;
+  mountains.add(m);
+}
+scene.add(mountains);
+
+// Soft ground / hills in far distance
+const farGround = new THREE.Mesh(
+  new THREE.PlaneGeometry(400, 200),
+  new THREE.MeshStandardMaterial({ color: 0x90c090, metalness: 0, roughness: 0.9 })
+);
+farGround.rotation.x = -Math.PI / 2;
+farGround.position.set(0, -2, -100);
+scene.add(farGround);
+
+// Sun
+const sunMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(6, 20, 20),
+  new THREE.MeshBasicMaterial({ color: 0xfff0c0 })
+);
+sunMesh.position.set(55, 48, -90);
+scene.add(sunMesh);
+const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.35);
+sunLight.position.copy(sunMesh.position);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.camera.near = 5;
+sunLight.shadow.camera.far = 120;
+sunLight.shadow.camera.left = sunLight.shadow.camera.bottom = -30;
+sunLight.shadow.camera.right = sunLight.shadow.camera.top = 30;
+scene.add(sunLight);
+
+scene.add(new THREE.AmbientLight(0xb8d8f0, 0.75));
+scene.add(new THREE.HemisphereLight(0x87ceeb, 0x90c090, 0.45));
+
+// Soft fill lights
+const fillL = new THREE.PointLight(0xffe8d0, 0.5, 80);
+fillL.position.set(-20, 15, 5);
+scene.add(fillL);
+
+// ===== PLAYER (cute simple character) =====
+const player = new THREE.Group();
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffb7c5, metalness: 0.1, roughness: 0.55 });
+const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.05, 0.5), bodyMat);
+body.position.y = 0.9; body.castShadow = true; player.add(body);
+const head = new THREE.Mesh(
+  new THREE.SphereGeometry(0.34, 14, 14),
+  new THREE.MeshStandardMaterial({ color: 0xffe0c8, metalness: 0.05, roughness: 0.5 })
+);
+head.position.y = 1.68; player.add(head);
+// simple hair
+const hair = new THREE.Mesh(
+  new THREE.SphereGeometry(0.36, 10, 10),
+  new THREE.MeshStandardMaterial({ color: 0x4a3a2a, metalness: 0, roughness: 0.8 })
+);
+hair.position.y = 1.85; hair.scale.set(1, 0.55, 1); player.add(hair);
+player.add(new THREE.PointLight(0xffe8d0, 0.4, 5).translateY(1.4));
+
+let shieldMesh = null;
+function updateShieldVis() {
+  if (shieldMesh) { player.remove(shieldMesh); shieldMesh = null; }
+  if (hasShield) {
+    shieldMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(1.2, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xa8e6cf, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+    );
+    shieldMesh.position.y = 1.05;
+    player.add(shieldMesh);
+  }
+}
+player.position.set(0, 0, 0);
+scene.add(player);
+
+let lane = 1, targetX = 0, pY = 0, vY = 0, jumping = false, ducking = false;
+const GRAV = -28, JUMP = 11.5;
+
+// ===== WORLD =====
+const tracks = [], obstacles = [], collectibles = [], particles = [];
+
+function makeTrack(z) {
+  const g = new THREE.Group();
+  // soft grass path
+  const path = new THREE.Mesh(
+    new THREE.BoxGeometry(11.5, 0.35, 12),
+    new THREE.MeshStandardMaterial({ color: 0x7cbc6a, metalness: 0, roughness: 0.85 })
+  );
+  path.position.y = -0.18; path.receiveShadow = true; g.add(path);
+  // dirt edges
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0xc4a882, metalness: 0, roughness: 0.9 });
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.28, 12), edgeMat).translateX(-5.7).translateY(0.05));
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.28, 12), edgeMat).translateX(5.7).translateY(0.05));
+  // lane lines (soft)
+  for (let i = -1; i <= 1; i++) {
+    if (!i) continue;
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.03, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })
+    );
+    m.position.set(i * LW, 0.02, 0);
+    g.add(m);
+  }
+  // occasional flowers
+  if (Math.random() > 0.4) {
+    const flower = new THREE.Mesh(
+      new THREE.SphereGeometry(0.12, 6, 6),
+      new THREE.MeshBasicMaterial({ color: Math.random() > 0.5 ? 0xffb7c5 : 0xffe08a })
+    );
+    flower.position.set((Math.random() - 0.5) * 8, 0.15, (Math.random() - 0.5) * 4);
+    g.add(flower);
+  }
+  g.position.z = z;
+  scene.add(g);
+  tracks.push(g);
+}
+for (let i = 0; i < 14; i++) makeTrack(-i * 12);
+
+// ===== PANDA OBSTACLES =====
+function makePanda(li, z, type) {
+  const g = new THREE.Group();
+  const x = LANES[li];
+  const white = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, metalness: 0.05, roughness: 0.55 });
+  const black = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.1, roughness: 0.6 });
+
+  if (type === 'sit') {
+    // Sitting panda — jump over
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 14), white);
+    body.position.y = 0.7; body.scale.set(1.15, 0.9, 1); body.castShadow = true; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 12), white);
+    head.position.y = 1.55; g.add(head);
+    // ears
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), black).translateX(-0.32).translateY(1.9));
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), black).translateX(0.32).translateY(1.9));
+    // eye patches
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), black).translateX(-0.18).translateY(1.58).translateZ(0.35));
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), black).translateX(0.18).translateY(1.58).translateZ(0.35));
+    // nose
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), black).translateY(1.45).translateZ(0.42));
+    // arms
+    const armL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), black);
+    armL.position.set(-0.7, 0.75, 0.15); g.add(armL);
+    const armR = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), black);
+    armR.position.set(0.7, 0.75, 0.15); g.add(armR);
+  } else if (type === 'stand') {
+    // Standing tall panda — duck under
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 1.1, 6, 12), white);
+    body.position.y = 1.5; body.castShadow = true; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), white);
+    head.position.y = 2.55; g.add(head);
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), black).translateX(-0.28).translateY(2.88));
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), black).translateX(0.28).translateY(2.88));
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), black).translateX(-0.15).translateY(2.58).translateZ(0.32));
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), black).translateX(0.15).translateY(2.58).translateZ(0.32));
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), black).translateY(2.48).translateZ(0.38));
+    // arms raised a bit
+    const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.5, 4, 8), black);
+    armL.position.set(-0.55, 1.7, 0.1); armL.rotation.z = 0.4; g.add(armL);
+    const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.5, 4, 8), black);
+    armR.position.set(0.55, 1.7, 0.1); armR.rotation.z = -0.4; g.add(armR);
+  } else {
+    // Rolling / low panda — jump
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.85, 14, 14), white);
+    body.position.y = 0.85; body.castShadow = true; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 12), white);
+    head.position.set(0.55, 1.1, 0.2); g.add(head);
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), black).translateX(0.4).translateY(1.4).translateZ(0.15));
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), black).translateX(0.65).translateY(1.35).translateZ(0.1));
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), black).translateX(0.55).translateY(1.15).translateZ(0.5));
+  }
+
+  g.position.set(x, 0, z);
+  scene.add(g);
+  obstacles.push({ mesh: g, lane: li, type, active: true });
+}
+
+// Collectible: bamboo leaf / leaf
+function makeLeaf(li, z, h = 1.3) {
+  const g = new THREE.Group();
+  const leafMat = new THREE.MeshStandardMaterial({
+    color: 0x5cb85c, metalness: 0.1, roughness: 0.4,
+    emissive: 0x2a6a2a, emissiveIntensity: 0.15, side: THREE.DoubleSide
+  });
+  const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.1), leafMat);
+  leaf.rotation.x = -0.3;
+  g.add(leaf);
+  // small stem
+  g.add(new THREE.Mesh(
+    new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6),
+    new THREE.MeshStandardMaterial({ color: 0x8b6914 })
+  ).translateY(-0.55));
+  g.add(new THREE.PointLight(0xa8e6cf, 0.35, 3.5));
+  g.position.set(LANES[li], h, z);
+  scene.add(g);
+  collectibles.push({ mesh: g, lane: li, active: true, phase: Math.random() * 6.28 });
+}
+
+function spawnParts(pos, col, n = 12) {
+  for (let i = 0; i < n; i++) {
+    const p = new THREE.Mesh(
+      new THREE.SphereGeometry(0.05 + Math.random() * 0.05, 5, 5),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 1 })
+    );
+    p.position.copy(pos);
+    scene.add(p);
+    particles.push({
+      mesh: p,
+      vel: new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 4 + 1.5, (Math.random() - 0.5) * 4 - 1.5),
+      life: 0.4 + Math.random() * 0.35
+    });
+  }
+}
+
+// Soft floating leaves / petals in air for atmosphere
+const floatLeaves = [];
+for (let i = 0; i < 40; i++) {
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.25 + Math.random() * 0.2, 0.35 + Math.random() * 0.25),
+    new THREE.MeshBasicMaterial({
+      color: Math.random() > 0.6 ? 0xffb7c5 : 0x90c090,
+      transparent: true, opacity: 0.55, side: THREE.DoubleSide
+    })
+  );
+  m.position.set((Math.random() - 0.5) * 30, 2 + Math.random() * 10, -20 - Math.random() * 120);
+  m.rotation.set(Math.random(), Math.random(), Math.random());
+  scene.add(m);
+  floatLeaves.push({ mesh: m, phase: Math.random() * 6.28, speed: 0.3 + Math.random() * 0.5 });
+}
+
+// ===== ENDLESS SPAWN =====
+let lastObsZ = -26, lastColZ = -16;
+function spawnAhead() {
+  const pz = player.position.z;
+  const far = Math.min(...tracks.map(t => t.position.z));
+  if (far > pz - 130) makeTrack(far - 12);
+  for (let i = tracks.length - 1; i >= 0; i--) {
+    if (tracks[i].position.z > pz + 25) { scene.remove(tracks[i]); tracks.splice(i, 1); }
+  }
+  // Pandas only (no walls)
+  while (lastObsZ > pz - 115) {
+    lastObsZ -= 12 + Math.random() * 9;
+    const li = Math.floor(Math.random() * 3);
+    const r = Math.random();
+    let t = 'sit';
+    if (r > 0.55) t = 'stand';
+    else if (r > 0.28) t = 'roll';
+    makePanda(li, lastObsZ, t);
+    if (Math.random() > 0.72) {
+      makePanda((li + 1 + Math.floor(Math.random() * 2)) % 3, lastObsZ - 1.2, Math.random() > 0.5 ? 'sit' : 'roll');
+    }
+  }
+  while (lastColZ > pz - 105) {
+    lastColZ -= 5.5 + Math.random() * 6;
+    makeLeaf(Math.floor(Math.random() * 3), lastColZ, 1.1 + Math.random() * 1.4);
+  }
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    if (obstacles[i].mesh.position.z > pz + 18) { scene.remove(obstacles[i].mesh); obstacles.splice(i, 1); }
+  }
+  for (let i = collectibles.length - 1; i >= 0; i--) {
+    if (collectibles[i].mesh.position.z > pz + 18) { scene.remove(collectibles[i].mesh); collectibles.splice(i, 1); }
+  }
+}
+
+// ===== INPUT =====
+const keys = {};
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (['arrowleft', 'arrowright', 'a', 'd', ' ', 'arrowup', 'arrowdown', 's'].includes(k)) e.preventDefault();
+  if (!running) return;
+  if (k === ' ' || k === 'arrowup') tryJump();
+  if (k === 'arrowdown' || k === 's') ducking = true;
+  if (k === 'arrowleft' || k === 'a') chgLane(-1);
+  if (k === 'arrowright' || k === 'd') chgLane(1);
+});
+addEventListener('keyup', e => {
+  const k = e.key.toLowerCase(); keys[k] = false;
+  if (k === 'arrowdown' || k === 's') ducking = false;
+});
+document.getElementById('mLeft').ontouchstart = e => { e.preventDefault(); chgLane(-1); };
+document.getElementById('mRight').ontouchstart = e => { e.preventDefault(); chgLane(1); };
+document.getElementById('mJump').ontouchstart = e => { e.preventDefault(); tryJump(); };
+document.getElementById('mDuck').ontouchstart = e => { e.preventDefault(); ducking = true; };
+document.getElementById('mDuck').ontouchend = e => { e.preventDefault(); ducking = false; };
+ren.domElement.onclick = () => { if (running) tryJump(); };
+
+function chgLane(d) { if (!running) return; lane = Math.max(0, Math.min(2, lane + d)); targetX = LANES[lane]; }
+function tryJump() { if (!jumping && pY < 0.12 && !ducking) { jumping = true; vY = JUMP; } }
+
+// ===== UPDATE =====
+function updPlayer(dt) {
+  player.position.x += (targetX - player.position.x) * 13 * dt;
+  if (jumping || pY > 0) {
+    vY += GRAV * dt;
+    pY += vY * dt;
+    if (pY <= 0) { pY = 0; vY = 0; jumping = false; }
+  }
+  player.position.y = pY;
+  if (ducking && !jumping) {
+    body.scale.y = 0.55; body.position.y = 0.52; head.position.y = 1.0; hair.position.y = 1.15;
+  } else {
+    body.scale.y = 1; body.position.y = 0.9; head.position.y = 1.68; hair.position.y = 1.85;
+  }
+  player.rotation.z = -(targetX - player.position.x) * 0.07;
+  player.rotation.x = jumping ? -0.16 : (ducking ? 0.22 : 0);
+}
+
+function checkHit() {
+  const pz = player.position.z, px = player.position.x, py = pY;
+  for (const o of obstacles) {
+    if (!o.active) continue;
+    const dz = o.mesh.position.z - pz;
+    if (dz > -1.2 && dz < 1.1) {
+      if (Math.abs(o.mesh.position.x - px) < 1.4) {
+        // sit / roll → jump over
+        if ((o.type === 'sit' || o.type === 'roll') && py > 1.15) continue;
+        // stand → duck under
+        if (o.type === 'stand' && ducking) continue;
+        o.active = false;
+        takeHit();
+        return;
+      }
+    }
+  }
+  for (const c of collectibles) {
+    if (!c.active) continue;
+    let dx = Math.abs(c.mesh.position.x - px);
+    const dz = c.mesh.position.z - pz, dy = Math.abs(c.mesh.position.y - (py + 1));
+    if (hasMagnet && dz > -8 && dz < 4 && dx < 5) {
+      c.mesh.position.x += (px - c.mesh.position.x) * 0.13;
+      c.mesh.position.y += ((py + 1.2) - c.mesh.position.y) * 0.11;
+      dx = Math.abs(c.mesh.position.x - px);
+    }
+    if (dz > -1 && dz < 1.3 && dx < 1.3 && dy < 1.5) {
+      c.active = false;
+      scene.remove(c.mesh);
+      const mult = doubleScore ? 2 : 1;
+      score += (12 + Math.floor(combo * 2)) * mult;
+      combo++;
+      maxCombo = Math.max(maxCombo, combo);
+      spawnParts(c.mesh.position, 0x90c090, 12);
+      showCombo();
+      updHUD();
+    }
+  }
+}
+
+function takeHit() {
+  if (hasShield) {
+    hasShield = false;
+    updateShieldVis();
+    shieldInd.classList.remove('on');
+    spawnParts(player.position.clone().setY(1.2), 0xa8e6cf, 14);
+    return;
+  }
+  lives--;
+  if (lives <= 0) endGame();
+  else spawnParts(player.position.clone().setY(1.2), 0xffb7c5, 12);
+}
+
+function updParts(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    p.mesh.position.addScaledVector(p.vel, dt);
+    p.vel.y -= 14 * dt;
+    p.mesh.material.opacity = Math.max(0, p.life * 2);
+    if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); }
+  }
+}
+
+function showCombo() {
+  if (combo < 2) return;
+  comboPop.textContent = combo >= 12 ? `x${combo} AMAZING!` : combo >= 7 ? `x${combo} GREAT!` : `x${combo}`;
+  comboPop.style.opacity = '1';
+  clearTimeout(window._ct);
+  window._ct = setTimeout(() => comboPop.style.opacity = '0', 500);
+}
+
+function updHUD() {
+  scoreEl.textContent = score;
+  comboEl.textContent = combo;
+  distEl.textContent = Math.floor(distance) + 'm';
+  speedFill.style.width = Math.min(100, ((gameSpeed - baseSpeed) / 18) * 100) + '%';
+  hasShield ? shieldInd.classList.add('on') : shieldInd.classList.remove('on');
+}
+
+// ===== SHOP =====
+function renderShop() {
+  coinsEl.textContent = save.coins;
+  upList.innerHTML = '';
+  UPDEFS.forEach(d => {
+    const owned = save.up[d.id] || 0;
+    const can = owned < d.max && save.coins >= d.cost;
+    const div = document.createElement('div');
+    div.className = 'up-item';
+    div.innerHTML = `<div class="up-info"><h4>${d.name}</h4><p>${d.desc}</p></div>
+      <button class="up-btn ${owned >= d.max ? 'owned' : ''}" data-id="${d.id}" ${!can && owned < d.max ? 'disabled' : ''}>${owned >= d.max ? 'OWNED' : d.cost + ' 🪙'}</button>`;
+    upList.appendChild(div);
+  });
+  upList.querySelectorAll('.up-btn').forEach(b => b.onclick = () => {
+    const id = b.dataset.id;
+    const d = UPDEFS.find(x => x.id === id);
+    if (!d || (save.up[id] || 0) >= d.max || save.coins < d.cost) return;
+    save.coins -= d.cost;
+    save.up[id] = (save.up[id] || 0) + 1;
+    persist();
+    renderShop();
+  });
+}
+shopBtn.onclick = () => {
+  document.querySelector('.title').style.display = 'none';
+  document.querySelector('.subtitle').style.display = 'none';
+  startBtn.style.display = 'none';
+  shopBtn.style.display = 'none';
+  document.querySelector('.hint').style.display = 'none';
+  shop.classList.add('open');
+  renderShop();
+};
+closeShop.onclick = () => {
+  shop.classList.remove('open');
+  document.querySelector('.title').style.display = '';
+  document.querySelector('.subtitle').style.display = '';
+  startBtn.style.display = '';
+  shopBtn.style.display = '';
+  document.querySelector('.hint').style.display = '';
+};
+
+// ===== FLOW =====
+function endGame() {
+  running = false;
+  const earned = Math.floor(score / 7) + Math.floor(distance / 14);
+  save.coins += earned;
+  persist();
+  overlay.classList.remove('hidden');
+  overlay.innerHTML = `
+    <div class="title">Run Over 🐼</div>
+    <div class="subtitle">Nice try!</div>
+    <div id="final-score">${score}</div>
+    <div style="color:#5a8aaa;margin-bottom:4px;font-size:.9rem">Distance: ${Math.floor(distance)}m • Max Combo: x${maxCombo}</div>
+    <div style="color:#d4a017;margin-bottom:14px;font-size:.95rem">+${earned} Coins</div>
+    <button class="btn" id="reBtn">RUN AGAIN</button>
+    <button class="btn shop" id="shBtn2">SHOP</button>
+    <div class="hint">Panda Sky Run</div>
+    <div id="shop2" style="display:none;width:100%;max-width:400px;margin-top:10px">
+      <div class="shop-title">Shop</div>
+      <div class="coins">Coins: <span id="coins2">0</span></div>
+      <div id="upList2"></div>
+      <button class="btn sec" id="cl2">BACK</button>
+    </div>`;
+  document.getElementById('reBtn').onclick = () => location.reload();
+  document.getElementById('shBtn2').onclick = () => {
+    const p = document.getElementById('shop2');
+    p.style.display = 'block';
+    document.getElementById('coins2').textContent = save.coins;
+    const list = document.getElementById('upList2');
+    list.innerHTML = '';
+    UPDEFS.forEach(d => {
+      const owned = save.up[d.id] || 0;
+      const can = owned < d.max && save.coins >= d.cost;
+      const div = document.createElement('div');
+      div.className = 'up-item';
+      div.innerHTML = `<div class="up-info"><h4>${d.name}</h4><p>${d.desc}</p></div>
+        <button class="up-btn ${owned >= d.max ? 'owned' : ''}" data-id="${d.id}" ${!can && owned < d.max ? 'disabled' : ''}>${owned >= d.max ? 'OWNED' : d.cost + ' 🪙'}</button>`;
+      list.appendChild(div);
+    });
+    list.querySelectorAll('.up-btn').forEach(b => b.onclick = () => {
+      const id = b.dataset.id;
+      const d = UPDEFS.find(x => x.id === id);
+      if (!d || (save.up[id] || 0) >= d.max || save.coins < d.cost) return;
+      save.coins -= d.cost;
+      save.up[id] = (save.up[id] || 0) + 1;
+      persist();
+      document.getElementById('shBtn2').onclick();
+    });
+    document.getElementById('cl2').onclick = () => p.style.display = 'none';
+  };
+}
+
+function startGame() {
+  [...obstacles, ...collectibles].forEach(o => scene.remove(o.mesh));
+  obstacles.length = collectibles.length = 0;
+  particles.forEach(p => scene.remove(p.mesh));
+  particles.length = 0;
+  tracks.forEach(t => scene.remove(t));
+  tracks.length = 0;
+  for (let i = 0; i < 14; i++) makeTrack(-i * 12);
+
+  hasShield = (save.up.shield || 0) > 0;
+  hasMagnet = (save.up.magnet || 0) > 0;
+  doubleScore = (save.up.doubleScore || 0) > 0;
+  lives = 1 + ((save.up.extraLife || 0) > 0 ? 1 : 0);
+  updateShieldVis();
+
+  score = 0; combo = 0; maxCombo = 0; distance = 0; gameSpeed = baseSpeed;
+  lane = 1; targetX = 0; pY = 0; vY = 0; jumping = false; ducking = false;
+  player.position.set(0, 0, 0);
+  lastObsZ = -26; lastColZ = -16;
+  updHUD();
+  overlay.classList.add('hidden');
+  running = true;
+  clock.start();
+}
+startBtn.onclick = startGame;
+
+addEventListener('resize', () => {
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+  ren.setSize(innerWidth, innerHeight);
+});
+
+// ===== MAIN LOOP =====
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.048);
+  const t = clock.elapsedTime;
+
+  // gentle cloud drift
+  cloudGroup.children.forEach((c, i) => {
+    c.position.x += Math.sin(t * 0.08 + i) * 0.008;
+  });
+  // floating leaves
+  floatLeaves.forEach(l => {
+    l.mesh.position.y += Math.sin(t * l.speed + l.phase) * 0.006;
+    l.mesh.rotation.z = t * 0.4 + l.phase;
+    l.mesh.rotation.x = Math.sin(t * 0.3 + l.phase) * 0.3;
+  });
+  collectibles.forEach(c => {
+    if (c.active) {
+      c.mesh.position.y += Math.sin(t * 2.5 + c.phase) * 0.007;
+      c.mesh.rotation.y = t * 1.2 + c.phase;
+    }
+  });
+
+  if (running) {
+    const mv = gameSpeed * dt;
+    distance += mv;
+    player.position.z -= mv;
+    updPlayer(dt);
+    checkHit();
+    updParts(dt);
+    spawnAhead();
+
+    cam.position.x += (player.position.x * 0.5 - cam.position.x) * 5 * dt;
+    cam.position.y = 5.4 + pY * 0.25;
+    cam.position.z = player.position.z + 11.2;
+    cam.lookAt(player.position.x * 0.4, 1.8 + pY * 0.3, player.position.z - 8);
+
+    gameSpeed = baseSpeed + Math.min(18, distance / 80);
+    updHUD();
+  }
+  ren.render(scene, cam);
+}
+loop();
+</script>
+</body>
+</html>

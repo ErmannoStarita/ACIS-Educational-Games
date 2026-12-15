@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌍 Earth Day Cleanup · a game for our planet</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(145deg, #0a2f44 0%, #1b6b4f 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+        }
+        .game-container {
+            background: #2d5e3b;
+            background-image: radial-gradient(circle at 20% 30%, #3f7849, #1c4b2d);
+            padding: 25px 30px 35px;
+            border-radius: 60px 60px 40px 40px;
+            box-shadow: 0 25px 35px rgba(0, 20, 0, 0.7), inset 0 1px 8px #b8e0a8;
+            border: 3px solid #cbdba7;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 36px;
+            background: radial-gradient(circle at 20% 30%, #98c0e0, #3b7a9e);
+            box-shadow: inset 0 0 0 4px #26532b, 0 12px 18px black;
+            cursor: crosshair;
+            width: 800px;
+            height: 500px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 10px 15px 10px;
+            color: #FAFFD8;
+            text-shadow: 3px 3px 0 #1b4a1f;
+        }
+        .title {
+            font-size: 38px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .title span {
+            font-size: 44px;
+        }
+        .score-panel {
+            background: #1e3a2a;
+            border-radius: 100px;
+            padding: 12px 30px;
+            box-shadow: inset 0 3px 5px #74a57f, 0 6px 0 #0d2b0d;
+            font-weight: bold;
+            font-size: 32px;
+            border: 2px solid #b5d68c;
+            color: #feffbe;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .score-panel img {
+            filter: drop-shadow(2px 2px 0 #2c5c2c);
+            width: 36px;
+        }
+        .info-bar {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 20px 0 20px;
+            color: #dcedc4;
+            font-size: 22px;
+            font-weight: 600;
+            text-shadow: 2px 2px 0 #215732;
+        }
+        button {
+            background: #ffd966;
+            border: 0;
+            padding: 12px 28px;
+            border-radius: 50px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #1c582c;
+            border-bottom: 6px solid #aa7c3f;
+            border-right: 3px solid #936e38;
+            transition: 0.07s;
+            cursor: pointer;
+            box-shadow: 0 7px 0 #375a29;
+            margin-top: 10px;
+            letter-spacing: 1px;
+        }
+        button:hover {
+            background: #ffedaa;
+            border-bottom-width: 3px;
+            transform: translateY(4px);
+            box-shadow: 0 3px 0 #375a29;
+        }
+        button:active {
+            transform: translateY(8px);
+            border-bottom-width: 1px;
+            box-shadow: 0 0px 0 #375a29;
+        }
+        .footer {
+            display: flex;
+            justify-content: center;
+        }
+        .hint {
+            color: #c0efb2;
+            font-size: 18px;
+            margin-top: 12px;
+            text-align: center;
+            background: #184a28b3;
+            padding: 6px 20px;
+            border-radius: 40px;
+            display: inline-block;
+            margin-left: auto;
+            margin-right: auto;
+            border: 2px solid #96b13d;
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="header">
+        <div class="title">
+            <span>🌎</span> EARTH DAY
+        </div>
+        <div class="score-panel">
+            <span>🗑️</span>
+            <span id="scoreDisplay">0</span>
+        </div>
+    </div>
+    <div class="info-bar">
+        <span id="timerDisplay">⏳ 0:30</span>
+        <span id="message">clean me!</span>
+    </div>
+    <canvas id="gameCanvas" width="800" height="500"></canvas>
+    <div class="footer">
+        <button id="resetButton">🌱  play again  🌱</button>
+    </div>
+    <div class="hint">
+        ⭐ click on litter to collect it · 10 items = 1 point · save the planet!
+    </div>
+</div>
+
+<script>
+    (function() {
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreSpan = document.getElementById('scoreDisplay');
+        const timerSpan = document.getElementById('timerDisplay');
+        const messageDiv = document.getElementById('message');
+        const resetBtn = document.getElementById('resetButton');
+
+        // ---------- GAME CONFIG ----------
+        const COLLECTIBLE_TYPES = 5;      // different litter shapes/colors
+        const MAX_ITEMS = 18;              // max litter on screen
+        const SPAWN_RATE = 50;              // frames between spawns (≈ 0.8 sec at 60fps)
+        const POINTS_PER_BAG = 10;          // 10 collected items = +1 point
+        const GAME_DURATION = 30;            // seconds
+
+        // ---------- GAME STATE ----------
+        let items = [];                     // array of litter objects
+        let score = 0;                      // total collected items counter (used for points)
+        let displayedScore = 0;              // actual points (each 10 items = 1 point)
+        let timeLeft = GAME_DURATION;        // seconds
+        let gameActive = false;               // true = gameplay running
+        let gameInterval = null;
+        let animationFrame = null;
+        let frameCounter = 0;
+        let gameStartTimestamp = null;
+
+        // ---------- HELPER FUNCTIONS ----------
+        function updateScoreDisplay() {
+            // displayedScore = floor(score / 10)
+            displayedScore = Math.floor(score / POINTS_PER_BAG);
+            scoreSpan.innerText = displayedScore;
+        }
+
+        // format seconds as MM:SS
+        function formatTime(seconds) {
+            const mins = Math.floor(Math.max(0, seconds) / 60);
+            const secs = Math.floor(Math.max(0, seconds) % 60);
+            return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        }
+
+        function updateTimerDisplay() {
+            timerSpan.innerText = `⏳ ${formatTime(timeLeft)}`;
+        }
+
+        // spawn a new piece of litter if under limit and game active
+        function trySpawnLitter() {
+            if (!gameActive) return;
+            if (items.length >= MAX_ITEMS) return;
+
+            const type = Math.floor(Math.random() * COLLECTIBLE_TYPES);
+            // random radius between 16 and 30px (good click target)
+            const radius = 18 + Math.floor(Math.random() * 16); 
+            const x = radius + Math.random() * (canvas.width - 2 * radius);
+            const y = radius + Math.random() * (canvas.height - 2 * radius);
+            // random rotation (for aesthetics)
+            const rotation = Math.random() * Math.PI * 2;
+
+            // colors / representation based on type
+            let color, shape;
+            if (type === 0) {         // plastic bottle
+                color = '#4aa3ff';
+                shape = 'bottle';
+            } else if (type === 1) {   // banana peel / organic
+                color = '#c9a54b';
+                shape = 'peel';
+            } else if (type === 2) {   // can / metal
+                color = '#ccccdd';
+                shape = 'can';
+            } else if (type === 3) {   // paper / cup
+                color = '#f5eac3';
+                shape = 'paper';
+            } else {                    // random junk (bag, etc)
+                color = '#b57c6e';
+                shape = 'misc';
+            }
+
+            items.push({
+                x, y,
+                radius,
+                color,
+                shape,
+                rotation,
+                // slight floating animation offsets
+                phase: Math.random() * 100,
+            });
+        }
+
+        // check if point (mx, my) is inside any litter (circle-based)
+        function hitTest(mx, my) {
+            for (let i = items.length - 1; i >= 0; i--) {
+                const item = items[i];
+                const dx = mx - item.x;
+                const dy = my - item.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist <= item.radius) {
+                    return i; // index of clicked item
+                }
+            }
+            return -1;
+        }
+
+        // remove item by index, increase score, play feedback
+        function collectItem(index) {
+            if (!gameActive) return; // cannot collect if game finished
+            if (index < 0 || index >= items.length) return;
+            
+            items.splice(index, 1);
+            score++;
+            updateScoreDisplay();
+
+            // visual/audio-like feedback (just message)
+            messageDiv.innerText = '🌿 collected! +1';
+            setTimeout(() => {
+                if (gameActive) messageDiv.innerText = 'keep going!';
+                else messageDiv.innerText = '🌍 good job!';
+            }, 400);
+        }
+
+        // ---------- DRAWING (with Earth Day cuteness) ----------
+        function drawBackground() {
+            // sky gradient already set by CSS background, but we paint on canvas too
+            const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            grad.addColorStop(0, '#b2dff5');
+            grad.addColorStop(0.7, '#86c6a0');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // draw a few happy clouds
+            ctx.fillStyle = '#ffffffc0';
+            ctx.shadowColor = '#fffbe3';
+            ctx.shadowBlur = 20;
+            // cloud 1
+            ctx.beginPath();
+            ctx.arc(140, 70, 40, 0, Math.PI*2);
+            ctx.arc(180, 45, 35, 0, Math.PI*2);
+            ctx.arc(210, 70, 30, 0, Math.PI*2);
+            ctx.fill();
+            // cloud 2
+            ctx.beginPath();
+            ctx.arc(640, 120, 45, 0, Math.PI*2);
+            ctx.arc(680, 95, 30, 0, Math.PI*2);
+            ctx.arc(590, 95, 30, 0, Math.PI*2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = 'transparent';
+
+            // distant hills
+            ctx.fillStyle = '#478554';
+            ctx.beginPath();
+            ctx.moveTo(0, 400);
+            ctx.lineTo(120, 300);
+            ctx.lineTo(250, 380);
+            ctx.lineTo(340, 280);
+            ctx.lineTo(470, 350);
+            ctx.lineTo(590, 220);
+            ctx.lineTo(750, 300);
+            ctx.lineTo(800, 220);
+            ctx.lineTo(800, 500);
+            ctx.lineTo(0, 500);
+            ctx.fill();
+
+            // cute sun
+            ctx.fillStyle = '#fde74c';
+            ctx.shadowColor = '#fabc2c';
+            ctx.shadowBlur = 40;
+            ctx.beginPath();
+            ctx.arc(720, 80, 48, 0, 2*Math.PI);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        function drawLitter() {
+            for (let item of items) {
+                ctx.save();
+                ctx.translate(item.x, item.y);
+                ctx.rotate(item.rotation);
+                ctx.shadowColor = '#2b2b2b80';
+                ctx.shadowBlur = 10;
+                ctx.shadowOffsetY = 3;
+
+                // draw based on shape with Earth Day personality
+                if (item.shape === 'bottle') {
+                    // plastic bottle
+                    ctx.fillStyle = item.color;
+                    ctx.beginPath();
+                    ctx.ellipse(0, -4, item.radius*0.3, item.radius*0.5, 0, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.fillRect(-item.radius*0.2, -6, item.radius*0.4, item.radius*0.9);
+                    ctx.fillStyle = '#aad0ff';
+                    ctx.beginPath();
+                    ctx.ellipse(0, -item.radius*0.3, item.radius*0.2, item.radius*0.15, 0, 0, Math.PI*2);
+                    ctx.fill();
+                } else if (item.shape === 'peel') {
+                    ctx.fillStyle = item.color;
+                    ctx.beginPath();
+                    ctx.ellipse(6, -2, item.radius*0.4, item.radius*0.2, 0.3, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.ellipse(-4, 4, item.radius*0.3, item.radius*0.25, -0.2, 0, Math.PI*2);
+                    ctx.fill();
+                } else if (item.shape === 'can') {
+                    ctx.fillStyle = item.color;
+                    ctx.fillRect(-item.radius*0.3, -item.radius*0.6, item.radius*0.6, item.radius*1.2);
+                    ctx.fillStyle = '#a0a0b0';
+                    ctx.beginPath();
+                    ctx.ellipse(0, -item.radius*0.5, item.radius*0.3, item.radius*0.1, 0, 0, Math.PI*2);
+                    ctx.fill();
+                } else if (item.shape === 'paper') {
+                    ctx.fillStyle = item.color;
+                    ctx.fillRect(-item.radius*0.5, -item.radius*0.3, item.radius, item.radius*0.6);
+                    ctx.fillStyle = '#ab8e6a';
+                    ctx.fillRect(-item.radius*0.3, -item.radius*0.2, 4, 6);
+                } else { // misc junk
+                    ctx.fillStyle = item.color;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, item.radius*0.7, 0, 2*Math.PI);
+                    ctx.fill();
+                    ctx.fillStyle = '#624c45';
+                    ctx.beginPath();
+                    ctx.arc(6, -4, 5, 0, 2*Math.PI);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawGame() {
+            drawBackground();
+            drawLitter();
+
+            // if game inactive but items remain (timeout) draw overlay message
+            if (!gameActive && items.length > 0) {
+                ctx.fillStyle = '#00000060';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.font = 'bold 38px "Segoe UI", Verdana, sans-serif';
+                ctx.fillStyle = '#feffcd';
+                ctx.shadowColor = '#1d4f1d';
+                ctx.shadowBlur = 14;
+                ctx.fillText('🌍 TIME OVER', 220, 270);
+                ctx.shadowBlur = 0;
+            } else if (!gameActive && items.length === 0 && timeLeft === 0) {
+                // win condition all collected
+                ctx.font = 'bold 38px "Segoe UI"';
+                ctx.fillStyle = '#fefbd0';
+                ctx.shadowColor = '#146b3a';
+                ctx.shadowBlur = 14;
+                ctx.fillText('✨ YOU SAVED IT ✨', 180, 270);
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        // ---------- GAME LOOP (update animation, spawn) ----------
+        function gameLoop() {
+            if (!gameActive && items.length === 0) {
+                // still draw end state
+                drawGame();
+                return;
+            }
+
+            // spawn items at defined rate
+            frameCounter++;
+            if (gameActive && frameCounter % SPAWN_RATE === 0) {
+                trySpawnLitter();
+            }
+
+            // optional tiny floating movement (organic)
+            if (gameActive) {
+                for (let item of items) {
+                    // subtle drift using sine
+                    item.phase += 0.02;
+                    item.y += Math.sin(item.phase) * 0.06;
+                    item.x += Math.cos(item.phase * 0.7) * 0.04;
+                    // keep inside canvas borders (bounce loosely)
+                    item.x = Math.min(Math.max(item.x, item.radius), canvas.width - item.radius);
+                    item.y = Math.min(Math.max(item.y, item.radius), canvas.height - item.radius);
+                }
+            }
+
+            drawGame();
+        }
+
+        // ---------- TIMER MANAGEMENT ----------
+        function tickTimer() {
+            if (!gameActive) return;
+
+            timeLeft -= 1;
+            updateTimerDisplay();
+
+            if (timeLeft <= 0) {
+                timeLeft = 0;
+                updateTimerDisplay();
+                gameActive = false;
+                messageDiv.innerText = '⏰ time’s up! play again?';
+                if (gameInterval) {
+                    clearInterval(gameInterval);
+                    gameInterval = null;
+                }
+            }
+        }
+
+        // start or restart game
+        function startGame() {
+            // kill previous intervals/animations
+            if (gameInterval) clearInterval(gameInterval);
+            if (animationFrame) cancelAnimationFrame(animationFrame);
+
+            // reset state
+            items = [];
+            score = 0;
+            timeLeft = GAME_DURATION;
+            gameActive = true;
+            frameCounter = 0;
+            updateScoreDisplay();
+            updateTimerDisplay();
+            messageDiv.innerText = '🌎 clean me!';
+
+            // pre-spawn a few items (5-7)
+            for (let i = 0; i < 8; i++) {
+                trySpawnLitter();
+            }
+
+            // start timer
+            gameInterval = setInterval(tickTimer, 1000);
+
+            // start animation loop
+            function animate() {
+                if (!gameActive && items.length === 0) {
+                    drawGame(); // final draw
+                } else {
+                    gameLoop();
+                }
+                animationFrame = requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        // ---------- CANVAS CLICK HANDLER ----------
+        function handleCanvasClick(e) {
+            if (!gameActive) {
+                messageDiv.innerText = '⏸️ game over, press play again';
+                return;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            const mouseY = (e.clientY - rect.top) * scaleY;
+
+            const hitIndex = hitTest(mouseX, mouseY);
+            if (hitIndex >= 0) {
+                collectItem(hitIndex);
+            } else {
+                // encourage player
+                messageDiv.innerText = '💚 click on litter!';
+                setTimeout(() => {
+                    if (gameActive) messageDiv.innerText = 'keep going!';
+                }, 500);
+            }
+        }
+
+        // ---------- RESET BUTTON ----------
+        resetBtn.addEventListener('click', () => {
+            startGame();
+        });
+
+        // ---------- INITIAL SETUP ----------
+        canvas.addEventListener('click', handleCanvasClick);
+        // preload first game
+        startGame();
+
+        // fallback if something goes wrong: ensure display
+        window.addEventListener('load', () => {
+            drawGame();
+        });
+    })();
+</script>
+</body>
+</html>

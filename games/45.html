@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>春节 · 羊年 3D 探险 — 年夜饭 · 驱逐年兽</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; background: #0a0505; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #fff; }
+  #startScreen, #pauseScreen, #winScreen {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; z-index: 100;
+    background: radial-gradient(ellipse at center, #3a0a0a 0%, #0a0505 70%);
+  }
+  #startScreen h1 {
+    font-size: 2.8rem; color: #ffd700; text-shadow: 0 0 30px #ff4d4f, 0 0 60px #ff0000;
+    margin-bottom: 6px; letter-spacing: 3px;
+  }
+  #startScreen .subtitle { font-size: 1.2rem; color: #ffaaaa; margin-bottom: 12px; }
+  #startScreen .name { font-size: 1rem; color: #ffcc88; margin-bottom: 12px; }
+  #startScreen .instructions {
+    background: rgba(80,0,0,0.55); border: 2px solid #ffd700; border-radius: 12px;
+    padding: 14px 26px; max-width: 620px; line-height: 1.75; font-size: 13.5px; text-align: left;
+  }
+  #startScreen .instructions b { color: #ffd700; }
+  #startBtn, #resumeBtn, #restartBtn {
+    margin-top: 18px; padding: 12px 40px; font-size: 1.15rem; font-weight: bold;
+    background: linear-gradient(135deg, #c41e3a, #8b0000); color: #fff;
+    border: 2px solid #ffd700; border-radius: 40px; cursor: pointer;
+    box-shadow: 0 0 25px rgba(255,77,79,0.6); transition: transform 0.15s;
+  }
+  #startBtn:hover, #resumeBtn:hover, #restartBtn:hover { transform: scale(1.05); }
+  #hud {
+    position: absolute; top: 12px; left: 12px; right: 12px;
+    display: none; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 20;
+  }
+  .hud-box {
+    background: rgba(0,0,0,0.72); border: 1px solid #ffd70055;
+    border-radius: 9px; padding: 8px 14px; font-size: 13px;
+  }
+  #nianWarning {
+    position: absolute; top: 60px; left: 50%; transform: translateX(-50%);
+    background: rgba(120,0,0,0.88); border: 2px solid #ff4444; border-radius: 10px;
+    padding: 9px 20px; font-size: 14px; color: #ffaaaa; display: none; z-index: 25;
+    text-align: center; box-shadow: 0 0 18px #ff000088;
+  }
+  #knowledgePanel {
+    position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%);
+    background: linear-gradient(160deg, #8b0000ee, #4a0000ee);
+    border: 2px solid #ffd700; border-radius: 14px; padding: 14px 24px;
+    max-width: 620px; width: 90%; text-align: center; display: none; z-index: 30;
+    box-shadow: 0 0 35px rgba(255,0,0,0.4);
+  }
+  #knowledgePanel h3 { color: #ffd700; font-size: 1.15rem; margin-bottom: 7px; }
+  #knowledgePanel .en { font-size: 13px; color: #ffe0e0; margin-bottom: 4px; line-height: 1.4; }
+  #knowledgePanel .zh { font-size: 14.5px; color: #fff; margin-bottom: 3px; }
+  #knowledgePanel .py { font-size: 12px; color: #ffcc88; font-style: italic; }
+  #crosshair {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.7);
+    border-radius: 50%; pointer-events: none; z-index: 5; display: none;
+  }
+  #winScreen h1 { font-size: 2.4rem; color: #ffd700; margin-bottom: 10px; text-shadow: 0 0 25px #ff4d4f; }
+  #winScreen p { font-size: 1.05rem; color: #ffcccc; margin-bottom: 6px; }
+  #pauseScreen h2 { font-size: 2.2rem; color: #ffd700; margin-bottom: 16px; }
+  #scareFlash {
+    position: absolute; inset: 0; background: #ff0000; opacity: 0;
+    pointer-events: none; z-index: 50; transition: opacity 0.15s;
+  }
+  #dialogPanel {
+    position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+    width: min(560px, 92%); background: linear-gradient(165deg, #1a0a0aee, #2a1010ee);
+    border: 2px solid #ffd700; border-radius: 14px; padding: 0; display: none; z-index: 40;
+    box-shadow: 0 0 40px rgba(255, 180, 0, 0.35); overflow: hidden;
+  }
+  #dialogPanel .npc-name {
+    background: linear-gradient(90deg, #8b0000, #c41e3a);
+    padding: 8px 18px; font-size: 15px; font-weight: bold; color: #ffd700;
+  }
+  #dialogPanel .dialog-text {
+    padding: 16px 20px; font-size: 15px; line-height: 1.65; color: #fff;
+    min-height: 70px;
+  }
+  #dialogPanel .dialog-hint {
+    padding: 6px 18px 12px; font-size: 12px; color: #ffaa88; text-align: right;
+  }
+  #interactHint {
+    position: absolute; top: 48%; left: 50%; transform: translate(-50%, -50%);
+    background: rgba(0,0,0,0.7); border: 1px solid #ffd70088; border-radius: 8px;
+    padding: 8px 16px; font-size: 14px; color: #ffd700; display: none; z-index: 15;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="startScreen">
+  <h1>春节 · 羊年</h1>
+  <div class="subtitle">灯笼街 · 年夜饭 · 驱逐年兽</div>
+  <div class="name">制作：Grok</div>
+  <div class="instructions">
+    <b>操作说明</b><br>
+    • 点击开始并锁定鼠标　｜　鼠标环顾　｜　WASD 行走　｜　Esc 暂停<br>
+    • 靠近红色发光物可驱赶年兽　｜　靠近 NPC 按 <b>E</b> 键对话 / 拜年<br>
+    <br>
+    <b>目标：</b><br>
+    1. 收集 <b>5</b> 个发光物品，学习春节知识<br>
+    2. 用红色力量惊吓年兽 <b>3</b> 次，把它赶走<br>
+    3. 和村民 / 一家人对话（至少 <b>3</b> 次），通过聊天打听年兽位置<br>
+    <br>
+    提示：去右边的年夜饭桌找一家人，他们知道年兽藏在哪！
+  </div>
+  <button id="startBtn">开始游戏</button>
+</div>
+
+<div id="pauseScreen" style="display:none;">
+  <h2>已暂停</h2>
+  <p style="margin-bottom:16px;color:#ffaaaa;">按 Esc 或点击下方继续</p>
+  <button id="resumeBtn">继续游戏</button>
+</div>
+
+<div id="winScreen" style="display:none;">
+  <h1>恭喜过年成功！</h1>
+  <p>你吃了年夜饭、收集了知识、吓跑了年兽，还完成了拜年</p>
+  <p id="finalTime"></p>
+  <p style="margin-top:10px;color:#ffd700;">羊年大吉，合家团圆，万事如意！</p>
+  <button id="restartBtn">再玩一次</button>
+</div>
+
+<div id="hud">
+  <div class="hud-box">收集：<span id="score">0</span>/5</div>
+  <div class="hud-box">年兽：<span id="scareCount">0</span>/3</div>
+  <div class="hud-box">对话：<span id="visitCount">0</span>/3</div>
+  <div class="hud-box">时间：<span id="timer">00:00</span></div>
+</div>
+
+<div id="nianWarning">⚠️ 年兽靠近了！快靠近红色灯笼或红包驱赶它！</div>
+<div id="knowledgePanel"></div>
+<div id="dialogPanel">
+  <div class="npc-name" id="dialogName">村民</div>
+  <div class="dialog-text" id="dialogText"></div>
+  <div class="dialog-hint">按 E 继续 / 关闭</div>
+</div>
+<div id="interactHint">按 E 对话 / 拜年</div>
+<div id="crosshair"></div>
+<div id="scareFlash"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+<script>
+(function () {
+  const facts = [
+    {
+      title: "年兽传说 / The Legend of Nian",
+      en: "Folk legend says the Nian beast feared red, fire and loud noises. People used red decorations and firecrackers to drive it away.",
+      zh: "民间传说年兽害怕红色、火光和巨响。人们用红装饰和鞭炮驱赶它。",
+      py: "Niánshòu pà hóngsè, huǒguāng hé jùxiǎng."
+    },
+    {
+      title: "十二生肖 · 羊 / Zodiac Goat",
+      en: "The Goat is the 8th animal in the Chinese zodiac. Next Year of the Goat is 2027 (Fire Goat).",
+      zh: "羊是十二生肖第八位。下一个羊年是2027年（丁未火羊年）。",
+      py: "Yáng shì shí'èr shēngxiāo dì bā wèi."
+    },
+    {
+      title: "年夜饭 / Reunion Dinner",
+      en: "The New Year's Eve dinner is the most important meal. Fish means surplus, dumplings mean wealth, nian gao means higher year.",
+      zh: "年夜饭是一年最重要的一餐。鱼寓意年年有余，饺子寓意财富，年糕寓意步步高。",
+      py: "Niányèfàn shì yī nián zuì zhòngyào de yī cān."
+    },
+    {
+      title: "舞狮 / Lion Dance",
+      en: "Lion dance brings luck and drives away evil. In 'plucking the greens' the lion takes a red envelope as reward.",
+      zh: "舞狮祈福驱邪。采青时狮子会取走红包作为酬劳。",
+      py: "Wǔshī qífú qūxié."
+    },
+    {
+      title: "红包 / Red Envelopes",
+      en: "Originally called yasui qian, red envelopes were meant to suppress evil spirits and protect children.",
+      zh: "红包原称压岁钱，用来压住邪祟，保佑孩子平安过年。",
+      py: "Hóngbāo yuán chēng yāsuìqián."
+    }
+  ];
+
+  // 更多 NPC，包含一家人，对话里明确提示年兽位置
+  const npcData = [
+    {
+      name: "王大爷",
+      color: 0x2266aa,
+      pos: [-9, 0, -5],
+      lines: [
+        "过年好！来集市逛逛啊？",
+        "恭喜发财！祝你羊年大吉！",
+        "年兽最近又出来了，我听人说它爱在北边红屋顶房子后面转悠。",
+        "记住：它最怕红色！靠近红灯笼再靠近它，就能吓跑它。"
+      ]
+    },
+    {
+      name: "李阿姨",
+      color: 0xaa3366,
+      pos: [8, 0, -6],
+      lines: [
+        "哎，来拜年啦？新年好！",
+        "祝你学业进步、工作顺利、天天开心！",
+        "年夜饭那边的一家人知道年兽的具体位置，你去问问他们吧。",
+        "过年最重要是团圆。记得回家跟爸妈说声「新年好」哦。"
+      ]
+    },
+    {
+      name: "小明",
+      color: 0x33aa55,
+      pos: [-2, 0, 5],
+      lines: [
+        "嗨！过年好！我刚拿了压岁钱！",
+        "压岁钱是用来压邪祟的。红色本身就能驱邪。",
+        "我看到年兽往北边房子那边跑了！你去右边年夜饭桌问问爷爷奶奶。",
+        "站在红灯笼旁边再靠近年兽，就能把它吓跑三次！"
+      ]
+    },
+    {
+      name: "张奶奶",
+      color: 0x8866aa,
+      pos: [-11, 0, 7],
+      lines: [
+        "哟，来拜年啦？真有礼貌！",
+        "奶奶祝你：身体健康，笑口常开，羊年行大运！",
+        "以前我们守岁陪长辈。现在你们也要多陪陪家人。",
+        "年兽就在后面那些红屋顶房子附近，去把红色力量用上！"
+      ]
+    },
+    // ===== 年夜饭一家人 =====
+    {
+      name: "爷爷",
+      color: 0x8b4513,
+      pos: [14, 0, 3],
+      lines: [
+        "来，坐下一起吃年夜饭！过年好！",
+        "今天有鱼、饺子、年糕，样样齐全，寓意年年有余、步步高升。",
+        "年兽？它就在北边（画面后方）那些红屋顶房子后面徘徊。",
+        "你去房子附近找，靠近红灯笼再靠近它，连吓三次就能赶走它！"
+      ]
+    },
+    {
+      name: "奶奶",
+      color: 0xc71585,
+      pos: [16, 0, 2],
+      lines: [
+        "好孩子，来拜年！奶奶给你夹块鱼。",
+        "鱼不能吃完，要留下，这样才「年年有余」。",
+        "年兽最怕红色和响声。你看集市那么多红灯笼，就是用来驱它的。",
+        "它藏在北边房子后面，去吧，别让它破坏我们的好年景。"
+      ]
+    },
+    {
+      name: "爸爸",
+      color: 0x1e90ff,
+      pos: [13, 0, 5],
+      lines: [
+        "儿子/女儿，过年好！来，干杯（用茶）！",
+        "年夜饭是一家人一年最重要的一餐，团圆最要紧。",
+        "听爷爷说年兽在北边红屋顶房子后方。你小心点。",
+        "记住用红色保护自己，靠近它三次就能彻底吓跑。"
+      ]
+    },
+    {
+      name: "妈妈",
+      color: 0xff69b4,
+      pos: [17, 0, 4.5],
+      lines: [
+        "来来来，多吃点饺子！过年好！",
+        "饺子形似元宝，吃了招财进宝。年糕是步步高升。",
+        "年兽的位置：一直往北走，到后面那排房子附近就能看到它。",
+        "去完成任务后早点回来，我们一起守岁看春晚！"
+      ]
+    }
+  ];
+
+  let scene, camera, renderer, clock;
+  let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+  let velocity = new THREE.Vector3();
+  let pitch = 0, yaw = 0;
+  let isLocked = false, isPaused = false, gameStarted = false, gameWon = false;
+  let score = 0, scareCount = 0, visitCount = 0, startTime = 0, elapsedBeforePause = 0;
+  const objects = [];
+  const npcs = [];
+  let nian = null, nianState = 'patrol', nianScareTimer = 0, lastScareTime = 0;
+  let currentNpc = null, dialogIndex = 0, inDialog = false;
+  const visitedNpcs = new Set();
+
+  const startScreen = document.getElementById('startScreen');
+  const pauseScreen = document.getElementById('pauseScreen');
+  const winScreen = document.getElementById('winScreen');
+  const hud = document.getElementById('hud');
+  const crosshair = document.getElementById('crosshair');
+  const knowledgePanel = document.getElementById('knowledgePanel');
+  const nianWarning = document.getElementById('nianWarning');
+  const scareFlash = document.getElementById('scareFlash');
+  const dialogPanel = document.getElementById('dialogPanel');
+  const dialogName = document.getElementById('dialogName');
+  const dialogText = document.getElementById('dialogText');
+  const interactHint = document.getElementById('interactHint');
+  const scoreEl = document.getElementById('score');
+  const scareEl = document.getElementById('scareCount');
+  const visitEl = document.getElementById('visitCount');
+  const timerEl = document.getElementById('timer');
+
+  function init() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0510);
+    scene.fog = new THREE.FogExp2(0x0a0510, 0.014);
+
+    camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 1.7, 16);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0x404060, 0.5));
+    const moon = new THREE.DirectionalLight(0x8899cc, 0.3);
+    moon.position.set(-15, 25, 10);
+    scene.add(moon);
+
+    // 额外节日暖光
+    const festLight = new THREE.PointLight(0xff6622, 0.8, 40);
+    festLight.position.set(15, 4, 4);
+    scene.add(festLight);
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(150, 150), new THREE.MeshStandardMaterial({ color: 0x1a1520, roughness: 0.95 }));
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    const path = new THREE.Mesh(new THREE.PlaneGeometry(7, 95), new THREE.MeshStandardMaterial({ color: 0x2a2535, roughness: 0.8 }));
+    path.rotation.x = -Math.PI / 2; path.position.y = 0.01;
+    scene.add(path);
+
+    createMarket();
+    createLanterns();
+    createCollectibles();
+    createDecor();
+    createCoupletsAndArch();
+    createReunionDinner();
+    createNian();
+    createNPCs();
+
+    clock = new THREE.Clock(false);
+
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('resumeBtn').addEventListener('click', resumeGame);
+    document.getElementById('restartBtn').addEventListener('click', () => location.reload());
+
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('pointerlockchange', onPointerLockChange);
+    window.addEventListener('resize', onResize);
+
+    animate();
+  }
+
+  function createMarket() {
+    const stallMat = new THREE.MeshStandardMaterial({ color: 0x5c3a1e });
+    const clothMat = new THREE.MeshStandardMaterial({ color: 0xc41e3a });
+    for (let i = -3; i <= 3; i++) {
+      if (i === 0) continue;
+      const x = i * 7.5;
+      const stall = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.6, 2.3), stallMat);
+      stall.position.set(x, 0.8, -9); scene.add(stall);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.15, 2.7), clothMat);
+      roof.position.set(x, 1.75, -9); scene.add(roof);
+    }
+    // 后面房屋
+    for (let i = -2; i <= 2; i++) {
+      const house = new THREE.Group();
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.6, 4.2), new THREE.MeshStandardMaterial({ color: 0xe8d5b5 }));
+      wall.position.y = 1.8; house.add(wall);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 2.1, 4), new THREE.MeshStandardMaterial({ color: 0x8b0000 }));
+      roof.position.y = 4.6; roof.rotation.y = Math.PI / 4; house.add(roof);
+      // 门
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, 0.15), new THREE.MeshStandardMaterial({ color: 0x4a2c0a }));
+      door.position.set(0, 1.1, 2.15); house.add(door);
+      house.position.set(i * 13, 0, -24); scene.add(house);
+    }
+  }
+
+  function createLantern(x, y, z, scale = 1) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.36 * scale, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xaa0000, emissiveIntensity: 0.75 }));
+    body.scale.y = 1.25; g.add(body);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.12*scale, 0.2*scale, 0.12*scale, 8),
+      new THREE.MeshStandardMaterial({ color: 0x6b0000 }));
+    top.position.y = 0.5 * scale; g.add(top);
+    const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.1*scale, 0.35*scale, 6),
+      new THREE.MeshStandardMaterial({ color: 0xffd700 }));
+    tassel.position.y = -0.62 * scale; g.add(tassel);
+    g.add(new THREE.PointLight(0xff3333, 1.2 * scale, 6.5 * scale));
+    g.position.set(x, y, z); scene.add(g);
+    return g;
+  }
+
+  function createLanterns() {
+    for (let i = -8; i <= 8; i++) {
+      createLantern(-5.2, 3.3, i * 4.8, 1.05);
+      createLantern(5.2, 3.3, i * 4.8, 1.05);
+    }
+    createLantern(0, 5.5, -16, 1.5);
+    createLantern(-12, 4.2, -8, 1.25);
+    createLantern(12, 4.2, -8, 1.25);
+    // 年夜饭附近更多灯笼
+    createLantern(12, 3.8, 2, 1.2);
+    createLantern(18, 3.8, 2, 1.2);
+    createLantern(15, 4.5, 6, 1.3);
+  }
+
+  function createCollectibles() {
+    const positions = [
+      { pos: [-7, 1.15, 3], type: 'hongbao' },
+      { pos: [8, 1.35, -5], type: 'lantern' },
+      { pos: [-4, 1.05, -13], type: 'goat' },
+      { pos: [6, 1.25, 9], type: 'hongbao' },
+      { pos: [-9, 1.45, 7], type: 'lantern' }
+    ];
+    positions.forEach((p, i) => {
+      const group = new THREE.Group();
+      let mesh;
+      if (p.type === 'hongbao') {
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.72, 0.08),
+          new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0x880000, emissiveIntensity: 0.65 }));
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(0.53, 0.08, 0.09), new THREE.MeshStandardMaterial({ color: 0xffd700 }));
+        edge.position.y = 0.32; group.add(edge);
+      } else if (p.type === 'lantern') {
+        mesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12),
+          new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0xaa0000, emissiveIntensity: 0.9 }));
+        mesh.scale.y = 1.3;
+      } else {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.48, 0.36),
+          new THREE.MeshStandardMaterial({ color: 0xf5f0e0, emissive: 0x443322, emissiveIntensity: 0.3 }));
+        body.position.y = 0.16; group.add(body);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 10, 8),
+          new THREE.MeshStandardMaterial({ color: 0xf5f0e0, emissive: 0x443322, emissiveIntensity: 0.3 }));
+        head.position.set(0.42, 0.38, 0); group.add(head);
+        const hornMat = new THREE.MeshStandardMaterial({ color: 0xddaa44 });
+        const h1 = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.32, 6), hornMat);
+        h1.position.set(0.36, 0.62, 0.09); h1.rotation.z = -0.4; group.add(h1);
+        const h2 = h1.clone(); h2.position.z = -0.09; h2.rotation.z = 0.4; group.add(h2);
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.1,0.1), new THREE.MeshBasicMaterial({ visible: false }));
+      }
+      if (mesh) group.add(mesh);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.045, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffd700 }));
+      ring.rotation.x = Math.PI / 2; group.add(ring);
+      group.add(new THREE.PointLight(0xff4444, 2.0, 8));
+      group.position.set(...p.pos); scene.add(group);
+      objects.push({ mesh: group, ring, fact: facts[i], collected: false, baseY: p.pos[1] });
+    });
+  }
+
+  function createDecor() {
+    for (let i = 0; i < 12; i++) {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.6, 6), new THREE.MeshStandardMaterial({ color: 0x3a2a1a }));
+      trunk.position.y = 0.8; tree.add(trunk);
+      const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.95, 8, 6), new THREE.MeshStandardMaterial({ color: 0x1a3a1a }));
+      leaves.position.y = 2.15; tree.add(leaves);
+      const angle = (i / 12) * Math.PI * 2;
+      tree.position.set(Math.cos(angle) * 22, 0, Math.sin(angle) * 22 - 3);
+      scene.add(tree);
+    }
+  }
+
+  // 春联 + 简易牌坊
+  function createCoupletsAndArch() {
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xc41e3a, emissive: 0x550000, emissiveIntensity: 0.3 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700 });
+
+    // 房屋门上的春联（竖条）
+    for (let i = -2; i <= 2; i++) {
+      const left = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.0, 0.06), redMat);
+      left.position.set(i * 13 - 1.0, 2.0, -21.8); scene.add(left);
+      const right = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.0, 0.06), redMat);
+      right.position.set(i * 13 + 1.0, 2.0, -21.8); scene.add(right);
+      // 横批
+      const top = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.3, 0.06), redMat);
+      top.position.set(i * 13, 3.2, -21.8); scene.add(top);
+    }
+
+    // 入口简易牌坊
+    const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.5, 0.5), redMat);
+    pillarL.position.set(-4, 2.25, 18); scene.add(pillarL);
+    const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.5, 0.5), redMat);
+    pillarR.position.set(4, 2.25, 18); scene.add(pillarR);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(9, 0.6, 0.6), redMat);
+    beam.position.set(0, 4.5, 18); scene.add(beam);
+    const roofArch = new THREE.Mesh(new THREE.BoxGeometry(10, 0.3, 1.2), goldMat);
+    roofArch.position.set(0, 5.0, 18); scene.add(roofArch);
+
+    // 鞭炮装饰（挂在旁边）
+    for (let i = 0; i < 8; i++) {
+      const cracker = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.35, 6),
+        new THREE.MeshStandardMaterial({ color: 0xff2222 }));
+      cracker.position.set(-3.5 + i * 0.2, 3.2, 17.5);
+      scene.add(cracker);
+    }
+  }
+
+  // 年夜饭场景：桌子 + 食物
+  function createReunionDinner() {
+    const tableMat = new THREE.MeshStandardMaterial({ color: 0x5c3a1e });
+    const table = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.15, 16), tableMat);
+    table.position.set(15, 0.85, 3.5); scene.add(table);
+    // 桌腿
+    for (let a = 0; a < 4; a++) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.85, 6), tableMat);
+      const ang = a * Math.PI / 2 + 0.4;
+      leg.position.set(15 + Math.cos(ang) * 1.5, 0.4, 3.5 + Math.sin(ang) * 1.5);
+      scene.add(leg);
+    }
+
+    // 食物：鱼
+    const fish = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0x6699cc, emissive: 0x223344, emissiveIntensity: 0.2 }));
+    fish.scale.set(1.8, 0.5, 0.7); fish.position.set(14.2, 1.05, 3.2); scene.add(fish);
+
+    // 饺子（几个小球）
+    for (let i = 0; i < 6; i++) {
+      const dumpling = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6),
+        new THREE.MeshStandardMaterial({ color: 0xf5e6c8 }));
+      dumpling.position.set(15.5 + (i % 3) * 0.3 - 0.3, 1.0, 4.0 + Math.floor(i / 3) * 0.3);
+      scene.add(dumpling);
+    }
+
+    // 年糕
+    const cake = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.4),
+      new THREE.MeshStandardMaterial({ color: 0xf0e68c }));
+    cake.position.set(15.8, 1.05, 2.8); scene.add(cake);
+
+    // 碗
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.2, 10),
+      new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    bowl.position.set(14.5, 1.0, 4.2); scene.add(bowl);
+
+    // 桌边暖光
+    const tableLight = new THREE.PointLight(0xffaa55, 1.5, 10);
+    tableLight.position.set(15, 2.5, 3.5);
+    scene.add(tableLight);
+  }
+
+  function createNian() {
+    nian = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(1.1, 14, 12),
+      new THREE.MeshStandardMaterial({ color: 0x2a1a0a, emissive: 0x331100, emissiveIntensity: 0.25 }));
+    body.scale.set(1.3, 0.9, 1.6); body.position.y = 1.1; nian.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0x3a2208, emissive: 0x442200, emissiveIntensity: 0.3 }));
+    head.position.set(0, 1.7, 1.1); nian.add(head);
+    const hornMat = new THREE.MeshStandardMaterial({ color: 0xddcc88, emissive: 0x554400, emissiveIntensity: 0.2 });
+    const horn1 = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.9, 7), hornMat);
+    horn1.position.set(0.35, 2.45, 1.0); horn1.rotation.z = -0.35; horn1.rotation.x = -0.2; nian.add(horn1);
+    const horn2 = horn1.clone(); horn2.position.x = -0.35; horn2.rotation.z = 0.35; nian.add(horn2);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2200 });
+    const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), eyeMat);
+    eye1.position.set(0.28, 1.85, 1.55); nian.add(eye1);
+    const eye2 = eye1.clone(); eye2.position.x = -0.28; nian.add(eye2);
+    const eyeLight = new THREE.PointLight(0xff3300, 1.5, 6);
+    eyeLight.position.set(0, 1.8, 1.6); nian.add(eyeLight);
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.25), new THREE.MeshStandardMaterial({ color: 0x110000 }));
+    mouth.position.set(0, 1.45, 1.65); nian.add(mouth);
+    // 初始在北边房子后方
+    nian.position.set(0, 0, -28);
+    scene.add(nian);
+  }
+
+  function createNPCs() {
+    npcData.forEach((data, idx) => {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.35, 0.4, 1.1, 10),
+        new THREE.MeshStandardMaterial({ color: data.color })
+      );
+      body.position.y = 0.9; group.add(body);
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xffe0c0 })
+      );
+      head.position.y = 1.7; group.add(head);
+      const hat = new THREE.Mesh(
+        new THREE.SphereGeometry(0.34, 10, 8),
+        new THREE.MeshStandardMaterial({ color: 0x222222 })
+      );
+      hat.scale.y = 0.55; hat.position.y = 1.95; group.add(hat);
+      const nameLight = new THREE.PointLight(0xffd700, 0.5, 3.5);
+      nameLight.position.y = 2.2; group.add(nameLight);
+      group.position.set(...data.pos);
+      scene.add(group);
+      npcs.push({ mesh: group, data: data, index: idx, visited: false });
+    });
+  }
+
+  function startGame() {
+    startScreen.style.display = 'none';
+    hud.style.display = 'flex';
+    crosshair.style.display = 'block';
+    gameStarted = true;
+    document.body.requestPointerLock();
+    clock.start();
+    startTime = performance.now();
+  }
+
+  function resumeGame() {
+    pauseScreen.style.display = 'none';
+    isPaused = false;
+    document.body.requestPointerLock();
+    startTime = performance.now() - elapsedBeforePause;
+  }
+
+  function onPointerLockChange() {
+    isLocked = document.pointerLockElement === document.body;
+    if (!isLocked && gameStarted && !gameWon && !isPaused) {
+      isPaused = true;
+      elapsedBeforePause = performance.now() - startTime;
+      pauseScreen.style.display = 'flex';
+      closeDialog();
+    }
+  }
+
+  function onMouseMove(e) {
+    if (!isLocked || isPaused || gameWon || inDialog) return;
+    const sens = 0.0022;
+    yaw -= e.movementX * sens;
+    pitch -= e.movementY * sens;
+    pitch = Math.max(-1.45, Math.min(1.45, pitch));
+  }
+
+  function onKeyDown(e) {
+    if (e.code === 'KeyE') {
+      if (inDialog) { advanceDialog(); return; }
+      tryStartDialog();
+      return;
+    }
+    switch (e.code) {
+      case 'KeyW': moveForward = true; break;
+      case 'KeyS': moveBackward = true; break;
+      case 'KeyA': moveLeft = true; break;
+      case 'KeyD': moveRight = true; break;
+      case 'Escape':
+        if (gameStarted && !gameWon && isLocked) document.exitPointerLock();
+        break;
+    }
+  }
+  function onKeyUp(e) {
+    switch (e.code) {
+      case 'KeyW': moveForward = false; break;
+      case 'KeyS': moveBackward = false; break;
+      case 'KeyA': moveLeft = false; break;
+      case 'KeyD': moveRight = false; break;
+    }
+  }
+
+  function onResize() {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  function tryStartDialog() {
+    if (inDialog || !gameStarted || isPaused || gameWon) return;
+    let nearest = null, minD = 3.3;
+    npcs.forEach(npc => {
+      const d = camera.position.distanceTo(npc.mesh.position);
+      if (d < minD) { minD = d; nearest = npc; }
+    });
+    if (nearest) {
+      currentNpc = nearest;
+      dialogIndex = 0;
+      inDialog = true;
+      dialogName.textContent = nearest.data.name;
+      dialogText.textContent = nearest.data.lines[0];
+      dialogPanel.style.display = 'block';
+      knowledgePanel.style.display = 'none';
+      interactHint.style.display = 'none';
+      if (!nearest.visited) {
+        nearest.visited = true;
+        visitedNpcs.add(nearest.index);
+        visitCount = visitedNpcs.size;
+        visitEl.textContent = visitCount;
+        checkWin();
+      }
+    }
+  }
+
+  function advanceDialog() {
+    if (!currentNpc) return;
+    dialogIndex++;
+    if (dialogIndex >= currentNpc.data.lines.length) closeDialog();
+    else dialogText.textContent = currentNpc.data.lines[dialogIndex];
+  }
+
+  function closeDialog() {
+    inDialog = false;
+    currentNpc = null;
+    dialogPanel.style.display = 'none';
+  }
+
+  function updateInteractHint() {
+    if (inDialog || !gameStarted || isPaused || gameWon) {
+      interactHint.style.display = 'none'; return;
+    }
+    let near = false;
+    npcs.forEach(npc => {
+      if (camera.position.distanceTo(npc.mesh.position) < 3.3) near = true;
+    });
+    interactHint.style.display = near ? 'block' : 'none';
+  }
+
+  function updateNian(delta) {
+    if (!nian || nianState === 'fled' || gameWon) return;
+    const playerPos = camera.position.clone(); playerPos.y = 0;
+    const nianPos = nian.position.clone(); nianPos.y = 0;
+    const dist = nianPos.distanceTo(playerPos);
+
+    if (dist < 12 && nianState !== 'scared' && nianState !== 'fled') nianWarning.style.display = 'block';
+    else nianWarning.style.display = 'none';
+
+    let nearRed = false;
+    objects.forEach(obj => {
+      if (!obj.collected && camera.position.distanceTo(obj.mesh.position) < 4.5) nearRed = true;
+    });
+    if (Math.abs(camera.position.x) > 3.5 && Math.abs(camera.position.x) < 6.5) nearRed = true;
+
+    if (dist < 4.5 && nearRed && nianState !== 'scared' && performance.now() - lastScareTime > 1800) scareNian();
+
+    if (nianState === 'scared') {
+      nianScareTimer -= delta;
+      const away = nianPos.clone().sub(playerPos).normalize();
+      nian.position.x += away.x * 9 * delta;
+      nian.position.z += away.z * 9 * delta;
+      nian.rotation.y = Math.atan2(away.x, away.z);
+      nian.position.y = Math.sin(performance.now() * 0.02) * 0.3;
+      if (nianScareTimer <= 0) { nianState = 'patrol'; nian.position.y = 0; }
+      return;
+    }
+
+    if (dist < 18) {
+      nianState = 'chase';
+      const dir = playerPos.clone().sub(nianPos).normalize();
+      nian.position.x += dir.x * 3.6 * delta;
+      nian.position.z += dir.z * 3.6 * delta;
+      nian.rotation.y = Math.atan2(dir.x, dir.z);
+      nian.position.y = Math.sin(performance.now() * 0.004) * 0.15;
+    } else {
+      nianState = 'patrol';
+      // 主要在北边房子后方巡逻（符合 NPC 提示）
+      const t = performance.now() * 0.00035;
+      nian.position.x = Math.sin(t) * 12;
+      nian.position.z = -26 + Math.cos(t * 0.8) * 5;
+      nian.rotation.y = Math.atan2(Math.cos(t), -Math.sin(t * 0.8));
+      nian.position.y = 0;
+    }
+
+    if (dist < 2.6 && nianState === 'chase') {
+      scareFlash.style.opacity = '0.35';
+      setTimeout(() => scareFlash.style.opacity = '0', 200);
+      const push = playerPos.clone().sub(nianPos).normalize();
+      camera.position.x += push.x * 1.8;
+      camera.position.z += push.z * 1.8;
+    }
+    nian.position.x = Math.max(-28, Math.min(28, nian.position.x));
+    nian.position.z = Math.max(-38, Math.min(15, nian.position.z));
+  }
+
+  function scareNian() {
+    lastScareTime = performance.now();
+    nianState = 'scared';
+    nianScareTimer = 2.8;
+    scareCount++;
+    scareEl.textContent = scareCount;
+    scareFlash.style.opacity = '0.45';
+    setTimeout(() => scareFlash.style.opacity = '0', 280);
+    if (scareCount >= 3) {
+      nianState = 'fled';
+      const fleeAnim = setInterval(() => {
+        nian.position.y += 0.35;
+        nian.position.z -= 0.5;
+        nian.rotation.x -= 0.05;
+        if (nian.position.y > 25) {
+          clearInterval(fleeAnim);
+          nian.visible = false;
+          nianWarning.style.display = 'none';
+          checkWin();
+        }
+      }, 30);
+    }
+  }
+
+  function checkCollect() {
+    if (inDialog) return;
+    const camPos = camera.position;
+    let nearest = null, minD = 2.9;
+    objects.forEach(obj => {
+      if (obj.collected) return;
+      const d = camPos.distanceTo(obj.mesh.position);
+      if (d < minD) { minD = d; nearest = obj; }
+    });
+    if (nearest) {
+      knowledgePanel.innerHTML = '<h3>' + nearest.fact.title + '</h3><div class="en">' + nearest.fact.en + '</div><div class="zh">' + nearest.fact.zh + '</div><div class="py">' + nearest.fact.py + '</div>';
+      knowledgePanel.style.display = 'block';
+      if (!nearest.collected && minD < 2.3) {
+        nearest.collected = true;
+        nearest.mesh.visible = false;
+        score++;
+        scoreEl.textContent = score;
+        checkWin();
+      }
+    } else knowledgePanel.style.display = 'none';
+  }
+
+  function checkWin() {
+    if (score >= 5 && scareCount >= 3 && visitCount >= 3) winGame();
+  }
+
+  function winGame() {
+    gameWon = true;
+    document.exitPointerLock();
+    closeDialog();
+    const totalSec = Math.floor((performance.now() - startTime) / 1000);
+    const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const s = String(totalSec % 60).padStart(2, '0');
+    document.getElementById('finalTime').textContent = '用时 ' + m + ':' + s;
+    winScreen.style.display = 'flex';
+    hud.style.display = 'none';
+    knowledgePanel.style.display = 'none';
+    crosshair.style.display = 'none';
+    nianWarning.style.display = 'none';
+    interactHint.style.display = 'none';
+  }
+
+  function updateTimer() {
+    if (!gameStarted || isPaused || gameWon) return;
+    const totalSec = Math.floor((performance.now() - startTime) / 1000);
+    const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const s = String(totalSec % 60).padStart(2, '0');
+    timerEl.textContent = m + ':' + s;
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const delta = Math.min(clock.getDelta(), 0.05);
+
+    if (gameStarted && isLocked && !isPaused && !gameWon && !inDialog) {
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = yaw;
+      camera.rotation.x = pitch;
+
+      velocity.x -= velocity.x * 8 * delta;
+      velocity.z -= velocity.z * 8 * delta;
+      const direction = new THREE.Vector3();
+      direction.z = Number(moveForward) - Number(moveBackward);
+      direction.x = Number(moveRight) - Number(moveLeft);
+      direction.normalize();
+      const speed = 45;
+      if (moveForward || moveBackward) velocity.z -= direction.z * speed * delta;
+      if (moveLeft || moveRight) velocity.x -= direction.x * speed * delta;
+      const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+      camera.position.addScaledVector(forward, -velocity.z * delta);
+      camera.position.addScaledVector(right, velocity.x * delta);
+      camera.position.x = Math.max(-28, Math.min(28, camera.position.x));
+      camera.position.z = Math.max(-36, Math.min(22, camera.position.z));
+      camera.position.y = 1.7;
+
+      checkCollect();
+      updateNian(delta);
+      updateInteractHint();
+    } else if (gameStarted && !isPaused && !gameWon) {
+      updateNian(delta);
+    }
+
+    npcs.forEach((npc, i) => {
+      npc.mesh.position.y = Math.sin(performance.now() * 0.002 + i) * 0.04;
+    });
+
+    const t = performance.now() * 0.001;
+    objects.forEach((obj, i) => {
+      if (obj.collected) return;
+      obj.ring.rotation.z = t * 1.6 + i;
+      obj.mesh.position.y = obj.baseY + Math.sin(t * 2.2 + i) * 0.13;
+    });
+
+    updateTimer();
+    renderer.render(scene, camera);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

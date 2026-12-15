@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>除夕夜·外卖员 · 广东老小区 · 八关</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Microsoft YaHei', sans-serif;
+      background-color: black;
+    }
+    #info {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      color: #ffcc00;
+      text-shadow: 0 0 10px rgba(255, 0, 0, 0.8);
+      z-index: 100;
+      background: rgba(0,0,0,0.6);
+      padding: 10px 20px;
+      border-left: 5px solid #b30000;
+      pointer-events: none;
+      font-size: 16px;
+    }
+    #status {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: white;
+      background: rgba(0,0,0,0.8);
+      padding: 12px 30px;
+      border-radius: 40px;
+      font-size: 22px;
+      letter-spacing: 2px;
+      border: 1px solid #b30000;
+      text-shadow: 0 0 15px red;
+      z-index: 100;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 6px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.7);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 10px red;
+      z-index: 200;
+      pointer-events: none;
+    }
+    #controls {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      color: #aaa;
+      font-size: 14px;
+      background: rgba(0,0,0,0.5);
+      padding: 8px 15px;
+      border-radius: 20px;
+      z-index: 100;
+      pointer-events: none;
+    }
+    #hint {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      color: #ff9999;
+      background: rgba(30,0,0,0.8);
+      padding: 8px 16px;
+      border-radius: 4px;
+      font-weight: bold;
+      border: 1px solid #ff3333;
+      z-index: 100;
+      pointer-events: none;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0% { opacity: 0.7; }
+      50% { opacity: 1; }
+      100% { opacity: 0.7; }
+    }
+    .vignette {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      box-shadow: inset 0 0 150px rgba(0,0,0,0.9), inset 0 0 300px rgba(80,0,0,0.5);
+      pointer-events: none;
+      z-index: 50;
+    }
+    #level-indicator {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #ffaa00;
+      background: rgba(0,0,0,0.7);
+      padding: 8px 30px;
+      border-radius: 20px;
+      font-size: 18px;
+      border: 1px solid #b30000;
+      z-index: 100;
+      pointer-events: none;
+      letter-spacing: 2px;
+    }
+    #red-packet-icon {
+      position: absolute;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #ffcc00;
+      background: rgba(180, 0, 0, 0.8);
+      padding: 5px 20px;
+      border-radius: 20px;
+      font-size: 16px;
+      border: 2px solid #ffcc00;
+      z-index: 100;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    #red-packet-count {
+      font-weight: bold;
+      font-size: 20px;
+      color: #ffdd44;
+    }
+  </style>
+</head>
+<body>
+  <div id="info">🏮 除夕夜 · 外卖员 · 被困老小区 🏮</div>
+  <div id="level-indicator">第一关：记住这走廊正常的样子</div>
+  <div id="status">观察周围 ...</div>
+  <div id="crosshair"></div>
+  <div id="controls">WASD 移动 | 鼠标查看 | 点击画面锁定 | 双击左键标记异常</div>
+  <div id="hint">⚠️ 观察 门 · 楼梯 · 地板 · 灯光 · 春联 · 鞋子</div>
+  <div id="red-packet-icon">🧧 红包: <span id="red-packet-count">∞</span></div>
+  <div class="vignette"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+    // --- 初始化 ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0a1a);
+    scene.fog = new THREE.FogExp2(0x0a0a1a, 0.03);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 1.6, 5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new PointerLockControls(camera, renderer.domElement);
+    renderer.domElement.addEventListener('click', () => controls.lock());
+
+    // 移动参数 —— 适中偏快，手感舒适
+    const velocity = new THREE.Vector3();
+    const direction = new THREE.Vector3();
+    const moveSpeed = 7.5;
+    let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+
+    document.addEventListener('keydown', (event) => {
+      switch (event.code) {
+        case 'KeyW': moveForward = true; break;
+        case 'KeyS': moveBackward = true; break;
+        case 'KeyA': moveLeft = true; break;
+        case 'KeyD': moveRight = true; break;
+      }
+    });
+    document.addEventListener('keyup', (event) => {
+      switch (event.code) {
+        case 'KeyW': moveForward = false; break;
+        case 'KeyS': moveBackward = false; break;
+        case 'KeyA': moveLeft = false; break;
+        case 'KeyD': moveRight = false; break;
+      }
+    });
+
+    // 双击左键标记异常
+    renderer.domElement.addEventListener('dblclick', () => {
+      if (controls.isLocked) tryMarkAbnormal();
+    });
+
+    // --- 灯光 ---
+    const ambientLight = new THREE.AmbientLight(0x404060);
+    scene.add(ambientLight);
+
+    const corridorLight = new THREE.PointLight(0xaaccff, 0.8, 15);
+    corridorLight.position.set(0, 3.5, 0);
+    corridorLight.castShadow = true;
+    corridorLight.shadow.mapSize.width = 512;
+    corridorLight.shadow.mapSize.height = 512;
+    scene.add(corridorLight);
+
+    const redGlow = new THREE.PointLight(0xff2200, 0.5, 8);
+    redGlow.position.set(2.5, 1.2, -4);
+    scene.add(redGlow);
+
+    const redGlow2 = new THREE.PointLight(0xaa0000, 0.4, 6);
+    redGlow2.position.set(-3, 1.8, -2);
+    scene.add(redGlow2);
+
+    const greenLight = new THREE.PointLight(0x226622, 0.3, 6);
+    greenLight.position.set(0, 0.5, -8);
+    scene.add(greenLight);
+
+    // --- 纹理 ---
+    function createFloorTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#6b5e4a';
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.strokeStyle = '#3a2e1e';
+      ctx.lineWidth = 4;
+      const tileSize = 64;
+      for (let i = 0; i <= 512; i += tileSize) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+      }
+      for (let i = 0; i < 300; i++) {
+        ctx.fillStyle = `rgba(40, 30, 20, ${Math.random() * 0.3})`;
+        ctx.beginPath();
+        ctx.arc(Math.random()*512, Math.random()*512, Math.random()*10+2, 0, 2*Math.PI);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(20,10,5,0.3)';
+      for (let i=0; i<20; i++) {
+        ctx.beginPath();
+        ctx.ellipse(Math.random()*512, Math.random()*512, Math.random()*15+5, Math.random()*8+3, Math.random()*Math.PI, 0, 2*Math.PI);
+        ctx.fill();
+      }
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(2, 4);
+      return texture;
+    }
+
+    function createWallTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#8a7f70';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i=0; i<2000; i++) {
+        ctx.fillStyle = `rgba(60, 50, 40, ${Math.random()*0.5})`;
+        ctx.fillRect(Math.random()*512, Math.random()*512, Math.random()*20, Math.random()*20);
+      }
+      ctx.strokeStyle = 'rgba(40, 30, 20, 0.4)';
+      ctx.lineWidth = 8;
+      for (let i=0; i<30; i++) {
+        ctx.beginPath();
+        ctx.moveTo(Math.random()*512, 0);
+        ctx.lineTo(Math.random()*512, 512);
+        ctx.stroke();
+      }
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(2, 2);
+      return texture;
+    }
+
+    const floorTexture = createFloorTexture();
+    const wallTexture = createWallTexture();
+
+    // --- 基础场景 ---
+    const floorMat = new THREE.MeshStandardMaterial({ map: floorTexture, roughness: 0.9, metalness: 0.1, color: 0xaaaaaa });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 25), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0, 0, -7.5);
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const ceilingMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 1.0, emissive: 0x111111 });
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(12, 25), ceilingMat);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(0, 3.2, -7.5);
+    ceiling.receiveShadow = true;
+    scene.add(ceiling);
+
+    const leftWallMat = new THREE.MeshStandardMaterial({ map: wallTexture, roughness: 1.0, color: 0x9a8f80 });
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.2, 25), leftWallMat);
+    leftWall.position.set(-5.85, 1.6, -7.5);
+    leftWall.receiveShadow = true;
+    leftWall.castShadow = true;
+    scene.add(leftWall);
+
+    const rightWallMat = new THREE.MeshStandardMaterial({ map: wallTexture, roughness: 1.0, color: 0x9a8f80 });
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.2, 25), rightWallMat);
+    rightWall.position.set(5.85, 1.6, -7.5);
+    rightWall.receiveShadow = true;
+    rightWall.castShadow = true;
+    scene.add(rightWall);
+
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(12, 3.2, 0.3), new THREE.MeshStandardMaterial({ map: wallTexture, color: 0x9a8f80 }));
+    backWall.position.set(0, 1.6, 5);
+    backWall.receiveShadow = true;
+    scene.add(backWall);
+
+    const frontWall = new THREE.Mesh(new THREE.BoxGeometry(12, 3.2, 0.3), new THREE.MeshStandardMaterial({ map: wallTexture, color: 0x9a8f80 }));
+    frontWall.position.set(0, 1.6, -20);
+    frontWall.receiveShadow = true;
+    scene.add(frontWall);
+
+    // --- 门生成 ---
+    function createDoor(x, z, rotationY, isAbnormal = false, index = 0) {
+      const doorGroup = new THREE.Group();
+      
+      const doorMat = new THREE.MeshStandardMaterial({ color: isAbnormal ? 0x4a1a1a : 0x5a3e2b, roughness: 0.8, emissive: isAbnormal ? 0x330000 : 0x221100 });
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.4, 0.1), doorMat);
+      door.position.y = 1.2;
+      door.castShadow = true;
+      door.receiveShadow = true;
+      doorGroup.add(door);
+
+      const knobMat = new THREE.MeshStandardMaterial({ color: 0xaa8866, roughness: 0.4, metalness: 0.7 });
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), knobMat);
+      knob.position.set(0.7, 1.2, 0.06);
+      knob.castShadow = true;
+      doorGroup.add(knob);
+
+      // 春联
+      const canvas = document.createElement('canvas');
+      canvas.width = 128; canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#b30000';
+      ctx.fillRect(0, 0, 128, 256);
+      ctx.strokeStyle = '#ffcc00';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4, 4, 120, 248);
+      ctx.font = 'bold 40px "KaiTi", "Microsoft YaHei", serif';
+      ctx.fillStyle = '#000000';
+      ctx.textAlign = 'center';
+      ctx.fillText(isAbnormal ? '死' : '出', 64, 80);
+      ctx.fillText(isAbnormal ? '亡' : '入', 64, 150);
+      ctx.fillText(isAbnormal ? '凶' : '平', 64, 220);
+      if (isAbnormal) {
+        ctx.fillStyle = 'rgba(255,0,0,0.6)';
+        ctx.font = '20px "KaiTi"';
+        ctx.fillText('血', 64, 180);
+        ctx.strokeStyle = '#ff0000';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(10, 40); ctx.lineTo(118, 200); ctx.stroke();
+        ctx.fillStyle = '#8b0000';
+        for (let i=0; i<5; i++) {
+          ctx.beginPath();
+          ctx.arc(20 + i*20, 200 + i*5, 5, 0, 2*Math.PI);
+          ctx.fill();
+        }
+      }
+      const chunlianTex = new THREE.CanvasTexture(canvas);
+      const chunlianMat = new THREE.MeshStandardMaterial({ map: chunlianTex, emissive: isAbnormal ? 0x440000 : 0x330000 });
+      
+      const leftChunlian = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.6, 0.02), chunlianMat);
+      leftChunlian.position.set(-0.95, 1.6, 0.06);
+      leftChunlian.rotation.z = 0.02;
+      doorGroup.add(leftChunlian);
+      
+      const rightChunlian = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.6, 0.02), chunlianMat.clone());
+      rightChunlian.position.set(0.95, 1.6, 0.06);
+      rightChunlian.rotation.z = -0.02;
+      doorGroup.add(rightChunlian);
+
+      // 横批
+      const topCanvas = document.createElement('canvas');
+      topCanvas.width = 256; topCanvas.height = 64;
+      const topCtx = topCanvas.getContext('2d');
+      topCtx.fillStyle = '#b30000';
+      topCtx.fillRect(0, 0, 256, 64);
+      topCtx.strokeStyle = '#ffcc00';
+      topCtx.lineWidth = 4;
+      topCtx.strokeRect(4, 4, 248, 56);
+      topCtx.font = 'bold 36px "KaiTi", "Microsoft YaHei", serif';
+      topCtx.fillStyle = '#000000';
+      topCtx.textAlign = 'center';
+      topCtx.fillText(isAbnormal ? '凶' : '福', 128, 48);
+      const topTex = new THREE.CanvasTexture(topCanvas);
+      const topMat = new THREE.MeshStandardMaterial({ map: topTex });
+      const topChunlian = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.3, 0.02), topMat);
+      topChunlian.position.set(0, 2.7, 0.06);
+      doorGroup.add(topChunlian);
+
+      // 鞋子
+      const shoeGroup = new THREE.Group();
+      if (isAbnormal) {
+        const shoeMat = new THREE.MeshStandardMaterial({ color: 0xaa2222, emissive: 0x330000, roughness: 0.6 });
+        const shoe1 = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.25, 8), shoeMat);
+        shoe1.rotation.x = Math.PI / 2;
+        shoe1.position.set(-0.4, 0.08, 0.3);
+        shoe1.castShadow = true;
+        shoeGroup.add(shoe1);
+        const shoe2 = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.25, 8), shoeMat);
+        shoe2.rotation.x = Math.PI / 2;
+        shoe2.position.set(0.4, 0.08, 0.3);
+        shoe2.castShadow = true;
+        shoeGroup.add(shoe2);
+      } else {
+        const isSlipper = Math.random() > 0.5;
+        const shoeMat = new THREE.MeshStandardMaterial({ color: isSlipper ? 0x4466aa : 0x333333, roughness: 0.8 });
+        const shoe1 = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.1, 0.4), shoeMat);
+        shoe1.position.set(-0.4, 0.05, 0.3);
+        shoe1.castShadow = true;
+        shoeGroup.add(shoe1);
+        const shoe2 = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.1, 0.4), shoeMat);
+        shoe2.position.set(0.4, 0.05, 0.3);
+        shoe2.castShadow = true;
+        shoeGroup.add(shoe2);
+      }
+      doorGroup.add(shoeGroup);
+
+      doorGroup.position.set(x, 0, z);
+      doorGroup.rotation.y = rotationY;
+      doorGroup.userData = { index, originalAbnormal: isAbnormal, marked: false };
+      
+      return doorGroup;
+    }
+
+    // --- 门与关卡数据 ---
+    let doors = [];
+    let exitDoor = null;
+    const markedDoors = new Set();
+
+    // 8个侧门索引0-7，尽头门索引8
+    const doorConfigs = [
+      { x: -5.7, z: -2, rot: Math.PI/2, idx: 0 },
+      { x: -5.7, z: -7, rot: Math.PI/2, idx: 1 },
+      { x: -5.7, z: -12, rot: Math.PI/2, idx: 2 },
+      { x: -5.7, z: -17, rot: Math.PI/2, idx: 3 },
+      { x: 5.7, z: -2, rot: -Math.PI/2, idx: 4 },
+      { x: 5.7, z: -7, rot: -Math.PI/2, idx: 5 },
+      { x: 5.7, z: -12, rot: -Math.PI/2, idx: 6 },
+      { x: 5.7, z: -17, rot: -Math.PI/2, idx: 7 }
+    ];
+
+    // 关卡配置：每关需要标记的异常门索引
+    const levelConfigs = [
+      [],                             // 第一关：全部正常
+      [1],                            // 第二关
+      [1, 6],                         // 第三关
+      [1, 3, 6],                      // 第四关
+      [1, 3, 6, 8],                   // 第五关（8是尽头门）
+      [0, 1, 3, 6, 8],                // 第六关
+      [0, 1, 2, 3, 6, 8],             // 第七关
+      [0, 1, 2, 3, 4, 5, 6, 8]        // 第八关
+    ];
+
+    const levelHints = [
+      '第一关：记住这走廊正常的样子',
+      '第二关：双击左键用红包标记异常',
+      '第三关：注意春联和鞋子...',
+      '第四关：门板颜色也不对劲...',
+      '第五关：尽头的红门也是异常！',
+      '第六关：灯光在闪...仔细看',
+      '第七关：到处都是异常...',
+      '第八关：最后的考验...'
+    ];
+
+    const levelIndicator = document.getElementById('level-indicator');
+    const statusDiv = document.getElementById('status');
+
+    function buildDoors(abnormalIndices = []) {
+      doors.forEach(d => scene.remove(d));
+      doors = [];
+      if (exitDoor) { scene.remove(exitDoor); exitDoor = null; }
+
+      doorConfigs.forEach(cfg => {
+        const abnormal = abnormalIndices.includes(cfg.idx);
+        const door = createDoor(cfg.x, cfg.z, cfg.rot, abnormal, cfg.idx);
+        scene.add(door);
+        doors.push(door);
+      });
+
+      // 尽头门索引8
+      const exitAbnormal = abnormalIndices.includes(8);
+      exitDoor = createDoor(0, -19.8, 0, exitAbnormal, 8);
+      exitDoor.userData.isExit = true;
+      // 让尽头门更大更显眼
+      exitDoor.children.forEach(child => {
+        if (child.isMesh && child.geometry.type === 'BoxGeometry' && child.geometry.parameters.height === 2.4) {
+          child.scale.set(1.25, 1.25, 1.25);
+          child.material.color.setHex(exitAbnormal ? 0x8b0000 : 0x5a3e2b);
+          child.material.emissive.setHex(exitAbnormal ? 0x440000 : 0x221100);
+        }
+      });
+      scene.add(exitDoor);
+      // 把尽头门也加入doors数组以便射线检测
+      doors.push(exitDoor);
+    }
+
+    // 楼梯等静态场景
+    const stairGroup = new THREE.Group();
+    const stepMat = new THREE.MeshStandardMaterial({ color: 0x6a5a4a, roughness: 0.9 });
+    for (let i = 0; i < 5; i++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.2, 0.4), stepMat);
+      step.position.set(-3.5, 0.1 + i * 0.2, -18 + i * 0.4);
+      step.castShadow = true;
+      step.receiveShadow = true;
+      stairGroup.add(step);
+    }
+    scene.add(stairGroup);
+
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.7 });
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4, 6), railMat);
+    rail.position.set(-2.6, 1.2, -16);
+    rail.rotation.z = 0.1;
+    rail.rotation.x = 0.4;
+    scene.add(rail);
+
+    const trashMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
+    for (let i=0; i<30; i++) {
+      const trash = new THREE.Mesh(new THREE.SphereGeometry(0.03 + Math.random()*0.05, 4), trashMat);
+      trash.position.set((Math.random()-0.5)*10, 0.01, (Math.random()-0.5)*22 - 5);
+      trash.castShadow = true;
+      scene.add(trash);
+    }
+
+    const particleGeo = new THREE.BufferGeometry();
+    const particleCount = 600;
+    const positions = new Float32Array(particleCount * 3);
+    for (let i = 0; i < particleCount * 3; i += 3) {
+      positions[i] = (Math.random() - 0.5) * 20;
+      positions[i+1] = Math.random() * 5;
+      positions[i+2] = (Math.random() - 0.5) * 25 - 5;
+    }
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const particleMat = new THREE.PointsMaterial({ color: 0xaa9977, size: 0.03, transparent: true, opacity: 0.4 });
+    const particles = new THREE.Points(particleGeo, particleMat);
+    scene.add(particles);
+
+    // --- 标记逻辑 ---
+    function tryMarkAbnormal() {
+      const raycaster = new THREE.Raycaster();
+      const direction = new THREE.Vector3();
+      camera.getWorldDirection(direction);
+      raycaster.set(camera.position, direction);
+
+      const intersects = raycaster.intersectObjects(doors, true);
+      let hitDoor = null;
+      for (let intersect of intersects) {
+        let obj = intersect.object;
+        while (obj.parent && !doors.includes(obj)) obj = obj.parent;
+        if (doors.includes(obj)) { hitDoor = obj; break; }
+      }
+
+      if (!hitDoor) {
+        updateStatus('没有对准门。靠近门再双击左键。');
+        return;
+      }
+
+      const idx = hitDoor.userData.index;
+      const isAbnormal = hitDoor.userData.originalAbnormal;
+
+      if (markedDoors.has(idx)) {
+        updateStatus('这扇门已经标记过了。');
+        return;
+      }
+
+      if (isAbnormal) {
+        markedDoors.add(idx);
+        hitDoor.userData.marked = true;
+
+        // 添加红包
+        const packetMat = new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0x440000 });
+        const packet = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 0.05), packetMat);
+        packet.position.set(0.6, 1.7, 0.1);
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xffcc00, emissive: 0x442200 });
+        const goldBar = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, 0.06), goldMat);
+        goldBar.position.set(0, 0, 0.03);
+        packet.add(goldBar);
+        hitDoor.add(packet);
+
+        updateStatus('✅ 红包已标记！');
+        checkLevelComplete();
+      } else {
+        updateStatus('❌ 这扇门是正常的，不是异常。');
+      }
+    }
+
+    // --- 关卡管理 ---
+    let currentLevel = 0;
+    const totalLevels = 8;
+
+    function loadLevel(levelIdx) {
+      currentLevel = levelIdx;
+      const abnormalIndices = levelConfigs[levelIdx];
+      buildDoors(abnormalIndices);
+      markedDoors.clear();
+      levelIndicator.textContent = levelHints[levelIdx];
+      updateStatus(levelIdx === 0 ? '仔细观察每一扇门、地板、灯光...记住正常的样子' : `第${levelIdx+1}关：寻找异常，双击左键标记`);
+      adjustAtmosphere(levelIdx);
+    }
+
+    function adjustAtmosphere(level) {
+      const t = level / (totalLevels - 1);
+      scene.fog.density = 0.03 + t * 0.05;
+      ambientLight.intensity = 0.3 - t * 0.2;
+      redGlow.intensity = 0.3 + t * 0.8;
+      redGlow2.intensity = 0.2 + t * 0.6;
+      scene.background = new THREE.Color().setHSL(0, 0.3 + t*0.3, 0.03 - t*0.01);
+    }
+
+    function checkLevelComplete() {
+      const abnormalIndices = levelConfigs[currentLevel];
+      const allMarked = abnormalIndices.every(idx => markedDoors.has(idx));
+
+      if (allMarked) {
+        if (currentLevel < totalLevels - 1) {
+          updateStatus('🎉 所有异常已标记！进入下一关...');
+          setTimeout(() => loadLevel(currentLevel + 1), 1500);
+        } else {
+          updateStatus('🏆 你成功通过了所有关卡！但...你真的逃出去了吗？');
+          levelIndicator.textContent = '🏆 通关！';
+        }
+      }
+    }
+
+    function updateStatus(msg) {
+      statusDiv.textContent = msg;
+    }
+
+    // 初始化
+    loadLevel(0);
+
+    // --- 动画循环 ---
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      const time = performance.now() * 0.001;
+      const levelFactor = currentLevel / (totalLevels - 1);
+
+      corridorLight.intensity = 0.8 + Math.sin(time * (10 + levelFactor * 20)) * (0.15 + levelFactor * 0.3);
+      redGlow.intensity = 0.3 + levelFactor * 0.8 + Math.sin(time * 8) * 0.2;
+      greenLight.intensity = 0.3 + Math.sin(time * 3) * 0.1;
+      particles.rotation.y += 0.0005;
+
+      if (controls.isLocked) {
+        velocity.x -= velocity.x * 10.0 * delta;
+        velocity.z -= velocity.z * 10.0 * delta;
+        direction.z = Number(moveForward) - Number(moveBackward);
+        direction.x = Number(moveRight) - Number(moveLeft);
+        direction.normalize();
+        if (moveForward || moveBackward) velocity.z -= direction.z * moveSpeed * delta;
+        if (moveLeft || moveRight) velocity.x -= direction.x * moveSpeed * delta;
+        controls.moveRight(-velocity.x * delta);
+        controls.moveForward(-velocity.z * delta);
+
+        const pos = camera.position;
+        pos.x = Math.max(-4.5, Math.min(4.5, pos.x));
+        pos.z = Math.max(-19.3, Math.min(3.5, pos.z));
+        pos.y = 1.6;
+      }
+
+      // 状态提示（靠近门时）
+      let nearestDoor = null, nearestDist = 100;
+      doors.forEach(door => {
+        const dist = camera.position.distanceTo(door.position);
+        if (dist < nearestDist) { nearestDist = dist; nearestDoor = door; }
+      });
+
+      if (nearestDoor && nearestDist < 2.8) {
+        const marked = nearestDoor.userData.marked;
+        const abnormal = nearestDoor.userData.originalAbnormal;
+        if (marked) updateStatus('🧧 已标记的门。');
+        else if (abnormal) updateStatus('⚠️ 这扇门似乎不正常... 双击左键标记');
+        else updateStatus('🚪 正常的门。');
+      } else {
+        updateStatus(currentLevel === 0 ? '👀 记住这些门正常的样子...' : '👀 寻找异常，双击左键标记（红包无限）');
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    console.log('游戏已修复：移速7.5，尽头红门可标记，红包无限。');
+  </script>
+</body>
+</html>

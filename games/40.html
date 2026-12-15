@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Azure Dragon Festival</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--card:#fff;--fg:#14233f;--btn:#1f6fd1}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#17264a;--fg:#eaf1ff;--btn:#3a8cff}}
+:root[data-theme="dark"]{--card:#17264a;--fg:#eaf1ff;--btn:#3a8cff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0;overflow:hidden;background:#0d1a3a;font-family:system-ui,-apple-system,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;display:block;touch-action:none}
+#hud{position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:4px;background:rgba(8,16,40,.7);color:#fff;padding:8px 12px;border-radius:10px;font-size:14px}
+#hint,#msg,#talk{position:fixed;left:50%;transform:translateX(-50%);background:rgba(8,16,40,.78);color:#fff;padding:8px 14px;border-radius:16px;font-size:15px;text-align:center;max-width:90vw}
+#hint{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+#talk{bottom:calc(60px + env(safe-area-inset-bottom,0px));max-width:min(560px,90vw);background:rgba(120,30,30,.88);line-height:1.4}
+#msg{top:calc(14px + env(safe-area-inset-top,0px));background:rgba(31,111,209,.92)}
+#hint:empty,#msg:empty,#talk:empty{display:none}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4);padding:16px}
+.card{background:var(--card);color:var(--fg);padding:22px 26px;border-radius:16px;max-width:440px;line-height:1.5}
+.card h1{margin:0 0 8px;font-size:26px}.card p{margin:6px 0}
+#play{margin-top:10px;background:var(--btn);color:#fff;border:0;border-radius:10px;padding:10px 26px;font-size:18px;cursor:pointer}
+#pad{display:none;position:fixed;left:14px;bottom:calc(70px + env(safe-area-inset-bottom,0px));grid-template:repeat(2,52px)/repeat(3,52px);gap:4px}
+#pad button,#eb{background:rgba(8,16,40,.65);color:#fff;border:0;border-radius:12px;font-size:20px;touch-action:none}
+#eb{display:none;position:fixed;right:18px;bottom:calc(80px + env(safe-area-inset-bottom,0px));width:72px;height:72px;border-radius:50%;font-size:26px;font-weight:bold}
+#pad{display:grid}#eb{display:block}
+.menu{display:flex;flex-direction:column;gap:10px;margin-top:14px}.menu button,.bk{background:var(--btn);color:#fff;border:0;border-radius:10px;padding:11px 26px;font-size:18px;cursor:pointer}.bk{margin-top:10px}
+#mainCard,#pauseCard{text-align:center;min-width:270px}#sub{margin:0;opacity:.85}#start label{display:block;margin:14px 0}#start input[type=range]{width:100%}
+#mb{display:none;position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top,0px));background:rgba(8,16,40,.7);color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:15px;cursor:pointer}
+</style></head><body>
+<div id="hud"><b>🏮 Lanterns: <span id="ln">0</span>/8</b><span>📖 Stories: <b id="sy">0</b>/6</span><span>Festival: <b id="fs">waiting</b></span><span>Keys: <b id="kp">–</b></span></div>
+<div id="msg"></div><div id="talk"></div><div id="hint"></div>
+<div id="pad"><button data-k="KeyW" style="grid-area:1/2">W</button><button data-k="KeyA" style="grid-area:2/1">A</button><button data-k="KeyS" style="grid-area:2/2">S</button><button data-k="KeyD" style="grid-area:2/3">D</button></div>
+<button id="eb">E</button><button id="mb">☰ Menu</button>
+<div id="start"><div class="card" id="mainCard"><h1>🐉 Azure Dragon Festival</h1><p id="sub">Honor the Azure Dragon of the East</p><div class="menu"><button id="play">Begin Festival</button><button data-go="howCard">How to Play</button><button data-go="setCard">Settings</button></div></div><div class="card" id="pauseCard" style="display:none"><h1>⏸ Paused</h1><div class="menu"><button id="bRes">Resume</button><button data-go="howCard">How to Play</button><button data-go="setCard">Settings</button><button id="bMain">Restart / Main Menu</button></div></div><div class="card" id="howCard" style="display:none"><h1>How to Play</h1>
+<p>In this valley village, the people honor the Azure Dragon of the East, guardian of spring and rain. Tonight is the festival, but the shrine has no light yet.</p>
+<p>1. Follow the blue light beams to find <b>8 azure lanterns</b>.<br>2. Chat with the villagers to learn their tradition.<br>3. Bring the lanterns to the central shrine and wake the dragon!</p>
+<p><b>Move:</b> WASD · <b>Look:</b> drag mouse or finger / arrow keys · <b>Forward:</b> W (runs) · <b>Back:</b> S · <b>Talk / offer:</b> E · <b>Menu:</b> Esc or P</p>
+<button class="bk" data-back>Back</button></div><div class="card" id="setCard" style="display:none"><h1>Settings</h1><label>Look sensitivity<input type="range" id="sens" min="2" max="10" value="5"></label><label><input type="checkbox" id="fxOn" checked> Fireworks</label><label><input type="checkbox" id="hintOn" checked> Show hints</label><button class="bk" data-back>Back</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+addEventListener("error",e=>{const m=document.getElementById("msg");if(m)m.textContent="⚠ "+e.message+" (line "+e.lineno+")"});
+const T=THREE,$=id=>document.getElementById(id),R=(a,b)=>a+Math.random()*(b-a),TAU=Math.PI*2;
+const scene=new T.Scene();scene.background=new T.Color(0x0d1a3a);scene.fog=new T.Fog(0x14244a,40,150);
+const cam=new T.PerspectiveCamera(70,innerWidth/innerHeight,.1,300);cam.rotation.order="YXZ";scene.add(cam);
+const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(innerWidth,innerHeight);document.body.appendChild(ren.domElement);
+scene.add(new T.HemisphereLight(0x8fa8ff,0x2a3a50,.95));const moonL=new T.DirectionalLight(0xaec6ff,.55);moonL.position.set(-30,50,-40);scene.add(moonL);
+const mats={},M=c=>mats[c]||(mats[c]=new T.MeshLambertMaterial({color:c})),MB=c=>new T.MeshBasicMaterial({color:c});
+function mesh(g,c,x,y,z,p,s,m){const o=new T.Mesh(g,m||M(c));o.position.set(x,y,z);if(s)o.scale.set(...s);(p||scene).add(o);return o}
+const SP=new T.SphereGeometry(1,14,10),BX=new T.BoxGeometry(1,1,1),CY=new T.CylinderGeometry(1,1,1,12),CG={};
+const sph=(r,c,x,y,z,p,s=[1,1,1],m)=>mesh(SP,c,x,y,z,p,s.map(v=>v*r),m);
+const box=(w,h,d,c,x,y,z,p,m)=>mesh(BX,c,x,y,z,p,[w,h,d],m);
+const cyl=(r,h,c,x,y,z,p,m)=>mesh(CY,c,x,y,z,p,[r,h,r],m);
+const cone=(r,h,c,x,y,z,p,n)=>mesh(CG[n]||(CG[n]=new T.ConeGeometry(1,1,n)),c,x,y,z,p,[r,h,r]);
+function tag(t,x,y,z,k=1){const c=document.createElement("canvas");c.width=420;c.height=96;const g=c.getContext("2d");g.fillStyle="rgba(8,16,40,.6)";g.fillRect(0,0,420,96);g.font="bold 40px system-ui,sans-serif";g.fillStyle="#fff";g.textAlign="center";g.textBaseline="middle";g.fillText(t,210,50);
+const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));s.scale.set(3.4*k,.78*k,1);s.position.set(x,y,z);scene.add(s)}
+
+// sky, ground, plaza
+const sm=new T.Mesh(SP,new T.MeshBasicMaterial({color:0xfff6d8,fog:false}));sm.position.set(-60,80,-150);sm.scale.setScalar(10);scene.add(sm);
+const sa=[];for(let i=0;i<400;i++){const a=R(0,TAU),b=R(.15,1.4);sa.push(Math.cos(a)*Math.cos(b)*200,Math.sin(b)*200,Math.sin(a)*Math.cos(b)*200)}
+const sg=new T.BufferGeometry();sg.setAttribute("position",new T.Float32BufferAttribute(sa,3));scene.add(new T.Points(sg,new T.PointsMaterial({color:0xffffff,size:1.6,fog:false,sizeAttenuation:false})));
+const gr=mesh(new T.PlaneGeometry(400,400),0x3a6444,0,0,0);gr.rotation.x=-Math.PI/2;
+function disc(r,c,y){const m=mesh(new T.CircleGeometry(r,48),c,0,y,0);m.rotation.x=-Math.PI/2}
+box(5,.04,32,0x9c8f74,0,.02,24);disc(10,0xb9b2a0,.03);disc(6.5,0x8f8a7c,.04);disc(3,0x6b6a62,.05);
+for(let i=0;i<12;i++){const h=R(40,60),a=i/12*TAU+R(0,.3);cone(35,h,0x2a3a66,Math.sin(a)*115,h/2-2,Math.cos(a)*115,scene,4)}
+const tr=new T.InstancedMesh(new T.ConeGeometry(1,1,6),new T.MeshLambertMaterial(),180),d=new T.Object3D(),col=new T.Color();
+for(let i=0;i<180;i++){const a=R(0,TAU),r=R(62,95),h=R(7,12);d.position.set(Math.sin(a)*r,h/2,Math.cos(a)*r);d.scale.set(3,h,3);d.updateMatrix();tr.setMatrixAt(i,d.matrix);tr.setColorAt(i,col.setHSL(R(.3,.4),.45,R(.15,.25)))}
+scene.add(tr);
+
+// village
+const cir=[];
+for(let i=0;i<10;i++){const a=.6+i*(TAU-1.2)/9,x=Math.sin(a)*30,z=Math.cos(a)*30,g=new T.Group();g.position.set(x,0,z);g.rotation.y=Math.atan2(-x,-z);scene.add(g);
+box(6,3.2,5,0xe8dcc0,0,1.6,0,g);const r=cone(4.7,2.6,i%2?0x8c2d2a:0x1f6f78,0,4.5,0,g,4);r.rotation.y=Math.PI/4;
+box(1.1,2.1,.15,0xa02a2a,0,1.05,2.55,g);for(const s of[-2,2])box(1,1,.1,0,s,1.9,2.55,g,MB(0xffd36b));
+for(const s of[-.9,.9])sph(.28,0,s,2.6,2.7,g,[1,1.2,1],MB(0xff3b30));cir.push({x,z,r:4.3})}
+for(const s of[-1,1])cyl(.35,6,0xb02a2a,s*3.4,3,38);box(9.5,.5,.9,0x1b1b1b,0,6.2,38);box(8,.4,.5,0xb02a2a,0,5.3,38);tag("🏮 Azure Dragon Village",0,8.4,38,2);
+for(let i=0;i<12;i++){const a=i/12*TAU,x=Math.sin(a)*12,z=Math.cos(a)*12;cyl(.1,4,0x5a3a22,x,2,z);sph(.45,0,x,4.4,z,scene,[1,1.3,1],MB(0xff4a3d))}
+
+// shrine
+const AZ=0x2a8cff;cyl(2.4,.8,0x7d7a72,0,.4,0);
+[1.3,1.05,.8,.55].forEach((r,i)=>{const t=new T.Mesh(new T.TorusGeometry(r,.32,8,20),M(AZ));t.rotation.x=Math.PI/2;t.position.y=1.2+i*.55;scene.add(t)});
+sph(.6,AZ,0,3.55,.1,scene,[1,.9,1.2]);for(const s of[-1,1]){const h=cone(.12,.8,0xffc94d,s*.28,4.1,-.15,scene,6);h.rotation.x=-.7;sph(.09,0,s*.25,3.7,.75,scene,[1,1,1],MB(0xffffff))}
+const pearl=sph(.3,0,0,5.2,0,scene,[1,1,1],MB(0xffe27a));const sl=new T.PointLight(0x3aa0ff,1.3,28);sl.position.set(0,3,0);scene.add(sl);
+tag("🐉 Azure Dragon Shrine",0,7,0,1.6);cir.push({x:0,z:0,r:2.6});
+
+// azure lanterns to collect
+const LN=[];for(let i=0;i<8;i++){const a=i/8*TAU+R(-.2,.2),rr=i%2?42:16,x=Math.sin(a)*rr,z=Math.cos(a)*rr,g=new T.Group();g.position.set(x,1.6,z);scene.add(g);
+sph(.5,0,0,0,0,g,[1,1.25,1],MB(0x59c8ff));cyl(.3,.12,0xffc94d,0,.7,0,g);cyl(.3,.12,0xffc94d,0,-.7,0,g);
+const beam=mesh(new T.CylinderGeometry(.15,.15,14,8,1,true),0,0,6,0,g,undefined,new T.MeshBasicMaterial({color:0x59c8ff,transparent:true,opacity:.25,depthWrite:false}));
+LN.push({g,beam,x,z,got:false,ph:R(0,6)})}
+
+// villagers
+const LORE=[["Elder Mei","Long ago a drought struck our valley. The Azure Dragon of the East called the rain, and the rice grew green again."],["Baker Lin","The dragon guards the spring. Every festival we bake blue rice cakes in its honor."],["Little Bo","Grandma says a wish tied to a lantern flies up on the dragon’s tail!"],["Drummer Wei","Three drum beats wake the dragon: one for the sky, one for the river, one for us."],["Weaver Hua","We stitch azure ribbons above every door to welcome the dragon’s blessing."],["Fisher Jun","On festival morning the river runs blue. That is the dragon bathing."]];
+const VC=[0xc0392b,0xe6b800,0x1f8a8a,0x8e44ad,0xd35400,0x2e86c1],V=LORE.map((l,i)=>{const g=new T.Group();cyl(.4,1.2,VC[i],0,.6,0,g);sph(.32,0xf0c9a0,0,1.5,0,g);
+if(i%2==0)cone(.5,.35,0xe0b84a,0,1.9,0,g,8);else sph(.34,0x222222,0,1.58,-.04,g,[1,.8,1]);
+const a=i/6*TAU,hx=Math.sin(a)*8,hz=Math.cos(a)*8;g.position.set(hx,0,hz);scene.add(g);return{g,n:l[0],s:l[1],hx,hz,x:hx,z:hz,tx:hx,tz:hz,wait:R(0,3),told:false}});
+
+// dragon
+const DR=new T.Group();DR.visible=false;DR.scale.setScalar(.001);scene.add(DR);const SEG=[];
+for(let i=0;i<36;i++){const g=new T.Group(),r=1.15*(1-i/52);sph(r,AZ,0,0,0,g);if(i%2==0)cone(r*.45,r*1.1,0xffc94d,0,r*.95,0,g,6);if(i%3==0)sph(r*.6,0x9ad3ff,0,-r*.5,0,g,[1,.6,1]);DR.add(g);SEG.push(g)}
+const HD=new T.Group();sph(.9,AZ,0,0,0,HD,[1.1,.9,1.5]);sph(.55,0x5fb0ff,0,-.2,1.2,HD,[1,.7,1]);
+for(const s of[-1,1]){const h=cone(.14,1.2,0xffc94d,s*.45,.75,-.5,HD,6);h.rotation.x=-.9;sph(.14,0,s*.5,.3,.95,HD,[1,1,1],MB(0xffffff));sph(.07,0,s*.5,.3,1.07,HD,[1,1,1],MB(0x111111));const w=box(.05,.05,2.2,0xffd35c,s*.7,-.15,-.8,HD);w.rotation.y=-s*.5}
+HD.add(new T.PointLight(0x4aa8ff,1.5,35));DR.add(HD);
+const P=(u,o)=>{o.set(26*Math.cos(u)+6*Math.cos(3*u),13+5*Math.sin(2*u),26*Math.sin(u)+6*Math.sin(3*u));return o},tv=new T.Vector3();
+
+// fireworks
+const FN=1400,fp=new Float32Array(FN*3).fill(-200),fc=new Float32Array(FN*3),fv=new Float32Array(FN*3),fl=new Float32Array(FN),fg=new T.BufferGeometry();
+fg.setAttribute("position",new T.BufferAttribute(fp,3));fg.setAttribute("color",new T.BufferAttribute(fc,3));
+const fw=new T.Points(fg,new T.PointsMaterial({size:1,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));fw.frustumCulled=false;scene.add(fw);
+let fi=0;function burst(x,y,z){if(!fxOn)return;const c=new T.Color().setHSL(Math.random(),1,.6);for(let i=0;i<70;i++){const k=fi++%FN,a=R(0,TAU),b=R(-1.4,1.4),s=R(6,14);fp.set([x,y,z],k*3);fv.set([Math.cos(a)*Math.cos(b)*s,Math.sin(b)*s,Math.sin(a)*Math.cos(b)*s],k*3);fc.set([c.r,c.g,c.b],k*3);fl[k]=R(1.2,2)}}
+
+// input & state
+let yaw=0,pitch=0,px=0,pz=48,started=false,fest=false,got=0,stories=0,msgT=0,talkT=0,bt=0,ft=0,fireT=0;const keys={};
+const hit=(x,z)=>cir.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.4);
+const KC={87:"KeyW",65:"KeyA",83:"KeyS",68:"KeyD",69:"KeyE",37:"ArrowLeft",38:"ArrowUp",39:"ArrowRight",40:"ArrowDown",16:"ShiftLeft"},KM={w:"KeyW",a:"KeyA",s:"KeyS",d:"KeyD",e:"KeyE"},kc=e=>KC[e.keyCode]||KM[(e.key||"").toLowerCase()]||e.code;
+addEventListener("keydown",e=>{const c=kc(e);if(c=="Escape"||c=="KeyP"){if(started&&!e.repeat)paused?closeMenu():openPause();return}if(paused||!started)return;if(/^(Key[WASDE]|Arrow|Shift|Space)/.test(c))e.preventDefault();keys[c]=1;if(c=="KeyE"&&!e.repeat)act()},true);
+addEventListener("keyup",e=>{keys[kc(e)]=0},true);addEventListener("pointerdown",()=>window.focus(),true);addEventListener("blur",()=>{for(const k in keys)keys[k]=0});
+let lx=0,ly=0;const cv=ren.domElement;cv.addEventListener("pointerdown",e=>{lx=e.clientX;ly=e.clientY;window.focus()});
+cv.addEventListener("pointermove",e=>{if(e.buttons){yaw-=(e.clientX-lx)*sens;pitch=Math.max(-1.2,Math.min(1.2,pitch-(e.clientY-ly)*sens));lx=e.clientX;ly=e.clientY}});
+document.querySelectorAll("#pad button").forEach(b=>{const k=b.dataset.k;b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=1});for(const ev of["pointerup","pointerleave","pointercancel"])b.addEventListener(ev,()=>keys[k]=0)});
+$("eb").addEventListener("pointerdown",e=>{e.preventDefault();act()});
+let paused=false,sens=.005,fxOn=true;const cards=["mainCard","pauseCard","howCard","setCard"];
+function showCard(id){$("start").style.display="flex";cards.forEach(c=>$(c).style.display=c==id?"block":"none")}
+function closeMenu(){$("start").style.display="none";paused=false;window.focus();ren.domElement.tabIndex=0;ren.domElement.focus()}
+function openPause(){if(!started)return;paused=true;for(const k in keys)keys[k]=0;showCard("pauseCard")}
+$("play").onclick=()=>{started=true;$("mb").style.display="block";closeMenu()};
+$("bRes").onclick=closeMenu;$("bMain").onclick=()=>location.reload();$("mb").onclick=openPause;
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>showCard(b.dataset.go));
+document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>showCard(started?"pauseCard":"mainCard"));
+$("sens").oninput=e=>sens=e.target.value*.001;$("fxOn").onchange=e=>fxOn=e.target.checked;$("hintOn").onchange=e=>$("hint").style.display=e.target.checked?"":"none";
+addEventListener("resize",()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+const say=t=>{$("msg").textContent=t;msgT=3};
+const nearV=()=>{let b=null,m=3.6;for(const v of V){const d=Math.hypot(px-v.x,pz-v.z);if(d<m){m=d;b=v}}return b};
+function startFest(){fest=true;DR.visible=true;ft=0;$("fs").textContent="🐉 Celebrating!";LN.forEach(l=>{l.g.visible=true;l.beam.visible=false});for(let i=0;i<6;i++)burst(R(-15,15),R(20,32),R(-15,15));say("The Azure Dragon awakens! Happy festival! 🎆")}
+function act(){if(!started||paused)return;const v=nearV();
+if(v){$("talk").textContent="🗣 "+v.n+": "+v.s;talkT=8;if(!v.told){v.told=true;stories++;$("sy").textContent=stories}return}
+if(Math.hypot(px,pz)<7){if(fest){burst(R(-12,12),R(16,28),R(-12,12));say("Make a wish! 🎆")}else if(got<8)say("The shrine needs 8 azure lanterns ("+got+"/8). Follow the blue light beams!");else startFest();return}
+say("Find azure lanterns, chat with villagers, or visit the shrine.")}
+
+const clock=new T.Clock();
+(function loop(){requestAnimationFrame(loop);const dt0=clock.getDelta(),dt=paused?0:Math.min(dt0,.05),t=clock.elapsedTime;
+if(started){yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*1.8*dt;
+const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),v=(keys.ShiftLeft||f>0?10:6)*dt;
+const mx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*v,mz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
+if(!hit(px+mx,pz))px+=mx;if(!hit(px,pz+mz))pz+=mz;const r=Math.hypot(px,pz);if(r>60){px*=60/r;pz*=60/r}if(f||s)bt+=dt*9}
+cam.position.set(px,1.7+Math.sin(bt)*.05,pz);cam.rotation.set(pitch,yaw,0);
+LN.forEach((l,i)=>{if(!fest){if(l.got)return;l.g.position.y=1.6+Math.sin(t*2+l.ph)*.25;l.g.rotation.y=t;
+if(started&&Math.hypot(px-l.x,pz-l.z)<1.8){l.got=true;l.g.visible=false;got++;$("ln").textContent=got;say(got<8?"Azure lantern found! "+got+"/8":"All 8 lanterns found! Bring them to the shrine.")}}
+else{const a=t*.6+i*.785;l.g.position.set(Math.sin(a)*4.5,5.5+Math.sin(t*2+i)*.4,Math.cos(a)*4.5)}});
+pearl.position.y=5.2+Math.sin(t*2)*.15;
+for(const v of V){let dancing=fest;if(v.wait>0)v.wait-=dt;else{const ex=v.tx-v.x,ez=v.tz-v.z,d=Math.hypot(ex,ez);if(d>.3&&!fest){v.x+=ex/d*1.2*dt;v.z+=ez/d*1.2*dt;v.g.rotation.y=Math.atan2(ex,ez)}else if(!fest){v.wait=R(1.5,4);v.tx=v.hx+R(-3,3);v.tz=v.hz+R(-3,3)}}
+v.g.position.set(v.x,dancing?Math.abs(Math.sin(t*5+v.hx))*.5:0,v.z);if(dancing)v.g.rotation.y+=dt*2}
+if(fest){ft+=dt;DR.scale.setScalar(Math.min(1,ft/3));const u=ft*.5;for(let i=0;i<36;i++)P(u-(i+1)*.075,SEG[i].position);P(u,HD.position);P(u+.05,tv);HD.lookAt(tv.x*DR.scale.x,tv.y*DR.scale.x,tv.z*DR.scale.x);
+fireT-=dt;if(fireT<=0){const a=R(0,TAU),r=R(15,45);burst(Math.sin(a)*r,R(22,40),Math.cos(a)*r);fireT=R(.4,.9)}}
+for(let k=0;k<FN;k++){if(fl[k]>0){fl[k]-=dt;fv[k*3+1]-=6*dt;fp[k*3]+=fv[k*3]*dt;fp[k*3+1]+=fv[k*3+1]*dt;fp[k*3+2]+=fv[k*3+2]*dt;if(fl[k]<=0)fp[k*3+1]=-200}}
+fg.attributes.position.needsUpdate=true;fg.attributes.color.needsUpdate=true;
+if(msgT>0){msgT-=dt;if(msgT<=0)$("msg").textContent=""}if(talkT>0){talkT-=dt;if(talkT<=0)$("talk").textContent=""}
+let h="";if(started){const v=nearV();h=v?"Press E to talk to "+v.n:Math.hypot(px,pz)<7?(fest?"Press E to launch fireworks":got>=8?"Press E to offer the lanterns":"Press E at the shrine"):fest?"Enjoy the dragon dance! Chat with dancing villagers":got<8?"Follow the blue beams to find lanterns ("+got+"/8)":"Bring the lanterns to the central shrine"}
+if($("hint").textContent!==h)$("hint").textContent=h;
+$("kp").textContent=Object.keys(keys).filter(k=>keys[k]).join(" ")||"–";
+ren.render(scene,cam)})();
+</script></body></html>

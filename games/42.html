@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goat Year Quest - Year of the Goat</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:#120816;color:#ffe9b0;font-family:"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC","Apple Color Emoji","Segoe UI Emoji",sans-serif}
+canvas{display:block}
+#hud{position:fixed;top:0;left:0;right:0;display:none;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:14px 20px;font-size:19px;font-weight:600;pointer-events:none;text-shadow:0 2px 6px #000}
+#hud span{background:rgba(120,10,10,.7);border:1px solid #e6b422;border-radius:10px;padding:6px 14px}
+#coll{position:fixed;top:66px;left:20px;display:none;flex-direction:column;gap:2px;padding:4px 10px;background:rgba(90,8,8,.75);border:1px solid #e6b422;border-radius:10px;font-size:22px;pointer-events:none}
+.crow{display:flex;align-items:center}
+.crow.rr{border-top:1px solid rgba(230,180,34,.4);padding-top:2px}
+#coll b{font-size:15px;margin-right:8px;color:#ffd34d;min-width:44px}
+.slot{position:relative;width:30px;text-align:center}
+.slot:not(.got){filter:brightness(0);opacity:.35}
+.slot i{position:absolute;right:-2px;bottom:-4px;font-size:11px;font-style:normal;background:#e6b422;color:#5a0a0a;border-radius:6px;padding:0 3px;font-weight:700}
+#warn{position:fixed;top:150px;left:50%;transform:translateX(-50%);display:none;font-size:24px;font-weight:700;color:#ff6a5a;text-shadow:0 2px 8px #000;pointer-events:none;white-space:nowrap}
+#flash{position:fixed;inset:0;background:rgba(255,0,0,.4);opacity:0;transition:opacity .35s;pointer-events:none}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ffd34d;opacity:.85;display:none;pointer-events:none}
+#card{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(780px,94vw);display:none;text-align:center;padding:12px 22px;border-radius:16px;border:2px solid #e6b422;background:rgba(110,8,8,.92);box-shadow:0 8px 30px rgba(0,0,0,.6);pointer-events:none}
+#card .tag{font-size:14px;color:#ffd34d;letter-spacing:.5px}
+#card .zh{font-size:46px;font-weight:700;color:#fff2c4;line-height:1.2}
+#card .py{font-size:24px;font-style:italic;color:#ffd34d;margin-bottom:4px}
+#card .en{font-size:24px;line-height:1.35}
+.rew{font-size:15px;margin:4px 0 6px;padding:4px 10px;border-radius:12px;background:rgba(255,211,77,.14);color:#fff2c4}
+.rew .em{font-size:30px;vertical-align:middle;margin-right:8px}
+.rew small{display:block;font-size:12.5px;margin-top:2px;line-height:1.3}
+.rew small.rf{font-size:15px}
+.rew.rare{background:rgba(255,211,77,.28);border:2px solid #ffd34d;box-shadow:0 0 18px rgba(255,211,77,.6)}
+.new{color:#ffd34d}
+.ff{font-size:19px;color:#ffd34d;margin-top:8px;font-weight:700}
+#stam{position:fixed;left:20px;bottom:22px;width:170px;display:none;pointer-events:none;font-size:13px;font-weight:600;text-shadow:0 1px 4px #000}
+#stam div{height:10px;border:1px solid #e6b422;border-radius:6px;background:rgba(0,0,0,.5);overflow:hidden;margin-top:3px}
+#stam i{display:block;height:100%;width:100%;background:#ffd34d}
+#screen{position:fixed;inset:0;overflow:auto;display:flex;background:radial-gradient(ellipse at center,rgba(90,8,8,.86),rgba(12,2,10,.95));cursor:pointer;text-align:center}
+.box{margin:auto;max-width:760px;padding:28px}
+h1{font-size:42px;color:#ffd34d;text-shadow:0 0 18px #c8201a}
+h2{font-size:22px;font-weight:500;margin:6px 0 14px}
+p{font-size:18px;line-height:1.55;margin:8px 0}
+.by{color:#ffb3a0;margin-bottom:16px;font-size:18px}
+ul{text-align:left;display:inline-block;margin:10px 0 18px;line-height:1.7;font-size:17px}
+li{margin-bottom:4px}
+.go{display:inline-block;margin-top:10px;padding:12px 30px;border-radius:30px;background:#e6b422;color:#5a0a0a;font-weight:700;font-size:20px}
+kbd{background:#3a0a0a;border:1px solid #e6b422;border-radius:5px;padding:1px 7px}
+.facts{text-align:left;font-size:14px;line-height:1.45}
+.big{font-size:60px;color:#ffd34d;font-weight:700}
+.fact{margin:12px auto;padding:10px 16px;border:1px solid #e6b422;border-radius:12px;background:rgba(110,8,8,.6);font-size:19px;max-width:660px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px auto;max-width:640px}
+.a{border:1px solid #e6b422;border-radius:10px;padding:6px 2px;background:rgba(110,8,8,.5);display:flex;flex-direction:column;font-size:13px;line-height:1.3}
+.a .em{font-size:30px}
+.a:not(.got){opacity:.4}
+.a:not(.got) .em{filter:brightness(0)}
+.a.got{box-shadow:0 0 10px rgba(255,211,77,.35)}
+.grid.r{grid-template-columns:repeat(4,1fr)}
+#prompt{position:fixed;left:50%;top:57%;transform:translateX(-50%);display:none;font-size:20px;font-weight:700;color:#fff2c4;background:rgba(110,8,8,.85);border:1px solid #e6b422;border-radius:10px;padding:6px 14px;pointer-events:none;white-space:nowrap}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);display:none;font-size:26px;font-weight:700;color:#ffd34d;text-shadow:0 2px 10px #000;pointer-events:none;text-align:center;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="hud">
+  <span>Score <b id="sc">0</b></span>
+  <span>Level <b id="lv">1</b>/3</span>
+  <span>&#9201; <b id="tm">0:00</b></span>
+  <span>&#129511; <b id="fd">0</b> / <b id="nd">6</b></span>
+  <span id="near"></span>
+</div>
+<div id="coll"></div>
+<div id="stam">Run (Shift)<div><i id="stami"></i></div></div>
+<div id="warn">&#9888; Nian beast nearby! 年兽 niánshòu</div>
+<div id="flash"></div>
+<div id="prompt"></div>
+<div id="toast"></div>
+<div id="cross"></div>
+<div id="card"></div>
+<div id="screen"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ====== EDIT YOUR NAME HERE ======
+const PLAYER_NAME = "Pordee G8P";
+
+// [emoji, Chinese, pinyin, English]
+const ANIMALS = [
+ ['🐭','鼠','shǔ','Rat'],['🐮','牛','niú','Ox'],['🐯','虎','hǔ','Tiger'],['🐰','兔','tù','Rabbit'],
+ ['🐲','龙','lóng','Dragon'],['🐍','蛇','shé','Snake'],['🐴','马','mǎ','Horse'],['🐐','羊','yáng','Goat'],
+ ['🐵','猴','hóu','Monkey'],['🐔','鸡','jī','Rooster'],['🐶','狗','gǒu','Dog'],['🐷','猪','zhū','Pig']
+];
+
+// RARE New Year items: [emoji, Chinese, pinyin, English, fun fact]
+const RARE_CHANCE = 0.08;
+const RARE = [
+ ['🏮','灯笼','dēnglóng','Red Lantern','Lanterns are the stars of the Lantern Festival, on the 15th day of the first lunar month. It ends the New Year celebrations.'],
+ ['🧨','鞭炮','biānpào','Firecracker','Firecrackers are set off at New Year to scare away bad luck. In the legend, the loud bangs also frighten the Nian beast.'],
+ ['🥟','饺子','jiǎozi','Dumpling','Dumplings are a popular New Year food, especially in northern China. Their shape looks like an old gold ingot, so they stand for wealth.'],
+ ['🍊','橘子','júzi','Mandarin Orange','Mandarin oranges are popular New Year gifts. In Cantonese, the word for tangerine sounds like the word for luck.'],
+ ['🎆','烟花','yānhuā','Fireworks','Gunpowder was invented in China long ago, and fireworks light up the sky on New Year night.'],
+ ['🦁','舞狮','wǔshī','Lion Dance','In the lion dance, usually two performers move inside one lion costume. It is performed at New Year to bring good luck.'],
+ ['🐟','鱼','yú','Fish','Fish is served at the New Year dinner because 鱼 (yú) sounds like 余 (yú), which means a surplus. People wish for more than enough every year.'],
+ ['📜','春联','chūnlián','Spring Couplets','Spring couplets are red paper banners with lucky poems. Families paste them on both sides of the door at New Year.']
+];
+
+// [Chinese, pinyin, title, English fact]
+const RAW = [
+ // ---- Level 1 (6 facts) ----
+ ["十二生肖","shí'èr shēngxiào","The Zodiac","The Chinese zodiac has 12 animals. Each one rules a year, in a repeating 12-year cycle."],
+ ["鼠","shǔ","The Rat","The Rat is the first animal in the zodiac order. In the Great Race legend it rode on the Ox's back and jumped ahead at the end."],
+ ["牛","niú","The Ox","The Ox is the second zodiac animal. Oxen are linked with hard work and honesty in Chinese culture."],
+ ["虎","hǔ","The Tiger","The Tiger is the third animal. The stripes on a tiger's forehead look like the character 王, which means king."],
+ ["兔","tù","The Rabbit","The Rabbit is the fourth animal. Chinese folklore says a Jade Rabbit (玉兔 yùtù) lives on the Moon."],
+ ["龙","lóng","The Dragon","The Dragon is the only mythical creature in the zodiac. The other eleven animals are real."],
+  ["年夜饭","niányèfàn","New Year's Eve Dinner","The New Year's Eve family dinner (年夜饭 niányèfàn) is one of the most important meals of the year. Families travel home to share it."],
+ ["生肖年","shēngxiào nián","When a Zodiac Year Starts","The zodiac year changes at Chinese New Year, not on 1 January. Someone born in early January may belong to the previous year's animal."],
+ // ---- Level 2 (11 facts) ----
+ ["蛇","shé","The Snake","The Snake is the sixth animal. People sometimes call it the 'little dragon' (小龙 xiǎo lóng)."],
+ ["马","mǎ","The Horse","The Horse is the seventh animal and comes right before the Goat."],
+ ["羊","yáng","The Goat","The Goat is the eighth animal. The character 羊 can mean goat, sheep or ram."],
+ ["羊年","yáng nián","Year of the Goat","Goat years come every 12 years: 2015, 2027 and 2039. The 2027 Goat year begins at Chinese New Year in February 2027."],
+ ["猴","hóu","The Monkey","The Monkey is the ninth animal and is linked with cleverness and playfulness."],
+ ["鸡","jī","The Rooster","The Rooster is the tenth animal and the only bird in the zodiac."],
+ ["狗","gǒu","The Dog","The Dog is the eleventh animal. Dogs are linked with loyalty."],
+ ["猪","zhū","The Pig","The Pig is the twelfth and last animal. It is linked with wealth and good fortune."],
+  ["压岁钱","yāsuìqián","Lucky Money","Red envelopes are also called 压岁钱 (yāsuìqián), or 'lucky money'. Children receive them at New Year."],
+ ["福","fú","The Upside-Down Fu","The character 福 (fú, 'good fortune') is often hung upside down on doors. 'Upside down' (倒 dào) sounds like 'arrive' (到 dào), so luck 'arrives'."],
+ ["守岁","shǒusuì","Staying Up Late","On New Year's Eve, many families stay up late to see the old year out. This custom is called 守岁 (shǒusuì)."],
+ // ---- Level 3 (14 facts) ----
+ ["地支","dìzhī","Earthly Branches","Each zodiac animal is paired with one of 12 'Earthly Branches'. The Rat is 子 (zǐ) and the Ox is 丑 (chǒu)."],
+ ["未","wèi","The Goat's Branch","The Goat is paired with the Earthly Branch 未 (wèi)."],
+ ["六十年","liùshí nián","The 60-Year Cycle","The 12 animals combine with 5 elements (wood, fire, earth, metal and water) to make a 60-year cycle."],
+ ["本命年","běnmìng nián","Your Animal Year","Your own zodiac animal's year comes back every 12 years. Many people wear red in it for luck."],
+ ["猫","māo","The Missing Cat","In a popular version of the Great Race legend, the Cat missed the race, so it is not in the zodiac."],
+ ["越南","Yuènán","Vietnam's Zodiac","In the Vietnamese zodiac, the Cat takes the place of the Rabbit."],
+ ["春节","chūnjié","Spring Festival","Chinese New Year follows the lunar calendar, so its date changes each year, between 21 January and 20 February."],
+ ["年兽","niánshòu","The Nian Beast","In the legend of Nian, the beast was afraid of the colour red, fire and loud noises. That is the legend behind red decorations and firecrackers."],
+ ["红包","hóngbāo","Red Envelopes","Red envelopes hold gifts of money. At New Year, elders give them to children and younger people."],
+ ["祥","xiáng","A Lucky Character","The character 羊 appears inside 祥 (xiáng, 'lucky, auspicious'), so the goat is a symbol of good luck."],
+ ["元宵","yuánxiāo","Lantern Festival Treat","During the Lantern Festival, people eat sweet glutinous rice balls called 元宵 (yuánxiāo) or 汤圆 (tāngyuán)."],
+ ["拜年","bàinián","New Year Visits","Visiting relatives and friends to wish them well at New Year is called 拜年 (bàinián)."],
+ ["大扫除","dàsǎochú","Spring Cleaning","Before New Year, families clean their homes to sweep away bad luck. Many avoid sweeping on New Year's Day so that good luck is not swept out."],
+ ["春运","chūnyùn","The Great Travel Rush","The travel season around New Year, called 春运 (chūnyùn), is often described as the biggest yearly migration of people in the world."]
+];
+const FACTS = RAW.map(a=>({zh:a[0],py:a[1],title:a[2],en:a[3]}));
+
+const LEVELS = [
+ {name:"Warm-up",zh:"热身",map:"Lantern Street 灯笼街 dēnglóng jiē",n:6,inn:2,time:170,nian:0,spd:0,hint:2,fog:.014,base:0,
+  desc:"A long street of red lanterns and market stalls. An arrow and the distance point to the nearest envelope. Two buildings have doors with gold frames: click a door to go inside."},
+ {name:"The Nian Wakes",zh:"年兽醒了",map:"Temple Fair 庙会 miàohuì",n:8,inn:3,time:190,nian:2,spd:4.2,hint:1,fog:.018,base:8,
+  desc:"A wide temple square with a big temple, pagodas and a ring of stalls. Only a Hot / Warm / Cold hint now. 2 Nian beasts (年兽 niánshòu) patrol quickly. Hold Shift to run! A catch costs you 10 seconds. The temple and two pagodas have doors you can enter."},
+ {name:"Midnight Chase",zh:"午夜追逐",map:"Village Market 村市 cūnshì",n:10,inn:4,time:230,nian:4,spd:5.6,hint:0,fog:.026,base:19,
+  desc:"A dark village with houses, trees and a river. Cross the bridge (桥 qiáo) to reach the far side. No hints, thick fog, and 4 very fast Nian beasts hunt you. Hold Shift to run, but watch your stamina! Four houses have doors. Nian beasts cannot follow you inside, but the clock keeps ticking."}
+];
+
+const $ = id => document.getElementById(id);
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x120816);
+scene.fog = new THREE.FogExp2(0x180a14, 0.014);
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 500);
+camera.rotation.order = 'YXZ';
+
+const lam = (c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0});
+const bas = (c,o)=>new THREE.MeshBasicMaterial(Object.assign({color:c},o||{}));
+function mesh(g,m,x,y,z){const o=new THREE.Mesh(g,m);o.position.set(x||0,y||0,z||0);return o}
+
+scene.add(new THREE.AmbientLight(0x7a5a6a, 1.0));
+const playerLight = new THREE.PointLight(0xffb060, 1.5, 50); scene.add(playerLight);
+
+// sky (follows the player): stars + moon
+const sky = new THREE.Group(); scene.add(sky);
+const sp=[];
+for(let i=0;i<500;i++){const a=Math.random()*6.283,e=Math.random()*1.3+.1,r=200;
+  sp.push(Math.cos(a)*Math.cos(e)*r,Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r)}
+const sg=new THREE.BufferGeometry();
+sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
+sky.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,fog:false})));
+sky.add(mesh(new THREE.SphereGeometry(6,24,16),bas(0xfff3c4,{fog:false}),-60,80,-170));
+
+// ---------- shared building blocks ----------
+const lanG=new THREE.SphereGeometry(.45,14,10), capG=new THREE.CylinderGeometry(.12,.12,.2,8), goodG=new THREE.SphereGeometry(.15,8,6);
+const lanMats=[bas(0xe0281c),bas(0xff8a1f)], gold=bas(0xffd34d), lineMat=bas(0x2a1a10), winMat=bas(0xffd27a);
+const stallCols=[0xc0201a,0xd9741a], wallCols=[0x8b1a1a,0x6b2a1a,0xa0522d,0x7a1f2b];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+function newWorld(o){const W=Object.assign({group:new THREE.Group(),obs:[],doors:[]},o);scene.add(W.group);W.group.visible=false;return W}
+function add(W,g,m,x,y,z){const o=mesh(g,m,x,y,z);W.group.add(o);return o}
+function flat(W,w,h,m,x,y,z){const o=add(W,new THREE.PlaneGeometry(w,h),m,x,y,z);o.rotation.x=-Math.PI/2;return o}
+
+function sign(text,w,h,bg,fg,px){
+  const c=document.createElement('canvas'); c.width=512; c.height=Math.round(512*h/w);
+  const g=c.getContext('2d'); g.fillStyle=bg; g.fillRect(0,0,c.width,c.height);
+  g.strokeStyle=fg; g.lineWidth=8; g.strokeRect(8,8,c.width-16,c.height-16);
+  g.fillStyle=fg; g.font='bold '+px+'px "PingFang SC","Microsoft YaHei","Noto Sans SC",serif';
+  g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,c.width/2,c.height/2+4);
+  return new THREE.Mesh(new THREE.PlaneGeometry(w,h),bas(0xffffff,{map:new THREE.CanvasTexture(c)}));
+}
+function putSign(W,text,w,h,px,x,y,z){const s=sign(text,w,h,'#a01818','#ffd34d',px);s.position.set(x,y,z);W.group.add(s);}
+function gate(W,half,text){
+  [-half,half].forEach(x=>add(W,new THREE.CylinderGeometry(.35,.35,6.5,12),lam(0xb01818),x,3.25,8));
+  add(W,new THREE.BoxGeometry(half*2+.4,1.8,.8),lam(0x9b1b1b),0,6.4,8);
+  putSign(W,text,8,1.6,80,0,6.4,8.42);
+}
+function lanternRow(W,z,width,count){
+  add(W,new THREE.BoxGeometry(width,.05,.05),lineMat,0,6,z);
+  for(let i=0;i<count;i++){
+    const x=(i/(count-1)-.5)*width*.8, L=add(W,lanG,lanMats[(i+Math.round(Math.abs(z)/10))&1],x,5.3,z); L.scale.y=.85;
+    add(W,capG,gold,x,5.8,z); add(W,capG,gold,x,4.82,z);
+  }
+}
+function stall(W,x,z,c){
+  const g=new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(3,1,1.6),lam(0x6b3a1e),0,.5,0));
+  g.add(mesh(new THREE.BoxGeometry(3.8,.25,2.4),lam(c),0,2.9,0));
+  [[-1.7,-1],[1.7,-1],[-1.7,1],[1.7,1]].forEach(p=>g.add(mesh(new THREE.CylinderGeometry(.07,.07,2.8,8),lam(0x4a2a15),p[0],1.4,p[1]*.95)));
+  for(let i=0;i<5;i++) g.add(mesh(goodG,lam(0xffd34d,0x553a00),-1.2+i*.6,1.15,0));
+  g.position.set(x,0,z); W.group.add(g); W.obs.push({x:x,z:z,hw:1.5,hd:.8});
+}
+function goatStatue(W,x,z){
+  add(W,new THREE.BoxGeometry(4,.8,3),lam(0x7a1818),x,.4,z); W.obs.push({x:x,z:z,hw:2,hd:1.5});
+  const g=new THREE.Group(), m=lam(0xe6b422,0x4a3300);
+  g.add(mesh(new THREE.BoxGeometry(1.6,.9,.8),m,0,1.15,0));
+  [[-.6,-.25],[-.6,.25],[.6,-.25],[.6,.25]].forEach(p=>g.add(mesh(new THREE.CylinderGeometry(.1,.1,.75,8),m,p[0],.37,p[1])));
+  g.add(mesh(new THREE.BoxGeometry(.55,.5,.45),m,1.0,1.7,0));
+  const hornG=new THREE.ConeGeometry(.07,.55,8);
+  [-.15,.15].forEach(zz=>{const h=mesh(hornG,m,.95,2.15,zz); h.rotation.z=.6; g.add(h);});
+  const beard=mesh(new THREE.ConeGeometry(.07,.3,8),m,1.2,1.4,0); beard.rotation.z=Math.PI; g.add(beard);
+  g.add(mesh(new THREE.BoxGeometry(.25,.2,.12),m,-.9,1.5,0));
+  g.rotation.y=-Math.PI/2; g.scale.setScalar(1.5); g.position.set(x,.8,z); W.group.add(g);
+}
+
+// =====================================================
+// doors you can click to enter buildings
+function makeDoor(grp,x,z,nx,nz,y0){
+  const g=new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(2.7,3.3,.1),lam(0xffd34d,0x6a4a00),0,1.65,0));
+  const d=mesh(new THREE.BoxGeometry(2.1,2.9,.16),lam(0xc01818,0x700f0f),0,1.45,.05); g.add(d);
+  [-.7,.7].forEach(kx=>g.add(mesh(new THREE.SphereGeometry(.09,8,6),gold,kx,1.4,.16)));
+  g.add(mesh(new THREE.SphereGeometry(.3,12,10),gold,0,3.75,.05));
+  g.position.set(x+nx*.08,y0,z+nz*.08); g.rotation.y=Math.atan2(nx,nz); grp.add(g);
+  return d;
+}
+function worldDoor(W,x,z,nx,nz,y0,out,kind){
+  const m=makeDoor(W.group,x,z,nx,nz,y0); m.userData.i=W.doors.length;
+  W.doors.push({x:x,z:z,nx:nx,nz:nz,out:out,kind:kind,mesh:m});
+}
+// MAP 1: Lantern Street (24 wide, about 200 long)
+// =====================================================
+function build1(){
+  const W=newWorld({b:{xmin:-11.4,xmax:11.4,zmin:-189.5,zmax:12},fogc:0x180a14,bg:0x120816});
+  flat(W,600,600,lam(0x16161c),0,-.02,-90); flat(W,24,210,lam(0x34343c),0,0,-90); flat(W,4,210,lam(0x7a1010),0,.02,-90);
+  for(let side=-1;side<=1;side+=2){
+    for(let z=6;z>-190;z-=9){
+      const h=7+Math.random()*5, x=side*17.5;
+      add(W,new THREE.BoxGeometry(8,h,8),lam(wallCols[Math.floor(Math.random()*4)]),x,h/2,z);
+      const roof=add(W,new THREE.ConeGeometry(6.4,2.6,4),lam(0x24352a),x,h+1.3,z); roof.rotation.y=Math.PI/4;
+      [3,6,9].forEach(y=>{ if(y<h-1) [-2,2].forEach(dz=>add(W,new THREE.BoxGeometry(.1,1.2,1.2),winMat,side*13.45,y,z+dz)); });
+    }
+  }
+  add(W,new THREE.BoxGeometry(50,10,1),lam(0x5a1414),0,5,-191.5);
+  putSign(W,'羊年大吉',9,2.4,92,0,5.5,-190.9);
+  gate(W,11.8,'新年快乐');
+  worldDoor(W,-13.5,-57,1,0,0,2.4,0); worldDoor(W,13.5,-120,-1,0,0,2.4,1);
+  for(let z=4;z>-190;z-=10) lanternRow(W,z,24,5);
+  let sd=1;
+  for(let z=-16;z>-182;z-=13){
+    sd=-sd; stall(W,sd*(4.5+Math.random()*4),z,stallCols[Math.random()*2|0]);
+    if(Math.random()<.35) stall(W,-sd*(4.5+Math.random()*4),z-5,stallCols[Math.random()*2|0]);
+  }
+  goatStatue(W,0,-185);
+  return W;
+}
+
+// =====================================================
+// MAP 2: Temple Fair (open square with temple + pagodas)
+// =====================================================
+function pagoda(W,x,z,kind){
+  for(let t=0;t<3;t++){
+    const s=6-t*1.3;
+    add(W,new THREE.BoxGeometry(s,3,s),lam(0x8b1a1a),x,1.5+t*4,z);
+    const r=add(W,new THREE.ConeGeometry(s*.95,1.6,4),lam(0x24352a),x,3.8+t*4,z); r.rotation.y=Math.PI/4;
+  }
+  add(W,new THREE.SphereGeometry(.5,10,8),lam(0xffd34d,0x6a4a00),x,13.4,z);
+  W.obs.push({x:x,z:z,hw:3,hd:3});
+  if(kind!==undefined)worldDoor(W,x,z+3,0,1,0,2.4,kind);
+}
+function temple(W,x,z){
+  add(W,new THREE.BoxGeometry(22,1.2,18),lam(0x6a5a50),x,.6,z);
+  add(W,new THREE.BoxGeometry(16,5,12),lam(0xa01818),x,3.7,z);
+  const r1=add(W,new THREE.ConeGeometry(12,3.6,4),lam(0x24352a),x,8,z); r1.rotation.y=Math.PI/4;
+  add(W,new THREE.BoxGeometry(9,3,7),lam(0xa01818),x,7.7,z);
+  const r2=add(W,new THREE.ConeGeometry(7,3,4),lam(0x24352a),x,10.7,z); r2.rotation.y=Math.PI/4;
+  add(W,new THREE.SphereGeometry(.5,10,8),lam(0xffd34d,0x6a4a00),x,12.5,z);
+  [-6.4,-3.8,3.8,6.4].forEach(dx=>add(W,new THREE.CylinderGeometry(.4,.4,5,12),lam(0xb01818),x+dx,3.7,z+7.2));
+  add(W,new THREE.BoxGeometry(3,2.2,.1),lam(0x3a0808),x,2.3,z+6.05);
+  putSign(W,'羊年庙会',6,1.6,76,x,5.45,z+6.05);
+  W.obs.push({x:x,z:z,hw:11,hd:9});
+  worldDoor(W,x,z+6.0,0,1,1.2,4.4,3);
+}
+function pole(W,x,z){
+  add(W,new THREE.CylinderGeometry(.08,.08,5,8),lam(0x4a2a15),x,2.5,z);
+  const L=add(W,lanG,lanMats[0],x,5.2,z); L.scale.y=.85; add(W,capG,gold,x,5.7,z);
+  W.obs.push({x:x,z:z,hw:.3,hd:.3});
+}
+function build2(){
+  const W=newWorld({b:{xmin:-44.5,xmax:44.5,zmin:-99.5,zmax:12},fogc:0x100c26,bg:0x0c0a22});
+  flat(W,600,600,lam(0x1c1826),0,-.02,-44); flat(W,90,114,lam(0x4a4450),0,0,-44);
+  flat(W,6,114,lam(0x7a1010),0,.02,-44); flat(W,90,6,lam(0x7a1010),0,.025,-42);
+  const wm=lam(0x8b1a1a);
+  [-45.5,45.5].forEach(x=>add(W,new THREE.BoxGeometry(1,3,114),wm,x,1.5,-44));
+  add(W,new THREE.BoxGeometry(92,3,1),wm,0,1.5,-100.5);
+  gate(W,7,'庙会');
+  temple(W,0,-65);
+  [[-39,-10],[39,-10,0],[-39,-92,2],[39,-92]].forEach(p=>pagoda(W,p[0],p[1],p[2]));
+  goatStatue(W,0,-42);
+  [-8,8].forEach(x=>{add(W,new THREE.CylinderGeometry(.8,.6,1.2,12),lam(0xb08a20,0x3a2a00),x,.6,-50);W.obs.push({x:x,z:-50,hw:.9,hd:.9});});
+  [[-26,-14],[26,-14],[-40,-36],[40,-36],[-26,-60],[26,-60],[-34,-84],[34,-84],[-12,-94],[12,-94]]
+    .forEach(p=>stall(W,p[0],p[1],stallCols[Math.random()*2|0]));
+  [[-20,-24],[20,-24],[-20,-44],[20,-44],[-20,-84],[20,-84],[-34,-24],[34,-24],[-34,-48],[34,-48],[-34,-70],[34,-70]]
+    .forEach(p=>pole(W,p[0],p[1]));
+  lanternRow(W,-30,90,11); lanternRow(W,-88,90,11);
+  return W;
+}
+
+// =====================================================
+// MAP 3: Village Market at night (houses, trees, river + bridge)
+// =====================================================
+function house(W,x,z,c,kind){
+  add(W,new THREE.BoxGeometry(7,4,6),lam(c),x,2,z);
+  const r=add(W,new THREE.ConeGeometry(5.6,2.6,4),lam(0x3a2a24),x,5.3,z); r.rotation.y=Math.PI/4;
+  add(W,new THREE.BoxGeometry(1.2,2.2,.1),lam(0xa01818),x,1.1,z+3.02);
+  [-2.2,2.2].forEach(dx=>add(W,new THREE.BoxGeometry(1.1,1.1,.1),winMat,x+dx,2.4,z+3.02));
+  const L=add(W,lanG,lanMats[0],x+1.8,3.2,z+3.5); L.scale.setScalar(.6);
+  W.obs.push({x:x,z:z,hw:3.5,hd:3});
+  if(kind!==undefined)worldDoor(W,x,z+3.02,0,1,0,2.4,kind);
+}
+function build3(){
+  const W=newWorld({b:{xmin:-49,xmax:49,zmin:-127,zmax:12},fogc:0x0a1824,bg:0x07101c});
+  flat(W,600,600,lam(0x16301f),0,-.02,-58);
+  flat(W,8,140,lam(0x4a3a28),0,.01,-58);
+  flat(W,100,8,lam(0x1c4a8a,0x0a2a50),0,.02,-58);           // river
+  W.obs.push({x:-26.5,z:-58,hw:23.5,hd:4},{x:26.5,z:-58,hw:23.5,hd:4});
+  add(W,new THREE.BoxGeometry(6,.35,10),lam(0x6b4a2a),0,.15,-58);       // bridge
+  [-3,3].forEach(x=>add(W,new THREE.BoxGeometry(.2,.9,10),lam(0x4a2a15),x,.8,-58));
+  const fm=lam(0x5a3a1e);
+  [-50.5,50.5].forEach(x=>add(W,new THREE.BoxGeometry(1,1.2,142),fm,x,.6,-58));
+  add(W,new THREE.BoxGeometry(101,1.2,1),fm,0,.6,-129); add(W,new THREE.BoxGeometry(101,1.2,1),fm,0,.6,13.5);
+  gate(W,5,'村市');
+  const hc=[0xd8c8a0,0xc9a878,0xb8c4a0,0xd0b090];
+  const hp=[[-26,-8],[-38,-26],[-24,-42],[26,-10],[38,-28],[24,-44],[-26,-78],[-38,-96],[-24,-112],[26,-80],[38,-98],[24,-114]];
+  const hk={0:2,4:1,7:0,11:3};
+  hp.forEach((p,i)=>house(W,p[0],p[1],hc[Math.random()*4|0],hk[i]));
+  [[-8,-20],[8,-20],[-8,-38],[8,-38],[-8,-78],[8,-78],[-8,-100],[8,-100]]
+    .forEach(p=>stall(W,p[0],p[1],stallCols[Math.random()*2|0]));
+  const trunkG=new THREE.CylinderGeometry(.3,.4,2.4,8), c1=new THREE.ConeGeometry(1.9,3.6,8), c2=new THREE.ConeGeometry(1.4,3,8);
+  const tp=[]; let guard=0;
+  while(tp.length<26&&guard++<4000){
+    const x=rnd(-46,46), z=rnd(-118,-6);
+    if(Math.abs(x)<11)continue; if(z<-50&&z>-66)continue;
+    if(hp.some(h=>Math.hypot(h[0]-x,h[1]-z)<8))continue;
+    if(tp.some(t=>Math.hypot(t[0]-x,t[1]-z)<5))continue;
+    tp.push([x,z]);
+  }
+  tp.forEach(p=>{
+    add(W,trunkG,lam(0x4a2f1a),p[0],1.2,p[1]); add(W,c1,lam(0x1d4a2a),p[0],3.8,p[1]); add(W,c2,lam(0x246034),p[0],5.4,p[1]);
+    W.obs.push({x:p[0],z:p[1],hw:.6,hd:.6});
+  });
+  [-20,-40,-76,-100].forEach(z=>lanternRow(W,z,18,5));
+  goatStatue(W,0,-121);
+  return W;
+}
+const worlds=[build1(),build2(),build3()];
+
+// ---------- building interiors (4 rooms, far away from the streets) ----------
+const RT=[{zh:'茶馆',py:'cháguǎn',en:'Tea House',w:0x7a4a2a,f:0x5a3a20},
+          {zh:'饺子馆',py:'jiǎozi guǎn',en:'Dumpling Shop',w:0xa04028,f:0x6a5a48},
+          {zh:'家',py:'jiā',en:'Family Home',w:0xc8a870,f:0x7a5a38},
+          {zh:'庙堂',py:'miàotáng',en:'Temple Hall',w:0x8b1a1a,f:0x4a4450}];
+function makeRoom(k){
+  const t=RT[k], cx=1000+k*100, g=new THREE.Group(); scene.add(g); g.visible=false;
+  const R={group:g,obs:[],cx:cx,t:t,b:{xmin:cx-7.2,xmax:cx+7.2,zmin:-6.3,zmax:6.3}};
+  const A=(geo,m,x,y,z)=>{const o=mesh(geo,m,x,y,z);g.add(o);return o};
+  A(new THREE.PlaneGeometry(16,14),lam(t.f),cx,0,0).rotation.x=-Math.PI/2;
+  A(new THREE.PlaneGeometry(16,14),lam(0x2a1a1a),cx,4.5,0).rotation.x=Math.PI/2;
+  A(new THREE.PlaneGeometry(6,4),lam(0x7a1010),cx,.02,0).rotation.x=-Math.PI/2;
+  const wm=lam(t.w);
+  [-7.2,7.2].forEach(zz=>A(new THREE.BoxGeometry(16.8,4.5,.4),wm,cx,2.25,zz));
+  [-8.2,8.2].forEach(dx=>A(new THREE.BoxGeometry(.4,4.5,14.8),wm,cx+dx,2.25,0));
+  A(new THREE.BoxGeometry(3,.9,1.6),lam(0x5a3a1e),cx,.45,-1); R.obs.push({x:cx,z:-1,hw:1.6,hd:1});
+  [0xffd34d,0xe0281c,0xff8a1f,0xfff2c4,0x6bbf59].forEach((c,i)=>A(goodG,lam(c,0x333300),cx-1.1+i*.55,1,-1));
+  [-4,4].forEach(dx=>{
+    A(new THREE.BoxGeometry(3,2.4,.8),lam(0x4a2a15),cx+dx,1.2,-6.6); R.obs.push({x:cx+dx,z:-6.6,hw:1.6,hd:.5});
+    for(let i=0;i<4;i++)A(new THREE.BoxGeometry(.5,.5,.4),lam(stallCols[i&1],0x220000),cx+dx-1.1+i*.73,2.65,-6.6);
+  });
+  [2,-4].forEach((zz,j)=>[-5,-2.5,0,2.5,5].forEach((dx,i)=>{
+    const L=A(lanG,lanMats[(i+j+k)&1],cx+dx,3.6,zz); L.scale.y=.85; A(capG,gold,cx+dx,4.1,zz);
+  }));
+  const sg=sign(t.zh,5,1.4,'#a01818','#ffd34d',72); sg.position.set(cx,3.45,-6.98); g.add(sg);
+  R.doorMesh=makeDoor(g,cx,7.0,0,-1,0); R.doorMesh.userData.i=-1;
+  return R;
+}
+const rooms=[0,1,2,3].map(makeRoom);
+let W=worlds[0], obs=W.obs; W.group.visible=true;
+
+// ---------- red envelopes (10 meshes re-used by every level) ----------
+const envs=[];
+for(let i=0;i<14;i++){
+  const g=new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(.55,.85,.07),lam(0xd01818,0x500000)));
+  const gm=lam(0xffd34d,0x6a4a00);
+  g.add(mesh(new THREE.BoxGeometry(.57,.16,.08),gm,0,.33,0));
+  const coin=mesh(new THREE.CylinderGeometry(.12,.12,.09,16),gm,0,-.05,0); coin.rotation.x=Math.PI/2; g.add(coin);
+  g.add(mesh(new THREE.SphereGeometry(.85,16,12),bas(0xffd34d,{transparent:true,opacity:.18,depthWrite:false})));
+  g.visible=false; g.userData={got:true,door:-1}; scene.add(g); envs.push(g);
+}
+function placeEnvs(n,inn){
+  const b=W.b, pts=[]; let guard=0;
+  while(pts.length<n&&guard++<8000){
+    const x=rnd(b.xmin+1.5,b.xmax-1.5), z=rnd(b.zmin+4,b.zmax-20);
+    if(pts.some(p=>Math.hypot(p[0]-x,p[1]-z)<15))continue;
+    if(obs.some(o=>Math.abs(x-o.x)<o.hw+1.2&&Math.abs(z-o.z)<o.hd+1.2))continue;
+    pts.push([x,z]);
+  }
+  envs.forEach((e,i)=>{
+    e.userData.door=-1; e.visible=false;
+    if(i<pts.length){e.position.set(pts[i][0],1.5,pts[i][1]);e.userData.got=false;}
+    else e.userData.got=true;
+  });
+  let c=pts.length;
+  for(let k=0;k<inn&&k<W.doors.length;k++){
+    const e=envs[pts.length+k], r=rooms[W.doors[k].kind]; let x,z,g2=0;
+    do{x=rnd(r.cx-5.5,r.cx+5.5);z=rnd(-5,3);}while(g2++<200&&r.obs.some(o=>Math.abs(x-o.x)<o.hw+1&&Math.abs(z-o.z)<o.hd+1));
+    e.position.set(x,1.5,z); e.userData.door=k; e.userData.got=false; c++;
+  }
+  return c;
+}
+
+// ---------- Nian beasts (4 meshes, used from level 2) ----------
+const nians=[], nRed=lam(0xb01010,0x400000), nGold=bas(0xffd34d), nHorn=lam(0xf0e0b0);
+for(let i=0;i<4;i++){
+  const g=new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(1.8,1.3,1.8),nRed,0,1,0));
+  g.add(mesh(new THREE.BoxGeometry(1.2,1,1.2),nRed,0,2,.8));
+  [-.35,.35].forEach(x=>{
+    g.add(mesh(new THREE.ConeGeometry(.15,.7,8),nHorn,x,2.8,.8));
+    g.add(mesh(new THREE.SphereGeometry(.12,8,6),nGold,x,2.1,1.4));
+  });
+  g.add(mesh(new THREE.BoxGeometry(1.4,.5,.3),nGold,0,1.4,-.95));
+  g.scale.setScalar(1.25); g.visible=false; g.userData={tx:0,tz:0};
+  scene.add(g); nians.push(g);
+}
+function placeNians(n){
+  const b=W.b;
+  nians.forEach(g=>{
+    g.visible=false;
+  });
+  for(let i=0;i<n;i++){
+    const g=nians[i]; g.visible=true;
+    g.position.set(rnd(b.xmin+3,b.xmax-3),0,rnd(b.zmin+8,-45));
+    g.userData.tx=g.position.x; g.userData.tz=g.position.z;
+  }
+}
+
+// ---------- game state ----------
+let state='menu', onClick=null, level=0, LV=LEVELS[0];
+let inside=null, inDoor=-1, exitInfo=null, toastT;
+let px=0, pz=11, yaw=0, pitch=0, tLeft=0, score=0, scoreAtStart=0, found=0, need=0, hitCD=0, cardT, lockT=0;
+let coll=Array(12).fill(0), collAtStart=coll.slice(), fullBonus=false, fullAtStart=false;
+let rare=Array(RARE.length).fill(0), rareAtStart=rare.slice(), rareFull=false, rareFullAtStart=false, stamina=100, tired=false;
+const SPEED=5, RUN=8.5, R=.4, keys={}, clock=new THREE.Clock();
+camera.position.set(px,1.7,pz);
+
+addEventListener('keydown',e=>{keys[e.code]=true; if(e.code==='KeyE'&&state==='playing')useDoor();});
+document.addEventListener('mousedown',e=>{if(e.button===0&&state==='playing'&&document.pointerLockElement===renderer.domElement)useDoor();});
+addEventListener('keyup',e=>{keys[e.code]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+document.addEventListener('mousemove',e=>{
+  if(state!=='playing'||document.pointerLockElement!==renderer.domElement)return;
+  if(performance.now()-lockT<300)return;
+  const dx=e.movementX||0, dy=e.movementY||0;
+  if(Math.abs(dx)>150||Math.abs(dy)>150)return;
+  yaw-=dx*.0022; pitch=Math.max(-1.0,Math.min(1.0,pitch-dy*.0022));
+});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const collCount=()=>coll.filter(Boolean).length;
+const rareCount=()=>rare.filter(Boolean).length;
+function renderColl(){
+  const row=(list,c,cls,label)=>'<div class="crow'+cls+'"><b>'+label+'</b>'+list.map((a,i)=>'<span class="slot'+(c[i]?' got':'')+'">'+a[0]+(c[i]>1?'<i>'+c[i]+'</i>':'')+'</span>').join('')+'</div>';
+  $('coll').innerHTML=row(ANIMALS,coll,'',collCount()+'/12')+row(RARE,rare,' rr','✨'+rareCount()+'/'+RARE.length);
+}
+function showScreen(html){const s=$('screen');s.innerHTML='<div class="box">'+html+'</div>';s.style.display='flex';s.scrollTop=0;
+  $('hud').style.display=$('cross').style.display=$('warn').style.display=$('coll').style.display=$('stam').style.display=$('prompt').style.display=$('toast').style.display='none';}
+function factHTML(f){return `<div class="fact"><div class="ff">💡 Fun fact: ${f.title}</div><b>${f.zh}</b> <i>${f.py}</i><br>${f.en}</div>`}
+function gridHTML(title,list,c,cls){
+  return `<p>${title}</p><div class="grid${cls}">`+list.map((a,i)=>
+    `<div class="a${c[i]?' got':''}"><span class="em">${a[0]}</span>`+(c[i]
+      ?`<b>${a[1]}</b><i>${a[2]}</i><small>${a[3]}${c[i]>1?' &times;'+c[i]:''}</small>`
+      :`<b>?</b><i>&nbsp;</i><small>not found</small>`)+`</div>`).join('')+`</div>`;
+}
+function collHTML(){
+  return gridHTML(`Zodiac animals: <b>${collCount()}/12</b>`,ANIMALS,coll,'')+
+         gridHTML(`✨ Rare New Year items: <b>${rareCount()}/${RARE.length}</b>`,RARE,rare,' r');
+}
+function rewardHTML(r){
+  if(r.rare){
+    const a=RARE[r.i];
+    return `<div class="rew rare"><span class="em">${a[0]}</span><b class="new">✨ RARE!</b> <b>${a[3]}</b> added to your collection!
+      <small><b>${a[1]}</b>已加入你的收藏！ <i>${a[2]} yǐ jiārù nǐ de shōucáng</i></small>
+      <small>${r.isNew?'<b class="new">NEW rare item!</b> Rare collection '+rareCount()+'/'+RARE.length:'you already had it (&times;'+rare[r.i]+')'} &middot; +300 bonus points</small>
+      <small class="rf">💡 Rare fun fact: ${a[4]}</small>`+(r.full?`<small class="new">🎉 All rare items collected! +1000 points</small>`:'')+`</div>`;
+  }
+  const a=ANIMALS[r.i];
+  return `<div class="rew"><span class="em">${a[0]}</span><b>${a[3]}</b> added to your collection!
+    <small><b>${a[1]}</b>已加入你的收藏！ <i>${a[2]} yǐ jiārù nǐ de shōucáng</i></small>
+    <small>${r.isNew?'<b class="new">NEW!</b> Zodiac collection '+collCount()+'/12':'you already had it (&times;'+coll[r.i]+')'}</small>`+(r.full?`<small class="new">🎉 Full zodiac collection! +500 points</small>`:'')+`</div>`;
+}
+function introHTML(n){const L=LEVELS[n];return `<h1>Level ${n+1} &middot; ${L.zh}</h1><h2>${L.name}</h2>
+  <p>&#128205; <b>${L.map}</b></p>
+  <p>Find <b>${L.n+L.inn}</b> red envelopes (红包 <i>hóngbāo</i>) in <b>${L.time}</b> seconds. <b>${L.inn}</b> of them are hidden inside buildings!</p><p>${L.desc}</p>`}
+function startHTML(){return `
+  <h1>羊年探险 &middot; Goat Year Quest</h1>
+  <h2>新年快乐! Year of the Goat 羊年 <i>yáng nián</i></h2>
+  <div class="by">A game by <b>${PLAYER_NAME}</b></div>
+  <ul>
+    <li><b>Goal:</b> 3 levels on 3 different maps, 33 red envelopes in total. Each one gives you a <b>zodiac animal</b> for your collection and a true fact.</li>
+    <li>Your collection stays with you from level to level. Can you collect all 12 animals?</li>
+    <li>Sometimes an envelope holds a <b>RARE</b> New Year item instead (lantern, firecracker, dumpling...). Very rare: only about 1 in 12 envelopes has one!</li>
+    <li><kbd>Mouse</kbd> look around &nbsp; <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk &nbsp; <kbd>Shift</kbd> run (uses stamina) &nbsp; <kbd>Esc</kbd> pause &nbsp; <kbd>Click</kbd> a door 🚪 to go in or out</li>
+    <li>Score: 100 &times; level per envelope, a bonus for time left, +300 per rare item, +500 for all 12 animals.</li>
+  </ul>${introHTML(0)}<div class="go">Click to start</div>`}
+function pauseHTML(){return `<h1>Paused</h1><h2>Level ${level+1} &middot; Score ${score} &middot; Time left ${fmt(Math.max(0,tLeft))} &middot; Envelopes ${found}/${need}</h2>${collHTML()}<div class="go">Click to resume</div>`}
+
+function loadLevel(n){
+  level=n; LV=LEVELS[n]; W=worlds[n]; obs=W.obs;
+  worlds.forEach((w,i)=>w.group.visible=(i===n));
+  scene.fog.color.setHex(W.fogc); scene.background.setHex(W.bg); scene.fog.density=LV.fog;
+  inside=null; inDoor=-1; rooms.forEach(q=>q.group.visible=false);
+  scoreAtStart=score; collAtStart=coll.slice(); fullAtStart=fullBonus; rareAtStart=rare.slice(); rareFullAtStart=rareFull;
+  found=0; hitCD=0; tLeft=LV.time; px=0;pz=11;yaw=0;pitch=0; stamina=100; tired=false;
+  need=placeEnvs(LV.n,LV.inn); placeNians(LV.nian);
+  $('card').style.display='none';
+  $('lv').textContent=n+1; $('nd').textContent=need; renderColl(); updateHud();
+}
+showScreen(startHTML()); onClick=()=>loadLevel(0);
+
+$('screen').addEventListener('click',()=>{
+  const f=onClick; onClick=null; if(f)f();
+  const p=renderer.domElement.requestPointerLock(); if(p&&p.catch)p.catch(()=>{});
+});
+document.addEventListener('pointerlockchange',()=>{
+  const locked=document.pointerLockElement===renderer.domElement;
+  if(locked){pitch=0;lockT=performance.now();state='playing';$('screen').style.display='none';
+    $('hud').style.display='flex';$('cross').style.display='block';$('coll').style.display='flex';$('stam').style.display='block';}
+  else{for(const k in keys)keys[k]=false;
+    if(state==='playing'){state='menu';onClick=null;showScreen(pauseHTML());}}
+});
+
+function updateHud(){
+  $('sc').textContent=score; $('tm').textContent=fmt(Math.max(0,Math.ceil(tLeft))); $('fd').textContent=found;
+  $('tm').style.color=tLeft<20?'#ff6a5a':'';
+  $('stami').style.width=stamina+'%'; $('stami').style.background=tired?'#ff6a5a':'#ffd34d';
+  let best=null,bd=1e9;
+  let bx=0,bz=0;
+  envs.forEach(e=>{
+    if(e.userData.got)return; let tx,tz;
+    if(inside){if(e.userData.door!==inDoor)return;tx=e.position.x;tz=e.position.z}
+    else if(e.userData.door>=0){const dd=W.doors[e.userData.door];tx=dd.x;tz=dd.z}
+    else{tx=e.position.x;tz=e.position.z}
+    const d=Math.hypot(tx-px,tz-pz);if(d<bd){bd=d;best=e;bx=tx;bz=tz}
+  });
+  let txt='';
+  if(LV.hint===0) txt='No hints';
+  else if(best){
+    if(LV.hint===2){
+      const dx=bx-px,dz=bz-pz;
+      const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+      let k=Math.round(Math.atan2(dx*rx+dz*rz,dx*fx+dz*fz)/(Math.PI/4)); k=((k%8)+8)%8;
+      txt='Nearest '+['↑','↗','→','↘','↓','↙','←','↖'][k]+' '+Math.round(bd)+' m'+(best.userData.door>=0&&!inside?' 🚪':'');
+    } else txt=bd<25?'🔥 Hot':bd<60?'Warm':'Cold';
+  }
+  if(inside&&!best)txt='Click the door to leave 🚪';
+  $('near').textContent=txt;
+}
+function tone(f1,f2,type,vol){try{
+  const a=tone.a||(tone.a=new (window.AudioContext||window.webkitAudioContext)());
+  const o=a.createOscillator(),g=a.createGain(),t=a.currentTime;
+  o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.setValueAtTime(f2,t+.1);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.4);
+  o.connect(g);g.connect(a.destination);o.start();o.stop(t+.4);}catch(e){}}
+function flash(){const f=$('flash');f.style.opacity=1;setTimeout(()=>f.style.opacity=0,150);}
+function showCard(f,n,r){
+  const c=$('card');
+  c.innerHTML=`<div class="tag">🧧 红包 hóngbāo &middot; ${n} / ${need}</div>${rewardHTML(r)}<div class="ff">💡 Fun fact: ${f.title}</div><div class="zh">${f.zh}</div><div class="py">${f.py}</div><div class="en">${f.en}</div>`;
+  c.style.display='block'; clearTimeout(cardT); cardT=setTimeout(()=>c.style.display='none',14000);
+}
+function pickReward(){
+  let full=false;
+  if(Math.random()<RARE_CHANCE){
+    const un=[]; rare.forEach((c,i)=>{if(!c)un.push(i)});
+    const i=un.length?un[Math.random()*un.length|0]:(Math.random()*RARE.length|0);
+    const isNew=rare[i]===0; rare[i]++; score+=300;
+    if(!rareFull&&rare.every(Boolean)){rareFull=true;full=true;score+=1000;}
+    return {rare:true,i:i,isNew:isNew,full:full};
+  }
+  const un=[]; coll.forEach((c,i)=>{if(!c)un.push(i)});
+  const i=un.length?un[Math.random()*un.length|0]:(Math.random()*12|0);
+  const isNew=coll[i]===0; coll[i]++;
+  if(!fullBonus&&coll.every(Boolean)){fullBonus=true;full=true;score+=500;}
+  return {rare:false,i:i,isNew:isNew,full:full};
+}
+
+function levelClear(lastFact,r){
+  const bonus=Math.floor(tLeft)*2; score+=bonus;
+  state='menu'; document.exitPointerLock(); $('card').style.display='none';
+  if(level<LEVELS.length-1){
+    showScreen(`<div class="big">过关!</div><h2><i>guò guān</i> &mdash; Level ${level+1} clear!</h2>
+      <h2>Time bonus <b>${bonus}</b> &middot; Score <b>${score}</b></h2>
+      <p>Your last envelope gave you:</p>${rewardHTML(r)}${factHTML(lastFact)}
+      ${collHTML()}<hr style="border-color:#e6b422;margin:18px 0">
+      ${introHTML(level+1)}<div class="go">Click to start level ${level+2}</div>`);
+    onClick=()=>loadLevel(level+1);
+  } else {
+    showScreen(`<div class="big">羊年大吉!</div>
+      <h2><i>yáng nián dà jí</i> &mdash; Great luck in the Year of the Goat!</h2>
+      <h2>新年快乐 <i>xīn nián kuài lè</i> &mdash; Happy New Year, ${PLAYER_NAME}!</h2>
+      <h2>All 3 levels clear &middot; Final score <b>${score}</b></h2>
+      ${rewardHTML(r)}${collHTML()}
+      <p>You found all ${FACTS.length} envelopes. Here are all the fun facts you learned:</p>
+      <ul class="facts">${FACTS.map(f=>`<li><b>${f.zh}</b> <i>${f.py}</i> &mdash; ${f.en}</li>`).join('')}</ul><br>
+      <div class="go">Click to play again</div>`);
+    onClick=()=>{score=0;coll=Array(12).fill(0);fullBonus=false;rare=Array(RARE.length).fill(0);rareFull=false;loadLevel(0)};
+  }
+}
+function lose(){
+  state='menu'; document.exitPointerLock(); $('card').style.display='none';
+  showScreen(`<div class="big">时间到!</div><h2><i>shíjiān dào</i> &mdash; Time's up!</h2>
+    <h2>Level ${level+1} &middot; Envelopes ${found}/${need}</h2>
+    <p>You keep the collection you had at the start of this level.</p>
+    <div class="go">Click to retry level ${level+1}</div>`);
+  onClick=()=>{score=scoreAtStart;coll=collAtStart.slice();fullBonus=fullAtStart;rare=rareAtStart.slice();rareFull=rareFullAtStart;loadLevel(level)};
+}
+
+function move(dt){
+  const b=inside?inside.b:W.b, fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+  let mx=0,mz=0;
+  if(keys.KeyW||keys.ArrowUp){mx+=fx;mz+=fz}
+  if(keys.KeyS||keys.ArrowDown){mx-=fx;mz-=fz}
+  if(keys.KeyD||keys.ArrowRight){mx+=rx;mz+=rz}
+  if(keys.KeyA||keys.ArrowLeft){mx-=rx;mz-=rz}
+  const l=Math.hypot(mx,mz);
+  const running=(keys.ShiftLeft||keys.ShiftRight)&&l>0&&!tired&&stamina>0;
+  if(running){stamina-=28*dt; if(stamina<=0){stamina=0;tired=true}}
+  else{stamina=Math.min(100,stamina+16*dt); if(tired&&stamina>=25)tired=false}
+  const spd=running?RUN:SPEED;
+  if(l>0){px+=mx/l*spd*dt;pz+=mz/l*spd*dt}
+  px=Math.max(b.xmin,Math.min(b.xmax,px)); pz=Math.max(b.zmin,Math.min(b.zmax,pz));
+  for(const o of obs){
+    const cx=Math.max(o.x-o.hw,Math.min(px,o.x+o.hw)),cz=Math.max(o.z-o.hd,Math.min(pz,o.z+o.hd));
+    const dx=px-cx,dz=pz-cz,d=Math.hypot(dx,dz);
+    if(d<R){ if(d>1e-4){px=cx+dx/d*R;pz=cz+dz/d*R}else pz=o.z+o.hd+R; }
+  }
+}
+function moveNians(dt,t){
+  const b=W.b; let warn=false;
+  nians.forEach((g,i)=>{
+    if(!g.visible)return;
+    const dx=px-g.position.x, dz=pz-g.position.z, d=Math.hypot(dx,dz), u=g.userData;
+    let tx,tz,sp=LV.spd;
+    if(d<30){tx=px;tz=pz}
+    else{
+      if(Math.hypot(u.tx-g.position.x,u.tz-g.position.z)<2){u.tx=rnd(b.xmin+3,b.xmax-3);u.tz=rnd(b.zmin+5,b.zmax-10)}
+      tx=u.tx;tz=u.tz;sp*=.6;
+    }
+    const vx=tx-g.position.x, vz=tz-g.position.z, l=Math.hypot(vx,vz)||1;
+    g.position.x+=vx/l*sp*dt; g.position.z+=vz/l*sp*dt;
+    g.position.y=Math.abs(Math.sin(t*5+i))*.25;
+    g.rotation.y=Math.atan2(vx,vz);
+    if(d<18)warn=true;
+    if(d<1.7&&hitCD<=0){
+      tLeft-=10; hitCD=3; flash(); tone(220,90,'sawtooth',.2);
+      let nz=pz-(35+Math.random()*50); if(nz<b.zmin+3)nz=Math.min(b.zmax-4,pz+35+Math.random()*40);
+      g.position.set(rnd(b.xmin+3,b.xmax-3),0,nz); u.tx=g.position.x; u.tz=g.position.z;
+    }
+  });
+  $('warn').style.display=warn?'block':'none';
+}
+function collect(){
+  for(const e of envs){
+    if(e.userData.got||!e.visible)continue;
+    if(Math.hypot(e.position.x-px,e.position.z-pz)<2.2){
+      e.userData.got=true; e.visible=false;
+      const f=FACTS[LV.base+found]; found++; score+=100*(level+1);
+      const r=pickReward(); if(r.rare)tone(784,1568,'triangle',.22); else tone(660,990,'triangle',.15); renderColl();
+      if(found>=need){levelClear(f,r);return}
+      showCard(f,found,r);
+    }
+  }
+}
+
+const ray=new THREE.Raycaster(); ray.far=6;
+function toast(html){const t=$('toast');t.innerHTML=html;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2600);}
+function aimedDoor(){
+  ray.setFromCamera({x:0,y:0},camera);
+  const list=inside?[inside.doorMesh]:W.doors.map(d=>d.mesh);
+  const h=ray.intersectObjects(list,false);
+  return h.length?h[0].object:null;
+}
+function doorDone(i){const e=envs.find(q=>q.userData.door===i);return !!e&&e.userData.got;}
+function doorPrompt(){
+  const o=aimedDoor(), p=$('prompt');
+  if(!o){p.style.display='none';return}
+  p.textContent=inside?'🚪 Click to leave 出去 chūqù':(doorDone(o.userData.i)?'✔ Already searched this building':'🚪 Click to go inside 进去 jìnqù');
+  p.style.display='block';
+}
+function useDoor(){
+  const o=aimedDoor(); if(!o)return;
+  if(inside){exitDoor();return}
+  if(doorDone(o.userData.i))return;
+  enterDoor(o.userData.i);
+}
+function enterDoor(i){
+  const d=W.doors[i], r=rooms[d.kind];
+  inside=r; inDoor=i; exitInfo={x:d.x+d.nx*d.out,z:d.z+d.nz*d.out,nx:d.nx,nz:d.nz}; obs=r.obs;
+  rooms.forEach((q,k)=>q.group.visible=(k===d.kind));
+  px=r.cx; pz=5.4; yaw=0; pitch=0; scene.fog.density=.01;
+  $('warn').style.display='none'; $('prompt').style.display='none';
+  toast(r.t.en+' '+r.t.zh+' <i>'+r.t.py+'</i>'); tone(500,700,'triangle',.12);
+}
+function exitDoor(){
+  const x=exitInfo; px=x.x; pz=x.z; yaw=Math.atan2(-x.nx,-x.nz); pitch=0;
+  inside=null; inDoor=-1; obs=W.obs; rooms.forEach(q=>q.group.visible=false);
+  scene.fog.density=LV.fog; $('prompt').style.display='none'; tone(700,500,'triangle',.12);
+}
+
+function tick(){
+  requestAnimationFrame(tick);
+  const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime;
+  envs.forEach((e,i)=>{e.visible=!e.userData.got&&(inside?e.userData.door===inDoor:e.userData.door<0);if(e.visible){e.rotation.y=t*1.5+i;e.position.y=1.5+Math.sin(t*2+i)*.15}});
+  if(state==='playing'){
+    move(dt); tLeft-=dt; hitCD-=dt; if(!inside)moveNians(dt,t); collect(); doorPrompt();
+    if(state==='playing'){updateHud(); if(tLeft<=0)lose();}
+  }
+  sky.position.set(px,0,pz); playerLight.position.set(px,4,pz);
+  camera.position.set(px,1.7,pz); camera.rotation.set(pitch,yaw,0);
+  renderer.render(scene,camera);
+}
+renderColl();
+tick();
+</script>
+</body>
+</html>

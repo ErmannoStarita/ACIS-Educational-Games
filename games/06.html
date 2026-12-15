@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Lantern Street 3D</title>
+<style>
+  html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#0b0a24; font-family:Georgia, serif; color:#ffe2ae; }
+  body { user-select:none; -webkit-user-select:none; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .box { position:fixed; background:rgba(8,5,18,.7); border-radius:8px; padding:8px 12px; font-size:15px; line-height:1.5; pointer-events:none; }
+  #stats { top:10px; left:10px; min-width:200px; }
+  #bar { display:inline-block; width:130px; height:12px; background:#3b2c45; vertical-align:middle; margin-left:6px; }
+  #fill { display:block; height:100%; width:100%; background:#ffa733; }
+  #bestbox { top:10px; right:64px; }
+  #pauseBtn { position:fixed; top:10px; right:10px; width:44px; height:40px; border:0; border-radius:8px; background:rgba(8,5,18,.7); color:#ffe2ae; font-size:16px; }
+  #compass { top:118px; left:50%; transform:translateX(-50%); text-align:center; color:#ffc260; white-space:nowrap; }
+  #arrow { display:inline-block; margin-right:8px; }
+  #mini { inset:auto; left:10px; top:104px; width:140px; height:140px; border-radius:50%; border:2px solid rgba(255,200,120,.5); pointer-events:none; }
+  #toast { top:166px; left:50%; transform:translateX(-50%); display:none; z-index:7; text-align:center; max-width:80vw; color:#ffd58a; }
+  #overlay { position:fixed; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:16px; background:rgba(8,5,18,.72); cursor:pointer; overflow:auto; }
+  #overlay h1 { font-size:clamp(34px, 8vw, 62px); color:#ffc260; margin:0 0 12px; text-shadow:0 0 30px #ff8a2a; font-weight:normal; }
+  #overlay p { margin:5px 0; font-size:clamp(14px, 3.5vw, 19px); }
+  #quiz { position:fixed; inset:0; z-index:6; display:none; align-items:center; justify-content:center; padding:16px;
+    background:rgba(8,5,18,.78); overflow:auto; }
+  #qbox { width:100%; max-width:520px; background:rgba(30,18,48,.95); border:2px solid rgba(255,200,120,.5); border-radius:12px; padding:16px 18px; }
+  #qbox h2 { margin:0 0 8px; font-weight:normal; color:#ffc260; font-size:clamp(22px, 5vw, 30px); text-shadow:0 0 20px #ff8a2a; }
+  #qbox p { margin:6px 0 10px; font-size:clamp(15px, 3.8vw, 19px); }
+  #qbox p.hint { font-size:13px; opacity:.7; margin:10px 0 0; }
+  .qopt { display:block; width:100%; text-align:left; margin:7px 0; padding:11px 12px; border-radius:8px; border:2px solid rgba(255,200,120,.5);
+    background:rgba(60,40,80,.9); color:#ffe2ae; font:clamp(14px, 3.8vw, 17px) Georgia, serif; cursor:pointer; }
+  .qopt:hover, .qopt:active { background:rgba(110,70,40,.95); }
+  .touch { position:fixed; display:none; touch-action:none; }
+  #stick { left:22px; bottom:22px; width:130px; height:130px; border-radius:50%; border:2px solid rgba(255,200,120,.5); background:rgba(40,25,60,.45); }
+  #knob { position:absolute; left:40px; top:40px; width:50px; height:50px; border-radius:50%; background:rgba(255,200,120,.7); pointer-events:none; }
+  .btn { width:72px; height:72px; border-radius:50%; border:2px solid rgba(255,200,120,.6); background:rgba(40,25,60,.65); color:#ffe2ae; font:15px Georgia, serif; bottom:22px; }
+  #jumpBtn { right:22px; }
+  #flareBtn { right:108px; }
+  @media (pointer:coarse) { .touch { display:block; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="stats" class="box">
+  Flame<span id="bar"><span id="fill"></span></span><br>
+  <span id="count"></span><br><span id="score"></span>
+</div>
+<div id="bestbox" class="box"></div>
+<button id="pauseBtn" aria-label="Pause">II</button>
+<div id="compass" class="box"><span id="arrow">&#9650;</span><span id="dist"></span></div>
+<canvas id="mini" width="140" height="140"></canvas>
+<div id="toast" class="box"></div>
+<div id="stick" class="touch"><div id="knob"></div></div>
+<button id="flareBtn" class="touch btn">Flare</button>
+<button id="jumpBtn" class="touch btn">Jump</button>
+<div id="overlay"></div>
+<div id="quiz"><div id="qbox"></div></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const cv = $("game");
+const gl = cv.getContext("webgl", { antialias: true, alpha: false });
+if (!gl) {
+  $("overlay").innerHTML = "<h1>3D not available</h1><p>This browser could not start WebGL. Try a recent Chrome, Edge, Firefox or Safari.</p>";
+  throw new Error("WebGL unavailable");
+}
+
+// =============== Shaders ===============
+const NLIGHTS = 12;
+function program(vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.bindAttribLocation(p, 0, "aPos");
+  gl.bindAttribLocation(p, 1, "aNor");
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {};
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) {
+    const name = gl.getActiveUniform(p, i).name.replace("[0]", "");
+    u[name] = gl.getUniformLocation(p, name);
+  }
+  return { p, u };
+}
+const PREC = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n";
+
+const solid = program(`
+attribute vec3 aPos; attribute vec3 aNor;
+uniform mat4 uVP, uModel;
+varying vec3 vPos, vNor;
+void main() {
+  vec4 w = uModel * vec4(aPos, 1.0);
+  vec3 s2 = vec3(dot(uModel[0].xyz, uModel[0].xyz), dot(uModel[1].xyz, uModel[1].xyz), dot(uModel[2].xyz, uModel[2].xyz));
+  vNor = mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * (aNor / s2);
+  vPos = w.xyz;
+  gl_Position = uVP * w;
+}`, PREC + `
+varying vec3 vPos, vNor;
+uniform vec3 uColor, uEye, uLightPos[${NLIGHTS}], uLightCol[${NLIGHTS}], uFlamePos, uFlameCol;
+uniform float uGlow, uAlpha, uCobble;
+vec3 point(vec3 pos, vec3 col, vec3 n, float fall) {
+  vec3 d = pos - vPos;
+  float dist2 = dot(d, d);
+  float diff = max(dot(n, d / sqrt(dist2 + 0.001)), 0.0) * 0.8 + 0.2;
+  return col * diff / (1.0 + dist2 * fall);
+}
+void main() {
+  vec3 n = normalize(vNor);
+  vec3 base = uColor;
+  if (uCobble > 0.5 && n.y > 0.5) {
+    vec2 g = vPos.xz / vec2(1.4, 0.9);
+    g.x += mod(floor(g.y), 2.0) * 0.5;
+    vec2 f = fract(g);
+    float edge = step(0.06, f.x) * step(0.09, f.y);
+    float tint = fract(sin(dot(floor(g), vec2(12.99, 78.23))) * 437.5);
+    base *= mix(0.55, 0.85 + 0.3 * tint, edge);
+  }
+  vec3 light = mix(vec3(0.20, 0.14, 0.26), vec3(0.34, 0.34, 0.55), n.y * 0.5 + 0.5);
+  light += vec3(0.22, 0.24, 0.36) * max(dot(n, normalize(vec3(0.4, 0.8, 0.35))), 0.0);
+  light += point(uFlamePos, uFlameCol, n, 0.12);
+  for (int i = 0; i < ${NLIGHTS}; i++) light += point(uLightPos[i], uLightCol[i], n, 0.10);
+  vec3 c = mix(base * light, uColor, uGlow);
+  float d = length(uEye - vPos);
+  float fog = clamp((d - 18.0) / 60.0, 0.0, 1.0) * (1.0 - uGlow * 0.6);
+  c = mix(c, vec3(0.19, 0.12, 0.28), fog);
+  gl_FragColor = vec4(c, uAlpha);
+}`);
+
+const sprite = program(`
+attribute vec3 aPos;
+uniform mat4 uVP;
+uniform vec3 uCenter, uRight, uUp;
+uniform float uSize;
+varying vec2 vUv;
+void main() {
+  vUv = aPos.xy;
+  gl_Position = uVP * vec4(uCenter + (uRight * aPos.x + uUp * aPos.y) * uSize, 1.0);
+}`, PREC + `
+varying vec2 vUv;
+uniform vec4 uColor;
+uniform float uHard;
+void main() {
+  float r = length(vUv);
+  float soft = pow(max(1.0 - r, 0.0), 2.0);
+  float hard = 1.0 - smoothstep(0.85, 1.0, r);
+  gl_FragColor = vec4(uColor.rgb, uColor.a * mix(soft, hard, uHard));
+}`);
+
+const sky = program(`
+attribute vec3 aPos; varying float vY;
+void main() { vY = aPos.y; gl_Position = vec4(aPos.xy, 0.0, 1.0); }`, PREC + `
+varying float vY;
+void main() {
+  float t = clamp(vY, 0.0, 1.0);
+  gl_FragColor = vec4(mix(vec3(0.24, 0.14, 0.32), vec3(0.035, 0.033, 0.13), t), 1.0);
+}`);
+
+// =============== Meshes ===============
+function mesh(tris) { // tris: flat list of [x,y,z, nx,ny,nz]
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tris.flat()), gl.STATIC_DRAW);
+  return { buf, n: tris.length };
+}
+function flatTri(out, a, b, c) {
+  const u = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], v = [c[0]-a[0], c[1]-a[1], c[2]-a[2]];
+  const n = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]];
+  const l = Math.hypot(...n) || 1;
+  for (const p of [a, b, c]) out.push([...p, n[0]/l, n[1]/l, n[2]/l]);
+}
+const flatQuad = (o, a, b, c, d) => { flatTri(o, a, b, c); flatTri(o, a, c, d); };
+
+function makeCube() { // size 1, centred
+  const o = [], h = 0.5;
+  const v = [[-h,-h,-h],[h,-h,-h],[h,h,-h],[-h,h,-h],[-h,-h,h],[h,-h,h],[h,h,h],[-h,h,h]];
+  for (const [a,b,c,d] of [[4,5,6,7],[1,0,3,2],[5,1,2,6],[0,4,7,3],[7,6,2,3],[0,1,5,4]]) flatQuad(o, v[a], v[b], v[c], v[d]);
+  return mesh(o);
+}
+function makeRoof() { // triangular prism, ridge along z, base at y=0, 1x1x1
+  const o = [];
+  const a=[-.5,0,.5], b=[.5,0,.5], c=[0,1,.5], d=[-.5,0,-.5], e=[.5,0,-.5], f=[0,1,-.5];
+  flatTri(o,a,b,c); flatTri(o,e,d,f); flatQuad(o,b,e,f,c); flatQuad(o,d,a,c,f); flatQuad(o,a,d,e,b);
+  return mesh(o);
+}
+function makeSphere() {
+  const o = [], R = 10, S = 14;
+  const pt = (i, j) => {
+    const t = Math.PI * i / R, f = Math.PI * 2 * j / S;
+    const p = [Math.sin(t)*Math.cos(f), Math.cos(t), Math.sin(t)*Math.sin(f)];
+    return [...p, ...p];
+  };
+  for (let i = 0; i < R; i++) for (let j = 0; j < S; j++)
+    o.push(pt(i,j), pt(i+1,j), pt(i+1,j+1), pt(i,j), pt(i+1,j+1), pt(i,j+1));
+  return mesh(o);
+}
+function makeCone(top) { // radius 1 at base (y=0), radius `top` at y=1
+  const o = [], S = 14;
+  for (let i = 0; i < S; i++) {
+    const a = Math.PI*2*i/S, b = Math.PI*2*(i+1)/S;
+    const p = (ang, y, r) => [Math.cos(ang)*r, y, Math.sin(ang)*r];
+    flatTri(o, p(a,0,1), p(a,1,top), p(b,0,1));
+    if (top > 0) { flatTri(o, p(b,0,1), p(a,1,top), p(b,1,top)); flatTri(o, [0,1,0], p(b,1,top), p(a,1,top)); }
+    flatTri(o, [0,0,0], p(a,0,1), p(b,0,1));
+  }
+  return mesh(o);
+}
+function makeRing(inner) { // flat ring in the xz plane
+  const o = [], S = 32;
+  for (let i = 0; i < S; i++) {
+    const a = Math.PI*2*i/S, b = Math.PI*2*(i+1)/S;
+    const p = (ang, r) => [Math.cos(ang)*r, 0, Math.sin(ang)*r];
+    flatQuad(o, p(a,inner), p(b,inner), p(b,1), p(a,1));
+  }
+  return mesh(o);
+}
+const CUBE = makeCube(), ROOF = makeRoof(), BALL = makeSphere(), CONE = makeCone(0), CYL = makeCone(1),
+      TAPER = makeCone(0.5), RING = makeRing(0.82), DISC = makeRing(0);
+const QUAD = mesh([[-1,-1,0,0,0,1],[1,-1,0,0,0,1],[1,1,0,0,0,1],[-1,-1,0,0,0,1],[1,1,0,0,0,1],[-1,1,0,0,0,1]]);
+
+function bind(m) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.buf);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+}
+
+// =============== Matrices (column major) ===============
+function mul(a, b) {
+  const r = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let i = 0; i < 4; i++)
+    r[c*4+i] = a[i]*b[c*4] + a[4+i]*b[c*4+1] + a[8+i]*b[c*4+2] + a[12+i]*b[c*4+3];
+  return r;
+}
+// translate * rotateY * rotateX * scale
+function trs(x, y, z, sx, sy, sz, ry = 0, rx = 0) {
+  const cy = Math.cos(ry), s = Math.sin(ry), cx = Math.cos(rx), t = Math.sin(rx);
+  return new Float32Array([
+    cy*sx, 0, -s*sx, 0,
+    s*t*sy, cx*sy, cy*t*sy, 0,
+    s*cx*sz, -t*sz, cy*cx*sz, 0,
+    x, y, z, 1]);
+}
+function perspective(fov, asp, near, far) {
+  const f = 1 / Math.tan(fov/2), n = 1/(near-far);
+  return new Float32Array([f/asp,0,0,0, 0,f,0,0, 0,0,(far+near)*n,-1, 0,0,2*far*near*n,0]);
+}
+function lookAt(e, t) {
+  const norm = v => { const l = Math.hypot(...v) || 1; return v.map(q => q/l); };
+  const z = norm([e[0]-t[0], e[1]-t[1], e[2]-t[2]]);
+  const x = norm([z[2], 0, -z[0]]);
+  const y = [z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2], z[0]*x[1]-z[1]*x[0]];
+  const d = v => -(v[0]*e[0] + v[1]*e[1] + v[2]*e[2]);
+  return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, d(x),d(y),d(z),1]);
+}
+
+const hex = h => [(h>>16&255)/255, (h>>8&255)/255, (h&255)/255];
+function drawM(m, model, color, glow = 0, alpha = 1, cobble = 0) {
+  bind(m);
+  gl.uniformMatrix4fv(solid.u.uModel, false, model);
+  gl.uniform3fv(solid.u.uColor, hex(color));
+  gl.uniform1f(solid.u.uGlow, glow);
+  gl.uniform1f(solid.u.uAlpha, alpha);
+  gl.uniform1f(solid.u.uCobble, cobble);
+  gl.drawArrays(gl.TRIANGLES, 0, m.n);
+}
+const box = (x, y, z, sx, sy, sz, color, glow) => drawM(CUBE, trs(x, y, z, sx, sy, sz), color, glow);
+
+// =============== Sound and saved score ===============
+let audio = null, muted = false;
+function beep(freq, dur, type = "sine", vol = 0.12, slide = 0) {
+  if (muted) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === "suspended") audio.resume();
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + dur);
+  } catch (e) {}
+}
+let best = 0;
+try { best = Number(localStorage.getItem("lanternStreet3DBest")) || 0; } catch (e) {}
+function saveBest() {
+  if (score > best) { best = score; try { localStorage.setItem("lanternStreet3DBest", best); } catch (e) {} }
+}
+
+// =============== Quiz questions (first answer is the correct one) ===============
+const QUESTIONS = [
+  ["On which day of the Lunar New Year is the Lantern Festival held?", "The 15th day", "The 1st day", "The 7th day", "The 30th day"],
+  ["Which Thai city is famous for the Yi Peng lantern festival?", "Chiang Mai", "Phuket", "Pattaya", "Krabi"],
+  ["What do people float on the water during Loy Krathong?", "A decorated krathong", "A paper kite", "A bamboo drum", "A silk umbrella"],
+  ["What is the lion dance traditionally believed to bring?", "Good luck and fortune", "Heavy rain", "A long winter", "Fresh snow"],
+  ["Which colour is most linked with luck in Chinese culture?", "Red", "Grey", "Black", "Brown"],
+  ["Which treat is eaten at the Mid-Autumn Festival?", "Mooncake", "Gingerbread", "Popcorn", "Pretzel"],
+  ["Which animal is NOT in the Chinese zodiac?", "Cat", "Dragon", "Rabbit", "Goat"],
+  ["Diwali is known as the festival of what?", "Lights", "Kites", "Flowers", "Snow"],
+  ["Which Vietnamese town is famous for its lantern-lit old streets?", "Hoi An", "Sapa", "Ha Long", "Vung Tau"],
+  ["Which gas does a flame need to keep burning?", "Oxygen", "Helium", "Neon", "Argon"],
+  ["Which travels faster, light or sound?", "Light", "Sound", "They are equal", "It depends on the lantern"],
+  ["What do red envelopes usually contain?", "Money", "Candles", "Seeds", "Tickets"],
+  ["Which instruments usually accompany a lion dance?", "Drums and cymbals", "Violins and harps", "Bagpipes", "A piano"],
+  ["In Japan, what is floating lanterns down a river at Obon called?", "Toro nagashi", "Hanami", "Tanabata", "Setsubun"]
+];
+let quizDeck = [], quizOpts = [], quizLantern = null, toastTimer = 0;
+function nextQuestion() {
+  if (!quizDeck.length) quizDeck = QUESTIONS.map((_, i) => i).sort(() => Math.random() - 0.5);
+  return QUESTIONS[quizDeck.pop()];
+}
+function showToast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = "none"; }, 2400);
+}
+
+// =============== World ===============
+const GRAVITY = 26, JUMP = 10, SPEED = 7.5, HALF = 7;
+let state = "title", level = 1, score = 0, time = 0, levelTime = 0, endZ = -90, camYaw = 0;
+let player, lanterns, stalls, wisps, oils, sparks, houses, floaters, flare, lions;
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrapAngle = d => ((d + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+
+function buildLevel() {
+  const count = 8 + level * 2;
+  endZ = -(75 + level * 15);
+  lanterns = []; stalls = []; wisps = []; oils = []; sparks = []; houses = []; floaters = []; lions = [];
+  flare = null; levelTime = 0; camYaw = 0;
+  clearInput();
+
+  const gap = (-endZ - 14) / count;
+  for (let i = 0; i < count; i++) {
+    const x = i === 0 ? 0 : rand(-5, 5);
+    const z = -9 - i * gap - rand(0, gap * 0.3);
+    const type = i < 3 ? i : Math.floor(rand(0, 4)); // 0 walk, 1 jump, 2 double jump, 3 above a stall
+    const y = [1.1, 3.1, 4.4, 5.8][type];
+    if (type === 3) stalls.push({ x, z, y: 1.8, w: 3.4, d: 2.6 });
+    lanterns.push({ x, y, z, floor: type === 3 ? 1.8 : 0, lit: false, phase: rand(0, 6), lock: 0 });
+  }
+  const wispCount = 2 + level;
+  for (let i = 0; i < wispCount; i++) {
+    const z = -20 - (i + rand(0.1, 0.9)) * (-endZ - 24) / wispCount;
+    wisps.push({ hz: z, x: 0, y: 1.2, z, range: rand(3, 6), speed: rand(0.6, 1) + level * 0.07, phase: rand(0, 6), stun: 0 });
+  }
+  for (let z = -28; z > endZ; z -= 27) oils.push({ x: rand(-5.5, 5.5), z: z + rand(-4, 4), taken: false });
+
+  const lionCount = Math.min(3, 1 + Math.floor(level / 2));
+  for (let i = 0; i < lionCount; i++) {
+    const hz = -30 - (i + 0.5) * (-endZ - 40) / lionCount, phase = rand(0, 6);
+    lions.push({ hz, phase, range: 4.5, speed: rand(0.45, 0.7), x: Math.sin(phase) * 4.5, z: hz + Math.sin(phase * 0.6) * 3, dir: 0, cool: 0 });
+  }
+
+  for (const side of [-1, 1]) {
+    for (let z = 24; z > endZ - 45;) {
+      const d = rand(5, 8), h = rand(4, 7.5);
+      houses.push({ side, z: z - d/2, d, h, x: side * (rand(8.6, 9.4) + 2.5),
+        wall: pick([0x8a6a62, 0x6f5a7d, 0x9a7b55, 0x5d6b7e, 0x7d4f55]),
+        roof: pick([0x34283f, 0x4a2c34, 0x263446]),
+        lit: [Math.random() < 0.4, Math.random() < 0.4, Math.random() < 0.4] });
+      z -= d + rand(0.2, 0.8);
+    }
+  }
+  for (let i = 0; i < 40; i++) floaters.push({ x: rand(-30, 30), y: rand(0, 25), z: rand(endZ - 50, 10), s: rand(0.5, 1.4) });
+
+  player = { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, dir: 0, jumps: 0, onGround: true,
+    flame: 100, hurt: 0, cool: 0, walk: 0, moving: false };
+}
+function newGame() { level = 1; score = 0; buildLevel(); setState("play"); }
+
+// =============== Input ===============
+const held = new Set();
+let jumpQueued = false, flareQueued = false, stickX = 0, stickY = 0;
+let stickId = null, lookId = null, lookX = 0;
+function clearInput() {
+  held.clear(); jumpQueued = flareQueued = false; stickX = stickY = 0; stickId = lookId = null;
+  $("knob").style.transform = "";
+}
+function advance() {
+  if (state === "title" || state === "over") newGame();
+  else if (state === "clear") { level++; buildLevel(); setState("play"); }
+  else if (state === "pause") setState("play");
+}
+function pause() { if (state === "play") { clearInput(); setState("pause"); } }
+
+addEventListener("keydown", e => {
+  const c = e.code;
+  if (c.startsWith("Arrow") || c === "Space" || c === "Enter") e.preventDefault();
+  if (c === "KeyP" || c === "Escape") { if (state === "play") pause(); else if (state === "pause") advance(); return; }
+  if (c === "KeyR") { newGame(); return; }
+  if (c === "KeyM") { muted = !muted; return; }
+  if (state === "quiz") {
+    const i = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(c.replace("Numpad", "Digit"));
+    if (i >= 0 && !e.repeat) answerQuiz(i);
+    return;
+  }
+  if (state !== "play") { if ((c === "Enter" || c === "Space") && !e.repeat) advance(); return; }
+  if (c === "Space" && !e.repeat) jumpQueued = true;
+  else if ((c === "KeyF" || c === "KeyJ") && !e.repeat) flareQueued = true;
+  else held.add(c);
+});
+addEventListener("keyup", e => held.delete(e.code));
+addEventListener("blur", pause);
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+$("overlay").addEventListener("click", advance);
+$("pauseBtn").addEventListener("click", e => { e.currentTarget.blur(); pause(); });
+
+// drag the view to turn the camera
+cv.addEventListener("pointerdown", e => { lookId = e.pointerId; lookX = e.clientX; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", e => {
+  if (e.pointerId !== lookId) return;
+  camYaw += (e.clientX - lookX) * 0.007; lookX = e.clientX;
+});
+["pointerup", "pointercancel"].forEach(n => cv.addEventListener(n, e => { if (e.pointerId === lookId) lookId = null; }));
+
+// touch joystick and buttons
+function moveStick(e) {
+  const r = $("stick").getBoundingClientRect();
+  let x = (e.clientX - r.left - r.width/2) / 45, y = (e.clientY - r.top - r.height/2) / 45;
+  const l = Math.hypot(x, y);
+  if (l > 1) { x /= l; y /= l; }
+  stickX = x; stickY = -y;
+  $("knob").style.transform = `translate(${x*40}px, ${y*40}px)`;
+}
+$("stick").addEventListener("pointerdown", e => { stickId = e.pointerId; $("stick").setPointerCapture(e.pointerId); moveStick(e); });
+$("stick").addEventListener("pointermove", e => { if (e.pointerId === stickId) moveStick(e); });
+["pointerup", "pointercancel"].forEach(n => $("stick").addEventListener(n, e => {
+  if (e.pointerId === stickId) { stickId = null; stickX = stickY = 0; $("knob").style.transform = ""; }
+}));
+$("jumpBtn").addEventListener("pointerdown", e => { e.preventDefault(); if (state === "play") jumpQueued = true; });
+$("flareBtn").addEventListener("pointerdown", e => { e.preventDefault(); if (state === "play") flareQueued = true; });
+
+// =============== Screens ===============
+function setState(s) {
+  state = s;
+  $("quiz").style.display = "none";
+  const o = $("overlay");
+  if (s === "play" || s === "quiz") { o.style.display = "none"; return; }
+  const screens = {
+    title: ["Lantern Street 3D", "Light every lantern before your flame dies.",
+      "Move: W A S D or arrow keys", "Jump: Space (press twice to double jump)",
+      "Turn the view: drag with the mouse, or Q / E", "Flare: F or J (stuns shadow spirits, costs a little flame)",
+      "Touch a lantern to answer a quiz question (click, tap or keys 1 to 4)",
+      "Stand near a glowing lion dancer for a flame blessing",
+      "P pause &nbsp;•&nbsp; R restart &nbsp;•&nbsp; M sound", "Rings on the ground show where lanterns hang. Green jars refill your flame.",
+      "<br>Click, tap or press Enter to start"],
+    pause: ["Paused", "Click, tap or press P to continue"],
+    clear: ["Street Lit!", "Street " + level + " is glowing.", "Score: " + score, "<br>Click, tap or press Enter for the next street"],
+    over: ["Your Flame Went Out", "You reached street " + level + ".", "Score: " + score + " &nbsp; Best: " + best, "<br>Click, tap or press Enter to try again"]
+  };
+  const [h, ...lines] = screens[s];
+  o.innerHTML = "<h1>" + h + "</h1>" + lines.map(t => "<p>" + t + "</p>").join("");
+  o.style.display = "flex";
+}
+
+// =============== Quiz ===============
+function openQuiz(l) {
+  const [q, ...opts] = nextQuestion();
+  quizOpts = opts.map((t, i) => ({ t, ok: i === 0 })).sort(() => Math.random() - 0.5);
+  quizLantern = l;
+  clearInput();
+  setState("quiz");
+  const b = $("qbox");
+  b.innerHTML = "";
+  const h = document.createElement("h2"); h.textContent = "Lantern Quiz";
+  const p = document.createElement("p"); p.textContent = q;
+  b.append(h, p);
+  quizOpts.forEach((o, i) => {
+    const btn = document.createElement("button");
+    btn.className = "qopt";
+    btn.textContent = (i + 1) + ".  " + o.t;
+    btn.addEventListener("click", () => answerQuiz(i));
+    b.appendChild(btn);
+  });
+  const hint = document.createElement("p"); hint.className = "hint";
+  hint.textContent = "Click, tap or press 1 to 4. A wrong answer costs a little flame and the lantern waits 3 seconds.";
+  b.appendChild(hint);
+  $("quiz").style.display = "flex";
+  beep(520, 0.15, "sine", 0.1, 200);
+}
+function lightLantern(l) {
+  l.lit = true; score += 100;
+  player.flame = Math.min(100, player.flame + 12);
+  burst(l.x, l.y, l.z, [1, 0.75, 0.35], 26);
+  beep(660, 0.18, "sine", 0.14, 330);
+}
+function answerQuiz(i) {
+  if (state !== "quiz" || !quizOpts[i]) return;
+  const l = quizLantern;
+  if (quizOpts[i].ok) {
+    lightLantern(l);
+    showToast("Correct! Lantern lit.");
+  } else {
+    l.lock = 3;
+    player.flame -= 8;
+    beep(140, 0.3, "square", 0.1, -90);
+    showToast("Not quite. The answer was: " + quizOpts.find(o => o.ok).t);
+  }
+  setState("play");
+}
+
+// =============== Update ===============
+function burst(x, y, z, color, n) {
+  for (let i = 0; i < n; i++)
+    sparks.push({ x, y, z, vx: rand(-4, 4), vy: rand(-1, 6), vz: rand(-4, 4), life: rand(0.4, 0.9), color });
+}
+
+function update(dt) {
+  const p = player;
+  levelTime += dt;
+  const has = (...c) => c.some(k => held.has(k));
+  camYaw += ((has("KeyE") ? 1 : 0) - (has("KeyQ") ? 1 : 0)) * 2.2 * dt;
+
+  let ix = (has("KeyD", "ArrowRight") ? 1 : 0) - (has("KeyA", "ArrowLeft") ? 1 : 0) + stickX;
+  let iy = (has("KeyW", "ArrowUp") ? 1 : 0) - (has("KeyS", "ArrowDown") ? 1 : 0) + stickY;
+  const len = Math.hypot(ix, iy);
+  if (len > 1) { ix /= len; iy /= len; }
+  p.moving = len > 0.15;
+  const fx = Math.sin(camYaw), fz = -Math.cos(camYaw);
+  const dx = fx * iy - fz * ix, dz = fz * iy + fx * ix;
+  if (p.hurt < 0.9) { p.vx = dx * SPEED; p.vz = dz * SPEED; } // short knockback after a hit
+  if (p.moving) p.dir = Math.atan2(-dx, -dz);
+
+  if (jumpQueued && p.jumps < 2) {
+    p.vy = p.jumps === 0 ? JUMP : JUMP * 0.85;
+    p.jumps++; p.onGround = false;
+    beep(p.jumps === 1 ? 300 : 420, 0.12, "triangle", 0.08, 220);
+  }
+  jumpQueued = false;
+
+  const prevY = p.y;
+  p.vy -= GRAVITY * dt;
+  p.x = clamp(p.x + p.vx * dt, -HALF, HALF);
+  p.z = clamp(p.z + p.vz * dt, endZ - 6, 6);
+  p.y += p.vy * dt;
+  p.onGround = false;
+  for (const s of stalls) { // one-way platforms: land only from above
+    if (p.vy <= 0 && prevY >= s.y && p.y <= s.y && Math.abs(p.x - s.x) < s.w/2 + 0.2 && Math.abs(p.z - s.z) < s.d/2 + 0.2) {
+      p.y = s.y; p.vy = 0; p.onGround = true; p.jumps = 0;
+    }
+  }
+  if (p.y <= 0) { p.y = 0; p.vy = 0; p.onGround = true; p.jumps = 0; }
+  if (!p.onGround && p.jumps === 0) p.jumps = 1;
+  if (p.onGround && p.moving) p.walk += dt * 11;
+
+  p.hurt = Math.max(0, p.hurt - dt);
+  p.cool = Math.max(0, p.cool - dt);
+  p.flame -= (1.9 + level * 0.2) * dt;
+
+  if (flareQueued && p.cool === 0 && p.flame > 10) {
+    p.flame -= 8; p.cool = 1.2;
+    flare = { x: p.x, y: p.y + 0.9, z: p.z, t: 0 };
+    beep(180, 0.35, "sawtooth", 0.1, 500);
+    for (const w of wisps) {
+      if (w.stun <= 0 && Math.hypot(w.x - p.x, w.y - p.y - 0.9, w.z - p.z) < 5.5) {
+        w.stun = 4; score += 25; burst(w.x, w.y, w.z, [0.72, 0.65, 1], 14);
+      }
+    }
+  }
+  flareQueued = false;
+  if (flare && (flare.t += dt) > 0.45) flare = null;
+
+  for (const l of lanterns) {
+    if (l.lit) continue;
+    l.lock = Math.max(0, l.lock - dt);
+    if (l.lock > 0) continue;
+    const ny = clamp(l.y, p.y + 0.2, p.y + 1.7);
+    if (Math.hypot(l.x - p.x, l.y - ny, l.z - p.z) < 1.05) {
+      openQuiz(l); // the quiz decides whether the lantern lights
+      break;
+    }
+  }
+  for (const o of oils) {
+    if (!o.taken && Math.hypot(o.x - p.x, o.z - p.z) < 1.1 && p.y < 1.4) {
+      o.taken = true; p.flame = Math.min(100, p.flame + 35); score += 50;
+      burst(o.x, 0.8, o.z, [0.55, 0.95, 0.75], 16);
+      beep(500, 0.25, "triangle", 0.12, 400);
+    }
+  }
+  for (const w of wisps) {
+    w.stun = Math.max(0, w.stun - dt);
+    if (w.stun === 0) w.phase += dt * w.speed;
+    w.x = Math.sin(w.phase) * w.range;
+    w.z = w.hz + Math.sin(w.phase * 0.6) * 3;
+    w.y = 1.4 + Math.sin(w.phase * 2.7) * 0.7;
+    if (w.stun === 0 && p.hurt === 0 && Math.hypot(w.x - p.x, w.z - p.z) < 1 && w.y > p.y - 0.4 && w.y < p.y + 2.1) {
+      p.flame -= 18; p.hurt = 1.2;
+      const ax = p.x - w.x, az = p.z - w.z, al = Math.hypot(ax, az) || 1;
+      p.vx = ax / al * 8; p.vz = az / al * 8; p.vy = 6;
+      burst(p.x, p.y + 1, p.z, [0.5, 0.42, 0.85], 18);
+      beep(140, 0.3, "square", 0.1, -90);
+    }
+  }
+  for (const l of lions) { // lion dancers patrol the street and bless the keeper
+    l.cool = Math.max(0, l.cool - dt);
+    l.phase += dt * l.speed;
+    const nx = Math.sin(l.phase) * l.range, nz = l.hz + Math.sin(l.phase * 0.6) * 3;
+    const vx = nx - l.x, vz = nz - l.z;
+    if (Math.hypot(vx, vz) > 1e-5) l.dir += wrapAngle(Math.atan2(-vx, -vz) - l.dir) * Math.min(1, dt * 6);
+    l.x = nx; l.z = nz;
+    if (l.cool === 0 && p.y < 2 && Math.hypot(l.x - p.x, l.z - p.z) < 2.4) {
+      l.cool = 18;
+      p.flame = Math.min(100, p.flame + 20); score += 50;
+      burst(l.x, 2, l.z, [1, 0.85, 0.3], 28);
+      beep(440, 0.15, "triangle", 0.12, 220);
+      setTimeout(() => beep(660, 0.2, "triangle", 0.12, 330), 120);
+      showToast("Lion dance blessing! +20 flame");
+    }
+  }
+  for (const s of sparks) { s.x += s.vx*dt; s.y += s.vy*dt; s.z += s.vz*dt; s.vy -= 9*dt; s.life -= dt; }
+  sparks = sparks.filter(s => s.life > 0);
+
+  if (lanterns.every(l => l.lit)) {
+    score += Math.round(p.flame) * 5 + Math.max(0, Math.round(120 - levelTime)) * 5;
+    saveBest(); setState("clear");
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.3, "sine", 0.12), i * 130));
+  } else if (p.flame <= 0) {
+    p.flame = 0; saveBest(); setState("over");
+    beep(300, 0.9, "sawtooth", 0.1, -240);
+  }
+}
+
+// =============== Drawing ===============
+function drawHouse(h) {
+  const front = h.x - h.side * 2.5;
+  box(h.x, h.h/2, h.z, 5, h.h, h.d, h.wall);
+  drawM(ROOF, trs(h.x, h.h, h.z, 6.4, 2.1, h.d + 0.4), h.roof);
+  box(front - h.side*0.45, 2.7, h.z, 1.1, 0.18, h.d, h.roof);
+  box(front - h.side*0.03, 1.05, h.z, 0.1, 2.1, 1.2, 0x2a1c28);
+  const n = 3;
+  for (let i = 0; i < n; i++) {
+    const wz = h.z + (i - 1) * h.d * 0.3, wy = Math.min(h.h - 0.9, 3.9);
+    box(front - h.side*0.03, wy, wz, 0.1, 1.2, h.d*0.19, h.lit[i] ? 0xd89448 : 0x1b1330, h.lit[i] ? 0.75 : 0);
+    box(front - h.side*0.07, wy, wz, 0.1, 1.2, 0.08, 0x2a1c28);
+    box(front - h.side*0.07, wy, wz, 0.1, 0.08, h.d*0.19, 0x2a1c28);
+  }
+}
+
+function drawLantern(l) {
+  const sx = l.x + Math.sin(time * 1.6 + l.phase) * 0.04;
+  box(l.x, 8.2, l.z, 17, 0.04, 0.04, 0x1a1024);
+  box(sx, (8.2 + l.y + 0.6)/2, l.z, 0.04, 8.2 - l.y - 0.6, 0.04, 0x6d5878);
+  const col = l.lit ? 0xff8a2a : 0x7a6c9c;
+  drawM(BALL, trs(sx, l.y, l.z, 0.48, 0.55, 0.48), col, l.lit ? 0.85 : 0.35);
+  for (const dy of [0.46, -0.62]) drawM(CYL, trs(sx, l.y + dy, l.z, 0.28, 0.16, 0.28), 0x2a1c22);
+  drawM(CYL, trs(sx, l.y - 0.04, l.z, 0.5, 0.08, 0.5), l.lit ? 0xffd58a : 0xb9acd6, 0.8);
+  box(sx, l.y - 0.88, l.z, 0.07, 0.42, 0.07, l.lit ? 0xffd58a : 0xa99bc4, 0.6);
+  if (!l.lit) drawM(RING, trs(l.x, l.floor + 0.04, l.z, 0.9, 1, 0.9, time), 0xcbb8f5, 0.9);
+}
+
+function drawStall(s) {
+  for (const ax of [-1, 1]) for (const az of [-1, 1])
+    box(s.x + ax*(s.w/2 - 0.12), s.y/2, s.z + az*(s.d/2 - 0.12), 0.18, s.y, 0.18, 0x6b473a);
+  for (let i = 0; i < 5; i++)
+    box(s.x - s.w/2 + (i + 0.5) * s.w/5, s.y - 0.1, s.z, s.w/5, 0.2, s.d, i % 2 ? 0xf0dcb8 : 0xc2505a);
+  box(s.x, 0.8, s.z, s.w - 0.5, 0.15, s.d - 0.9, 0x6b473a);
+}
+
+function drawPlayer() {
+  const p = player;
+  if (p.hurt > 0 && Math.floor(time * 16) % 2) return;
+  const root = trs(p.x, p.y, p.z, 1, 1, 1, p.dir);
+  const part = (m, x, y, z, sx, sy, sz, color, glow, ry = 0, rx = 0) => drawM(m, mul(root, trs(x, y, z, sx, sy, sz, ry, rx)), color, glow);
+  const swing = p.onGround && p.moving ? Math.sin(p.walk) * 0.65 : p.onGround ? 0 : 0.4;
+  for (const side of [-1, 1]) { // legs swing from the hip
+    const a = swing * side;
+    part(CUBE, side*0.17, 0.55 - Math.cos(a)*0.27, -Math.sin(a)*0.27, 0.19, 0.55, 0.2, 0x2a1c30, 0, 0, a);
+  }
+  part(TAPER, 0, 0.45, 0, 0.46, 0.75, 0.4, 0xd2464f);
+  part(CYL, 0, 0.78, 0, 0.36, 0.1, 0.32, 0xd9a441);
+  part(BALL, 0, 1.43, 0, 0.27, 0.27, 0.27, 0xf2c9a0);
+  for (const side of [-1, 1]) part(BALL, side*0.1, 1.45, -0.25, 0.04, 0.05, 0.03, 0x1a1020);
+  part(CONE, 0, 1.58, 0, 0.55, 0.32, 0.55, 0xd9a441);
+  part(CUBE, -0.4, 0.87, 0, 0.13, 0.5, 0.14, 0xd2464f, 0, 0, swing * 0.6);
+  part(CUBE, 0.4, 1.0, -0.22, 0.13, 0.13, 0.5, 0xd2464f);
+  part(CUBE, 0.4, 1.2, -0.5, 0.06, 0.75, 0.06, 0x8a6a45);
+  const f = 0.09 + p.flame * 0.0013 + Math.sin(time * 18) * 0.012;
+  part(BALL, 0.4, 1.62 + f, -0.5, f, f * 1.6, f, 0xffe08a, 1);
+}
+
+function drawLion(l) {
+  const t = time * 6 + l.phase * 3, bob = Math.abs(Math.sin(t)) * 0.12, sway = Math.sin(t * 0.5) * 0.12;
+  const root = trs(l.x, 0, l.z, 1, 1, 1, l.dir);
+  const part = (m, x, y, z, sx, sy, sz, color, glow = 0, ry = 0, rx = 0) => drawM(m, mul(root, trs(x, y, z, sx, sy, sz, ry, rx)), color, glow);
+  const ready = l.cool <= 0, red = ready ? 0xd2323c : 0x8f4a50, gold = ready ? 0xf2c14e : 0xa8905c;
+  for (const side of [-1, 1]) { // two dancers: back legs and front legs
+    const lift = Math.max(0, Math.sin(t + (side > 0 ? 0 : Math.PI))) * 0.15;
+    part(CUBE, side*0.2, 0.45 + lift, 1.0, 0.22, 0.9, 0.24, 0x2a1c30);
+    part(CUBE, side*0.2, 0.45 + lift * 0.8, -0.5, 0.22, 0.9, 0.24, 0x2a1c30);
+  }
+  for (let i = 0; i < 4; i++) // striped body
+    part(CUBE, sway * i * 0.3, 1.05 + bob * 0.5, 0.1 + i * 0.55, 1.0 - i * 0.06, 0.8, 0.58, i % 2 ? gold : red);
+  part(CONE, sway, 1.2, 2.0, 0.25, 0.7, 0.25, gold, 0, 0, 0.9); // tail
+  part(BALL, sway, 1.68, 2.55, 0.2, 0.2, 0.2, 0xffffff);
+  const head = mul(root, trs(-sway * 0.5, 1.55 + bob, -0.75, 1, 1, 1, sway * 1.2, Math.sin(t * 0.5) * 0.1));
+  const hp = (m, x, y, z, sx, sy, sz, color, glow = 0) => drawM(m, mul(head, trs(x, y, z, sx, sy, sz)), color, glow);
+  hp(CUBE, 0, 0, 0, 1.2, 1.0, 1.0, red);
+  hp(CUBE, 0, 0.05, 0.5, 1.5, 1.3, 0.35, gold); // mane
+  for (let k = -2; k <= 2; k++) hp(BALL, k * 0.25, 0.52, -0.3, 0.13, 0.13, 0.13, 0xffffff);
+  for (const side of [-1, 1]) {
+    hp(BALL, side * 0.3, 0.2, -0.52, 0.2, 0.2, 0.2, 0xffffff, 0.3);
+    hp(BALL, side * 0.3, 0.2, -0.66, 0.09, 0.09, 0.09, 0x1a1020);
+    hp(CUBE, side * 0.3, 0.45, -0.5, 0.35, 0.07, 0.1, 0xffffff);
+    hp(CUBE, side * 0.7, 0.35, 0.05, 0.18, 0.35, 0.12, gold);
+  }
+  hp(BALL, 0, 0, -0.55, 0.13, 0.13, 0.13, gold, 0.3);
+  hp(CUBE, 0, -0.28, -0.51, 0.8, 0.14, 0.04, 0x1a1020);
+  hp(CUBE, 0, -0.55, -0.4, 0.5, 0.3, 0.2, 0xffffff);
+  hp(CONE, 0, 0.5, -0.1, 0.12, 0.4, 0.12, gold, 0.4); // horn
+}
+
+function floorUnder(x, y, z) {
+  for (const s of stalls)
+    if (y >= s.y - 0.01 && Math.abs(x - s.x) < s.w/2 + 0.2 && Math.abs(z - s.z) < s.d/2 + 0.2) return s.y;
+  return 0;
+}
+function flamePoint() {
+  const p = player, c = Math.cos(p.dir), s = Math.sin(p.dir);
+  return [p.x + 0.4*c - 0.5*s, p.y + 1.75, p.z - 0.4*s - 0.5*c];
+}
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+}
+
+function render() {
+  resize();
+  const p = player, aspect = cv.width / cv.height;
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  gl.useProgram(sky.p); bind(QUAD); gl.drawArrays(gl.TRIANGLES, 0, 6);
+  gl.enable(gl.DEPTH_TEST);
+
+  // third-person camera, kept inside the street
+  const fx = Math.sin(camYaw), fz = -Math.cos(camYaw), back = 7.5;
+  let ex = p.x - fx * back;
+  const lost = Math.max(0, Math.abs(ex) - 8);
+  ex = clamp(ex, -8, 8);
+  const eye = [ex, p.y * 0.7 + 4.4 + lost * 0.5, p.z - fz * back];
+  const target = [p.x + fx * 3, p.y * 0.8 + 1.8, p.z + fz * 3];
+  const view = lookAt(eye, target);
+  const fov = aspect < 1 ? 1.35 : 1.05;
+  const vp = mul(perspective(fov, aspect, 0.3, 300), view);
+  const near = z => Math.abs(z - p.z) < 85;
+
+  gl.useProgram(solid.p);
+  gl.uniformMatrix4fv(solid.u.uVP, false, vp);
+  gl.uniform3fv(solid.u.uEye, eye);
+  const fp = flamePoint(), k = 0.35 + p.flame * 0.008;
+  gl.uniform3f(solid.u.uFlamePos, fp[0], fp[1] + 0.5, fp[2]);
+  gl.uniform3f(solid.u.uFlameCol, 1.1 * k, 0.72 * k, 0.38 * k);
+  const lit = lanterns.filter(l => l.lit).sort((a, b) => Math.abs(a.z - p.z) - Math.abs(b.z - p.z));
+  const lp = new Float32Array(NLIGHTS * 3), lc = new Float32Array(NLIGHTS * 3);
+  lit.slice(0, NLIGHTS).forEach((l, i) => { lp.set([l.x, l.y, l.z], i*3); lc.set([1.5, 0.75, 0.28], i*3); });
+  gl.uniform3fv(solid.u.uLightPos, lp);
+  gl.uniform3fv(solid.u.uLightCol, lc);
+
+  // ground
+  const zMid = (endZ - 50 + 30) / 2, zLen = 30 - (endZ - 50);
+  drawM(CUBE, trs(0, -0.5, zMid, 44, 1, zLen), 0x6a5878, 0, 1, 1);
+  for (const side of [-1, 1]) box(side * 7.9, 0.08, zMid, 0.7, 0.16, zLen, 0x80708c);
+  for (const h of houses) if (near(h.z)) drawHouse(h);
+  // gates at both ends of the street
+  for (const z of [8, endZ - 8]) {
+    for (const side of [-1, 1]) drawM(CYL, trs(side * 6.8, 0, z, 0.35, 6.5, 0.35), 0xb83b3b);
+    box(0, 6.6, z, 17, 0.5, 0.7, 0xb83b3b);
+    box(0, 5.5, z, 14.4, 0.35, 0.4, 0xb83b3b);
+  }
+  for (const s of stalls) if (near(s.z)) drawStall(s);
+  for (const l of lanterns) if (near(l.z)) drawLantern(l);
+  for (const o of oils) {
+    if (o.taken || !near(o.z)) continue;
+    const y = 0.7 + Math.sin(time * 3 + o.z) * 0.12;
+    drawM(BALL, trs(o.x, y, o.z, 0.38, 0.35, 0.38), 0x55d19a, 0.55);
+    drawM(CYL, trs(o.x, y + 0.25, o.z, 0.14, 0.35, 0.14), 0x8ff0c0, 0.55);
+  }
+  for (const w of wisps) {
+    if (!near(w.z)) continue;
+    const r = w.stun > 0 ? 0.35 : 0.55, face = Math.atan2(-(p.x - w.x), -(p.z - w.z));
+    const root = trs(w.x, w.y, w.z, 1, 1, 1, face);
+    const col = w.stun > 0 ? 0x6a6288 : 0x241846;
+    drawM(BALL, mul(root, trs(0, 0, 0, r, r, r)), col, 0.4);
+    drawM(CONE, mul(root, trs(0, 0, 0.15, r*0.9, r*2, r*0.9, 0, Math.PI * 0.8 + Math.sin(time*7)*0.15)), col, 0.4);
+    for (const side of [-1, 1])
+      drawM(BALL, mul(root, trs(side*r*0.38, r*0.15, -r*0.92, r*0.14, w.stun > 0 ? r*0.05 : r*0.2, r*0.1)), 0xe8ddff, 1);
+  }
+  for (const l of lions) if (near(l.z)) drawLion(l);
+  drawPlayer();
+
+  // soft shadow and flare ring
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  const floor = floorUnder(p.x, p.y, p.z), sr = Math.max(0.2, 0.55 - (p.y - floor) * 0.06);
+  drawM(DISC, trs(p.x, floor + 0.05, p.z, sr, 1, sr), 0x000000, 1, 0.45);
+  if (flare) {
+    const r = 0.5 + 5 * flare.t / 0.45;
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    drawM(RING, trs(flare.x, flare.y, flare.z, r, 1, r), 0xffe18c, 1, 1 - flare.t / 0.45);
+  }
+
+  // glows
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+  gl.useProgram(sprite.p);
+  gl.uniformMatrix4fv(sprite.u.uVP, false, vp);
+  const R = [view[0], view[4], view[8]], U = [view[1], view[5], view[9]];
+  gl.uniform3fv(sprite.u.uRight, R); gl.uniform3fv(sprite.u.uUp, U);
+  bind(QUAD);
+  const glow = (x, y, z, size, r, g, b, a, hard = 0) => {
+    gl.uniform3f(sprite.u.uCenter, x, y, z);
+    gl.uniform1f(sprite.u.uSize, size);
+    gl.uniform4f(sprite.u.uColor, r, g, b, a);
+    gl.uniform1f(sprite.u.uHard, hard);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  };
+  for (let i = 0; i < 110; i++) { // stars on a dome around the camera
+    const a = i * 2.39996, h = 0.12 + (i * 0.618 % 1) * 0.8, q = Math.sqrt(1 - h*h);
+    glow(eye[0] + Math.cos(a)*q*200, eye[1] + h*200, eye[2] + Math.sin(a)*q*200, 1.1, 1, 1, 1, 0.5 + 0.4*Math.sin(time*1.5 + i), 1);
+  }
+  const mx = eye[0] + 40, my = eye[1] + 22, mz = eye[2] - 180;
+  glow(mx, my, mz, 28, 1, 0.92, 0.75, 0.35);
+  glow(mx, my, mz, 8, 1, 0.94, 0.8, 1, 1);
+  for (const f of floaters) {
+    if (!near(f.z)) continue;
+    const y = 9 + (f.y + time * f.s) % 25, x = f.x + Math.sin(time * 0.4 + f.z) * 1.5;
+    glow(x, y, f.z, 0.8, 1, 0.6, 0.25, 0.7);
+    glow(x, y, f.z, 0.18, 1, 0.75, 0.4, 0.9, 1);
+  }
+  for (const l of lanterns) if (near(l.z)) {
+    if (l.lit) glow(l.x, l.y, l.z, 2.4, 1, 0.55, 0.15, 0.7);
+    else glow(l.x, l.y, l.z, 1.3, 0.6, 0.45, 1, 0.35 + 0.15 * Math.sin(time * 3 + l.phase));
+  }
+  for (const o of oils) if (!o.taken && near(o.z)) glow(o.x, 0.8, o.z, 1.2, 0.35, 1, 0.65, 0.4);
+  for (const w of wisps) if (near(w.z)) glow(w.x, w.y, w.z, 1.5, 0.5, 0.3, 1, w.stun > 0 ? 0.15 : 0.5);
+  for (const l of lions) if (near(l.z) && l.cool <= 0) glow(l.x, 1.8, l.z, 2.4, 1, 0.82, 0.3, 0.3 + 0.12 * Math.sin(time * 4 + l.phase));
+  glow(fp[0], fp[1], fp[2], 0.5 + p.flame * 0.007, 1, 0.7, 0.25, 0.65);
+  for (const s of sparks) glow(s.x, s.y, s.z, 0.22, ...s.color, Math.min(1, s.life * 2));
+  gl.depthMask(true); gl.disable(gl.BLEND);
+}
+
+// =============== Minimap ===============
+const mini = $("mini"), mctx = mini.getContext("2d");
+function drawMini() {
+  const S = mini.width, c = S / 2, sc = c / 26; // map radius is 26 metres
+  const p = player, fx = Math.sin(camYaw), fz = -Math.cos(camYaw), rx = -fz, rz = fx;
+  const to = (x, z) => { const dx = x - p.x, dz = z - p.z; return [c + (dx * rx + dz * rz) * sc, c - (dx * fx + dz * fz) * sc]; };
+  const dot = (x, z, r, fill, ring) => {
+    const [sx, sy] = to(x, z);
+    mctx.beginPath(); mctx.arc(sx, sy, r, 0, Math.PI * 2);
+    mctx.fillStyle = fill; mctx.fill();
+    if (ring) { mctx.lineWidth = 1.5; mctx.strokeStyle = ring; mctx.stroke(); }
+  };
+  mctx.clearRect(0, 0, S, S);
+  mctx.save();
+  mctx.beginPath(); mctx.arc(c, c, c - 1, 0, Math.PI * 2); mctx.clip();
+  mctx.fillStyle = "rgba(8,5,18,.78)"; mctx.fillRect(0, 0, S, S);
+  mctx.beginPath(); // the street itself
+  [[-8, 8], [8, 8], [8, endZ - 8], [-8, endZ - 8]].forEach(([x, z], i) => { const [sx, sy] = to(x, z); i ? mctx.lineTo(sx, sy) : mctx.moveTo(sx, sy); });
+  mctx.closePath(); mctx.fillStyle = "rgba(130,110,155,.4)"; mctx.fill();
+  for (const o of oils) if (!o.taken) dot(o.x, o.z, 3, "#55d19a");
+  let nearest = null, nd = 1e9;
+  for (const l of lanterns) if (!l.lit) { const d = Math.hypot(l.x - p.x, l.z - p.z); if (d < nd) { nd = d; nearest = l; } }
+  for (const l of lanterns) {
+    if (l.lit) dot(l.x, l.z, 2.5, "#ff8a2a");
+    else dot(l.x, l.z, 3.5, "#b9a6ff", l === nearest ? "#ffe2ae" : null);
+  }
+  for (const w of wisps) dot(w.x, w.z, 3.5, w.stun > 0 ? "#6a6288" : "#7c4dff");
+  for (const l of lions) dot(l.x, l.z, 4, l.cool > 0 ? "#8f4a50" : "#d2323c", "#f2c14e");
+  const [tx, ty] = to(p.x - Math.sin(p.dir), p.z - Math.cos(p.dir)); // player arrow
+  mctx.translate(c, c); mctx.rotate(Math.atan2(ty - c, tx - c));
+  mctx.beginPath(); mctx.moveTo(8, 0); mctx.lineTo(-5, -5); mctx.lineTo(-5, 5); mctx.closePath();
+  mctx.fillStyle = "#ffd58a"; mctx.fill();
+  mctx.restore();
+}
+
+function hud() {
+  const p = player, unlit = lanterns.filter(l => !l.lit);
+  $("fill").style.width = p.flame + "%";
+  $("fill").style.background = p.flame > 30 ? "#ffa733" : "#ff4d4d";
+  $("count").textContent = "Lanterns " + (lanterns.length - unlit.length) + " / " + lanterns.length;
+  $("score").textContent = "Street " + level + "   Score " + score;
+  $("bestbox").textContent = "Best " + best + (muted ? "  (sound off)" : "");
+  $("compass").style.display = unlit.length && state === "play" ? "block" : "none";
+  if (unlit.length) {
+    const d = l => Math.hypot(l.x - p.x, l.z - p.z);
+    const n = unlit.reduce((a, b) => d(a) < d(b) ? a : b);
+    const fx = Math.sin(camYaw), fz = -Math.cos(camYaw), dx = n.x - p.x, dz = n.z - p.z;
+    $("arrow").style.transform = "rotate(" + Math.atan2(dz*fx - dx*fz, dx*fx + dz*fz) + "rad)";
+    $("dist").textContent = "Nearest lantern " + Math.round(d(n)) + " m" + (n.floor ? ", climb the stall" : n.y > 4 ? ", double jump" : n.y > 2 ? ", jump" : "");
+  }
+  drawMini();
+}
+
+// =============== Main loop ===============
+let last = 0;
+function loop(now) {
+  const dt = Math.min(0.033, (now - last) / 1000 || 0);
+  last = now;
+  if (state !== "pause" && state !== "quiz") time += dt;
+  if (state === "play") update(dt);
+  render();
+  hud();
+  requestAnimationFrame(loop);
+}
+buildLevel();
+setState("title");
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

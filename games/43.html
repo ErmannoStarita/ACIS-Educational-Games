@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Year of the Goat - Minecraft Chinese Temple Island</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{overflow:hidden;background:#000;font-family:Segoe UI,Arial,sans-serif}
+canvas{display:block}
+#ui{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10}
+#hud{position:absolute;top:12px;left:12px;color:#fff;text-shadow:2px 2px 4px #000;font-size:16px;line-height:1.4}
+#minimap{position:absolute;top:12px;right:12px;width:150px;height:150px;background:rgba(0,15,8,0.8);border:3px solid #ffd700;border-radius:6px;overflow:hidden}
+#minimap canvas{width:100%;height:100%;display:block}
+#minimap label{position:absolute;bottom:1px;left:0;right:0;text-align:center;font-size:10px;color:#ffd700;text-shadow:1px 1px 2px #000}
+#message{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(130,15,15,0.95);color:#ffd700;padding:18px 28px;border-radius:12px;border:4px solid #ffd700;text-align:center;max-width:480px;display:none;box-shadow:0 0 22px rgba(255,215,0,0.5)}
+#message h2{font-size:22px;margin-bottom:5px}
+#message .chinese{font-size:24px;color:#ffd700;margin:5px 0 2px}
+#message .pinyin{font-size:13px;color:#ffcc80;font-style:italic;margin-bottom:7px}
+#message p{font-size:15px;line-height:1.4;color:#fff}
+#startScreen,#pauseScreen,#winScreen{position:absolute;top:0;left:0;width:100%;height:100%;background:linear-gradient(145deg,#5a0000,#b22222 45%,#e85d04);display:flex;flex-direction:column;justify-content:center;align-items:center;color:#ffd700;text-align:center;pointer-events:auto}
+#startScreen h1{font-size:36px;margin-bottom:5px;text-shadow:3px 3px 0 #300}
+#startScreen h2{font-size:20px;margin-bottom:12px;color:#fff}
+#startScreen .name{font-size:16px;margin-bottom:10px;color:#ffcc80}
+#startScreen .instructions{background:rgba(0,0,0,0.45);padding:16px 26px;border-radius:11px;border:3px solid #ffd700;max-width:540px;margin-bottom:18px}
+#startScreen .instructions p{font-size:14px;margin:5px 0;color:#fff}
+button{background:#ffd700;color:#5a0000;border:none;padding:12px 30px;font-size:18px;font-weight:bold;border-radius:8px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.4)}
+button:hover{transform:scale(1.05)}
+#pauseScreen,#winScreen{display:none}
+#winScreen h1{font-size:40px;margin-bottom:12px}
+#winScreen p{font-size:17px;color:#fff;margin:6px 0}
+#swimHint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#9fe8ff;text-shadow:1px 1px 3px #000;font-size:14px;opacity:0;transition:opacity .25s}
+#floorHint{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);color:#ffd700;text-shadow:1px 1px 3px #000;font-size:14px;opacity:0;transition:opacity .25s}
+</style>
+</head>
+<body>
+<div id="ui">
+  <div id="hud">
+    <div id="score">Red Envelopes: 0 / 5</div>
+    <div id="timer">Time: 0:00</div>
+    <div id="foodInfo" style="margin-top:4px;font-size:13px;color:#ffcc80"></div>
+  </div>
+  <div id="minimap"><canvas id="mapCanvas" width="150" height="150"></canvas><label>MAP · yellow = you</label></div>
+  <div id="message"><h2 id="msgTitle"></h2><div class="chinese" id="msgChinese"></div><div class="pinyin" id="msgPinyin"></div><p id="msgFact"></p></div>
+  <div id="swimHint">Underwater · Space = up · S = dive</div>
+  <div id="floorHint">Inside · Stairs are on the LEFT side – walk up to the bedroom</div>
+  <div id="startScreen">
+    <h1>恭喜发财 · Year of the Goat</h1>
+    <h2>Minecraft Chinese Temple Island</h2>
+    <div class="name">Player: Grok Explorer</div>
+    <div class="instructions">
+      <p><b>Click</b> start · <b>WASD</b> move · <b>Space</b> jump · <b>Scroll</b> zoom · <b>E</b> door · <b>Esc</b> pause</p>
+      <p>Find <b>5 red envelopes</b>. Minimap top-right shows them.</p>
+      <p>Press <b>E</b> near the door to open/close it. Enter, explore furniture, climb LEFT stairs to the bedroom.</p>
+    </div>
+    <button id="startBtn">Start Adventure</button>
+  </div>
+  <div id="pauseScreen"><h1>Paused</h1><p style="color:#fff;margin:14px 0;font-size:16px">Esc or Resume</p><button id="resumeBtn">Resume</button></div>
+  <div id="winScreen"><h1>恭喜你！ You Win!</h1><p>All 5 envelopes found!</p><p id="finalTime"></p><p style="margin-top:10px">Happy Year of the Goat!</p><button id="restartBtn" style="margin-top:18px">Play Again</button></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+let scene,camera,renderer,mapCtx;
+let mF=0,mB=0,mL=0,mR=0,jump=0;
+let prev=performance.now(),vel=new THREE.Vector3(),dir=new THREE.Vector3();
+let score=0,t0=0,elapsed=0,paused=0,playing=0;
+let envelopes=[],got=new Set(),cols=[];
+let doorMesh=null, doorOpen=false, doorAngle=0, doorTarget=0;
+const TARGET=5, PH=1.92, WY=-0.2, IR=38;
+let fov=72;
+
+// Building bounds for interior detection
+const HOUSE = {x:0, z:-7, w:6.2, d:5.5}; // center and half-sizes roughly
+
+const facts=[
+{title:"Rat 鼠",chinese:"鼠",pinyin:"shǔ",fact:"First Zodiac. Won the race by riding the Ox.",food:"Rice cakes 米糕"},
+{title:"Ox 牛",chinese:"牛",pinyin:"niú",fact:"Hard work and honesty. Steady and strong.",food:"Grass 草料"},
+{title:"Tiger 虎",chinese:"虎",pinyin:"hǔ",fact:"King of beasts. Bravery and protection.",food:"Meat dumplings 肉饺"},
+{title:"Rabbit 兔",chinese:"兔",pinyin:"tù",fact:"Moon rabbit makes the elixir of immortality.",food:"Carrots 胡萝卜"},
+{title:"Dragon 龙",chinese:"龙",pinyin:"lóng",fact:"Only mythical Zodiac. Power and luck.",food:"Golden peaches 金桃"},
+{title:"Snake 蛇",chinese:"蛇",pinyin:"shé",fact:"Wisdom and mystery in many legends.",food:"Eggs 蛋"},
+{title:"Horse 马",chinese:"马",pinyin:"mǎ",fact:"Energy and success. Ma dao cheng gong.",food:"Oats 燕麦"},
+{title:"Goat 羊",chinese:"羊",pinyin:"yáng",fact:"This year's star! Peace, kindness, art.",food:"Leaves 树叶"},
+{title:"Monkey 猴",chinese:"猴",pinyin:"hóu",fact:"Clever Sun Wukong from Journey to the West.",food:"Peaches 桃"},
+{title:"Rooster 鸡",chinese:"鸡",pinyin:"jī",fact:"Punctual. Crow drives away evil spirits.",food:"Corn 玉米"},
+{title:"Dog 狗",chinese:"狗",pinyin:"gǒu",fact:"Loyal guardian of homes and temples.",food:"Bones 骨头"},
+{title:"Pig 猪",chinese:"猪",pinyin:"zhū",fact:"Generosity and wealth. End of the cycle.",food:"Sweet potato 红薯"}
+];
+function shuf(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+const sel=shuf([...facts]).slice(0,5);
+
+function init(){
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x7ec8e3);
+  scene.fog=new THREE.Fog(0x7ec8e3,50,125);
+  camera=new THREE.PerspectiveCamera(fov,innerWidth/innerHeight,0.1,180);
+  camera.position.set(0,PH,22);
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.shadowMap.enabled=true;
+  document.body.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xfff4e6,0.5));
+  const sun=new THREE.DirectionalLight(0xfff0c8,1.0);
+  sun.position.set(40,60,25);sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=sun.shadow.camera.bottom=-55;
+  sun.shadow.camera.right=sun.shadow.camera.top=55;
+  scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0x88ccee,0x3a6a30,0.4));
+
+  // Warm interior light later added inside house
+  mapCtx=document.getElementById('mapCanvas').getContext('2d');
+
+  terrain();
+  riverWaterfall();
+  chineseHouse();          // NEW exact building + interior
+  extraBuildings();
+  trees();
+  coral();
+  zodiacAnimals();
+  marineAnimals();
+  envelopesPlace();
+
+  document.getElementById('startBtn').onclick=start;
+  document.getElementById('resumeBtn').onclick=resume;
+  document.getElementById('restartBtn').onclick=()=>location.reload();
+  document.addEventListener('keydown',kd);
+  document.addEventListener('keyup',ku);
+  document.addEventListener('mousemove',mm);
+  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==document.body&&playing&&!paused)pause();});
+  document.addEventListener('click',()=>{if(playing&&!paused&&document.pointerLockElement!==document.body)document.body.requestPointerLock();});
+  document.addEventListener('wheel', (e)=>{
+    if(!playing||paused) return;
+    e.preventDefault();
+    // zoom in/out by changing FOV
+    fov += e.deltaY > 0 ? 3 : -3;
+    fov = Math.max(40, Math.min(90, fov));
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }, {passive:false});
+  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  loop();
+}
+
+function B(w,h,d,c,x=0,y=0,z=0,em){
+  const mat=new THREE.MeshStandardMaterial({color:c,roughness:0.82});
+  if(em!==undefined){mat.emissive=new THREE.Color(em);mat.emissiveIntensity=0.45;}
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;return m;
+}
+function col(m,r,minY,maxY){cols.push({m,r,minY:minY||0,maxY:maxY||99});}
+
+// ========== TERRAIN ==========
+function terrain(){
+  const oce=new THREE.Mesh(new THREE.PlaneGeometry(190,190),new THREE.MeshStandardMaterial({color:0x1565a0,roughness:0.25}));
+  oce.rotation.x=-Math.PI/2;oce.position.y=-2.5;scene.add(oce);
+  const wat=new THREE.Mesh(new THREE.PlaneGeometry(190,190),new THREE.MeshStandardMaterial({color:0x1e88c8,transparent:true,opacity:0.55,roughness:0.15}));
+  wat.rotation.x=-Math.PI/2;wat.position.y=WY;scene.add(wat);
+  const gr=new THREE.Mesh(new THREE.CylinderGeometry(IR,IR+1.2,1.4,40),new THREE.MeshStandardMaterial({color:0x5ba83a,roughness:0.92}));
+  gr.position.y=0.15;gr.receiveShadow=true;scene.add(gr);
+  const dt=new THREE.Mesh(new THREE.CylinderGeometry(IR+0.3,IR+1.8,2.2,40),new THREE.MeshStandardMaterial({color:0x8B5A2B}));
+  dt.position.y=-1.4;scene.add(dt);
+  const st=new THREE.Mesh(new THREE.CylinderGeometry(IR+1,IR+2.5,1.8,40),new THREE.MeshStandardMaterial({color:0x787878}));
+  st.position.y=-3.1;scene.add(st);
+  for(let i=0;i<14;i++){
+    const a=i/14*Math.PI*2;
+    const s=new THREE.Mesh(new THREE.CylinderGeometry(4,5,0.55,8),new THREE.MeshStandardMaterial({color:0xe6c88a}));
+    s.position.set(Math.cos(a)*(IR-1.2),0.12,Math.sin(a)*(IR-1.2));s.receiveShadow=true;scene.add(s);
+  }
+  [[14,9,3.5],[-15,11,3],[10,-15,2.8],[-12,-13,3.2],[20,-5,2.5],[-20,3,2.8],[6,18,2.2]].forEach(([x,z,h])=>{
+    scene.add(B(3.5,h,3.2,0x8a8a8a,x,h/2,z));
+    scene.add(B(2.2,h*0.65,2.2,0x6e6e6e,x+1.3,h*0.35,z+0.9));
+    cols.push({m:{position:{x,y:0,z}},r:1.8});
+  });
+}
+
+// ========== RIVER + WATERFALL ==========
+function riverWaterfall(){
+  const rm=new THREE.MeshStandardMaterial({color:0x3db4e0,transparent:true,opacity:0.78,roughness:0.12});
+  scene.add(new THREE.Mesh(new THREE.BoxGeometry(4.2,0.45,26),rm)).position.set(3,0.05,8);
+  const r2=new THREE.Mesh(new THREE.BoxGeometry(5,0.45,14),rm);r2.position.set(8,0.05,22);r2.rotation.y=-0.45;scene.add(r2);
+  const cx=-7,cz=-17;
+  for(let y=0;y<6;y++)for(let x=-2;x<=2;x++)for(let z=0;z<2;z++){
+    if(Math.random()>0.12){const b=B(1.02,1.02,1.02,0x707070,cx+x,0.55+y,cz+z);scene.add(b);col(b,0.65);}
+  }
+  scene.add(B(3.5,1.3,2.8,0x7a7a7a,cx,6.2,cz));col(scene.children[scene.children.length-1],1.7);
+  for(let i=0;i<7;i++){
+    const d=new THREE.Mesh(new THREE.BoxGeometry(1.5-i*0.08,0.95,0.45),new THREE.MeshStandardMaterial({color:0x7ad4ff,transparent:true,opacity:0.48,roughness:0.08}));
+    d.position.set(cx,5.8-i*0.9,cz+1.5);scene.add(d);
+  }
+  const pool=new THREE.Mesh(new THREE.CylinderGeometry(4.2,4.2,0.35,14),new THREE.MeshStandardMaterial({color:0x2a9fd6,transparent:true,opacity:0.8}));
+  pool.position.set(cx,0.12,cz+4.5);scene.add(pool);
+  const conn=new THREE.Mesh(new THREE.BoxGeometry(3.2,0.35,11),rm);conn.position.set(-2,0.08,-5);conn.rotation.y=0.55;scene.add(conn);
+  const pond=new THREE.Mesh(new THREE.CylinderGeometry(4.8,4.8,0.32,16),new THREE.MeshStandardMaterial({color:0x2a9fd6,transparent:true,opacity:0.85}));
+  pond.position.set(-15,0.18,5);scene.add(pond);
+  for(let i=0;i<9;i++){const a=i/9*Math.PI*2;scene.add(B(1.0,0.65,0.95,0x6a6a6a,-15+Math.cos(a)*5.1,0.4,5+Math.sin(a)*5.1));}
+}
+
+// ========== CHINESE HOUSE – exact match to the image ==========
+
+function chineseHouse(){
+  const hx=0, hz=-7;
+  const RED=0x8B2500, DARK=0x5C1A00, ROOFD=0x3E1F0A, ROOFR=0x7A1F0A;
+  const STONE=0x9E9E9E, YEL=0xFFD54F, PINK=0xE8A0A0, WHITE=0xF5F0E6, GREEN=0x2E7D32;
+
+  // ===== STONE BASE + STEPS (matches picture) =====
+  scene.add(B(12.0, 1.0, 10.0, STONE, hx, 0.5, hz));
+  // Front steps (3 levels)
+  scene.add(B(3.6, 0.32, 1.5, STONE, hx, 0.28, hz+5.5));
+  scene.add(B(3.0, 0.30, 1.2, STONE, hx, 0.58, hz+5.1));
+  scene.add(B(2.4, 0.28, 1.0, STONE, hx, 0.88, hz+4.7));
+  // Side porch extensions
+  scene.add(B(1.2, 0.9, 2.5, STONE, hx-5.5, 0.45, hz+3.5));
+  scene.add(B(1.2, 0.9, 2.5, STONE, hx+5.5, 0.45, hz+3.5));
+
+  // ===== GROUND FLOOR EXTERIOR WALLS =====
+  // Back
+  scene.add(B(10.8, 3.8, 0.45, RED, hx, 2.9, hz-4.5));
+  // Left / Right
+  scene.add(B(0.45, 3.8, 8.6, RED, hx-5.4, 2.9, hz));
+  scene.add(B(0.45, 3.8, 8.6, RED, hx+5.4, 2.9, hz));
+  // Front wall left & right of door (tight to door frame)
+  scene.add(B(4.0, 3.8, 0.45, RED, hx-3.3, 2.9, hz+4.5));
+  scene.add(B(4.0, 3.8, 0.45, RED, hx+3.3, 2.9, hz+4.5));
+  // Door header (red, sits on top of frame only)
+  scene.add(B(3.2, 0.5, 0.45, RED, hx, 4.55, hz+4.5));
+  // Pink door frame - tight fit, no gaps
+  // Left jamb
+  scene.add(B(0.28, 3.0, 0.4, PINK, hx-1.22, 2.6, hz+4.45));
+  // Right jamb
+  scene.add(B(0.28, 3.0, 0.4, PINK, hx+1.22, 2.6, hz+4.45));
+  // Top lintel (only above door, not a long bar across the whole face)
+  scene.add(B(2.72, 0.28, 0.4, PINK, hx, 4.18, hz+4.45));
+  // Interactive door - fills the opening completely when closed
+  doorMesh = new THREE.Group();
+  // Main panel fills full opening height/width
+  const doorPanel = B(2.38, 2.85, 0.16, 0x3E1F0A, 1.19, 0, 0);
+  doorMesh.add(doorPanel);
+  // Gold handle on right side of door
+  doorMesh.add(B(0.12, 0.38, 0.16, 0xFFD700, 2.05, -0.05, 0.1));
+  doorMesh.add(B(0.08, 0.08, 0.2, 0xFFD700, 2.05, 0.1, 0.1));
+  // Subtle panel detail (not long bars across view)
+  doorMesh.add(B(1.9, 0.05, 0.03, 0x5C1A00, 1.19, 0.55, 0.09));
+  doorMesh.add(B(1.9, 0.05, 0.03, 0x5C1A00, 1.19, -0.55, 0.09));
+  // Hinge at left edge of opening
+  doorMesh.position.set(hx-1.19, 2.5, hz+4.4);
+  scene.add(doorMesh);
+  doorOpen = false; doorAngle = 0; doorTarget = 0;
+
+  // Yellow framed glowing windows (front)
+  scene.add(B(1.7, 1.6, 0.22, YEL, hx-3.55, 3.1, hz+4.65));
+  scene.add(B(1.25, 1.2, 0.12, 0xFFFDE7, hx-3.55, 3.1, hz+4.72, 0xFFE082));
+  scene.add(B(1.7, 1.6, 0.22, YEL, hx+3.55, 3.1, hz+4.65));
+  scene.add(B(1.25, 1.2, 0.12, 0xFFFDE7, hx+3.55, 3.1, hz+4.72, 0xFFE082));
+  // Side windows
+  scene.add(B(0.22, 1.5, 1.5, YEL, hx-5.55, 3.1, hz-1.2));
+  scene.add(B(0.12, 1.1, 1.1, 0xFFFDE7, hx-5.6, 3.1, hz-1.2, 0xFFE082));
+  scene.add(B(0.22, 1.5, 1.5, YEL, hx+5.55, 3.1, hz-1.2));
+  scene.add(B(0.12, 1.1, 1.1, 0xFFFDE7, hx+5.6, 3.1, hz-1.2, 0xFFE082));
+
+  // Corner pillars (thick red posts)
+  [[-5.0,4.2],[-5.0,-4.0],[5.0,4.2],[5.0,-4.0]].forEach(([px,pz])=>{
+    scene.add(B(0.65, 4.0, 0.65, RED, hx+px, 2.9, hz+pz));
+    scene.add(B(0.8, 0.25, 0.8, DARK, hx+px, 1.05, hz+pz)); // base
+  });
+
+  // Front porch fence - connected rails + posts, gap only at doorway (no middle bar)
+  function fenceSection(xCenter, width){
+    const z = hz+4.85;
+    const half = width/2;
+    // posts along the section
+    const n = Math.max(2, Math.round(width/0.9));
+    for(let i=0;i<=n;i++){
+      const px = xCenter - half + (width*i)/n;
+      scene.add(B(0.2, 0.95, 0.2, RED, px, 1.55, z));
+      // small post cap
+      scene.add(B(0.28, 0.1, 0.28, DARK, px, 2.08, z));
+    }
+    // top rail connecting posts
+    scene.add(B(width+0.15, 0.14, 0.14, RED, xCenter, 2.0, z));
+    // mid rail
+    scene.add(B(width+0.15, 0.12, 0.12, RED, xCenter, 1.55, z));
+    // bottom rail
+    scene.add(B(width+0.15, 0.12, 0.12, RED, xCenter, 1.2, z));
+  }
+  fenceSection(hx-3.55, 3.9);  // left of door
+  fenceSection(hx+3.55, 3.9);  // right of door
+  // Side porch fences (connected)
+  function sideFence(x){
+    const zs = [hz+4.2, hz+3.4, hz+2.6];
+    zs.forEach(z=>{
+      scene.add(B(0.2, 0.95, 0.2, RED, x, 1.55, z));
+      scene.add(B(0.28, 0.1, 0.28, DARK, x, 2.08, z));
+    });
+    scene.add(B(0.14, 0.14, 2.0, RED, x, 2.0, hz+3.4));
+    scene.add(B(0.12, 0.12, 2.0, RED, x, 1.55, hz+3.4));
+    scene.add(B(0.12, 0.12, 2.0, RED, x, 1.2, hz+3.4));
+  }
+  sideFence(hx-5.9);
+  sideFence(hx+5.9);
+
+  // ===== LOWER ROOF (wide, dark, strong overhang) =====
+  scene.add(B(14.2, 0.5, 12.0, ROOFD, hx, 5.0, hz));
+  // Eaves
+  scene.add(B(14.8, 0.32, 0.7, ROOFD, hx, 4.85, hz+5.85));
+  scene.add(B(14.8, 0.32, 0.7, ROOFD, hx, 4.85, hz-5.85));
+  scene.add(B(0.7, 0.32, 12.6, ROOFD, hx+7.1, 4.85, hz));
+  scene.add(B(0.7, 0.32, 12.6, ROOFD, hx-7.1, 4.85, hz));
+  // Corner upturns
+  [[6.4,5.4],[ -6.4,5.4],[6.4,-5.4],[-6.4,-5.4]].forEach(([cx,cz])=>{
+    scene.add(B(2.0, 0.55, 2.0, ROOFD, hx+cx, 5.25, hz+cz));
+  });
+
+  // ===== SECOND FLOOR =====
+  scene.add(B(8.6, 3.0, 0.4, RED, hx, 6.6, hz-3.5));
+  scene.add(B(8.6, 3.0, 0.4, RED, hx, 6.6, hz+3.5));
+  scene.add(B(0.4, 3.0, 6.8, RED, hx-4.3, 6.6, hz));
+  scene.add(B(0.4, 3.0, 6.8, RED, hx+4.3, 6.6, hz));
+  // 2F windows
+  scene.add(B(1.5, 1.3, 0.2, YEL, hx-2.1, 6.7, hz+3.6));
+  scene.add(B(1.1, 1.0, 0.12, 0xFFFDE7, hx-2.1, 6.7, hz+3.65, 0xFFE082));
+  scene.add(B(1.5, 1.3, 0.2, YEL, hx+2.1, 6.7, hz+3.6));
+  scene.add(B(1.1, 1.0, 0.12, 0xFFFDE7, hx+2.1, 6.7, hz+3.65, 0xFFE082));
+
+  // ===== UPPER ROOF (red, taller peak) =====
+  scene.add(B(11.2, 0.45, 9.0, ROOFR, hx, 8.25, hz));
+  scene.add(B(11.6, 0.3, 0.6, ROOFR, hx, 8.1, hz+4.35));
+  scene.add(B(11.6, 0.3, 0.6, ROOFR, hx, 8.1, hz-4.35));
+  scene.add(B(0.6, 0.3, 9.4, ROOFR, hx+5.5, 8.1, hz));
+  scene.add(B(0.6, 0.3, 9.4, ROOFR, hx-5.5, 8.1, hz));
+  // Peak layers
+  scene.add(B(6.5, 0.7, 5.0, ROOFR, hx, 8.9, hz));
+  scene.add(B(3.8, 0.9, 3.0, ROOFR, hx, 9.6, hz));
+  scene.add(B(1.6, 0.8, 1.4, ROOFR, hx, 10.3, hz));
+  scene.add(B(0.7, 0.5, 0.7, DARK, hx, 10.85, hz));
+
+  // Lanterns
+  function lan(x,y,z){
+    scene.add(B(0.38,0.5,0.38,0xFFF8E1,x,y,z,0xFFE082));
+    scene.add(B(0.16,0.28,0.16,DARK,x,y+0.38,z));
+    const l=new THREE.PointLight(0xffe0a0,0.55,7);l.position.set(x,y,z);scene.add(l);
+  }
+  lan(hx-5.1,5.9,hz+4.6); lan(hx+5.1,5.9,hz+4.6);
+  lan(hx-3.6,8.7,hz+2.8); lan(hx+3.6,8.7,hz+2.8);
+
+  // Interior lights
+  const il1=new THREE.PointLight(0xffe8c8,1.1,16);il1.position.set(hx,3.6,hz);scene.add(il1);
+  const il2=new THREE.PointLight(0xffe8c8,0.85,12);il2.position.set(hx,7.2,hz);scene.add(il2);
+
+  // ========== INTERIOR GROUND FLOOR (inspired by 2nd picture) ==========
+  // Floor (light stone / wood)
+  scene.add(B(10.2, 0.18, 8.4, 0xBCAAA4, hx, 1.05, hz));
+  // Ceiling
+  scene.add(B(10.2, 0.2, 8.4, 0x5D4037, hx, 4.85, hz));
+
+  // White interior walls (thin, inset)
+  scene.add(B(9.8, 3.5, 0.15, WHITE, hx, 2.9, hz-4.25));
+  scene.add(B(0.15, 3.5, 8.0, WHITE, hx-5.15, 2.9, hz));
+  scene.add(B(0.15, 3.5, 8.0, WHITE, hx+5.15, 2.9, hz));
+  // Front interior walls beside door
+  scene.add(B(3.4, 3.5, 0.15, WHITE, hx-3.4, 2.9, hz+4.25));
+  scene.add(B(3.4, 3.5, 0.15, WHITE, hx+3.4, 2.9, hz+4.25));
+
+  // Red interior pillars (like the festival room)
+  // right-side pillars only (left side kept clear for stairs)
+  [[3.8,-2.8],[3.8,2.2],[-1.2,-2.8]].forEach(([px,pz])=>{
+    scene.add(B(0.45, 3.6, 0.45, 0xC62828, hx+px, 2.9, hz+pz));
+  });
+
+  // Green roof-edge trim visible inside (like picture)
+  scene.add(B(10.0, 0.25, 0.35, GREEN, hx, 4.7, hz-4.1));
+  scene.add(B(10.0, 0.25, 0.35, GREEN, hx, 4.7, hz+4.1));
+  scene.add(B(0.35, 0.25, 8.2, GREEN, hx-5.0, 4.7, hz));
+  scene.add(B(0.35, 0.25, 8.2, GREEN, hx+5.0, 4.7, hz));
+
+  // Central low table + red rug (matches 2nd picture)
+  scene.add(B(3.2, 0.08, 2.4, 0xB71C1C, hx, 1.12, hz+0.3)); // rug
+  scene.add(B(1.8, 0.4, 1.2, 0x4E342E, hx, 1.4, hz+0.3));   // table
+  scene.add(B(0.6, 0.15, 0.6, 0x8D6E63, hx, 1.65, hz+0.3));  // tray / top detail
+
+  // Benches / daybeds along walls (white cushions, wood frame)
+  // Left bench
+  scene.add(B(0.7, 0.45, 3.5, 0x5D4037, hx-3.9, 1.35, hz-0.5));
+  scene.add(B(0.55, 0.25, 3.3, 0xFFF8E1, hx-3.9, 1.65, hz-0.5));
+  // Right bench
+  scene.add(B(0.7, 0.45, 3.5, 0x5D4037, hx+3.9, 1.35, hz-0.5));
+  scene.add(B(0.55, 0.25, 3.3, 0xFFF8E1, hx+3.9, 1.65, hz-0.5));
+  // Back bench
+  scene.add(B(4.5, 0.45, 0.7, 0x5D4037, hx, 1.35, hz-3.3));
+  scene.add(B(4.3, 0.25, 0.55, 0xFFF8E1, hx, 1.65, hz-3.3));
+
+  // Small stools around table
+  [[-1.4,1.3],[1.4,1.3],[-1.4,-0.7],[1.4,-0.7]].forEach(([sx,sz])=>{
+    scene.add(B(0.55, 0.35, 0.55, 0x6D4C41, hx+sx, 1.25, hz+sz));
+    scene.add(B(0.5, 0.12, 0.5, 0x00897B, hx+sx, 1.45, hz+sz)); // teal cushion
+  });
+
+  // Hanging orange lanterns inside (like picture)
+  function orangeLan(x,y,z){
+    scene.add(B(0.35,0.7,0.35,0xFF8F00,x,y,z,0xE65100));
+    scene.add(B(0.4,0.12,0.4,0xFFD700,x,y+0.4,z));
+    const l=new THREE.PointLight(0xff9800,0.4,5);l.position.set(x,y,z);scene.add(l);
+  }
+  orangeLan(hx-2.5,4.0,hz-2.0); orangeLan(hx+2.5,4.0,hz-2.0);
+  orangeLan(hx-2.5,4.0,hz+1.8); orangeLan(hx+2.5,4.0,hz+1.8);
+
+  // Lattice windows on back wall (interior detail)
+  scene.add(B(2.2, 1.8, 0.1, 0x5D4037, hx-2.2, 3.2, hz-4.15));
+  scene.add(B(1.9, 1.5, 0.08, 0xFFFDE7, hx-2.2, 3.2, hz-4.1, 0xFFE082));
+  scene.add(B(2.2, 1.8, 0.1, 0x5D4037, hx+2.2, 3.2, hz-4.15));
+  scene.add(B(1.9, 1.5, 0.08, 0xFFFDE7, hx+2.2, 3.2, hz-4.1, 0xFFE082));
+
+  // Bonsai / plant
+  scene.add(B(0.5, 0.3, 0.5, 0x5D4037, hx, 1.3, hz-2.5));
+  scene.add(B(0.7, 0.6, 0.7, 0x2E7D32, hx, 1.7, hz-2.5));
+  scene.add(B(0.4, 0.4, 0.4, 0x43A047, hx, 2.05, hz-2.5));
+
+  // Wall decoration (red circle / fan suggestion)
+  scene.add(B(0.8, 0.8, 0.08, 0xC62828, hx, 3.5, hz-4.15));
+  scene.add(B(0.35, 0.35, 0.1, 0xFFD700, hx, 3.5, hz-4.1));
+
+  // ========== STAIRS (clean steps + white side wall, no bars/sticks) ==========
+  for(let i=0; i<12; i++){
+    const sy = 1.15 + i * 0.33;
+    const sz = hz + 3.5 - i * 0.40;
+    const sx = hx - 3.5;
+    scene.add(B(2.3, 0.2, 0.58, 0x6D4C41, sx, sy, sz));
+    scene.add(B(2.3, 0.33, 0.12, 0x5D4037, sx, sy-0.08, sz+0.25));
+  }
+  // White wall beside stairs (room side) – does not block the steps
+  scene.add(B(0.18, 3.8, 5.2, 0xFFF8E1, hx-2.25, 3.1, hz+0.6));
+  // Wood trim on white wall
+  scene.add(B(0.2, 0.2, 5.2, 0x8D6E63, hx-2.25, 1.2, hz+0.6));
+  scene.add(B(0.2, 0.2, 5.2, 0x8D6E63, hx-2.25, 4.9, hz+0.6));
+
+
+  // ========== SECOND FLOOR – Japanese bedroom (matches reference) ==========
+  const f2 = 5.05; // second floor surface
+  // Light wood floor
+  scene.add(B(8.2, 0.16, 6.8, 0xD7CCC8, hx, f2, hz));
+  // Ceiling
+  scene.add(B(8.2, 0.14, 6.8, 0xEFEBE9, hx, 7.95, hz));
+
+  // Cream / white walls
+  scene.add(B(7.9, 2.7, 0.12, 0xFFF8E1, hx, f2+1.4, hz-3.3));
+  scene.add(B(7.9, 2.7, 0.12, 0xFFF8E1, hx, f2+1.4, hz+3.3));
+  scene.add(B(0.12, 2.7, 6.5, 0xFFF8E1, hx-4.05, f2+1.4, hz));
+  scene.add(B(0.12, 2.7, 6.5, 0xFFF8E1, hx+4.05, f2+1.4, hz));
+  // Wood baseboards
+  scene.add(B(7.9, 0.35, 0.14, 0x8D6E63, hx, f2+0.25, hz-3.28));
+  scene.add(B(7.9, 0.35, 0.14, 0x8D6E63, hx, f2+0.25, hz+3.28));
+  scene.add(B(0.14, 0.35, 6.5, 0x8D6E63, hx-4.02, f2+0.25, hz));
+  scene.add(B(0.14, 0.35, 6.5, 0x8D6E63, hx+4.02, f2+0.25, hz));
+
+  // Raised wooden platform bed (center-back)
+  scene.add(B(3.4, 0.28, 2.6, 0xA1887F, hx-0.3, f2+0.22, hz-1.0));
+  // Red futon / blanket
+  scene.add(B(2.2, 0.18, 1.5, 0xC62828, hx-0.1, f2+0.42, hz-0.9));
+  // Pillows
+  scene.add(B(0.55, 0.18, 0.45, 0xFFCDD2, hx-1.1, f2+0.48, hz-1.5));
+  scene.add(B(0.55, 0.18, 0.45, 0xFFCDD2, hx+0.5, f2+0.48, hz-1.5));
+
+  // Upper wall cabinets / shelves (like picture)
+  scene.add(B(5.5, 0.7, 0.55, 0x8D6E63, hx-0.2, f2+2.35, hz-3.05));
+  scene.add(B(1.4, 0.55, 0.45, 0x6D4C41, hx-2.2, f2+2.35, hz-3.0));
+  scene.add(B(1.4, 0.55, 0.45, 0x6D4C41, hx-0.5, f2+2.35, hz-3.0));
+  scene.add(B(1.3, 0.55, 0.45, 0x5D4037, hx+1.3, f2+2.35, hz-3.0));
+  // Cabinet doors detail
+  scene.add(B(0.08, 0.35, 0.08, 0xFFD700, hx-2.5, f2+2.35, hz-2.75));
+  scene.add(B(0.08, 0.35, 0.08, 0xFFD700, hx-1.9, f2+2.35, hz-2.75));
+
+  // Lantern on shelf
+  scene.add(B(0.3, 0.4, 0.3, 0xFFF8E1, hx+0.4, f2+2.55, hz-2.85, 0xFFE082));
+  scene.add(B(0.15, 0.12, 0.15, 0x5D4037, hx+0.4, f2+2.8, hz-2.85));
+
+  // Wall art frame
+  scene.add(B(0.9, 0.7, 0.08, 0x5D4037, hx-0.3, f2+1.6, hz-3.2));
+  scene.add(B(0.7, 0.5, 0.06, 0x81C784, hx-0.3, f2+1.6, hz-3.15));
+  scene.add(B(0.25, 0.25, 0.05, 0xFFD54F, hx-0.45, f2+1.65, hz-3.12));
+  scene.add(B(0.2, 0.2, 0.05, 0xEF5350, hx-0.15, f2+1.5, hz-3.12));
+
+  // Sliding door / shoji style on right
+  scene.add(B(0.12, 2.4, 2.8, 0x5D4037, hx+3.7, f2+1.3, hz+0.8));
+  scene.add(B(0.08, 2.2, 1.2, 0xEFEBE9, hx+3.65, f2+1.3, hz+0.2));
+  scene.add(B(0.08, 2.2, 1.2, 0xEFEBE9, hx+3.65, f2+1.3, hz+1.4));
+  // Grid lines
+  scene.add(B(0.06, 2.1, 0.06, 0x8D6E63, hx+3.62, f2+1.3, hz+0.2));
+  scene.add(B(0.06, 0.06, 1.1, 0x8D6E63, hx+3.62, f2+1.8, hz+0.2));
+  scene.add(B(0.06, 0.06, 1.1, 0x8D6E63, hx+3.62, f2+1.8, hz+1.4));
+
+  // Bamboo plants
+  scene.add(B(0.18, 1.6, 0.18, 0x2E7D32, hx+2.6, f2+0.9, hz-1.8));
+  scene.add(B(0.14, 1.3, 0.14, 0x43A047, hx+2.9, f2+0.75, hz-1.5));
+  scene.add(B(0.35, 0.25, 0.35, 0x5D4037, hx+2.7, f2+0.2, hz-1.65));
+  // Leafy plant left
+  scene.add(B(0.5, 1.2, 0.5, 0x1B5E20, hx-3.0, f2+0.9, hz-1.8));
+  scene.add(B(0.55, 0.35, 0.55, 0x6D4C41, hx-3.0, f2+0.25, hz-1.8));
+  // Small potted plant
+  scene.add(B(0.35, 0.3, 0.35, 0x8D6E63, hx-2.4, f2+0.25, hz-2.4));
+  scene.add(B(0.4, 0.45, 0.4, 0x2E7D32, hx-2.4, f2+0.55, hz-2.4));
+
+  // Floor cushions
+  scene.add(B(0.7, 0.15, 0.7, 0xECEFF1, hx-1.8, f2+0.12, hz+0.8));
+  scene.add(B(0.7, 0.15, 0.7, 0xECEFF1, hx-0.6, f2+0.12, hz+1.2));
+  scene.add(B(0.7, 0.15, 0.7, 0xECEFF1, hx+0.8, f2+0.12, hz+0.7));
+  // Small tatami mat
+  scene.add(B(1.4, 0.06, 1.0, 0xC5E1A5, hx+1.5, f2+0.06, hz+1.8));
+
+  // Low side table
+  scene.add(B(0.9, 0.35, 0.6, 0x8D6E63, hx+2.2, f2+0.25, hz-0.3));
+
+  // Colliders – exterior + upstairs walls so you cannot walk through
+  function wallCol(x,z,r,minY){cols.push({m:{position:{x,y:2,z}},r,minY:minY||0});}
+  wallCol(hx-5.4, hz, 0.7);
+  wallCol(hx+5.4, hz, 0.7);
+  wallCol(hx, hz-4.5, 0.7);
+  wallCol(hx-3.6, hz+4.5, 0.6);
+  wallCol(hx+3.6, hz+4.5, 0.6);
+  // Upstairs-only bounds
+  wallCol(hx-4.0, hz, 0.55, 5.0);
+  wallCol(hx+4.0, hz, 0.55, 5.0);
+  wallCol(hx, hz-3.2, 0.55, 5.0);
+  wallCol(hx, hz+3.2, 0.55, 5.0);
+
+  // Furniture & solid objects (cannot walk through)
+  function solid(x,z,r,minY,maxY){cols.push({m:{position:{x,y:0,z}},r,minY:minY||0,maxY:maxY||99});}
+  // Ground floor table / benches / stools / cabinet
+  solid(hx, hz+0.3, 1.1, 0, 4.5);           // central table
+  solid(hx-3.9, hz-0.5, 1.0, 0, 4.5);        // left bench
+  solid(hx+3.9, hz-0.5, 1.0, 0, 4.5);        // right bench
+  solid(hx, hz-3.3, 1.3, 0, 4.5);            // back bench
+  solid(hx-1.4, hz+1.3, 0.45, 0, 4.5);
+  solid(hx+1.4, hz+1.3, 0.45, 0, 4.5);
+  solid(hx-1.4, hz-0.7, 0.45, 0, 4.5);
+  solid(hx+1.4, hz-0.7, 0.45, 0, 4.5);
+  solid(hx+3.2, hz-2.8, 0.7, 0, 4.5);       // cabinet
+  solid(hx+1.5, hz+1.5, 0.6, 0, 4.5);       // screen
+  // Stair white wall
+  solid(hx-2.25, hz+0.6, 0.7, 0, 5.2);
+  // Pillars
+  solid(hx+3.8, hz-2.8, 0.55, 0, 4.8);
+  solid(hx+3.8, hz+2.2, 0.55, 0, 4.8);
+  solid(hx-1.2, hz-2.8, 0.55, 0, 4.8);
+  // Upstairs bed / furniture
+  solid(hx-0.3, hz-1.0, 1.5, 5.0, 99);      // bed platform
+  solid(hx+2.6, hz-1.7, 0.5, 5.0, 99);      // bamboo pot
+  solid(hx-3.0, hz-1.8, 0.55, 5.0, 99);     // plant
+  solid(hx+2.2, hz-0.3, 0.5, 5.0, 99);      // side table
+  solid(hx+3.7, hz+0.8, 0.7, 5.0, 99);      // shoji
+  // Exterior rock clusters already partly covered; add a few more building solids
+}
+
+
+
+// ========== EXTRA BUILDINGS ==========
+function extraBuildings(){
+  function gate(x,z){
+    scene.add(B(7,0.45,2.8,0xa0a0a0,x,0.25,z));
+    scene.add(B(0.65,4.2,0.65,0xC62828,x-2.5,2.3,z));
+    scene.add(B(0.65,4.2,0.65,0xC62828,x+2.5,2.3,z));
+    scene.add(B(6.2,0.4,2.2,0x1b5e20,x,4.6,z));
+    scene.add(B(4.5,0.35,1.6,0x2e7d32,x,5.05,z));
+    scene.add(B(0.55,0.55,0.55,0xFFD700,x,5.5,z));
+    cols.push({m:{position:{x:x-2.5,y:0,z}},r:0.7});
+    cols.push({m:{position:{x:x+2.5,y:0,z}},r:0.7});
+    cols.push({m:{position:{x,y:0,z}},r:1.8});
+  }
+  gate(17,-3);gate(-17,2);
+  [[15,13],[-15,12],[19,-13],[-18,-11],[11,19],[-10,18]].forEach(([x,z],i)=>{
+    scene.add(B(4.0,1.05,2.1,0xCD853F,x,0.55,z));
+    scene.add(B(4.4,0.22,2.6,i%2?0xFFD700:0xE53935,x,2.2,z));
+    scene.add(B(0.18,2.0,0.18,0x5d4037,x-1.7,1.15,z));
+    scene.add(B(0.18,2.0,0.18,0x5d4037,x+1.7,1.15,z));
+    cols.push({m:{position:{x,y:0,z}},r:1.6});
+  });
+  for(let i=0;i<7;i++){
+    const a=i/7*Math.PI*2+0.4,r=27;
+    const x=Math.cos(a)*r,z=Math.sin(a)*r;
+    scene.add(B(3.2,3.6,1.3,0xb0b0b0,x,1.8,z));
+    scene.add(B(1.3,2.1,1.3,0x9a9a9a,x,3.7,z));
+  }
+  for(let i=0;i<12;i++){
+    const a=i/12*Math.PI*2,r=21;
+    const x=Math.cos(a)*r,z=Math.sin(a)*r;
+    scene.add(B(0.26,5.2,0.26,0x8B0000,x,2.6,z));
+    scene.add(B(0.8,1.05,0.8,0xE53935,x,5.6,z,0x4a0000));
+    scene.add(B(0.42,0.18,0.42,0xFFD700,x,6.2,z));
+    cols.push({m:{position:{x,y:0,z}},r:0.45});
+  }
+}
+
+// ========== TREES ==========
+function trees(){
+  function tree(x,z,s=1){
+    const th=(3.8+Math.random()*1.8)*s;
+    scene.add(B(0.65*s,th,0.65*s,0x5d4037,x,th/2,z));
+    const ly=th+0.2*s;
+    scene.add(B(3.0*s,1.35*s,3.0*s,0x2e7d32,x,ly,z));
+    scene.add(B(2.1*s,1.2*s,2.1*s,0x43a047,x,ly+1.15*s,z));
+    scene.add(B(1.2*s,1.0*s,1.2*s,0x2e7d32,x,ly+2.1*s,z));
+    col({position:{x,y:0,z}},1.2*s);
+  }
+  [[11,11],[-12,10],[13,-12],[-14,-9],[21,6],[-21,7],[9,21],[-8,20],[23,-9],[-23,-6],[6,26],[-16,17],[17,17],[-19,-15],[15,-19],[4,-22],[-5,24]].forEach(([x,z])=>tree(x,z,0.85+Math.random()*0.35));
+  for(let i=0;i<28;i++){
+    const a=Math.random()*Math.PI*2,r=6+Math.random()*26;
+    const x=Math.cos(a)*r,z=Math.sin(a)*r;
+    if(Math.hypot(x,z+7)<10)continue;
+    scene.add(B(1.3+Math.random()*0.7,0.9+Math.random()*0.6,1.3+Math.random()*0.7,Math.random()>0.5?0x2e7d32:0x66bb6a,x,0.65,z));
+  }
+  const fc=[0xFF69B4,0xFFD700,0xFF5722,0xCE93D8,0xFFFFFF,0x69F0AE];
+  for(let i=0;i<45;i++){
+    const a=Math.random()*Math.PI*2,r=5+Math.random()*28;
+    scene.add(B(0.28,0.32,0.28,fc[i%fc.length],Math.cos(a)*r,0.28,Math.sin(a)*r));
+  }
+}
+
+// ========== CORAL ==========
+function coral(){
+  const cs=[0xFF5252,0xFF9100,0xFFEA00,0x40C4FF,0xFF80AB,0x69F0AE,0xB388FF,0xFF1744];
+  for(let c=0;c<10;c++){
+    const ba=Math.random()*Math.PI*2,br=43+Math.random()*13;
+    const bx=Math.cos(ba)*br,bz=Math.sin(ba)*br;
+    for(let i=0;i<5+Math.floor(Math.random()*6);i++){
+      const ox=(Math.random()-0.5)*6.5,oz=(Math.random()-0.5)*6.5;
+      const h=1.4+Math.random()*3.2,colr=cs[Math.floor(Math.random()*cs.length)];
+      const cor=B(0.5+Math.random()*0.45,h,0.5+Math.random()*0.45,colr,bx+ox,-2.0+h/2,bz+oz,colr);
+      scene.add(cor);
+      if(Math.random()>0.4)scene.add(B(1.25,0.32,0.32,colr,bx+ox+0.65,-1.5+h*0.5,bz+oz));
+    }
+  }
+  for(let i=0;i<30;i++){
+    const a=Math.random()*Math.PI*2,r=41+Math.random()*15,h=2.5+Math.random()*3.5;
+    scene.add(B(0.22,h,0.22,0x1b5e20,Math.cos(a)*r,-2.2+h/2,Math.sin(a)*r));
+  }
+}
+
+// ========== ZODIAC ANIMALS ==========
+function zodiacAnimals(){
+  function goat(x,z){const g=new THREE.Group();g.add(B(1.25,0.8,0.7,0xF5F0E1,0,0.9,0));g.add(B(0.48,0.42,0.42,0xF5F0E1,0.75,1.2,0));g.add(B(0.13,0.38,0.13,0xD2B48C,0.85,1.55,-0.14));g.add(B(0.13,0.38,0.13,0xD2B48C,0.85,1.55,0.14));[[-0.32,-0.2],[-0.32,0.2],[0.28,-0.2],[0.28,0.2]].forEach(p=>g.add(B(0.18,0.6,0.18,0xF5F0E1,p[0],0.3,p[1])));g.position.set(x,0,z);scene.add(g);col(g,0.95);}
+  function ox(x,z){const g=new THREE.Group();g.add(B(1.7,1.1,1.0,0x5d4037,0,1.05,0));g.add(B(0.6,0.55,0.55,0x5d4037,1.05,1.3,0));g.add(B(0.15,0.48,0.15,0xFFD700,1.15,1.75,-0.22));g.add(B(0.15,0.48,0.15,0xFFD700,1.15,1.75,0.22));[[-0.48,-0.3],[-0.48,0.3],[0.42,-0.3],[0.42,0.3]].forEach(p=>g.add(B(0.24,0.7,0.24,0x4e342e,p[0],0.35,p[1])));g.position.set(x,0,z);scene.add(g);col(g,1.25);}
+  function tiger(x,z){const g=new THREE.Group();g.add(B(1.4,0.75,0.7,0xFF8F00,0,0.85,0));g.add(B(0.5,0.45,0.45,0xFF8F00,0.8,1.15,0));g.add(B(1.4,0.15,0.15,0x212121,0,1.0,0.3));[[-0.35,-0.2],[-0.35,0.2],[0.3,-0.2],[0.3,0.2]].forEach(p=>g.add(B(0.18,0.55,0.18,0xFF8F00,p[0],0.28,p[1])));g.position.set(x,0,z);scene.add(g);col(g,1.0);}
+  function rabbit(x,z){const g=new THREE.Group();g.add(B(0.6,0.48,0.48,0xFFFAF0,0,0.48,0));g.add(B(0.35,0.32,0.32,0xFFFAF0,0.35,0.75,0));g.add(B(0.1,0.48,0.1,0xFFFAF0,0.4,1.15,-0.1));g.add(B(0.1,0.48,0.1,0xFFFAF0,0.4,1.15,0.1));g.position.set(x,0,z);scene.add(g);col(g,0.5);}
+  function dragon(x,z){const g=new THREE.Group();g.add(B(1.6,0.7,0.6,0xC62828,0,0.9,0));g.add(B(0.55,0.5,0.5,0xC62828,0.95,1.15,0));g.add(B(0.25,0.35,0.2,0xFFD700,1.2,1.4,0));g.add(B(0.2,0.6,0.15,0xFFD700,0.2,1.4,0));[[-0.4,-0.2],[-0.4,0.2],[0.4,-0.2],[0.4,0.2]].forEach(p=>g.add(B(0.16,0.5,0.16,0xC62828,p[0],0.25,p[1])));g.position.set(x,0,z);scene.add(g);col(g,1.1);}
+  function horse(x,z){const g=new THREE.Group();g.add(B(1.5,0.85,0.7,0x8D6E63,0,1.0,0));g.add(B(0.45,0.55,0.4,0x8D6E63,0.9,1.35,0));[[-0.4,-0.22],[-0.4,0.22],[0.35,-0.22],[0.35,0.22]].forEach(p=>g.add(B(0.18,0.75,0.18,0x6D4C41,p[0],0.38,p[1])));g.position.set(x,0,z);scene.add(g);col(g,1.05);}
+  function monkey(x,z){const g=new THREE.Group();g.add(B(0.7,0.6,0.5,0x8D6E63,0,0.7,0));g.add(B(0.4,0.4,0.4,0xA1887F,0.4,1.05,0));g.position.set(x,0,z);scene.add(g);col(g,0.65);}
+  function rooster(x,z){const g=new THREE.Group();g.add(B(0.6,0.48,0.42,0xFF5722,0,0.58,0));g.add(B(0.3,0.3,0.3,0xFF5722,0.35,0.88,0));g.add(B(0.12,0.25,0.12,0xD32F2F,0.35,1.15,0));g.position.set(x,0,z);scene.add(g);col(g,0.55);}
+  function dog(x,z){const g=new THREE.Group();g.add(B(1.0,0.55,0.48,0xD2691E,0,0.68,0));g.add(B(0.4,0.35,0.35,0xD2691E,0.58,0.88,0));[[-0.25,-0.15],[-0.25,0.15],[0.25,-0.15],[0.25,0.15]].forEach(p=>g.add(B(0.15,0.42,0.15,0xD2691E,p[0],0.21,p[1])));g.position.set(x,0,z);scene.add(g);col(g,0.75);}
+  function pig(x,z){const g=new THREE.Group();g.add(B(1.15,0.7,0.7,0xF8BBD0,0,0.75,0));g.add(B(0.4,0.4,0.4,0xF8BBD0,0.7,0.95,0));g.position.set(x,0,z);scene.add(g);col(g,0.85);}
+  function snake(x,z){const g=new THREE.Group();g.add(B(1.8,0.25,0.25,0x4CAF50,0,0.2,0));g.add(B(0.3,0.25,0.25,0x81C784,0.95,0.2,0));g.position.set(x,0,z);scene.add(g);col(g,0.9);}
+  function rat(x,z){const g=new THREE.Group();g.add(B(0.55,0.35,0.35,0x757575,0,0.35,0));g.add(B(0.28,0.25,0.25,0x9E9E9E,0.3,0.5,0));g.position.set(x,0,z);scene.add(g);col(g,0.45);}
+
+  for(let i=0;i<4;i++){const a=Math.random()*Math.PI*2,r=11+Math.random()*14;goat(Math.cos(a)*r,Math.sin(a)*r);}
+  ox(13,-11);ox(-14,9);
+  tiger(8,14);tiger(-9,-14);
+  for(let i=0;i<3;i++){const a=Math.random()*Math.PI*2,r=9+Math.random()*12;rabbit(Math.cos(a)*r,Math.sin(a)*r);}
+  dragon(16,5);
+  horse(-16,-6);horse(10,-16);
+  monkey(6,12);monkey(-7,15);
+  rooster(-11,12);rooster(12,15);
+  dog(7,10);dog(-8,-10);
+  pig(15,-8);pig(-15,6);
+  snake(4,-12);
+  rat(-5,8);rat(9,-9);
+}
+
+// ========== MARINE ==========
+function marineAnimals(){
+  function fish(c){const g=new THREE.Group();g.add(B(0.9,0.38,0.3,c,0,0,0));g.add(B(0.3,0.42,0.1,c,-0.5,0,0));return g;}
+  function shark(){const g=new THREE.Group();g.add(B(2.1,0.65,0.65,0x546E7A,0,0,0));g.add(B(0.65,0.4,0.38,0x546E7A,1.25,0.05,0));g.add(B(0.3,0.65,0.12,0x37474F,0.1,0.5,0));return g;}
+  function jelly(c){const g=new THREE.Group();g.add(B(0.65,0.4,0.65,c,0,0.25,0));g.add(B(0.12,0.75,0.12,c,-0.18,-0.3,0));g.add(B(0.12,0.65,0.12,c,0.18,-0.25,0));return g;}
+  function turtle(){const g=new THREE.Group();g.add(B(1.0,0.32,0.8,0x2E7D32,0,0.12,0));g.add(B(0.35,0.25,0.3,0x558B2F,0.6,0.12,0));return g;}
+  for(let i=0;i<18;i++){const f=fish(Math.random()>0.5?0xFF7043:0x26C6DA);const a=Math.random()*Math.PI*2,r=42+Math.random()*14;f.position.set(Math.cos(a)*r,-1.0+Math.random()*0.9,Math.sin(a)*r);f.userData={a,r,sp:0.28+Math.random()*0.35,t:'fish',b:Math.random()*10};scene.add(f);}
+  for(let i=0;i<3;i++){const s=shark();const a=Math.random()*Math.PI*2,r=47+Math.random()*9;s.position.set(Math.cos(a)*r,-1.3,Math.sin(a)*r);s.userData={a,r,sp:0.2,t:'shark',b:Math.random()*10};scene.add(s);}
+  for(let i=0;i<7;i++){const j=jelly([0xFF80AB,0x69F0AE,0xEA80FC,0x40C4FF][i%4]);const a=Math.random()*Math.PI*2,r=43+Math.random()*11;j.position.set(Math.cos(a)*r,-1.5+Math.random()*0.8,Math.sin(a)*r);j.userData={a,r,sp:0.09,t:'jelly',b:Math.random()*10};scene.add(j);}
+  for(let i=0;i<4;i++){const t=turtle();const a=Math.random()*Math.PI*2,r=40+Math.random()*8;t.position.set(Math.cos(a)*r,-1.6,Math.sin(a)*r);t.userData={a,r,sp:0.11,t:'turtle',b:Math.random()*10};scene.add(t);}
+}
+
+// ========== ENVELOPES ==========
+function envelopesPlace(){
+  [[10,1.35,9],[-13,1.35,-5],[6,1.35,-15],[-9,1.35,15],[18,1.35,-3]].forEach((p,i)=>{
+    const g=new THREE.Group();
+    g.add(B(0.78,0.95,0.3,0xE53935,0,0,0,0x4a0000));
+    g.add(B(0.48,0.48,0.33,0xFFD700,0,0.08,0));
+    g.add(B(0.2,0.2,0.35,0xFF1744,0,0.08,0));
+    g.add(new THREE.PointLight(0xff2200,0.7,4));
+    g.position.set(...p);
+    g.userData={id:i,fact:sel[i],by:p[1],ph:Math.random()*6};
+    envelopes.push(g);scene.add(g);
+  });
+}
+
+// ========== INPUT ==========
+const eu=new THREE.Euler(0,0,0,'YXZ');
+function mm(e){if(!playing||paused||document.pointerLockElement!==document.body)return;eu.setFromQuaternion(camera.quaternion);eu.y-=(e.movementX||0)*0.002;eu.x-=(e.movementY||0)*0.002;eu.x=Math.max(-1.4,Math.min(1.4,eu.x));camera.quaternion.setFromEuler(eu);}
+function kd(e){if(e.code==='KeyW')mF=1;if(e.code==='KeyS')mB=1;if(e.code==='KeyA')mL=1;if(e.code==='KeyD')mR=1;if(e.code==='Space'){e.preventDefault();jump=1;}if(e.code==='KeyE')toggleDoor();if(e.code==='Escape'&&playing)paused?resume():pause();}
+function ku(e){if(e.code==='KeyW')mF=0;if(e.code==='KeyS')mB=0;if(e.code==='KeyA')mL=0;if(e.code==='KeyD')mR=0;if(e.code==='Space')jump=0;}
+function start(){document.getElementById('startScreen').style.display='none';document.body.requestPointerLock();playing=1;paused=0;t0=performance.now();score=0;got.clear();hud();}
+function pause(){paused=1;document.exitPointerLock();document.getElementById('pauseScreen').style.display='flex';}
+function resume(){paused=0;document.getElementById('pauseScreen').style.display='none';document.body.requestPointerLock();prev=performance.now();}
+function show(f){document.getElementById('msgTitle').textContent=f.title+' — Treat!';document.getElementById('msgChinese').textContent=f.chinese;document.getElementById('msgPinyin').textContent=f.pinyin;document.getElementById('msgFact').innerHTML=f.fact+'<br><br><b style="color:#ffd700">Found: '+f.food+'</b>';const m=document.getElementById('message');m.style.display='block';setTimeout(()=>m.style.display='none',5500);}
+function hud(){document.getElementById('score').textContent='Red Envelopes: '+score+' / '+TARGET;const m=Math.floor(elapsed/60),s=Math.floor(elapsed%60);document.getElementById('timer').textContent='Time: '+m+':'+String(s).padStart(2,'0');}
+function win(){if(score<TARGET)return;playing=0;document.exitPointerLock();const m=Math.floor(elapsed/60),s=Math.floor(elapsed%60);document.getElementById('finalTime').textContent='Time: '+m+':'+String(s).padStart(2,'0');document.getElementById('winScreen').style.display='flex';}
+function toggleDoor(){
+  if(!playing||paused||!doorMesh) return;
+  // Must be near the door
+  const dx=camera.position.x-0, dz=camera.position.z-(-7+4.4);
+  const dist=Math.sqrt(dx*dx+dz*dz);
+  if(dist>4.5) return;
+  doorOpen=!doorOpen;
+  doorTarget=doorOpen ? -Math.PI*0.72 : 0; // open inward ~130 deg
+}
+
+
+function resolve(){
+  const px=camera.position.x,pz=camera.position.z,py=camera.position.y;
+  for(const c of cols){
+    if(c.minY!=null && py < c.minY) continue;
+    if(c.maxY!=null && py > c.maxY) continue;
+    const dx=px-c.m.position.x,dz=pz-c.m.position.z,d=Math.sqrt(dx*dx+dz*dz),min=c.r+0.5;
+    if(d<min&&d>0.001){const p=(min-d)/d;camera.position.x+=dx*p;camera.position.z+=dz*p;}
+  }
+  // Door collision when closed
+  if(doorMesh && !doorOpen && Math.abs(doorAngle)<0.15){
+    const dx=px-0, dz=pz-(-7+4.38);
+    const d=Math.sqrt(dx*dx+dz*dz);
+    if(d<1.4 && py<4.3){
+      if(Math.abs(dx)<1.25){
+        if(pz > -7+4.38) camera.position.z = -7+4.38 + 1.25;
+        else camera.position.z = -7+4.38 - 1.25;
+      }
+    }
+  }
+  // Solid stair side: cannot walk through the white wall / stair volume from the room side
+  if(isInsideHouse() && py < 5.5){
+    // white wall at x~-2.25
+    if(px > -2.55 && px < -1.95 && pz > -8.2 && pz < -2.8){
+      camera.position.x = px < -2.25 ? -2.55 : -1.95;
+    }
+  }
+  // Keep player inside upstairs room when on 2F
+  if(isInsideHouse() && py > 5.5){
+    if(px < -3.7) camera.position.x = -3.7;
+    if(px >  3.7) camera.position.x =  3.7;
+    if(pz < HOUSE.z-3.0) camera.position.z = HOUSE.z-3.0;
+    if(pz > HOUSE.z+3.0) camera.position.z = HOUSE.z+3.0;
+  }
+  // Ground floor interior outer walls (soft box)
+  if(isInsideHouse() && py < 4.8){
+    if(px < -4.85) camera.position.x = -4.85;
+    if(px >  4.85) camera.position.x =  4.85;
+    if(pz < HOUSE.z-4.0) camera.position.z = HOUSE.z-4.0;
+    // front only blocked beside door
+    if(pz > HOUSE.z+4.0){
+      if(Math.abs(px) > 1.3) camera.position.z = HOUSE.z+4.0;
+    }
+  }
+}
+
+function isInsideHouse(){
+  const x=camera.position.x, z=camera.position.z;
+  return Math.abs(x-HOUSE.x)<HOUSE.w && Math.abs(z-HOUSE.z)<HOUSE.d && camera.position.y>0.5 && camera.position.y<10;
+}
+
+function drawMap(){
+  const ctx=mapCtx,s=150,h=s/2,sc=1.7;
+  ctx.fillStyle='rgba(8,25,15,0.92)';ctx.fillRect(0,0,s,s);
+  ctx.beginPath();ctx.arc(h,h,IR*sc*0.85,0,6.28);ctx.fillStyle='#3d7a30';ctx.fill();
+  ctx.beginPath();ctx.arc(h,h,h-3,0,6.28);ctx.strokeStyle='#1565a0';ctx.lineWidth=7;ctx.stroke();
+  ctx.fillStyle='#8B2500';ctx.fillRect(h-5,h-6-5*sc,10,9);
+  ctx.strokeStyle='#3db4e0';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(h+3*sc,h-5*sc);ctx.lineTo(h+7*sc,h+11*sc);ctx.stroke();
+  envelopes.forEach(e=>{if(got.has(e.userData.id))return;const mx=h+e.position.x*sc*0.85,mz=h+e.position.z*sc*0.85;ctx.fillStyle='#ff1744';ctx.beginPath();ctx.arc(mx,mz,3.5,0,6.28);ctx.fill();ctx.fillStyle='#ffd700';ctx.beginPath();ctx.arc(mx,mz,1.8,0,6.28);ctx.fill();});
+  const px=h+camera.position.x*sc*0.85,pz=h+camera.position.z*sc*0.85;
+  ctx.fillStyle='#ffd700';ctx.beginPath();ctx.arc(px,pz,4.5,0,6.28);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.2;ctx.stroke();
+  const d=new THREE.Vector3();camera.getWorldDirection(d);
+  ctx.strokeStyle='#fff';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(px,pz);ctx.lineTo(px+d.x*11,pz+d.z*11);ctx.stroke();
+}
+
+function loop(){
+  requestAnimationFrame(loop);
+  const now=performance.now();
+  if(playing&&!paused){
+    const dt=Math.min((now-prev)/1000,0.05);prev=now;elapsed=(now-t0)/1000;hud();drawMap();
+    // Smooth door animation
+    if(doorMesh){
+      doorAngle += (doorTarget - doorAngle) * Math.min(1, dt*6);
+      doorMesh.rotation.y = doorAngle;
+    }
+
+    const dist=Math.sqrt(camera.position.x**2+camera.position.z**2);
+    const deep=dist>IR+0.3;
+    document.getElementById('swimHint').style.opacity=deep?1:0;
+    const nearDoor = Math.hypot(camera.position.x-0, camera.position.z-(-2.6))<4.2 && camera.position.y<4;
+    document.getElementById('floorHint').style.opacity=(isInsideHouse()||nearDoor)?1:0;
+    document.getElementById('floorHint').textContent = nearDoor && !isInsideHouse()
+      ? (doorOpen ? 'Press E to close the door' : 'Press E to open the door')
+      : (isInsideHouse() ? 'Inside · Stairs on the LEFT – walk up to the bedroom' : '');
+
+    vel.x-=vel.x*(deep?4.5:10)*dt;vel.z-=vel.z*(deep?4.5:10)*dt;
+    dir.z=mF-mB;dir.x=mR-mL;dir.normalize();
+    const spd=deep?16:34;
+    if(mF||mB)vel.z-=dir.z*spd*dt;if(mL||mR)vel.x-=dir.x*spd*dt;
+    const f=new THREE.Vector3();camera.getWorldDirection(f);f.y=0;f.normalize();
+    const r=new THREE.Vector3().crossVectors(f,new THREE.Vector3(0,1,0)).normalize();
+    camera.position.addScaledVector(f,-vel.z*dt);camera.position.addScaledVector(r,-vel.x*dt);
+
+    // Vertical + stairs (simple & reliable)
+    // Stair corridor: x ~ -4.6 to -2.4, z from -3.5 down to -8.0
+    const sx0=-4.65, sx1=-2.35;
+    const szBottom = HOUSE.z + 3.55;   // ~ -3.45 (bottom step)
+    const szTop = HOUSE.z + 3.55 - 11*0.40; // ~ -7.85 (top step)
+    const onStairs = isInsideHouse()
+      && camera.position.x > sx0 && camera.position.x < sx1
+      && camera.position.z <= szBottom + 0.35 && camera.position.z >= szTop - 0.4;
+
+    if(deep){
+      if(jump)vel.y=4.8;else if(mB)vel.y-=6.5*dt;
+      else{vel.y+=(WY+1.0-camera.position.y)*3.5*dt;vel.y*=0.88;}
+      camera.position.y+=vel.y*dt;
+      if(camera.position.y<WY-1.3)camera.position.y=WY-1.3;
+      if(camera.position.y>WY+1.5){if(dist<IR+2){camera.position.y=PH;vel.y=0;}else camera.position.y=WY+1.4;}
+    }else{
+      vel.y-=24*dt;
+      if(jump && (camera.position.y <= PH+0.2 || onStairs)){vel.y=6.5;jump=0;}
+      camera.position.y += vel.y*dt;
+
+      let floorY = PH;
+      if(isInsideHouse()){
+        floorY = 2.70; // ground floor eye height
+        if(onStairs){
+          // 0 at bottom, 1 at top
+          let t = (szBottom - camera.position.z) / (szBottom - szTop);
+          t = Math.max(0, Math.min(1, t));
+          const stepTop = 1.15 + t * 11 * 0.33;
+          floorY = stepTop + 1.50;
+        }
+        // Reached second floor
+        if(camera.position.y >= 5.4 || (camera.position.z < szTop + 0.6 && camera.position.y > 4.8)){
+          floorY = 6.60;
+        }
+        if(camera.position.y > 6.0) floorY = 6.60;
+      }
+      if(camera.position.y < floorY){
+        camera.position.y = floorY;
+        vel.y = 0;
+      }
+      if(isInsideHouse() && camera.position.y > 7.35) camera.position.y = 7.35;
+    }
+    resolve();
+
+    envelopes.forEach(e=>{
+      if(got.has(e.userData.id))return;
+      e.rotation.y+=dt*1.4;e.position.y=e.userData.by+Math.sin(now*0.003+e.userData.ph)*0.18;
+      if(camera.position.distanceTo(e.position)<2.1){got.add(e.userData.id);score++;scene.remove(e);show(e.userData.fact);document.getElementById('foodInfo').textContent='Last: '+e.userData.fact.food;hud();win();}
+    });
+
+    scene.traverse(o=>{
+      if(!o.userData||!o.userData.t)return;
+      const u=o.userData;u.a+=u.sp*dt*0.22;
+      o.position.x=Math.cos(u.a)*u.r;o.position.z=Math.sin(u.a)*u.r;o.rotation.y=-u.a+1.57;
+      if(u.t==='fish')o.position.y=-1.1+Math.sin(now*0.002+u.b)*0.4;
+      if(u.t==='shark')o.position.y=-1.4+Math.sin(now*0.001+u.b)*0.3;
+      if(u.t==='jelly')o.position.y=-1.6+Math.sin(now*0.0015+u.b)*0.55;
+      if(u.t==='turtle')o.position.y=-1.7;
+    });
+  }else{prev=now;if(playing)drawMap();}
+  renderer.render(scene,camera);
+}
+init();
+</script>
+</body>
+</html>

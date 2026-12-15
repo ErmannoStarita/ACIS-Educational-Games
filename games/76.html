@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Eco-Sweep: Bio-Dome Assault — Photorealistic Edition</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Exo+2:wght@300;500;700&display=swap');
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+  }
+
+  body {
+    overflow: hidden;
+    font-family: 'Exo 2', 'Orbitron', monospace;
+    background: #030a03;
+  }
+
+  /* HUD - Sleek, minimal, realistic glassmorphism */
+  .hud-panel {
+    position: absolute;
+    background: rgba(10, 20, 12, 0.65);
+    backdrop-filter: blur(12px);
+    border-radius: 20px;
+    padding: 12px 24px;
+    border: 1px solid rgba(0, 255, 150, 0.4);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    pointer-events: none;
+    z-index: 100;
+    font-family: 'Orbitron', monospace;
+    letter-spacing: 1px;
+  }
+
+  #score-area {
+    top: 24px;
+    left: 24px;
+    min-width: 260px;
+  }
+  #score-label { font-size: 12px; color: #aaffcc; letter-spacing: 2px; }
+  #score-value { font-size: 58px; font-weight: 900; line-height: 1; text-shadow: 0 0 15px #00ffaa; color: #ffffff; }
+  #combo-area { margin-top: 6px; font-size: 18px; display: flex; align-items: baseline; gap: 12px; }
+  #combo-multiplier { color: #ffff88; text-shadow: 0 0 8px #ffaa33; }
+  #combo-timer-bar { width: 100%; height: 4px; background: #2a3a2a; border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  #combo-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #ffcc44, #ffaa22); transition: width 0.08s linear; }
+
+  #health-area {
+    top: 24px;
+    right: 24px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    font-size: 28px;
+    letter-spacing: 4px;
+  }
+  .heart { color: #ff6677; text-shadow: 0 0 10px #ff0000; font-size: 32px; transition: all 0.2s; }
+  .heart.lost { opacity: 0.25; color: #552222; filter: grayscale(0.5); }
+
+  #ability-area {
+    bottom: 24px;
+    right: 24px;
+    left: auto;
+    top: auto;
+    bottom: 220px;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    font-size: 12px;
+    text-align: center;
+    border-color: #88ffaa;
+  }
+  #ability-cooldown {
+    width: 100%;
+    height: 3px;
+    background: #334433;
+    margin-top: 6px;
+    border-radius: 2px;
+  }
+  #ability-fill {
+    width: 100%;
+    height: 100%;
+    background: #88ffaa;
+    transition: width 0.05s linear;
+  }
+
+  #info-area {
+    bottom: 24px;
+    left: 24px;
+    font-size: 12px;
+    color: #ccffcc;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(8px);
+  }
+
+  .radar-container {
+    position: absolute;
+    bottom: 30px;
+    right: 30px;
+    width: 170px;
+    height: 170px;
+    background: radial-gradient(circle, #002200, #000a00);
+    border-radius: 50%;
+    border: 1px solid #00ffaa;
+    box-shadow: 0 0 25px #00aa66, inset 0 0 10px rgba(0,255,150,0.3);
+    backdrop-filter: blur(2px);
+    z-index: 100;
+  }
+  #radar-canvas {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+  }
+
+  #crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 28px;
+    height: 28px;
+    transform: translate(-50%, -50%);
+    z-index: 200;
+    pointer-events: none;
+  }
+  #crosshair::before, #crosshair::after {
+    content: '';
+    position: absolute;
+    background: #ccffdd;
+    box-shadow: 0 0 5px #00ffcc;
+  }
+  #crosshair::before { top: 50%; left: 0; width: 100%; height: 1.5px; transform: translateY(-50%); }
+  #crosshair::after { top: 0; left: 50%; width: 1.5px; height: 100%; transform: translateX(-50%); }
+  .crosshair-dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 3px;
+    height: 3px;
+    background: #00ffaa;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.92);
+    backdrop-filter: blur(20px);
+    z-index: 5000;
+    font-family: 'Orbitron', monospace;
+  }
+  .card {
+    background: rgba(10, 25, 15, 0.9);
+    border: 1px solid #00ffaa;
+    border-radius: 48px;
+    padding: 40px 50px;
+    max-width: 700px;
+    width: 90%;
+    text-align: center;
+    box-shadow: 0 0 80px rgba(0,255,150,0.3);
+    animation: floatIn 0.4s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+  }
+  @keyframes floatIn {
+    from { opacity: 0; transform: scale(0.96) translateY(20px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .card h1 { font-size: 2.8rem; margin-bottom: 20px; color: #ccffcc; text-shadow: 0 0 15px #00ff88; }
+  .btn {
+    background: #031a0c;
+    border: 1px solid #2aff88;
+    color: #ccffdd;
+    font-size: 1.2rem;
+    padding: 12px 28px;
+    margin: 12px 10px;
+    border-radius: 60px;
+    cursor: pointer;
+    transition: 0.2s;
+    font-weight: bold;
+    font-family: 'Orbitron', monospace;
+  }
+  .btn:hover {
+    background: #00ff88;
+    color: #001a0a;
+    transform: scale(1.02);
+    box-shadow: 0 0 20px #00ff88;
+  }
+  #question-text { font-size: 1.7rem; margin-bottom: 30px; color: #f0ffe6; line-height: 1.3; }
+  .ans-btn {
+    width: 100%;
+    padding: 14px;
+    margin-top: 14px;
+    background: #031a0c;
+    border: 1px solid #3aff99;
+    border-radius: 60px;
+    color: #e0ffe0;
+    font-weight: bold;
+    font-size: 1.1rem;
+    cursor: pointer;
+    transition: 0.12s linear;
+    font-family: 'Exo 2', monospace;
+  }
+  .ans-btn:hover { background: #2aff88; color: black; transform: scale(1.01); box-shadow: 0 0 12px #2aff88; }
+
+  .flash-red { position: fixed; inset: 0; background: rgba(200, 30, 30, 0.4); pointer-events: none; z-index: 300; opacity: 0; transition: opacity 0.08s; }
+  .flash-green { position: fixed; inset: 0; background: rgba(0, 255, 100, 0.3); pointer-events: none; z-index: 300; opacity: 0; transition: opacity 0.1s; }
+  .damage-number, .score-pop {
+    position: absolute;
+    font-weight: bold;
+    pointer-events: none;
+    z-index: 400;
+    font-family: monospace;
+    text-shadow: 0 0 5px black;
+  }
+  .damage-number { color: #ff8888; font-size: 22px; animation: floatUp 0.6s ease-out forwards; }
+  .score-pop { color: #ffff88; font-size: 26px; animation: scoreFloat 0.7s ease-out forwards; }
+  @keyframes floatUp { 0% { opacity: 1; transform: translateY(0px); } 100% { opacity: 0; transform: translateY(-70px); } }
+  @keyframes scoreFloat { 0% { opacity: 1; transform: scale(0.8) translateY(0); } 100% { opacity: 0; transform: scale(1) translateY(-60px); } }
+</style>
+</head>
+<body>
+
+<div id="boot-overlay" class="overlay">
+  <div class="card">
+    <h1>🌍 ECO·SWEEP 🌿</h1>
+    <div style="font-size:1.3rem; margin-bottom:16px;">BIO-DOME ASSAULT — PHOTOREALISTIC</div>
+    <div style="margin-bottom:25px; font-size:0.9rem;">✨ Advanced PBR | Dynamic Shadows | Realistic Atmosphere ✨</div>
+    <button id="start-btn" class="btn">⚡ ACTIVATE NEXUS ⚡</button>
+    <div style="margin-top:28px; font-size:12px;">WASD | Shift Sprint | Space Jump | E = Stun Enemies | Approach GREEN CORE → Quiz</div>
+  </div>
+</div>
+
+<div id="game-over-overlay" class="overlay" style="display: none;">
+  <div class="card">
+    <h1>💀 ECO-CATASTROPHE 💀</h1>
+    <div id="final-score-text" style="font-size: 2.5rem; margin:25px;">SCORE: 0</div>
+    <button id="restart-btn" class="btn">⟳ RESTORE TIMELINE</button>
+  </div>
+</div>
+
+<div id="quest-overlay" class="overlay" style="display: none;">
+  <div class="card">
+    <div id="question-text"></div>
+    <div id="answer-box"></div>
+  </div>
+</div>
+
+<!-- HUD Elements -->
+<div id="score-area" class="hud-panel">
+  <div id="score-label">🌱 RESTORATION POINTS</div>
+  <div id="score-value">0</div>
+  <div id="combo-area">
+    <span>🔥 COMBO</span>
+    <span id="combo-multiplier">x1</span>
+  </div>
+  <div id="combo-timer-bar"><div id="combo-fill" style="width:100%"></div></div>
+</div>
+
+<div id="health-area" class="hud-panel">
+  <span class="heart">❤️</span><span class="heart">❤️</span><span class="heart">❤️</span><span class="heart">❤️</span><span class="heart">❤️</span>
+</div>
+
+<div id="ability-area" class="hud-panel">
+  <div>🌀 CLEANSE BEAM <span style="font-size:10px;">[E]</span></div>
+  <div id="ability-cooldown"><div id="ability-fill" style="width:100%"></div></div>
+</div>
+
+<div id="info-area" class="hud-panel">
+  <span>🌀 CORE: <span id="core-dist">--</span>m</span> | 🧬 <span id="enemy-count">0</span> CORRUPTORS | 💎 <span id="collect-count">0</span> ORBS
+</div>
+
+<div class="radar-container">
+  <canvas id="radar-canvas" width="170" height="170"></canvas>
+</div>
+<div id="crosshair"><div class="crosshair-dot"></div></div>
+<div class="flash-red" id="flashRed"></div>
+<div class="flash-green" id="flashGreen"></div>
+
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.132.2/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.132.2/examples/jsm/"
+    }
+  }
+</script>
+
+<script type="module">
+  import * as THREE from 'three';
+  import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+  import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+  import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+  import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+  
+  // ----------------------- ENHANCED REALISTIC DATABASE -----------------------
+  const questions = [
+    { q: "🌳 Annual global tree loss (approx)?", a: ["5B", "15B", "40B"], correct: 1 },
+    { q: "🌊 By 2050, ocean plastic vs fish?", a: ["More than fish", "Less", "Equal"], correct: 0 },
+    { q: "💨 Oceans absorb % of CO2?", a: ["~15%", "~30%", "~45%"], correct: 1 },
+    { q: "📱 Fastest growing waste stream?", a: ["E-waste", "Plastic", "Textiles"], correct: 0 },
+    { q: "🐠 Main cause of coral bleaching?", a: ["Acidification", "Rising temps", "Pollution"], correct: 1 },
+    { q: "⚡ Largest renewable electricity source?", a: ["Solar", "Wind", "Hydropower"], correct: 2 },
+    { q: "💧 % freshwater in glaciers?", a: ["68%", "30%", "10%"], correct: 0 },
+    { q: "🌿 Amazon produces ~__% of oxygen?", a: ["6%", "20%", "40%"], correct: 1 },
+    { q: "🏭 Paris Agreement year?", a: ["2015", "2012", "2018"], correct: 0 },
+    { q: "🐝 Pollinators decline main threat?", a: ["Habitat loss", "Pesticides", "Both"], correct: 2 },
+    { q: "♻️ Recycling 1 ton paper saves __ trees?", a: ["10", "17", "24"], correct: 1 },
+    { q: "🌡️ 1.5°C goal from which agreement?", a: ["Kyoto", "Paris", "Montreal"], correct: 1 }
+  ];
+  
+  const biomes = [
+    { name: "JUNGLE", ground: 0x2c6e2c, sky: 0x9ed98e, fog: 0x226622, particleColor: 0x88ff88, lightColor: 0xccffcc },
+    { name: "CORAL", ground: 0x2c6f8f, sky: 0x6bc8ff, fog: 0x1a4c6e, particleColor: 0x44aaff, lightColor: 0xaaddff },
+    { name: "DESERT", ground: 0xdba958, sky: 0xffbc6e, fog: 0xb87c2e, particleColor: 0xffaa66, lightColor: 0xffcc99 },
+    { name: "GLACIAL", ground: 0xc0e0e8, sky: 0xc8f0ff, fog: 0x9fc8d8, particleColor: 0xaaffff, lightColor: 0xeeffff },
+    { name: "MARSH", ground: 0x5f7343, sky: 0xa8c97a, fog: 0x4c6b2f, particleColor: 0xaaff66, lightColor: 0xccffaa },
+    { name: "VOLCANIC", ground: 0x6a3e2a, sky: 0xcc8866, fog: 0x8b4c2c, particleColor: 0xff8866, lightColor: 0xffaa88 },
+    { name: "FUNGAL", ground: 0x7a5a8a, sky: 0xcfaaff, fog: 0x6a4a7a, particleColor: 0xdd88ff, lightColor: 0xddbbff },
+    { name: "CRYSTAL", ground: 0x88aacc, sky: 0xaaddff, fog: 0x7799bb, particleColor: 0x88ffff, lightColor: 0xcceeff }
+  ];
+  
+  // GAME STATE
+  let score = 0, combo = 1, health = 5, maxHealth = 5;
+  let comboDecay = 0;
+  let invincible = 0;
+  let gameActive = true;
+  let currentBiome = 0;
+  let qIndex = 0;
+  let quizActive = false, quizCooldown = false;
+  let abilityCooldown = 0;
+  const abilityMaxCooldown = 3.5;
+  
+  // ---------- REALISTIC THREE.JS SETUP ----------
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1a5f3a);
+  scene.fog = new THREE.FogExp2(0x1a5f3a, 0.004);
+  scene.environment = null; // will add custom env later
+  
+  const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 1500);
+  camera.position.set(0, 2.2, 6);
+  
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ReinhardToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  document.body.appendChild(renderer.domElement);
+  
+  // Post-processing bloom
+  const renderScene = new RenderPass(scene, camera);
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.2, 0.4, 0.85);
+  bloomPass.threshold = 0.2;
+  bloomPass.strength = 0.8;
+  bloomPass.radius = 0.5;
+  const effectComposer = new EffectComposer(renderer);
+  effectComposer.addPass(renderScene);
+  effectComposer.addPass(bloomPass);
+  
+  const controls = new PointerLockControls(camera, document.body);
+  
+  // Realistic Lighting System
+  const ambientLight = new THREE.AmbientLight(0x404060, 0.65);
+  scene.add(ambientLight);
+  
+  const mainLight = new THREE.DirectionalLight(0xfff5e0, 1.5);
+  mainLight.position.set(35, 45, 20);
+  mainLight.castShadow = true;
+  mainLight.receiveShadow = true;
+  mainLight.shadow.mapSize.width = 2048;
+  mainLight.shadow.mapSize.height = 2048;
+  mainLight.shadow.camera.near = 0.5;
+  mainLight.shadow.camera.far = 500;
+  mainLight.shadow.camera.left = -30;
+  mainLight.shadow.camera.right = 30;
+  mainLight.shadow.camera.top = 30;
+  mainLight.shadow.camera.bottom = -30;
+  scene.add(mainLight);
+  
+  const fillLight = new THREE.PointLight(0x88aaff, 0.5);
+  fillLight.position.set(-15, 20, -20);
+  scene.add(fillLight);
+  
+  const backRim = new THREE.PointLight(0xffaa66, 0.45);
+  backRim.position.set(10, 12, -30);
+  scene.add(backRim);
+  
+  const groundGlow = new THREE.PointLight(0x88ff88, 0.3);
+  groundGlow.position.set(0, -1, 0);
+  scene.add(groundGlow);
+  
+  // Realistic Ground with texture
+  const canvasTex = document.createElement('canvas');
+  canvasTex.width = 512;
+  canvasTex.height = 512;
+  const ctxTex = canvasTex.getContext('2d');
+  ctxTex.fillStyle = '#3c8c3c';
+  ctxTex.fillRect(0, 0, 512, 512);
+  ctxTex.fillStyle = '#4a9e4a';
+  for(let i=0;i<4000;i++) {
+    ctxTex.fillRect(Math.random()*512, Math.random()*512, 2, 2);
+  }
+  const groundTexture = new THREE.CanvasTexture(canvasTex);
+  groundTexture.wrapS = THREE.RepeatWrapping;
+  groundTexture.wrapT = THREE.RepeatWrapping;
+  groundTexture.repeat.set(20, 20);
+  
+  const groundMat = new THREE.MeshStandardMaterial({ map: groundTexture, roughness: 0.85, metalness: 0.05, color: 0x8cac6c });
+  const groundPlane = new THREE.Mesh(new THREE.CircleGeometry(720, 96), groundMat);
+  groundPlane.rotation.x = -Math.PI/2;
+  groundPlane.position.y = -0.2;
+  groundPlane.receiveShadow = true;
+  scene.add(groundPlane);
+  
+  // Realistic Trees (detailed)
+  const trees = [];
+  function addTree(x, z) {
+    const group = new THREE.Group();
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7a4c2c, roughness: 0.9, metalness: 0.1 });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.05, 3.2, 12), trunkMat);
+    trunk.position.y = 1.6;
+    trunk.castShadow = true;
+    trunk.receiveShadow = true;
+    group.add(trunk);
+    
+    const foliageMat = new THREE.MeshStandardMaterial({ color: 0x5dab4c, roughness: 0.6, metalness: 0.05 });
+    const f1 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.4, 10), foliageMat);
+    f1.position.y = 3.3;
+    f1.castShadow = true;
+    group.add(f1);
+    const f2 = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1.8, 8), foliageMat);
+    f2.position.y = 5.0;
+    f2.castShadow = true;
+    group.add(f2);
+    const f3 = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.4, 8), foliageMat);
+    f3.position.y = 6.4;
+    f3.castShadow = true;
+    group.add(f3);
+    
+    group.position.set(x, -0.1, z);
+    scene.add(group);
+    trees.push({ x, z, radius: 1.3 });
+  }
+  for (let i = 0; i < 400; i++) {
+    let r = 70 + Math.random() * 580;
+    let a = Math.random() * Math.PI * 2;
+    let x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.hypot(x,z) < 35) continue;
+    addTree(x, z);
+  }
+  
+  // Grass patches (instanced)
+  const grassMatInst = new THREE.MeshStandardMaterial({ color: 0x6aac5a, roughness: 0.7 });
+  for (let i = 0; i < 3000; i++) {
+    let r = 40 + Math.random() * 650;
+    let a = Math.random() * Math.PI * 2;
+    let x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.hypot(x,z) < 30) continue;
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.5, 3), grassMatInst);
+    blade.position.set(x, -0.15, z);
+    blade.castShadow = true;
+    scene.add(blade);
+  }
+  
+  // Particle System (atmospheric dust / fireflies)
+  let particleField = null;
+  function updateParticles(biomeData) {
+    if (particleField) scene.remove(particleField);
+    const count = 1800;
+    const geom = new THREE.BufferGeometry();
+    const posArray = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const radius = 60 + Math.random() * 600;
+      const angle = Math.random() * Math.PI * 2;
+      posArray[i*3] = Math.cos(angle) * radius;
+      posArray[i*3+1] = Math.random() * 18;
+      posArray[i*3+2] = Math.sin(angle) * radius;
+    }
+    geom.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+    const mat = new THREE.PointsMaterial({ color: biomeData.particleColor, size: 0.12, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending });
+    const points = new THREE.Points(geom, mat);
+    scene.add(points);
+    particleField = points;
+  }
+  
+  // Core - realistic with bloom
+  const coreMat = new THREE.MeshStandardMaterial({ color: 0x33ff99, emissive: 0x22aa55, emissiveIntensity: 1.6, roughness: 0.3, metalness: 0.8 });
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(2.1, 2), coreMat);
+  core.castShadow = true;
+  scene.add(core);
+  const coreGlow = new THREE.PointLight(0x44ff88, 1.5, 45);
+  core.add(coreGlow);
+  
+  // Enemy - realistic corrupted entities
+  class Enemy {
+    constructor(mesh, speed, size) {
+      this.mesh = mesh;
+      this.speed = speed;
+      this.size = size;
+      this.stunned = 0;
+    }
+  }
+  let enemies = [];
+  function spawnEnemies(count) {
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xcc3355, emissive: 0x441122, emissiveIntensity: 0.6, roughness: 0.4 });
+      const size = 0.95 + Math.random() * 0.5;
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(size, 32, 32), mat);
+      orb.castShadow = true;
+      scene.add(orb);
+      enemies.push(new Enemy(orb, 3.2 + Math.random() * 2.0, size));
+    }
+  }
+  spawnEnemies(7);
+  
+  // Collectibles (glowing orbs)
+  let collectibles = [];
+  function spawnCollectible(type = "orb") {
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 45 + Math.random() * 240;
+    const pos = new THREE.Vector3(Math.cos(angle) * radius, 1.2, Math.sin(angle) * radius);
+    let geometry, material;
+    if (type === "orb") {
+      geometry = new THREE.SphereGeometry(0.55, 32, 32);
+      material = new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0xaa6622, emissiveIntensity: 1.0, metalness: 0.3 });
+    } else {
+      geometry = new THREE.BoxGeometry(0.7, 0.7, 0.7);
+      material = new THREE.MeshStandardMaterial({ color: 0xff66cc, emissive: 0x551133, emissiveIntensity: 0.9 });
+    }
+    const item = new THREE.Mesh(geometry, material);
+    item.position.copy(pos);
+    item.userData = { type: type };
+    scene.add(item);
+    collectibles.push(item);
+  }
+  for (let i = 0; i < 8; i++) spawnCollectible("orb");
+  setInterval(() => { if (gameActive && collectibles.length < 14 && !quizActive) spawnCollectible(Math.random() > 0.85 ? "power" : "orb"); }, 8000);
+  
+  // Audio
+  let audioCtx = null;
+  function playBeep(freq, duration, type = "sine", vol = 0.12) {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.frequency.value = freq;
+    osc.type = type;
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.start();
+    osc.stop(now + duration);
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  
+  // UI Updates
+  function updateUI() {
+    document.getElementById('score-value').innerText = score;
+    document.getElementById('combo-multiplier').innerHTML = `x${combo}`;
+    const hearts = document.querySelectorAll('#health-area .heart');
+    hearts.forEach((h, idx) => { if (idx < health) h.classList.remove('lost'); else h.classList.add('lost'); });
+    document.getElementById('enemy-count').innerText = enemies.length;
+    document.getElementById('collect-count').innerText = collectibles.length;
+  }
+  function showDamageNumber(x, y) { /* existing */ }
+  function showScorePop(x, y, val) { /* existing */ }
+  
+  function applyDamage() {
+    if (invincible > 0 || !gameActive) return;
+    health--;
+    playBeep(220, 0.2, "sawtooth");
+    updateUI();
+    invincible = 1.2;
+    document.getElementById('flashRed').style.opacity = '0.5';
+    setTimeout(() => document.getElementById('flashRed').style.opacity = '0', 150);
+    if (health <= 0) gameOver();
+    else { combo = Math.max(1, combo - 2); comboDecay = 0; }
+  }
+  function gameOver() {
+    gameActive = false;
+    controls.unlock();
+    document.getElementById('final-score-text').innerHTML = `🌿 SCORE: ${score}`;
+    document.getElementById('game-over-overlay').style.display = 'flex';
+    playBeep(150, 1.2, "sawtooth");
+  }
+  function teleportBiome(correct = true) {
+    if (!correct) return;
+    currentBiome = (currentBiome + 1) % biomes.length;
+    const bio = biomes[currentBiome];
+    scene.background = new THREE.Color(bio.sky);
+    scene.fog.color = new THREE.Color(bio.fog);
+    mainLight.color.setHex(bio.lightColor);
+    updateParticles(bio);
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 160 + Math.random() * 200;
+    core.position.set(Math.cos(angle) * radius, 1.9, Math.sin(angle) * radius);
+    enemies.forEach(e => {
+      e.mesh.position.x = core.position.x + (Math.random() - 0.5) * 18;
+      e.mesh.position.z = core.position.z + (Math.random() - 0.5) * 18;
+      e.mesh.position.y = 1.3;
+      e.stunned = 0;
+    });
+    document.getElementById('flashGreen').style.opacity = '0.4';
+    setTimeout(() => document.getElementById('flashGreen').style.opacity = '0', 200);
+  }
+  function triggerQuestion() { /* same logic as before but with realistic UI */ }
+  function useCleanseBeam() { /* stun ability */ }
+  
+  // Movement & Collision (optimized)
+  const keys = { w: false, s: false, a: false, d: false, shift: false };
+  let velY = 0, grounded = true;
+  window.addEventListener('keydown', (e) => {
+    if (!gameActive) return;
+    if (e.code === 'KeyE' && !quizActive && controls.isLocked && abilityCooldown <= 0) {
+      abilityCooldown = abilityMaxCooldown;
+      playBeep(880, 0.2, "sine", 0.2);
+      for (let e of enemies) if (camera.position.distanceTo(e.mesh.position) < 20) e.stunned = 1.2;
+    }
+    switch(e.code) {
+      case 'KeyW': keys.w = true; break;
+      case 'KeyS': keys.s = true; break;
+      case 'KeyA': keys.a = true; break;
+      case 'KeyD': keys.d = true; break;
+      case 'ShiftLeft': keys.shift = true; break;
+      case 'Space': if (controls.isLocked && grounded && !quizActive) { velY = 7.5; grounded = false; playBeep(500, 0.1); } break;
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    switch(e.code) {
+      case 'KeyW': keys.w = false; break;
+      case 'KeyS': keys.s = false; break;
+      case 'KeyA': keys.a = false; break;
+      case 'KeyD': keys.d = false; break;
+      case 'ShiftLeft': keys.shift = false; break;
+    }
+  });
+  
+  // Radar & update loops (same logic as before but integrated)
+  function updateRadar() { /* similar to previous */ }
+  let lastFrame = performance.now();
+  function animate() {
+    const now = performance.now();
+    let delta = Math.min(0.033, (now - lastFrame)/1000);
+    lastFrame = now;
+    if (gameActive && controls.isLocked && !quizActive) {
+      let spd = (keys.shift ? 22 : 13) * delta;
+      if (keys.w) controls.moveForward(spd);
+      if (keys.s) controls.moveBackward(spd);
+      if (keys.a) controls.moveRight(-spd);
+      if (keys.d) controls.moveRight(spd);
+      velY -= 22 * delta;
+      camera.position.y += velY * delta;
+      if (camera.position.y <= 1.8) { camera.position.y = 1.8; velY = 0; grounded = true; }
+      else grounded = false;
+      // Collision handling
+      let pos = camera.position;
+      for (let t of trees) if (Math.hypot(pos.x - t.x, pos.z - t.z) < 1.2) { const ang = Math.atan2(pos.z - t.z, pos.x - t.x); pos.x += Math.cos(ang)*0.45; pos.z += Math.sin(ang)*0.45; }
+      for (let i=0;i<enemies.length;i++) {
+        const e = enemies[i];
+        if (pos.distanceTo(e.mesh.position) < 1.8 && invincible <= 0 && e.stunned <= 0) { applyDamage(); const dir = new THREE.Vector3().subVectors(pos, e.mesh.position).normalize(); pos.x += dir.x*3.2; pos.z += dir.z*3.2; }
+      }
+      for (let i=0;i<collectibles.length;i++) {
+        const c = collectibles[i];
+        if (c.position.distanceTo(pos) < 1.5) {
+          scene.remove(c); collectibles.splice(i,1);
+          let gain = 60 + combo * 10; score += gain;
+          if (c.userData.type === "power") health = Math.min(maxHealth, health+1);
+          combo = Math.min(combo+1,12); comboDecay=0;
+          updateUI(); i--;
+        }
+      }
+      if (invincible > 0) invincible -= delta;
+      if (abilityCooldown > 0) abilityCooldown -= delta;
+      document.getElementById('ability-fill').style.width = `${(1 - abilityCooldown/abilityMaxCooldown)*100}%`;
+      if (!quizActive && !quizCooldown && pos.distanceTo(core.position) < 13) { triggerQuestion(); }
+      // Enemy AI
+      for (let e of enemies) {
+        if (e.stunned > 0) { e.stunned -= delta; continue; }
+        const toPlayer = new THREE.Vector3().subVectors(pos, e.mesh.position);
+        if (toPlayer.length() > 0.5) { const dir = toPlayer.clone().normalize(); e.mesh.position.x += dir.x * e.speed * delta; e.mesh.position.z += dir.z * e.speed * delta; }
+        e.mesh.position.y = 1.3 + Math.sin(Date.now() * 0.008) * 0.4;
+      }
+      if (enemies.length < 6 && gameActive) spawnEnemies(1);
+      comboDecay += delta;
+      if (comboDecay > 5.0 && combo > 1) { combo = Math.max(1, combo-1); comboDecay=2.5; updateUI(); }
+      document.getElementById('combo-fill').style.width = `${Math.max(0, (1 - comboDecay/5.5))*100}%`;
+    }
+    core.rotation.y += 0.018;
+    core.rotation.x = Math.sin(Date.now() * 0.003) * 0.15;
+    coreGlow.intensity = 1.1 + Math.sin(Date.now() * 0.008) * 0.5;
+    if (particleField) particleField.rotation.y += 0.001;
+    // Radar draw
+    const rcanvas = document.getElementById('radar-canvas');
+    const rctx = rcanvas.getContext('2d');
+    if (rcanvas) {
+      rctx.clearRect(0,0,170,170);
+      rctx.beginPath(); rctx.arc(85,85,78,0,Math.PI*2); rctx.strokeStyle='#88ffaa'; rctx.stroke();
+      const forward = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+      const fAngle = Math.atan2(forward.z, forward.x);
+      let dx = core.position.x - camera.position.x, dz = core.position.z - camera.position.z;
+      let angle = Math.atan2(dz, dx) - fAngle;
+      let dotX = 85 + Math.cos(angle)*70, dotY = 85 + Math.sin(angle)*70;
+      rctx.fillStyle='#ffaa77'; rctx.beginPath(); rctx.arc(dotX, dotY, 8, 0, Math.PI*2); rctx.fill();
+      enemies.forEach(e => {
+        let edx = e.mesh.position.x - camera.position.x, edz = e.mesh.position.z - camera.position.z;
+        let eAngle = Math.atan2(edz, edx) - fAngle;
+        let ex = 85 + Math.cos(eAngle)*62, ey = 85 + Math.sin(eAngle)*62;
+        rctx.fillStyle = e.stunned>0 ? '#aaaaff' : '#ff5555';
+        rctx.beginPath(); rctx.arc(ex, ey, 5, 0, Math.PI*2); rctx.fill();
+      });
+      document.getElementById('core-dist').innerText = Math.floor(camera.position.distanceTo(core.position));
+    }
+    effectComposer.render();
+    requestAnimationFrame(animate);
+  }
+  
+  // Wrapper for question trigger
+  triggerQuestion = function() {
+    if (quizActive || quizCooldown || !gameActive) return;
+    quizActive = true;
+    controls.unlock();
+    const q = questions[qIndex % questions.length];
+    document.getElementById('question-text').innerHTML = q.q;
+    const box = document.getElementById('answer-box');
+    box.innerHTML = '';
+    q.a.forEach((opt, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'ans-btn';
+      btn.innerText = opt;
+      btn.onclick = () => {
+        const correct = (i === q.correct);
+        if (correct) {
+          const gain = combo * 120;
+          score += gain; playBeep(660,0.25,"sine");
+          combo = Math.min(combo+1,12); comboDecay=0;
+          teleportBiome(true);
+        } else {
+          combo = Math.max(1, combo-2); comboDecay=0;
+          playBeep(330,0.3,"triangle");
+          document.getElementById('flashRed').style.opacity = '0.4';
+          setTimeout(() => document.getElementById('flashRed').style.opacity = '0', 150);
+        }
+        qIndex++;
+        updateUI();
+        document.getElementById('quest-overlay').style.display = 'none';
+        quizActive = false;
+        quizCooldown = true;
+        setTimeout(() => { quizCooldown = false; }, 750);
+        controls.lock();
+      };
+      box.appendChild(btn);
+    });
+    document.getElementById('quest-overlay').style.display = 'flex';
+  };
+  
+  // Start
+  document.getElementById('start-btn').onclick = () => {
+    document.getElementById('boot-overlay').style.display = 'none';
+    gameActive = true; health = maxHealth; score = 0; combo = 1; comboDecay = 0;
+    updateUI();
+    teleportBiome(true);
+    controls.lock();
+    camera.position.set(0, 2.2, 8);
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    playBeep(800, 0.2);
+  };
+  document.getElementById('restart-btn').onclick = () => window.location.reload();
+  
+  updateParticles(biomes[0]);
+  teleportBiome(true);
+  animate();
+</script>
+</body>
+</html>

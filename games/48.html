@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Year of the Goat – Temple Fair</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1a1030;font-family:"Segoe UI",Arial,sans-serif;color:#fff2c9}
+canvas{display:block}
+.zh,.cn{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",serif}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:none;justify-content:space-between;flex-wrap:wrap;gap:6px;pointer-events:none;font-weight:700;text-shadow:0 2px 4px #000}
+#hud div{background:rgba(120,10,10,.75);border:2px solid #f5c542;border-radius:10px;padding:6px 14px}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#f5c542;display:none}
+#vig{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 45%,rgba(200,0,0,.75) 100%)}
+#warn{position:fixed;top:78px;left:50%;transform:translateX(-50%);display:none;background:rgba(160,0,0,.92);border:2px solid #f5c542;border-radius:10px;padding:8px 18px;font-weight:800;font-size:20px;pointer-events:none;text-shadow:0 2px 4px #000;white-space:nowrap}
+#fact{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);width:min(620px,92vw);background:rgba(110,8,8,.92);border:3px solid #f5c542;border-radius:14px;padding:14px 20px;text-align:center;display:none;box-shadow:0 0 30px #f5c54288}
+#fact .zh{font-size:54px;line-height:1.1;color:#ffd75e}
+#fact .py{font-size:20px;letter-spacing:2px;color:#ffe9a8}
+#fact .en{font-size:22px;font-weight:700;margin-bottom:2px}
+#fact p{margin:8px 0 0;font-size:17px;line-height:1.45}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(circle at 50% 40%,rgba(150,15,15,.92),rgba(40,5,20,.97));cursor:pointer}
+.ov.hide{display:none}
+.ov h1{font-size:clamp(28px,5vw,52px);margin:0 0 6px;color:#ffd75e;text-shadow:0 3px 0 #7a0a0a}
+.ov .big{font-size:clamp(70px,14vw,130px);color:#ffd75e;line-height:1}
+.ov .by{font-size:20px;margin:4px 0 16px;color:#ffe9a8}
+.ov ul{text-align:left;line-height:1.8;font-size:18px;margin:0 0 18px;padding-left:22px}
+.btn{display:inline-block;background:#f5c542;color:#7a0a0a;font-weight:800;font-size:22px;padding:12px 34px;border-radius:40px;border:0;cursor:pointer;box-shadow:0 4px 0 #a37a0b}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="hScore">Score: 0</div>
+  <div id="hFound">Animals: 0 / 5</div>
+  <div id="hDist">Nearest: –</div>
+  <div id="hNian">Nian: –</div>
+  <div id="hTime">Time: 00:00</div>
+</div>
+<div id="vig"></div>
+<div id="warn"></div>
+<div id="cross"></div>
+<div id="fact"></div>
+
+<div id="start" class="ov">
+  <div class="big cn">羊年</div>
+  <h1>Year of the Goat · Temple Fair</h1>
+  <div class="by">A game by <b id="nm"></b></div>
+  <ul>
+    <li>Find <b>5 zodiac animals</b> glowing on golden pedestals. They are picked at random from all <b>12</b>, in new places every game!</li>
+    <li>Follow the beams of golden light – walk close to collect each one.</li>
+    <li>Each animal reveals a true fact, with Chinese characters and pinyin.</li>
+    <li><b>Mouse</b> look around &nbsp;·&nbsp; <b>W A S D</b> walk &nbsp;·&nbsp; <b>Space</b> jump &nbsp;·&nbsp; <b>Esc</b> pause</li>
+    <li><b>Beware the Nian (年 nián)!</b> This hungry beast from Chinese New Year legend hunts you. If it catches you, you lose 50 points and are sent back to the gate. It can’t reach you high up on the poles.</li>
+    <li><b>Parkour:</b> climb the plum-blossom poles on the east side – one animal always waits somewhere on the poles, sometimes at the very top!</li>
+  </ul>
+  <button class="btn">Click to start</button>
+</div>
+
+<div id="pause" class="ov hide">
+  <h1>Paused</h1>
+  <div class="by">The timer is stopped.</div>
+  <button class="btn">Click to continue</button>
+</div>
+
+<div id="win" class="ov hide">
+  <div class="big cn">福</div>
+  <h1>新年快乐! Xīnnián kuàilè!</h1>
+  <div class="by" id="winTxt"></div>
+  <button class="btn" id="again">Play again</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ====== EDIT YOUR NAME HERE ======
+const PLAYER_NAME = "Your Name";
+// =================================
+document.getElementById("nm").textContent = PLAYER_NAME;
+
+// How many random animals appear in each game (the pool is all 12)
+const ANIMALS_PER_GAME = 5;
+const ANIMALS = [
+  {key:"rat",    en:"Rat",     zh:"鼠", py:"shǔ",   fact:"The Rat is the first of the twelve zodiac animals. In the legend of the Jade Emperor’s race, it rode on the Ox’s back and leapt ahead at the finish line."},
+  {key:"ox",     en:"Ox",      zh:"牛", py:"niú",   fact:"The Ox is the second animal in the zodiac. In Chinese farming tradition it was the hard-working animal that pulled the plough, so it became a symbol of diligence."},
+  {key:"tiger",  en:"Tiger",   zh:"虎", py:"hǔ",    fact:"The markings on a tiger’s forehead resemble the character 王 (wáng), meaning “king”, so in China the tiger is called the king of beasts."},
+  {key:"rabbit", en:"Rabbit",  zh:"兔", py:"tù",    fact:"In the Vietnamese zodiac, the Cat takes the place of the Rabbit, so Vietnam celebrates a Year of the Cat instead."},
+  {key:"dragon", en:"Dragon",  zh:"龙", py:"lóng",  fact:"The Dragon is the only mythical creature among the twelve zodiac animals. All the others are real animals."},
+  {key:"snake",  en:"Snake",   zh:"蛇", py:"shé",   fact:"The Snake is the sixth animal in the zodiac, right after the Dragon. In Chinese folk tradition it is sometimes called the “little dragon” (小龙, xiǎo lóng)."},
+  {key:"horse",  en:"Horse",   zh:"马", py:"mǎ",    fact:"The Horse’s earthly branch, 午 (wǔ), marks the hours from 11 a.m. to 1 p.m. This is why noon is called 中午 (zhōngwǔ) in Chinese."},
+  {key:"goat",   en:"Goat",    zh:"羊", py:"yáng",  fact:"The character 羊 covers goats, sheep and rams, so this zodiac sign is called the Goat, Sheep or Ram. The next Year of the Goat begins in 2027."},
+  {key:"monkey", en:"Monkey",  zh:"猴", py:"hóu",   fact:"The Monkey is the ninth animal in the zodiac. The famous Chinese novel Journey to the West features the clever Monkey King, Sun Wukong."},
+  {key:"rooster",en:"Rooster", zh:"鸡", py:"jī",    fact:"The Rooster is the only bird among the twelve zodiac animals."},
+  {key:"dog",    en:"Dog",     zh:"狗", py:"gǒu",   fact:"The Dog is the eleventh animal in the zodiac, and in Chinese culture dogs are seen as symbols of loyalty and protection."},
+  {key:"pig",    en:"Pig",     zh:"猪", py:"zhū",   fact:"The Pig is the twelfth and final animal in the zodiac, and in China it is a symbol of wealth and good fortune."}
+];
+
+// ---------- scene ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1030);
+scene.fog = new THREE.Fog(0x1a1030, 25, 95);
+const cam = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 200);
+cam.position.set(0, 1.7, 40);
+cam.rotation.order = "YXZ";
+const R = new THREE.WebGLRenderer({antialias:true});
+R.setSize(innerWidth, innerHeight);
+R.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(R.domElement);
+scene.add(new THREE.HemisphereLight(0xffd9a0, 0x403050, 1.0));
+const moon = new THREE.DirectionalLight(0xaab4ff, 0.5);
+moon.position.set(-20, 40, 10); scene.add(moon);
+
+const M = (c, e) => new THREE.MeshLambertMaterial({color:c, emissive:e || 0x000000});
+const G = {
+  S: new THREE.SphereGeometry(1, 16, 12),
+  B: new THREE.BoxGeometry(1, 1, 1),
+  C: new THREE.ConeGeometry(1, 1, 12),
+  Y: new THREE.CylinderGeometry(1, 1, 1, 12)
+};
+// add a scaled primitive to a parent
+function part(parent, geo, color, x, y, z, s, r, emissive){
+  const m = new THREE.Mesh(G[geo], M(color, emissive));
+  m.position.set(x, y, z);
+  if (s) m.scale.set(s[0], s[1], s[2]);
+  if (r) m.rotation.set(r[0], r[1], r[2]);
+  parent.add(m); return m;
+}
+const colliders = [];
+const RED = 0xc4161c, GOLD = 0xf5c542, DARK = 0x111111;
+
+// ground + path
+part(scene, "B", 0x4a3a34, 0, -0.5, 0, [130, 1, 130]);
+part(scene, "B", 0x8a6a4a, 0, 0.02, 0, [9, 0.04, 120]);
+
+// stalls
+for (const side of [-1, 1]) {
+  for (let z = -28; z <= 28; z += 8) {
+    const x = side * 12, g = new THREE.Group();
+    g.position.set(x, 0, z); scene.add(g);
+    part(g, "B", 0x7a4a2a, 0, 0.55, 0.3, [4.6, 1.1, 1.8]);
+    for (const px of [-2.5, 2.5]) for (const pz of [-1.4, 1.4]) part(g, "Y", RED, px, 1.6, pz, [0.1, 1.6, 0.1]);
+    part(g, "B", RED, 0, 3.3, 0, [5.6, 0.3, 3.4]);
+    part(g, "B", GOLD, 0, 3.05, 0, [5.7, 0.12, 3.5]);
+    for (let i = -2; i <= 2; i++) part(g, "S", i % 2 ? GOLD : 0xff5a2a, i * 0.9, 1.35, 0.3, [0.28, 0.28, 0.28], null, 0x552200);
+    part(g, "S", 0xff2200, side * -2.2, 2.6, 1.5, [0.35, 0.45, 0.35], null, 0xff3300);
+    colliders.push({x, z, hw: 2.8, hd: 1.8});
+  }
+}
+
+// lantern poles along the avenue
+for (const side of [-1, 1]) {
+  for (let z = -32; z <= 36; z += 8) {
+    const x = side * 6;
+    part(scene, "Y", 0x3a1a10, x, 2.2, z, [0.08, 2.2, 0.08]);
+    part(scene, "S", 0xff2200, x, 4.1, z, [0.5, 0.62, 0.5], null, 0xff3300);
+    part(scene, "Y", GOLD, x, 4.78, z, [0.2, 0.06, 0.2]);
+    part(scene, "C", GOLD, x, 3.4, z, [0.1, 0.4, 0.1], [Math.PI, 0, 0]);
+    colliders.push({x, z, hw: 0.2, hd: 0.2});
+  }
+}
+
+// decorative lanterns in the outer area
+(function(){
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 28; i++) {
+    const x = (rnd() < 0.5 ? -1 : 1) * (28 + rnd() * 22), z = -40 + rnd() * 90;
+    if (x > 18 && z > -30 && z < 42) continue;
+    part(scene, "Y", 0x3a1a10, x, 1.6, z, [0.07, 1.6, 0.07]);
+    part(scene, "S", i % 3 ? 0xff2200 : GOLD, x, 3.4, z, [0.45, 0.55, 0.45], null, i % 3 ? 0xff3300 : 0xaa7700);
+  }
+})();
+
+// temple
+(function(){
+  const g = new THREE.Group(); g.position.set(0, 0, -46); scene.add(g);
+  part(g, "B", 0x9a8a7a, 0, 0.5, 0, [24, 1, 12]);
+  part(g, "B", 0xd8b070, 0, 4, -1, [14, 6, 7]);
+  part(g, "B", RED, 0, 3.5, 2.55, [14.2, 5, 0.3]);
+  part(g, "B", 0x3a0a0a, 0, 2.5, 2.75, [3, 3.6, 0.2]);
+  for (const px of [-6, -3.5, 3.5, 6]) part(g, "Y", RED, px, 4, 2.9, [0.35, 3.2, 0.35]);
+  for (const [w, y, c] of [[17, 7.4, 0x2a6a4a], [13, 9.4, 0x2a6a4a], [9, 11.2, 0x2a6a4a]]) {
+    part(g, "C", c, 0, y, -1, [w * 0.72, 2, w * 0.5], [0, Math.PI / 4, 0]);
+    part(g, "B", GOLD, 0, y - 0.9, -1, [w * 0.82, 0.18, w * 0.62]);
+  }
+  part(g, "S", GOLD, 0, 13, -1, [0.6, 0.6, 0.6], null, 0x886600);
+  part(g, "B", 0xf5c542, 0, 6.4, 2.8, [5, 0.9, 0.2], null, 0x553300);
+  for (const sx of [-9, 9]) { part(g, "Y", 0x3a1a10, sx, 2.5, 5, [0.1, 2.5, 0.1]); part(g, "S", 0xff2200, sx, 5.3, 5, [0.8, 1, 0.8], null, 0xff3300); }
+  colliders.push({x: 0, z: -46, hw: 12, hd: 6});
+})();
+
+// ---------- plum-blossom pole parkour (梅花桩) ----------
+const poles = [];
+let summit = null;
+(function(){
+  const addPole = (x, z, r, top, col) => {
+    part(scene, "Y", col, x, top / 2, z, [r, top, r]);
+    part(scene, "Y", GOLD, x, top + 0.04, z, [r + 0.06, 0.08, r + 0.06], null, 0x553300);
+    poles.push({x, z, r, top});
+  };
+  let x = 28, z = 34, px = x, pz = z;
+  for (let i = 0; i < 14; i++) {
+    if (i > 0) { const h = 0.25 + 0.55 * Math.sin(i * 0.9); px = x; pz = z; x += 4 * Math.sin(h); z -= 4 * Math.cos(h); }
+    addPole(x, z, 1.3 - i * 0.04, 0.35 + i * 0.3, i % 2 ? 0x9a1016 : RED);
+  }
+  const L = Math.hypot(x - px, z - pz), ux = (x - px) / L, uz = (z - pz) / L;
+  const sx = x + ux * 4.6, sz = z + uz * 4.6, top = 0.35 + 13 * 0.3 + 0.35;
+  addPole(sx, sz, 2.3, top, 0xb01820);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) {
+    part(scene, "Y", RED, sx + a * 1.9, top + 1.3, sz + b * 1.9, [0.12, 2.6, 0.12]);
+    part(scene, "S", 0xff2200, sx + a * 1.9, top + 2.2, sz + b * 1.9, [0.3, 0.38, 0.3], null, 0xff3300);
+  }
+  part(scene, "B", GOLD, sx, top + 2.65, sz, [4.6, 0.18, 4.6], null, 0x553300);
+  part(scene, "B", RED, sx, top + 2.85, sz, [4, 0.25, 4]);
+  part(scene, "C", 0x2a6a4a, sx, top + 3.4, sz, [3.6, 1.0, 3.6], [0, Math.PI / 4, 0]);
+  summit = {x: sx, z: sz, top};
+  // start gate
+  const gz = 38;
+  for (const gx of [24.5, 31.5]) {
+    part(scene, "Y", RED, gx, 2.2, gz, [0.25, 4.4, 0.25]);
+    colliders.push({x: gx, z: gz, hw: 0.3, hd: 0.3});
+  }
+  part(scene, "B", GOLD, 28, 4.5, gz, [7.8, 0.35, 0.35], null, 0x553300);
+  part(scene, "B", RED, 28, 5.0, gz, [7.2, 0.5, 0.3]);
+  for (const lx of [26, 28, 30]) part(scene, "S", 0xff2200, lx, 3.8, gz, [0.35, 0.45, 0.35], null, 0xff3300);
+})();
+
+// stars
+(function(){
+  const p = [];
+  for (let i = 0; i < 400; i++) {
+    const a = Math.random() * Math.PI * 2, e = Math.random() * 1.3 + 0.15, r = 150;
+    p.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({color: 0xfff2c9, size: 1.2, fog: false})));
+  part(scene, "S", 0xfff0c0, -60, 90, -120, [8, 8, 8], null, 0xfff0c0).material.fog = false; // moon
+})();
+
+// ---------- zodiac animals ----------
+function makeAnimal(k){
+  const g = new THREE.Group();
+  const eyes = (x, y, z) => { for (const s of [-1, 1]) part(g, "S", DARK, s * x, y, z, [0.04, 0.04, 0.04]); };
+  const legs = (c, h, rx, rz) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(g, "Y", c, sx * rx, h / 2, sz * rz, [0.07, h, 0.07]); };
+  if (k === "goat") {
+    const w = 0xf5f0e6;
+    part(g, "B", w, 0, 0.9, 0, [0.7, 0.6, 1.2]);
+    part(g, "S", w, 0, 1.4, 0.75, [0.27, 0.3, 0.36]);
+    legs(w, 0.6, 0.22, 0.45);
+    for (const s of [-1, 1]) {
+      part(g, "C", 0x6b5a4a, s * 0.12, 1.8, 0.65, [0.06, 0.42, 0.06], [-0.6, 0, s * 0.2]);
+      part(g, "B", w, s * 0.3, 1.45, 0.65, [0.22, 0.05, 0.12]);
+    }
+    part(g, "C", w, 0, 1.12, 1.0, [0.05, 0.22, 0.05], [Math.PI, 0, 0]);
+    part(g, "B", w, 0, 1.15, -0.65, [0.12, 0.2, 0.1]);
+    eyes(0.13, 1.5, 1.05);
+  } else if (k === "rat") {
+    const c = 0x9a9a9a;
+    part(g, "S", c, 0, 0.5, 0, [0.4, 0.35, 0.7]);
+    part(g, "S", c, 0, 0.55, 0.7, [0.25, 0.22, 0.3]);
+    part(g, "C", 0xffaaaa, 0, 0.5, 1.1, [0.1, 0.28, 0.1], [Math.PI / 2, 0, 0]);
+    for (const s of [-1, 1]) part(g, "S", 0xe8a0a0, s * 0.18, 0.85, 0.6, [0.15, 0.15, 0.04]);
+    part(g, "Y", 0xe8a0a0, 0, 0.35, -1.1, [0.03, 0.55, 0.03], [Math.PI / 2, 0, 0]);
+    legs(c, 0.2, 0.2, 0.35);
+    eyes(0.1, 0.65, 0.95);
+  } else if (k === "tiger") {
+    const o = 0xf08020;
+    part(g, "B", o, 0, 0.8, 0, [0.7, 0.7, 1.5]);
+    for (const z of [-0.5, 0, 0.5]) part(g, "B", DARK, 0, 0.8, z, [0.74, 0.72, 0.1]);
+    part(g, "S", o, 0, 1.25, 0.95, [0.4, 0.35, 0.4]);
+    part(g, "S", 0xffffff, 0, 1.15, 1.3, [0.2, 0.14, 0.14]);
+    for (const s of [-1, 1]) part(g, "S", o, s * 0.28, 1.58, 0.85, [0.1, 0.1, 0.05]);
+    part(g, "B", DARK, 0, 1.5, 1.2, [0.22, 0.04, 0.05]);
+    legs(o, 0.6, 0.25, 0.6);
+    part(g, "Y", o, 0, 1.0, -0.95, [0.06, 0.5, 0.06], [-0.9, 0, 0]);
+    eyes(0.15, 1.35, 1.3);
+  } else if (k === "rabbit") {
+    const w = 0xffffff;
+    part(g, "S", w, 0, 0.6, 0, [0.5, 0.45, 0.55]);
+    part(g, "S", w, 0, 1.0, 0.5, [0.3, 0.28, 0.3]);
+    for (const s of [-1, 1]) {
+      part(g, "Y", w, s * 0.11, 1.55, 0.45, [0.07, 0.4, 0.07], [0, 0, -s * 0.15]);
+      part(g, "Y", 0xffb0b8, s * 0.11, 1.55, 0.5, [0.04, 0.33, 0.04], [0, 0, -s * 0.15]);
+    }
+    part(g, "S", w, 0, 0.6, -0.55, [0.16, 0.16, 0.16]);
+    part(g, "S", 0xffb0b8, 0, 0.95, 0.78, [0.05, 0.05, 0.05]);
+    legs(w, 0.2, 0.25, 0.3);
+    eyes(0.12, 1.08, 0.74);
+  } else if (k === "ox") {
+    const c = 0x7a4a2a;
+    part(g, "B", c, 0, 0.95, 0, [0.9, 0.8, 1.5]);
+    part(g, "S", c, 0, 1.3, 0.55, [0.38, 0.3, 0.35]);
+    part(g, "S", c, 0, 1.2, 1.0, [0.32, 0.3, 0.38]);
+    part(g, "B", 0xe8a0a0, 0, 1.08, 1.35, [0.3, 0.2, 0.12]);
+    for (const s of [-1, 1]) part(g, "C", 0xfff2d0, s * 0.3, 1.55, 0.95, [0.06, 0.32, 0.06], [0, 0, -s * 1.2]);
+    legs(c, 0.55, 0.3, 0.55);
+    part(g, "Y", c, 0, 0.8, -0.85, [0.05, 0.4, 0.05], [-0.15, 0, 0]);
+    eyes(0.17, 1.3, 1.25);
+  } else if (k === "snake") {
+    let lx = 0, lz = 0, ly = 0;
+    for (let i = 0; i < 10; i++) {
+      const a = i * 0.65, r = 0.85 - i * 0.05;
+      lx = Math.cos(a) * r; lz = Math.sin(a) * r; ly = 0.22 + i * 0.03;
+      part(g, "S", i % 2 ? 0xf0c030 : 0x3a9a4a, lx, ly, lz, [0.24, 0.24, 0.24]);
+    }
+    for (let j = 1; j <= 4; j++) part(g, "S", j % 2 ? 0xf0c030 : 0x3a9a4a, lx, ly + j * 0.22, lz, [0.2, 0.2, 0.2]);
+    const hy = ly + 1.1;
+    part(g, "S", 0x3a9a4a, lx, hy, lz + 0.1, [0.25, 0.2, 0.32]);
+    part(g, "B", 0xe02020, lx, hy - 0.05, lz + 0.5, [0.03, 0.02, 0.25]);
+    for (const s of [-1, 1]) part(g, "S", DARK, lx + s * 0.12, hy + 0.08, lz + 0.3, [0.04, 0.04, 0.04]);
+  } else if (k === "horse") {
+    const c = 0xa0622a;
+    part(g, "B", c, 0, 1.1, 0, [0.6, 0.7, 1.4]);
+    part(g, "B", c, 0, 1.5, 0.8, [0.3, 0.7, 0.3], [0.5, 0, 0]);
+    part(g, "B", c, 0, 1.85, 1.15, [0.28, 0.3, 0.6], [0.4, 0, 0]);
+    part(g, "B", DARK, 0, 1.7, 0.55, [0.08, 0.7, 0.15], [0.5, 0, 0]);
+    for (const s of [-1, 1]) part(g, "C", c, s * 0.1, 2.1, 0.95, [0.05, 0.15, 0.05]);
+    legs(c, 0.8, 0.2, 0.5);
+    part(g, "Y", DARK, 0, 0.95, -0.85, [0.06, 0.5, 0.06], [0.35, 0, 0]);
+    eyes(0.15, 1.95, 1.3);
+  } else if (k === "monkey") {
+    const c = 0x8a5a2a, t = 0xe8c090;
+    part(g, "S", c, 0, 1.0, 0, [0.35, 0.45, 0.3]);
+    part(g, "S", c, 0, 1.65, 0.1, [0.28, 0.27, 0.27]);
+    part(g, "S", t, 0, 1.6, 0.33, [0.2, 0.18, 0.1]);
+    for (const s of [-1, 1]) {
+      part(g, "S", t, s * 0.3, 1.65, 0.1, [0.09, 0.09, 0.05]);
+      part(g, "Y", c, s * 0.42, 0.95, 0.05, [0.07, 0.4, 0.07], [0, 0, s * 0.3]);
+      part(g, "Y", c, s * 0.15, 0.3, 0.1, [0.09, 0.3, 0.09]);
+    }
+    for (let i = 0; i < 4; i++) part(g, "S", c, 0, 0.6 + i * 0.28, -0.35 - Math.sin(i * 0.9) * 0.2, [0.07, 0.07, 0.07]);
+    eyes(0.1, 1.7, 0.35);
+  } else if (k === "rooster") {
+    part(g, "S", 0xc8501e, 0, 0.9, 0, [0.4, 0.5, 0.6]);
+    part(g, "S", 0xc8501e, 0, 1.5, 0.35, [0.18, 0.2, 0.18]);
+    part(g, "S", RED, 0, 1.75, 0.35, [0.04, 0.12, 0.14]);
+    part(g, "C", GOLD, 0, 1.48, 0.62, [0.06, 0.14, 0.06], [Math.PI / 2, 0, 0]);
+    part(g, "S", RED, 0, 1.3, 0.5, [0.05, 0.1, 0.05]);
+    part(g, "C", 0x2a8a4a, 0, 1.35, -0.55, [0.1, 0.7, 0.1], [-0.6, 0, 0]);
+    part(g, "C", GOLD, -0.1, 1.3, -0.5, [0.08, 0.6, 0.08], [-0.6, 0, 0.3]);
+    part(g, "C", RED, 0.1, 1.3, -0.5, [0.08, 0.6, 0.08], [-0.6, 0, -0.3]);
+    for (const s of [-1, 1]) {
+      part(g, "S", 0x9a3a14, s * 0.38, 0.95, 0, [0.06, 0.3, 0.4]);
+      part(g, "Y", GOLD, s * 0.12, 0.35, 0.05, [0.03, 0.35, 0.03]);
+    }
+    eyes(0.1, 1.55, 0.5);
+  } else if (k === "dog") {
+    const c = 0xd2a060;
+    part(g, "B", c, 0, 0.8, 0, [0.55, 0.55, 1.1]);
+    part(g, "S", c, 0, 1.1, 0.7, [0.28, 0.26, 0.3]);
+    part(g, "B", 0xe8c890, 0, 1.02, 1.0, [0.18, 0.14, 0.22]);
+    part(g, "S", DARK, 0, 1.06, 1.12, [0.05, 0.05, 0.05]);
+    for (const s of [-1, 1]) part(g, "B", 0x6b4a2a, s * 0.22, 1.12, 0.65, [0.06, 0.28, 0.14]);
+    legs(c, 0.5, 0.2, 0.4);
+    part(g, "Y", c, 0, 1.1, -0.65, [0.05, 0.3, 0.05], [-0.7, 0, 0]);
+    eyes(0.11, 1.18, 0.95);
+  } else if (k === "pig") {
+    const c = 0xffa0b0;
+    part(g, "S", c, 0, 0.65, 0, [0.6, 0.5, 0.8]);
+    part(g, "S", c, 0, 0.8, 0.8, [0.35, 0.32, 0.35]);
+    part(g, "Y", 0xff7a90, 0, 0.75, 1.15, [0.14, 0.08, 0.14], [Math.PI / 2, 0, 0]);
+    for (const s of [-1, 1]) {
+      part(g, "S", DARK, s * 0.05, 0.75, 1.23, [0.02, 0.025, 0.02]);
+      part(g, "C", 0xff7a90, s * 0.2, 1.12, 0.75, [0.1, 0.14, 0.05]);
+    }
+    legs(c, 0.3, 0.25, 0.4);
+    part(g, "S", c, 0, 0.7, -0.8, [0.07, 0.07, 0.07]);
+    eyes(0.14, 0.9, 1.1);
+  } else { // dragon
+    for (let i = 0; i < 10; i++) {
+      const y = 0.95 + Math.sin(i * 0.7) * 0.22, x = Math.sin(i * 0.5) * 0.15, z = 1.0 - i * 0.38, r = 0.36 - i * 0.02;
+      part(g, "S", i % 2 ? GOLD : RED, x, y, z, [r, r, r * 1.2]);
+      part(g, "C", GOLD, x, y + r + 0.05, z, [0.07, 0.2, 0.07]);
+    }
+    part(g, "S", RED, 0, 1.0, 1.35, [0.38, 0.32, 0.45]);
+    part(g, "B", RED, 0, 0.88, 1.8, [0.3, 0.2, 0.35]);
+    for (const s of [-1, 1]) {
+      part(g, "C", GOLD, s * 0.18, 1.45, 1.2, [0.06, 0.4, 0.06], [-0.5, 0, s * 0.25]);
+      part(g, "S", 0xffffff, s * 0.2, 1.1, 1.65, [0.07, 0.07, 0.07]);
+      part(g, "S", DARK, s * 0.2, 1.1, 1.71, [0.035, 0.035, 0.035]);
+      part(g, "Y", GOLD, s * 0.25, 0.8, 1.9, [0.015, 0.5, 0.015], [0, 0, s * 1.2]);
+    }
+  }
+  return g;
+}
+
+// pick random animals and random free spots for this game
+const CHOSEN = ANIMALS.map(a => ({a, r: Math.random()})).sort((p, q) => p.r - q.r).slice(0, ANIMALS_PER_GAME).map(o => o.a);
+// Spawn pool: many different places around the fair. Every game uses a fresh random set,
+// and any animal can end up at any of them.
+const GROUND_SPAWNS = [
+  [0, -34], [-20, -34], [20, -34], [-24, -46], [24, -46], [0, -54.3],        // temple: front, sides, behind
+  [-22, -8], [-22, 14], [-24, 32], [-34, -24], [-38, 10], [-46, -10], [-40, 40], // west fields
+  [20, -22], [20, 18], [21, 2], [48, -34],                                   // east side
+  [0, -10], [0, 22],                                                         // along the avenue
+  [12, -16], [-12, -8], [12, 8], [-12, 24]                                   // hidden between the stalls
+];
+const PARKOUR_SPAWNS = [poles[6], poles[9], poles[14]];                      // two mid-course poles + the summit
+const shuffle = arr => arr.map(v => ({v, r: Math.random()})).sort((p, q) => p.r - q.r).map(o => o.v);
+function pickSpawns(n){
+  const pk = PARKOUR_SPAWNS[Math.floor(Math.random() * PARKOUR_SPAWNS.length)];
+  const out = [{pos: [pk.x, pk.z], y: pk.top}];                                // always one on the parkour course
+  const pool = shuffle(GROUND_SPAWNS);
+  for (const g of pool) {                                                      // spread out: at least 14 m apart
+    if (out.length >= n) break;
+    if (out.every(o => Math.hypot(g[0] - o.pos[0], g[1] - o.pos[1]) >= 14)) out.push({pos: g, y: 0});
+  }
+  for (const g of pool) {                                                      // fallback if still short
+    if (out.length >= n) break;
+    if (!out.some(o => o.pos === g)) out.push({pos: g, y: 0});
+  }
+  return shuffle(out);
+}
+const SPAWNS = pickSpawns(CHOSEN.length);
+const items = CHOSEN.map((a, i) => {
+  a.pos = SPAWNS[i].pos; a.y = SPAWNS[i].y;
+  const root = new THREE.Group();
+  root.position.set(a.pos[0], a.y, a.pos[1]);
+  part(root, "Y", GOLD, 0, 0.25, 0, [1.1, 0.25, 1.1], null, 0x553300);
+  const mesh = makeAnimal(a.key);
+  mesh.scale.set(1.5, 1.5, 1.5); mesh.position.y = 0.5;
+  root.add(mesh);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 16, 16, 1, true),
+    new THREE.MeshBasicMaterial({color: 0xffd75e, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, fog: false}));
+  beam.position.y = 8; root.add(beam);
+  const light = new THREE.PointLight(0xffc860, 1.2, 12); light.position.y = 2.5; root.add(light);
+  scene.add(root);
+  return {a, root, mesh, beam, got: false};
+});
+
+// ---------- game state ----------
+let feet = 0, vy = 0, grounded = true;
+const STEP = 0.4;
+let running = false, finished = false, found = 0, score = 0, time = 0, yaw = 0, pitch = 0, hideT = 0;
+const keys = {};
+const $ = id => document.getElementById(id);
+addEventListener("keydown", e => { keys[e.code] = true; if (e.code === "Space") e.preventDefault(); });
+addEventListener("keyup", e => keys[e.code] = false);
+document.addEventListener("mousemove", e => {
+  if (!running) return;
+  yaw -= e.movementX * 0.0022;
+  pitch = Math.max(-1.4, Math.min(1.4, pitch - e.movementY * 0.0022));
+});
+const lock = () => R.domElement.requestPointerLock();
+$("start").addEventListener("click", lock);
+$("pause").addEventListener("click", lock);
+$("again").addEventListener("click", () => location.reload());
+document.addEventListener("pointerlockchange", () => {
+  if (document.pointerLockElement === R.domElement) {
+    running = true;
+    $("start").classList.add("hide"); $("pause").classList.add("hide");
+    $("hud").style.display = "flex"; $("cross").style.display = "block";
+  } else {
+    running = false;
+    for (const k in keys) keys[k] = false;
+    if (!finished && $("start").classList.contains("hide")) $("pause").classList.remove("hide");
+  }
+});
+addEventListener("resize", () => {
+  cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
+  R.setSize(innerWidth, innerHeight);
+});
+
+const blocked = (x, z) => {
+  if (Math.abs(x) > 56 || Math.abs(z) > 56) return true;
+  for (const c of colliders) if (Math.abs(x - c.x) < c.hw + 0.45 && Math.abs(z - c.z) < c.hd + 0.45) return true;
+  for (const q of poles) if (feet < q.top - STEP && Math.hypot(x - q.x, z - q.z) < q.r + 0.35) return true;
+  return false;
+};
+const fmt = s => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+
+function collect(it){
+  it.got = true; found++; score += 100;
+  it.root.visible = false;
+  const a = it.a;
+  const f = $("fact");
+  f.innerHTML = '<div class="en">You found the ' + a.en + '!</div><div class="zh">' + a.zh + '</div><div class="py">' + a.py + '</div><p>' + a.fact + '</p>';
+  f.style.display = "block"; hideT = 11;
+  if (found === CHOSEN.length) {
+    finished = true;
+    const bonus = Math.max(0, 300 - Math.floor(time)) * 2;
+    score += bonus;
+    setTimeout(() => {
+      document.exitPointerLock();
+      $("winTxt").innerHTML = "Well done, " + PLAYER_NAME + "! You found all " + CHOSEN.length + " zodiac animals.<br>Time: <b>" + fmt(time) + "</b> &nbsp;·&nbsp; Speed bonus: <b>" + bonus + "</b> &nbsp;·&nbsp; Final score: <b>" + score + "</b>";
+      $("hud").style.display = "none"; $("cross").style.display = "none"; $("fact").style.display = "none";
+      $("win").classList.remove("hide");
+    }, 6000);
+  }
+}
+
+// ---------- the Nian (年兽), a beast from Chinese New Year legend, chases the player ----------
+const nian = {g: new THREE.Group(), x: 0, z: -36, cd: 8, side: 1};   // cd = seconds until it starts hunting
+let msgT = 0;
+(function(){
+  const g = nian.g, RD = 0xb01820, DK = 0x6a0a10;
+  part(g, "B", RD, 0, 1.3, 0, [1.5, 1.1, 2.3]);
+  part(g, "B", DK, 0, 1.9, -0.2, [1.1, 0.25, 1.7]);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(g, "Y", DK, sx * 0.6, 0.5, sz * 0.85, [0.22, 1.0, 0.22]);
+  part(g, "S", RD, 0, 1.8, 1.45, [0.85, 0.75, 0.8]);
+  for (let i = 0; i < 10; i++) {                                           // golden mane around the head
+    const a = i / 10 * Math.PI * 2;
+    part(g, "C", GOLD, Math.cos(a) * 0.95, 1.8 + Math.sin(a) * 0.9, 1.15, [0.18, 0.55, 0.18], [0, 0, a - Math.PI / 2], 0x553300);
+  }
+  for (const s of [-1, 1]) {
+    part(g, "S", 0xffffff, s * 0.32, 2.0, 2.05, [0.18, 0.18, 0.12], null, 0xff2a10);
+    part(g, "S", DARK, s * 0.32, 2.0, 2.15, [0.08, 0.08, 0.05]);
+    part(g, "C", GOLD, s * 0.4, 2.65, 1.4, [0.1, 0.6, 0.1], [-0.3, 0, -s * 0.3]);
+    part(g, "C", 0xffffff, s * 0.25, 1.5, 2.12, [0.06, 0.2, 0.06], [Math.PI, 0, 0]);
+  }
+  part(g, "S", GOLD, 0, 1.75, 2.2, [0.2, 0.15, 0.15]);
+  part(g, "B", DARK, 0, 1.45, 2.0, [0.7, 0.18, 0.3]);
+  part(g, "S", GOLD, 0, 1.5, -1.4, [0.35, 0.35, 0.5]);
+  g.scale.set(1.3, 1.3, 1.3);
+  const glow = new THREE.PointLight(0xff3010, 1.4, 14); glow.position.set(0, 2, 0); g.add(glow);
+  g.position.set(nian.x, 0, nian.z);
+  scene.add(g);
+})();
+const nBlocked = (x, z) => {
+  if (Math.abs(x) > 55 || Math.abs(z) > 55) return true;
+  for (const c of colliders) if (Math.abs(x - c.x) < c.hw + 1.0 && Math.abs(z - c.z) < c.hd + 1.0) return true;
+  for (const q of poles) if (Math.hypot(x - q.x, z - q.z) < q.r + 1.0) return true;
+  return false;
+};
+function caught(){
+  score = Math.max(0, score - 50);
+  cam.position.set(0, 1.7, 40); feet = 0; vy = 0; grounded = true;
+  nian.x = 0; nian.z = -36; nian.cd = 6; msgT = 3.5;
+}
+$("hFound").textContent = "Animals: 0 / " + CHOSEN.length;
+const clock = new THREE.Clock();
+function loop(){
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05), now = clock.elapsedTime;
+  if (running) {
+    if (!finished) time += dt;
+    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    if (f || s) {
+      const len = Math.hypot(f, s), sp = 7 * dt / len;
+      const dx = (-Math.sin(yaw) * f + Math.cos(yaw) * s) * sp;
+      const dz = (-Math.cos(yaw) * f - Math.sin(yaw) * s) * sp;
+      if (!blocked(cam.position.x + dx, cam.position.z)) cam.position.x += dx;
+      if (!blocked(cam.position.x, cam.position.z + dz)) cam.position.z += dz;
+    }
+    const moving = !!(f || s);
+    if (keys.Space && grounded) { vy = 9; grounded = false; }
+    const prev = feet;
+    vy -= 24 * dt; feet += vy * dt;
+    let floor = 0;
+    for (const q of poles) if (q.top > floor && prev >= q.top - STEP && Math.hypot(cam.position.x - q.x, cam.position.z - q.z) < q.r + 0.25) floor = q.top;
+    grounded = false;
+    if (feet <= floor) { feet = floor; vy = 0; grounded = true; }
+    cam.position.y = feet + 1.7 + (moving && grounded ? Math.sin(now * 10) * 0.035 : 0);
+    cam.rotation.set(pitch, yaw, 0);
+    let near = Infinity;
+    for (const it of items) {
+      if (it.got) continue;
+      const d = Math.hypot(cam.position.x - it.root.position.x, cam.position.z - it.root.position.z);
+      near = Math.min(near, d);
+      if (d < 2.6 && Math.abs(feet - it.root.position.y) < 1.0) collect(it);
+    }
+    $("hScore").textContent = "Score: " + score;
+    $("hFound").textContent = "Animals: " + found + " / " + CHOSEN.length;
+    $("hTime").textContent = "Time: " + fmt(time);
+    $("hDist").textContent = near === Infinity ? "Nearest: –" : "Nearest: " + Math.round(near) + " m";
+    if (!finished) {
+      nian.cd -= dt;
+      const dx = cam.position.x - nian.x, dz = cam.position.z - nian.z, d = Math.hypot(dx, dz);
+      const hunting = nian.cd <= 0;
+      if (hunting) {
+        const sp = Math.min(6.2, 4 + found * 0.6) * dt, a0 = Math.atan2(dx, dz);   // faster with each animal you find
+        for (const o of [0, 0.6, 1.2, 1.9, -0.6, -1.2, -1.9]) {
+          const a = a0 + o * nian.side, nx = nian.x + Math.sin(a) * sp, nz = nian.z + Math.cos(a) * sp;
+          if (!nBlocked(nx, nz)) { nian.x = nx; nian.z = nz; if (o) nian.side = Math.sign(o) * nian.side; break; }
+        }
+      }
+      nian.g.rotation.y = Math.atan2(dx, dz);
+      nian.g.position.set(nian.x, hunting ? Math.abs(Math.sin(now * 7)) * 0.18 : 0, nian.z);
+      if (hunting && d < 1.9 && feet < 2.0) caught();
+      const danger = hunting ? Math.max(0, Math.min(1, (16 - d) / 16)) : 0;
+      $("hNian").textContent = hunting ? "Nian: " + Math.round(d) + " m" : "Nian: waking up…";
+      $("vig").style.opacity = danger.toFixed(2);
+      let wt = "";
+      if (msgT > 0) { msgT -= dt; wt = "The Nian caught you! −50 points"; }
+      else if (danger > 0.3) wt = "Run! The Nian 年 is close!";
+      $("warn").textContent = wt; $("warn").style.display = wt ? "block" : "none";
+    } else { $("vig").style.opacity = 0; $("warn").style.display = "none"; }
+    if (hideT > 0) { hideT -= dt; if (hideT <= 0 && !finished) $("fact").style.display = "none"; }
+  }
+  for (const it of items) {
+    it.mesh.rotation.y = now * 0.9;
+    it.mesh.position.y = 0.5 + Math.sin(now * 2 + it.a.pos[0]) * 0.12;
+    it.beam.material.opacity = 0.18 + Math.sin(now * 3) * 0.06;
+  }
+  R.render(scene, cam);
+}
+loop();
+</script>
+</body>
+</html>

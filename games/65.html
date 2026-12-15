@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>🐢 NetGuardian · Ocean Cleanup · Submarine Chase</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Roboto', sans-serif;
+        }
+
+        /* --- REORGANIZED UI — MOVED TO CORNERS FOR CLEAR VIEW OF CELEBRATORY DANCE --- */
+        .ui-container {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        /* Score panel - bottom left */
+        .score-panel {
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            background: rgba(10, 30, 20, 0.85);
+            backdrop-filter: blur(8px);
+            padding: 12px 24px;
+            border-radius: 48px;
+            border: 1px solid #6f9e7c;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+            color: #e2f0d9;
+            font-weight: bold;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.4rem;
+        }
+        .score-panel span:first-child {
+            font-size: 1.6rem;
+        }
+        #score-value {
+            color: #fdd97c;
+            font-size: 2.2rem;
+            font-family: monospace;
+            margin-left: 6px;
+        }
+
+        /* Timer panel - bottom right */
+        .timer-panel {
+            position: absolute;
+            bottom: 24px;
+            right: 24px;
+            background: rgba(15, 42, 31, 0.9);
+            backdrop-filter: blur(8px);
+            padding: 12px 24px;
+            border-radius: 48px;
+            border: 1px solid #b8d9b0;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+            color: #fbe4a0;
+            font-weight: bold;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.4rem;
+        }
+        #timer-value {
+            font-size: 2.6rem;
+            font-family: 'Courier New', monospace;
+            min-width: 100px;
+            text-align: center;
+            letter-spacing: 2px;
+        }
+
+        /* Restart button - top right */
+        #restart-btn {
+            position: absolute;
+            top: 24px;
+            right: 24px;
+            background: #5b8c5c;
+            border: none;
+            color: white;
+            font-weight: bold;
+            font-size: 1.2rem;
+            padding: 10px 28px;
+            border-radius: 40px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #2b4f2b;
+            transition: 0.08s;
+            pointer-events: auto;
+            z-index: 30;
+            font-family: inherit;
+        }
+        #restart-btn:hover {
+            background: #7aac7a;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #2b4f2b;
+        }
+
+        /* Instructions - top center (slim, elegant) */
+        #instructions {
+            position: absolute;
+            top: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 20, 10, 0.75);
+            backdrop-filter: blur(6px);
+            color: #c3e0c3;
+            padding: 8px 20px;
+            border-radius: 40px;
+            border: 1px solid #5e9e5e;
+            font-size: 0.95rem;
+            white-space: nowrap;
+            z-index: 15;
+            pointer-events: none;
+            font-weight: 500;
+        }
+        #instructions kbd {
+            background: #3f7e3f;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 12px;
+            margin: 0 4px;
+            font-weight: bold;
+            font-size: 0.85rem;
+        }
+
+        /* Small Earth Day badge - top left (subtle) */
+        .earthday-badge {
+            position: absolute;
+            top: 24px;
+            left: 24px;
+            background: rgba(30, 70, 30, 0.8);
+            backdrop-filter: blur(6px);
+            padding: 6px 18px;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            border: 1px solid #b3d9a0;
+            color: #e2f0d9;
+            pointer-events: none;
+            z-index: 15;
+            font-weight: 500;
+        }
+        .earthday-badge span {
+            color: #ffd966;
+            font-weight: 800;
+        }
+
+        /* Game Overlay (for timeout & death) - centered but semi-transparent */
+        #game-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+            z-index: 50;
+        }
+        .gameover-card {
+            background: rgba(20, 40, 20, 0.94);
+            backdrop-filter: blur(12px);
+            padding: 30px 50px;
+            border-radius: 60px;
+            border: 3px solid #efc47a;
+            text-align: center;
+            color: #f9f0c0;
+            box-shadow: 0 20px 40px black;
+            pointer-events: auto;
+            transform: scale(0);
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .gameover-card.show {
+            transform: scale(1);
+        }
+        .gameover-card h1 {
+            font-size: 3rem;
+            margin: 0 0 15px;
+            text-shadow: 4px 4px 0 #1f4f1f;
+        }
+        .final-score {
+            font-size: 1.8rem;
+            margin: 20px 0;
+        }
+        #play-again-btn {
+            background: #d4a54e;
+            border: none;
+            padding: 12px 32px;
+            border-radius: 40px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #8b6b2a;
+            transition: 0.08s;
+            font-family: inherit;
+        }
+        #play-again-btn:hover {
+            background: #e2b864;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #8b6b2a;
+        }
+        .death-highlight {
+            border-color: #ff6a5c;
+            background: rgba(70, 20, 20, 0.96);
+        }
+
+        /* Responsive adjustments for smaller screens */
+        @media (max-width: 700px) {
+            .score-panel, .timer-panel { padding: 8px 16px; font-size: 1rem; }
+            #score-value, #timer-value { font-size: 1.8rem; }
+            #restart-btn { padding: 6px 18px; font-size: 1rem; top: 16px; right: 16px; }
+            .earthday-badge { font-size: 0.7rem; top: 16px; left: 16px; padding: 4px 12px; }
+            #instructions { font-size: 0.7rem; top: 16px; white-space: nowrap; padding: 6px 14px; }
+            .gameover-card { padding: 20px 30px; }
+            .gameover-card h1 { font-size: 2rem; }
+        }
+    </style>
+</head>
+<body>
+    <!-- All UI elements moved to corners / edges for unobstructed view of the dance -->
+    <div class="ui-container">
+        <div class="score-panel">
+            <span>🐢 NET CLEAN</span>
+            <span id="score-value">0</span>
+        </div>
+        <div class="timer-panel">
+            <span>⏳</span>
+            <span id="timer-value">0:30</span>
+        </div>
+        <div class="earthday-badge">
+            🌍 EARTH DAY · <span>EVERY DAY</span>
+        </div>
+        <button id="restart-btn">↻ RESTART</button>
+    </div>
+
+    <div id="instructions">
+        <kbd>W A S D</kbd> · Avoid <span style="color:#ffaa66;">⚓ SUBMARINE</span> · Collect trash with your net!
+    </div>
+
+    <div id="game-overlay">
+        <div class="gameover-card" id="gameover-card">
+            <h1 id="gameover-title">⏰ TIME'S UP!</h1>
+            <div class="final-score">You saved <span id="final-score-display">0</span> items</div>
+            <button id="play-again-btn">🌱 PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- CONFIG ---
+        const WORLD_RADIUS = 72;
+        const GROUND_RADIUS = 76;
+        
+        // --- SCENE ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a3a5a);
+        scene.fog = new THREE.FogExp2(0x0a3a5a, 0.0022);
+        
+        const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 240);
+        camera.position.set(22, 16, 30);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+        
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        labelRenderer.domElement.style.zIndex = '10';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- LIGHTS ---
+        const ambientLight = new THREE.AmbientLight(0x7a9ab0, 0.8);
+        scene.add(ambientLight);
+        const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.3);
+        sunLight.position.set(28, 40, 18);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 1;
+        sunLight.shadow.camera.far = 110;
+        sunLight.shadow.camera.left = -38;
+        sunLight.shadow.camera.right = 38;
+        sunLight.shadow.camera.top = 38;
+        sunLight.shadow.camera.bottom = -38;
+        scene.add(sunLight);
+        const fillLight = new THREE.PointLight(0xaaccee, 0.7);
+        fillLight.position.set(12, 10, 14);
+        scene.add(fillLight);
+        const backRim = new THREE.DirectionalLight(0xc8d8f0, 0.6);
+        backRim.position.set(-18, 14, -28);
+        scene.add(backRim);
+        
+        // --- GROUND & DECOR ---
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x7a8a6e, roughness: 0.9 });
+        const ground = new THREE.Mesh(new THREE.CircleGeometry(GROUND_RADIUS, 80), groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.75;
+        ground.receiveShadow = true;
+        scene.add(ground);
+        
+        // Toxic patches
+        for (let i = 0; i < 85; i++) {
+            const patch = new THREE.Mesh(new THREE.CircleGeometry(0.9 + Math.random()*1.8, 5), new THREE.MeshStandardMaterial({ color: 0x5a4a3a }));
+            patch.rotation.x = -Math.PI / 2;
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 8 + Math.random() * (WORLD_RADIUS - 5);
+            patch.position.set(Math.cos(angle) * radius, -0.73, Math.sin(angle) * radius);
+            scene.add(patch);
+        }
+        
+        // Water surface
+        const waterMat = new THREE.MeshStandardMaterial({ color: 0x3a9eff, transparent: true, opacity: 0.65, emissive: 0x114466, emissiveIntensity: 0.3 });
+        const waterPlane = new THREE.Mesh(new THREE.CircleGeometry(GROUND_RADIUS-4, 80), waterMat);
+        waterPlane.rotation.x = -Math.PI / 2;
+        waterPlane.position.y = 0.18;
+        scene.add(waterPlane);
+        
+        // Flora
+        for (let i = 0; i < 220; i++) {
+            let plant;
+            if (Math.random() < 0.5) plant = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.22, 0.5 + Math.random()*1.0, 4), new THREE.MeshStandardMaterial({ color: 0x6cad51 }));
+            else plant = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.6 + Math.random()*0.7, 5), new THREE.MeshStandardMaterial({ color: 0x8a7a5a }));
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 6 + Math.random() * (WORLD_RADIUS - 4);
+            plant.position.set(Math.cos(angle) * radius, -0.7, Math.sin(angle) * radius);
+            plant.castShadow = true;
+            scene.add(plant);
+        }
+        
+        // --- TURTLE (Hero) with NET ---
+        const turtle = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x7eb84e, roughness: 0.55, emissive: 0x2a6a1a, emissiveIntensity: 0.08 });
+        const bodyMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 32), bodyMat);
+        bodyMesh.scale.set(1.58, 0.78, 1.3);
+        bodyMesh.position.y = 0.12;
+        bodyMesh.castShadow = true;
+        turtle.add(bodyMesh);
+        
+        const shellMat = new THREE.MeshStandardMaterial({ color: 0x8fc840, roughness: 0.5 });
+        const shellCap = new THREE.Mesh(new THREE.SphereGeometry(1.18, 24), shellMat);
+        shellCap.scale.set(1.42, 0.36, 1.1);
+        shellCap.position.set(0, 0.52, 0.08);
+        shellCap.castShadow = true;
+        turtle.add(shellCap);
+        
+        const headMat = new THREE.MeshStandardMaterial({ color: 0x8fc04e });
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.66, 24), headMat);
+        head.position.set(0, 0.26, 1.45);
+        head.scale.set(0.92, 0.82, 0.96);
+        turtle.add(head);
+        
+        const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.21, 24), eyeWhite);
+        leftEye.position.set(-0.36, 0.48, 1.82);
+        turtle.add(leftEye);
+        const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.21, 24), eyeWhite);
+        rightEye.position.set(0.36, 0.48, 1.82);
+        turtle.add(rightEye);
+        const pupilMat = new THREE.MeshStandardMaterial({ color: 0x111122 });
+        const leftPupil = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16), pupilMat);
+        leftPupil.position.set(-0.39, 0.45, 1.96);
+        turtle.add(leftPupil);
+        const rightPupil = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16), pupilMat);
+        rightPupil.position.set(0.33, 0.45, 1.96);
+        turtle.add(rightPupil);
+        
+        const flipperMat = new THREE.MeshStandardMaterial({ color: 0x7eb84e });
+        const flippers = [];
+        [[-1.05,0.04,0.96],[1.05,0.04,0.96],[-1.0,0.03,-0.92],[1.0,0.03,-0.92]].forEach(pos => {
+            const flipper = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16), flipperMat);
+            flipper.scale.set(0.72,0.26,1.0);
+            flipper.position.set(pos[0], pos[1], pos[2]);
+            flipper.castShadow = true;
+            turtle.add(flipper);
+            flippers.push(flipper);
+        });
+        
+        // ---- NET: visual representation (carried by turtle) ----
+        const netGroup = new THREE.Group();
+        const netWireMat = new THREE.MeshStandardMaterial({ color: 0xaaffaa, wireframe: true, transparent: true, opacity: 0.55 });
+        const netDome = new THREE.Mesh(new THREE.SphereGeometry(1.35, 12, 12), netWireMat);
+        netDome.scale.set(1.3, 0.7, 1.6);
+        netDome.position.set(0, 0.2, -0.45);
+        netGroup.add(netDome);
+        
+        const ringMat = new THREE.MeshStandardMaterial({ color: 0x88dd88, emissive: 0x226622, emissiveIntensity: 0.1 });
+        for (let i = 0; i < 3; i++) {
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95 - i*0.12, 0.055, 12, 32), ringMat);
+            ring.rotation.x = Math.PI / 2;
+            ring.position.set(0, -0.05 + i*0.22, -1.05 + i*0.28);
+            netGroup.add(ring);
+        }
+        const ropeMat = new THREE.MeshStandardMaterial({ color: 0xbbee88 });
+        for (let ang = -0.7; ang <= 0.7; ang += 0.7) {
+            const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.9, 4), ropeMat);
+            rope.position.set(ang * 0.65, -0.15, -1.3);
+            netGroup.add(rope);
+        }
+        const bagMesh = new THREE.Mesh(new THREE.ConeGeometry(0.8, 0.6, 8), new THREE.MeshStandardMaterial({ color: 0xaadd88, transparent: true, opacity: 0.35 }));
+        bagMesh.position.set(0, -0.2, -1.5);
+        netGroup.add(bagMesh);
+        
+        turtle.add(netGroup);
+        
+        turtle.position.set(0, 0.1, 0);
+        turtle.scale.set(0.9, 0.9, 0.9);
+        scene.add(turtle);
+        
+        // --- SUBMARINE (enemy) ---
+        function createSubmarine() {
+            const group = new THREE.Group();
+            const hullMat = new THREE.MeshStandardMaterial({ color: 0x4a6a8a, roughness: 0.5, metalness: 0.2 });
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 2.5, 12), hullMat);
+            body.rotation.x = Math.PI / 2;
+            body.position.y = 0.2;
+            group.add(body);
+            const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.6, 8), new THREE.MeshStandardMaterial({ color: 0x5a7a9a }));
+            tower.position.set(0, 0.7, -0.4);
+            group.add(tower);
+            const periscope = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0xcccccc }));
+            periscope.position.set(0, 1.1, -0.5);
+            group.add(periscope);
+            const propeller = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 0.1), new THREE.MeshStandardMaterial({ color: 0xaa9966 }));
+            propeller.position.set(0, 0.2, 1.4);
+            group.add(propeller);
+            group.position.set(15, 0.5, 10);
+            return group;
+        }
+        const submarine = createSubmarine();
+        scene.add(submarine);
+        const subSpeed = 0.115;
+        
+        // --- POLLUTION ITEMS (trash to collect) ---
+        function createRubberDucky() { const g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({ color: 0xffdd77 }); const b = new THREE.Mesh(new THREE.SphereGeometry(0.5,24), m); b.scale.set(0.9,0.8,0.7); b.position.y=0.2; g.add(b); const h=new THREE.Mesh(new THREE.SphereGeometry(0.42,24), m); h.position.set(0,0.6,0.2); g.add(h); const beak=new THREE.Mesh(new THREE.ConeGeometry(0.18,0.25,8), new THREE.MeshStandardMaterial({color:0xffaa55})); beak.position.set(0,0.7,0.45); g.add(beak); return g; }
+        function createGamepad() { const g=new THREE.Group(); const mat=new THREE.MeshStandardMaterial({color:0xccaa77}); g.add(new THREE.Mesh(new THREE.BoxGeometry(1.1,0.2,0.7), mat)); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.22,12), mat)).position.set(-0.55,0,0); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.22,12), mat)).position.set(0.55,0,0); return g; }
+        function createTeddyBear() { const g=new THREE.Group(); const fur=new THREE.MeshStandardMaterial({color:0xbc9a6c}); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.55,16), fur)).scale.set(0.9,1.0,0.7); const head=new THREE.Mesh(new THREE.SphereGeometry(0.48,16), fur); head.position.y=0.7; g.add(head); const ear=new THREE.Mesh(new THREE.SphereGeometry(0.22,12), fur); ear.position.set(-0.32,0.95,0); g.add(ear.clone()); ear.position.set(0.32,0.95,0); g.add(ear); return g; }
+        function createActionFigure() { const g=new THREE.Group(); const mat=new THREE.MeshStandardMaterial({color:0xaa8866}); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.5,0.7,0.35), mat)); const head=new THREE.Mesh(new THREE.SphereGeometry(0.32,12), mat); head.position.y=0.45; g.add(head); return g; }
+        function createRobotToy() { const g=new THREE.Group(); const mat=new THREE.MeshStandardMaterial({color:0x88aacc, metalness:0.2}); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.6,0.8,0.5), mat)); const head=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.45,0.45), mat); head.position.y=0.55; g.add(head); return g; }
+        function createLegoBrick() { const g=new THREE.Group(); const mat=new THREE.MeshStandardMaterial({color:0xff5533}); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.7,0.2,0.7), mat)); return g; }
+        function createCRTTV() { const g=new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(1.1,0.9,0.6), new THREE.MeshStandardMaterial({color:0x666666}))); return g; }
+        function createLaptop() { const g=new THREE.Group(); const mat=new THREE.MeshStandardMaterial({color:0x88aacc}); g.add(new THREE.Mesh(new THREE.BoxGeometry(1.0,0.1,0.8), mat)); return g; }
+        function createSmartphone() { const g=new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.7,0.1,1.3), new THREE.MeshStandardMaterial({color:0x555555}))); return g; }
+        function createBatteryPack() { const g=new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.8,0.35,0.6), new THREE.MeshStandardMaterial({color:0xccaa66}))); return g; }
+        function createToxicBarrel() { const g=new THREE.Group(); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.58,0.53,0.95,12), new THREE.MeshStandardMaterial({color:0xaa6644}))); return g; }
+        function createAlienGoo() { const g=new THREE.Group(); const goo=new THREE.Mesh(new THREE.SphereGeometry(0.6,12), new THREE.MeshStandardMaterial({color:0xaa44ff, emissive:0x8822cc, transparent:true})); goo.scale.set(1.1,0.55,0.95); g.add(goo); return g; }
+        
+        const POLLUTION_LIBRARY = [
+            { creator: createRubberDucky, label: "🐤 DUCKY", color: "#ffcc88" }, { creator: createGamepad, label: "🎮 GAMEPAD", color: "#88ffaa" },
+            { creator: createTeddyBear, label: "🧸 TEDDY", color: "#ccaa88" }, { creator: createActionFigure, label: "🦸 FIGURE", color: "#ffaa88" },
+            { creator: createRobotToy, label: "🤖 ROBOT", color: "#88aaff" }, { creator: createLegoBrick, label: "🧱 LEGO", color: "#ff8866" },
+            { creator: createCRTTV, label: "📺 CRT", color: "#99ccff" }, { creator: createLaptop, label: "💻 LAPTOP", color: "#88ccff" },
+            { creator: createSmartphone, label: "📱 PHONE", color: "#88aaff" }, { creator: createBatteryPack, label: "🔋 BATTERY", color: "#ffaa66" },
+            { creator: createToxicBarrel, label: "☢️ TOXIC", color: "#ff8866" }, { creator: createAlienGoo, label: "👾 GOO", color: "#ff88ff" }
+        ];
+        
+        class PollutionItem {
+            constructor(model, labelText, labelColor) {
+                this.model = model;
+                const div = document.createElement('div');
+                div.textContent = labelText;
+                div.style.color = labelColor;
+                div.style.fontSize = '10px';
+                div.style.fontWeight = 'bold';
+                div.style.background = 'rgba(0,0,0,0.5)';
+                div.style.padding = '2px 10px';
+                div.style.borderRadius = '20px';
+                div.style.backdropFilter = 'blur(4px)';
+                this.label = new CSS2DObject(div);
+                this.label.position.copy(model.position);
+                this.model.userData = { bobSpeed: 0.3+Math.random()*0.7, bobPhase: Math.random()*Math.PI*2, initialY: model.position.y, rotSpeed: (Math.random()-0.5)*0.04 };
+                scene.add(model);
+                scene.add(this.label);
+            }
+            update() { this.label.position.copy(this.model.position).add(new THREE.Vector3(0,0.8,0)); }
+            remove() { scene.remove(this.model); scene.remove(this.label); }
+        }
+        
+        function getRandomPos() { const a = Math.random()*Math.PI*2; const r = 8 + Math.random()*(WORLD_RADIUS-8); return { x: Math.cos(a)*r, z: Math.sin(a)*r }; }
+        function spawnPollution() { const type = POLLUTION_LIBRARY[Math.floor(Math.random()*POLLUTION_LIBRARY.length)]; const model = type.creator(); const {x,z} = getRandomPos(); model.position.set(x, 0.45+Math.random()*0.2, z); return new PollutionItem(model, type.label, type.color); }
+        
+        let pollutionItems = [];
+        const TOTAL_POLLUTION = 65;
+        for (let i=0; i<TOTAL_POLLUTION; i++) pollutionItems.push(spawnPollution());
+        
+        // --- GAME STATE (TIMER SET TO 30 SECONDS) ---
+        let score = 0;
+        let timeLeft = 30;   // CHANGED FROM 60 TO 30 SECONDS
+        let gameActive = true;
+        let deathActive = false;
+        let deathAnimTime = 0;
+        let timerInterval = null;
+        const scoreSpan = document.getElementById('score-value');
+        const timerSpan = document.getElementById('timer-value');
+        const gameoverCard = document.getElementById('gameover-card');
+        const finalScoreSpan = document.getElementById('final-score-display');
+        const gameoverTitle = document.getElementById('gameover-title');
+        
+        function updateTimerDisplay() { 
+            const m = Math.floor(timeLeft / 60); 
+            const s = timeLeft % 60; 
+            timerSpan.textContent = `${m}:${s.toString().padStart(2, '0')}`; 
+        }
+        updateTimerDisplay(); // initial display 0:30
+        
+        function stopTimer() { if (timerInterval) { clearInterval(timerInterval); timerInterval = null; } }
+        
+        function startTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!gameActive || deathActive) return;
+                if (timeLeft <= 1) {
+                    timeLeft = 0; 
+                    updateTimerDisplay(); 
+                    gameActive = false; 
+                    stopTimer();
+                    finalScoreSpan.textContent = score; 
+                    gameoverTitle.innerHTML = "⏰ TIME'S UP!";
+                    gameoverCard.classList.remove('death-highlight');
+                    gameoverCard.classList.add('show');
+                } else {
+                    timeLeft--; 
+                    updateTimerDisplay();
+                }
+            }, 1000);
+        }
+        
+        function triggerDeathCutscene() {
+            if (!gameActive || deathActive) return;
+            gameActive = false;
+            deathActive = true;
+            deathAnimTime = 0;
+            stopTimer();
+        }
+        
+        function showDeathOverlay() {
+            finalScoreSpan.textContent = score;
+            gameoverTitle.innerHTML = "💀 CAPTURED! 💀";
+            gameoverCard.classList.add('death-highlight');
+            gameoverCard.classList.add('show');
+        }
+        
+        function restartGame() {
+            deathActive = false;
+            gameActive = true;
+            deathAnimTime = 0;
+            deathOverlayShown = false;
+            timeLeft = 30;   // RESTART WITH 30 SECONDS
+            score = 0;
+            scoreSpan.textContent = '0';
+            updateTimerDisplay();
+            gameoverCard.classList.remove('show', 'death-highlight');
+            turtle.position.set(0, 0.1, 0);
+            turtle.rotation.set(0, 0, 0);
+            turtle.scale.set(0.9,0.9,0.9);
+            submarine.position.set(15, 0.5, 10);
+            submarine.rotation.set(0,0,0);
+            pollutionItems.forEach(p => p.remove());
+            pollutionItems = [];
+            for (let i=0; i<TOTAL_POLLUTION; i++) pollutionItems.push(spawnPollution());
+            if (timerInterval) clearInterval(timerInterval);
+            startTimer();
+        }
+        
+        document.getElementById('restart-btn').addEventListener('click', () => restartGame());
+        document.getElementById('play-again-btn').addEventListener('click', () => restartGame());
+        
+        const keys = { w:false, s:false, a:false, d:false };
+        window.addEventListener('keydown', e => {
+            if (!gameActive || deathActive) return;
+            switch(e.code){ case 'KeyW': keys.w=true; e.preventDefault(); break; case 'KeyS': keys.s=true; e.preventDefault(); break; case 'KeyA': keys.a=true; e.preventDefault(); break; case 'KeyD': keys.d=true; e.preventDefault(); break; }
+        });
+        window.addEventListener('keyup', e => {
+            switch(e.code){ case 'KeyW': keys.w=false; break; case 'KeyS': keys.s=false; break; case 'KeyA': keys.a=false; break; case 'KeyD': keys.d=false; break; }
+        });
+        
+        const cameraOffset = new THREE.Vector3(-11, 8.8, -12.5);
+        const moveSpeed = 0.26;
+        
+        let animTime = 0;
+        let deathOverlayShown = false;
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            animTime += 0.016;
+            
+            if (deathActive) {
+                deathAnimTime += 0.016;
+                const flipFactor = Math.min(1.0, deathAnimTime / 0.8);
+                turtle.rotation.x = -Math.PI * 0.65 * flipFactor;
+                turtle.position.y = 0.1 - flipFactor * 1.2;
+                submarine.position.lerp(turtle.position.clone().add(new THREE.Vector3(0.8,0,0.5)), 0.05);
+                submarine.scale.setScalar(1 + Math.sin(deathAnimTime * 20) * 0.08);
+                flippers.forEach((f, idx) => { f.rotation.z = Math.sin(deathAnimTime * 18 + idx) * 0.8; });
+                if (!deathOverlayShown && deathAnimTime > 1.2) {
+                    deathOverlayShown = true;
+                    showDeathOverlay();
+                }
+                const targetCam = turtle.position.clone().add(new THREE.Vector3(-5, 4, -6));
+                camera.position.lerp(targetCam, 0.1);
+                camera.lookAt(turtle.position);
+                labelRenderer.render(scene, camera);
+                renderer.render(scene, camera);
+                return;
+            }
+            
+            if (gameActive) {
+                const subPos = submarine.position;
+                const turtlePos = turtle.position;
+                const dir = new THREE.Vector3().subVectors(turtlePos, subPos);
+                dir.y = 0;
+                if (dir.length() > 2.5) {
+                    dir.normalize();
+                    subPos.x += dir.x * subSpeed;
+                    subPos.z += dir.z * subSpeed;
+                    const r = Math.hypot(subPos.x, subPos.z);
+                    if (r > WORLD_RADIUS-3) { subPos.x *= (WORLD_RADIUS-3)/r; subPos.z *= (WORLD_RADIUS-3)/r; }
+                }
+                submarine.lookAt(turtlePos.x, submarine.position.y, turtlePos.z);
+                
+                const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir); camDir.y=0; camDir.normalize();
+                const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0), camDir).normalize();
+                let move = new THREE.Vector3(0,0,0);
+                if (keys.w) move.add(camDir);
+                if (keys.s) move.sub(camDir);
+                if (keys.a) move.add(right);
+                if (keys.d) move.sub(right);
+                if (move.length()>0) {
+                    move.normalize().multiplyScalar(moveSpeed);
+                    turtle.position.x += move.x; turtle.position.z += move.z;
+                    turtle.rotation.y = Math.atan2(move.x, move.z);
+                }
+                const r = Math.hypot(turtle.position.x, turtle.position.z);
+                if (r > WORLD_RADIUS-3) { turtle.position.x *= (WORLD_RADIUS-3)/r; turtle.position.z *= (WORLD_RADIUS-3)/r; }
+                
+                if (turtle.position.distanceTo(submarine.position) < 2.2) {
+                    triggerDeathCutscene();
+                }
+                
+                for (let i=pollutionItems.length-1; i>=0; i--) {
+                    const item = pollutionItems[i];
+                    if (turtle.position.distanceTo(item.model.position) < 1.8) {
+                        item.remove();
+                        pollutionItems.splice(i,1);
+                        score++;
+                        scoreSpan.textContent = score;
+                        if (pollutionItems.length < TOTAL_POLLUTION-2) pollutionItems.push(spawnPollution());
+                    }
+                }
+                if (pollutionItems.length < 40) for(let i=0;i<2;i++) pollutionItems.push(spawnPollution());
+            }
+            
+            if (!deathActive) {
+                camera.position.lerp(turtle.position.clone().add(cameraOffset), 0.09);
+                camera.lookAt(turtle.position);
+            }
+            
+            waterPlane.position.y = 0.18 + Math.sin(animTime*1.3)*0.02;
+            
+            pollutionItems.forEach(item => {
+                const d = item.model.userData;
+                item.model.position.y = d.initialY + Math.sin(animTime*d.bobSpeed + d.bobPhase)*0.12;
+                item.model.rotation.y += d.rotSpeed;
+                item.update();
+            });
+            
+            if (!deathActive && gameActive) {
+                netGroup.rotation.z = Math.sin(animTime * 2.5) * 0.03;
+                netGroup.position.y = Math.sin(animTime * 3) * 0.01;
+            }
+            
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        
+        startTimer();
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth/window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

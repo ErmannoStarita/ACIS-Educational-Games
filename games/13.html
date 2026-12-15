@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lantern Street - Fun Adventure with Sounds</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #0a0a1a; color: white; font-family: Arial, sans-serif; }
+        #info { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.7); padding: 12px; border-radius: 8px; max-width: 320px; border: 1px solid #ffaa00; }
+        #controls { position: absolute; bottom: 10px; left: 10px; background: rgba(0,0,0,0.7); padding: 10px; border-radius: 8px; border: 1px solid #ff4444; }
+        #quest { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.7); padding: 10px; border-radius: 8px; max-width: 280px; border: 1px solid #44ffaa; font-size: 14px; }
+        #score { position: absolute; top: 160px; right: 10px; background: rgba(0,100,0,0.75); padding: 10px; border-radius: 8px; font-size: 18px; font-weight: bold; }
+        #message { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.8); padding: 15px 25px; border-radius: 10px; border: 2px solid #ffdd00; display: none; font-size: 20px; text-align: center; }
+        #parade { position: absolute; top: 200px; right: 10px; background: rgba(180,0,0,0.75); padding: 8px; border-radius: 8px; display: none; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h3>🏮 Lantern Street Fun!</h3>
+        <p>Collect glowing orbs & explore! (Sounds on)</p>
+        <p><b>WASD</b> move · <b>Shift</b> sprint · <b>E</b> interact</p>
+    </div>
+    <div id="quest">
+        <b>Goals:</b><br>
+        🌟 Collect 15 Golden Orbs<br>
+        🐉 Watch the Dragon Parade<br>
+        🏮 Visit all Adventure Spots
+    </div>
+    <div id="score">Score: 0 / 15</div>
+    <div id="message"></div>
+    <div id="parade">🐉 DRAGON PARADE! 🐉</div>
+    <div id="controls">
+        WASD: Move | Shift: Sprint | E: Interact | Mouse: Look
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Simple Web Audio sound effects
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, duration, type = 'sine', vol = 0.15) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+        function playCollect() {
+            playTone(880, 0.12, 'sine', 0.2);
+            setTimeout(() => playTone(1320, 0.15, 'sine', 0.15), 80);
+        }
+        function playInteract() {
+            playTone(520, 0.1, 'triangle', 0.12);
+            setTimeout(() => playTone(660, 0.12, 'triangle', 0.1), 60);
+        }
+        function playSuccess() {
+            playTone(523, 0.15, 'sine', 0.18);
+            setTimeout(() => playTone(659, 0.15, 'sine', 0.16), 120);
+            setTimeout(() => playTone(784, 0.25, 'sine', 0.2), 240);
+        }
+        function playParade() {
+            playTone(200, 0.3, 'sawtooth', 0.08);
+            setTimeout(() => playTone(300, 0.25, 'square', 0.06), 150);
+        }
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050518);
+        scene.fog = new THREE.FogExp2(0x050518, 0.008);
+
+        const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 400);
+        camera.position.set(0, 1.6, 15);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0x334466, 0.7));
+        const moonLight = new THREE.DirectionalLight(0xaaccff, 0.5);
+        moonLight.position.set(40, 50, 20);
+        scene.add(moonLight);
+        for (let i = 0; i < 6; i++) {
+            const areaLight = new THREE.PointLight(0xffaa66, 0.5, 45);
+            areaLight.position.set((i % 2 === 0 ? -7 : 7), 5, -i * 50);
+            scene.add(areaLight);
+        }
+
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 400), new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.9 }));
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.z = -180;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        const road = new THREE.Mesh(new THREE.PlaneGeometry(10, 380), new THREE.MeshStandardMaterial({ color: 0x1a1a22, roughness: 0.7 }));
+        road.rotation.x = -Math.PI / 2;
+        road.position.set(0, 0.02, -180);
+        scene.add(road);
+
+        const curbMat = new THREE.MeshStandardMaterial({ color: 0x555566 });
+        const leftCurb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.15, 380), curbMat);
+        leftCurb.position.set(-5.2, 0.08, -180);
+        scene.add(leftCurb);
+        const rightCurb = leftCurb.clone();
+        rightCurb.position.x = 5.2;
+        scene.add(rightCurb);
+
+        for (let i = 0; i < 30; i++) {
+            const dash = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 3), new THREE.MeshStandardMaterial({ color: 0xffdd44, emissive: 0xffaa00, emissiveIntensity: 0.3 }));
+            dash.position.set(0, 0.05, -10 - i * 12);
+            scene.add(dash);
+        }
+
+        const starGeo = new THREE.BufferGeometry();
+        const starVerts = [];
+        for (let i = 0; i < 1000; i++) starVerts.push((Math.random()-0.5)*400, Math.random()*60+15, (Math.random()-0.5)*400-100);
+        starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starVerts, 3));
+        scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12 })));
+
+        const moon = new THREE.Mesh(new THREE.SphereGeometry(5, 32, 32), new THREE.MeshBasicMaterial({ color: 0xffffee }));
+        moon.position.set(40, 35, -50);
+        scene.add(moon);
+
+        function createLantern(x, y, z, color = 0xff2222) {
+            const g = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.1, roughness: 0.2 }));
+            body.castShadow = true;
+            g.add(body);
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.18, 8), new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.5 }));
+            cap.position.y = 0.5; g.add(cap);
+            const bot = cap.clone(); bot.position.y = -0.5; g.add(bot);
+            const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.02, 0.7, 6), new THREE.MeshStandardMaterial({ color: 0xffaa00 }));
+            tassel.position.y = -0.9; g.add(tassel);
+            g.position.set(x, y, z);
+            g.userData = { baseY: y, offset: Math.random() * 6 };
+            return g;
+        }
+
+        const lanterns = [];
+        for (let i = 0; i < 40; i++) {
+            const z = -i * 7;
+            lanterns.push(createLantern(-8, 4.2, z));
+            lanterns.push(createLantern(8, 4.2, z));
+            if (i % 4 === 0) lanterns.push(createLantern(0, 6, z, 0xff0000));
+        }
+        lanterns.forEach(l => scene.add(l));
+
+        function createStall(x, z) {
+            const g = new THREE.Group();
+            const base = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2, 2.2), new THREE.MeshStandardMaterial({ color: 0x6b3e26 }));
+            base.position.y = 1; base.castShadow = true; g.add(base);
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(4, 0.35, 2.6), new THREE.MeshStandardMaterial({ color: 0xcc1111, emissive: 0x550000, emissiveIntensity: 0.3 }));
+            roof.position.y = 2.1; g.add(roof);
+            const sign = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.45, 0.1), new THREE.MeshStandardMaterial({ color: 0xffdd44, emissive: 0xffaa00, emissiveIntensity: 0.6 }));
+            sign.position.set(0, 2.5, 1.2); g.add(sign);
+            g.position.set(x, 0, z);
+            g.userData = { type: 'stall', message: 'Warm tangyuan! Round and sweet for family togetherness. 🍡' };
+            return g;
+        }
+        const stalls = [];
+        for (let i = 0; i < 12; i++) {
+            const stall = createStall(i % 2 === 0 ? -12 : 12, -30 - i * 20);
+            stalls.push(stall);
+            scene.add(stall);
+        }
+
+        const square = new THREE.Mesh(new THREE.CircleGeometry(18, 32), new THREE.MeshStandardMaterial({ color: 0x3a3a4a }));
+        square.rotation.x = -Math.PI/2; square.position.set(-35, 0.05, -60); scene.add(square);
+        for (let i = 0; i < 10; i++) {
+            const angle = (i / 10) * Math.PI * 2;
+            const l = createLantern(-35 + Math.cos(angle)*14, 4.5, -60 + Math.sin(angle)*14, 0xff3333);
+            lanterns.push(l); scene.add(l);
+        }
+        const bigLantern = createLantern(-35, 7, -60, 0xff0000);
+        bigLantern.scale.set(2, 2, 2); scene.add(bigLantern);
+
+        const river = new THREE.Mesh(new THREE.PlaneGeometry(25, 80), new THREE.MeshStandardMaterial({ color: 0x112244, metalness: 0.6, roughness: 0.2 }));
+        river.rotation.x = -Math.PI/2; river.position.set(40, -0.1, -120); scene.add(river);
+        const floatingLanterns = [];
+        for (let i = 0; i < 8; i++) {
+            const fl = createLantern(35 + Math.random()*8, 0.8, -95 - i*8, 0xffaa55);
+            fl.scale.set(0.65, 0.65, 0.65); floatingLanterns.push(fl); scene.add(fl);
+        }
+
+        const garden = new THREE.Mesh(new THREE.CircleGeometry(12, 24), new THREE.MeshStandardMaterial({ color: 0x2a4a2a }));
+        garden.rotation.x = -Math.PI/2; garden.position.set(-40, 0.05, -150); scene.add(garden);
+        const hill = new THREE.Mesh(new THREE.ConeGeometry(10, 8, 16), new THREE.MeshStandardMaterial({ color: 0x3a4a3a }));
+        hill.position.set(30, 4, -220); scene.add(hill);
+        scene.add(createLantern(30, 9, -220, 0xffffaa));
+
+        const collectibles = [];
+        function createOrb(x, z) {
+            const orb = new THREE.Mesh(
+                new THREE.SphereGeometry(0.35, 12, 12),
+                new THREE.MeshStandardMaterial({ color: 0xffdd00, emissive: 0xffaa00, emissiveIntensity: 1.5 })
+            );
+            orb.position.set(x, 1.2, z);
+            orb.userData = { baseY: 1.2, offset: Math.random() * 6, collected: false };
+            return orb;
+        }
+        for (let i = 0; i < 20; i++) {
+            const orb = createOrb((Math.random()-0.5)*8, -20 - Math.random()*240);
+            collectibles.push(orb);
+            scene.add(orb);
+        }
+
+        const rabbits = [];
+        function createRabbit(x, z) {
+            const g = new THREE.Group();
+            g.add(new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 10), new THREE.MeshStandardMaterial({ color: 0xfff5f5 })));
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshStandardMaterial({ color: 0xfff5f5 }));
+            head.position.set(0, 0.18, 0.22); g.add(head);
+            const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.45, 6), new THREE.MeshStandardMaterial({ color: 0xffeeee }));
+            ear.position.set(0.09, 0.45, 0.1); g.add(ear);
+            const ear2 = ear.clone(); ear2.position.x = -0.09; g.add(ear2);
+            g.position.set(x, 0.35, z);
+            g.userData = { speed: 0.6 + Math.random()*0.8, hop: Math.random()*6, dir: Math.random()>0.5?1:-1 };
+            return g;
+        }
+        for (let i = 0; i < 7; i++) rabbits.push(createRabbit((Math.random()-0.5)*18, -40 - Math.random()*180));
+        rabbits.forEach(r => scene.add(r));
+
+        const birds = [];
+        function createBird() {
+            const g = new THREE.Group();
+            g.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshStandardMaterial({ color: 0x333344 })));
+            const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.05, 0.12), new THREE.MeshStandardMaterial({ color: 0x444455 }));
+            w1.position.x = 0.22; g.add(w1);
+            const w2 = w1.clone(); w2.position.x = -0.22; g.add(w2);
+            g.position.set((Math.random()-0.5)*70, 6+Math.random()*4, -60 - Math.random()*200);
+            g.userData = { speed: 1.2+Math.random()*2, wing: Math.random()*6, dir: Math.random()>0.5?1:-1 };
+            return g;
+        }
+        for (let i = 0; i < 10; i++) birds.push(createBird());
+        birds.forEach(b => scene.add(b));
+
+        const dragon = new THREE.Group();
+        const segments = [];
+        const segmentCount = 15;
+        for (let i = 0; i < segmentCount; i++) {
+            const radius = 0.72 - i * 0.022;
+            const seg = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 12), new THREE.MeshStandardMaterial({ color: i < 3 ? 0xff1100 : (i % 2 === 0 ? 0xcc0000 : 0xff5500), emissive: 0xff2200, emissiveIntensity: 0.4, roughness: 0.4 }));
+            if (i > 2 && i < segmentCount - 2) {
+                const scale = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xff6600, emissiveIntensity: 0.3 }));
+                scale.position.set(radius * 0.7, 0.1, 0); seg.add(scale);
+                const scale2 = scale.clone(); scale2.position.x = -radius * 0.7; seg.add(scale2);
+            }
+            segments.push(seg); dragon.add(seg);
+        }
+        const headGroup = new THREE.Group();
+        const headMain = new THREE.Mesh(new THREE.SphereGeometry(1.0, 14, 14), new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff3300, emissiveIntensity: 0.6 }));
+        headGroup.add(headMain);
+        const snout = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), new THREE.MeshStandardMaterial({ color: 0xff2200, emissive: 0xff4400, emissiveIntensity: 0.4 }));
+        snout.position.set(0, -0.1, 0.8); snout.scale.set(1, 0.7, 1.3); headGroup.add(snout);
+        const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffee }));
+        eyeWhite.position.set(0.36, 0.22, 0.5); headGroup.add(eyeWhite);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+        pupil.position.set(0.4, 0.22, 0.62); headGroup.add(pupil);
+        const eyeWhite2 = eyeWhite.clone(); eyeWhite2.position.x = -0.36; headGroup.add(eyeWhite2);
+        const pupil2 = pupil.clone(); pupil2.position.x = -0.4; headGroup.add(pupil2);
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.65, 8), new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.6 }));
+        horn.position.set(0.32, 0.7, 0.1); horn.rotation.x = -0.4; headGroup.add(horn);
+        const horn2 = horn.clone(); horn2.position.x = -0.32; headGroup.add(horn2);
+        headGroup.position.set(0, 0.1, 1.3);
+        segments[0].add(headGroup);
+        dragon.position.set(0, 1.6, 25);
+        scene.add(dragon);
+
+        let paradeProgress = 0;
+        let score = 0;
+        const scoreEl = document.getElementById('score');
+        const msgEl = document.getElementById('message');
+        const paradeMsg = document.getElementById('parade');
+        paradeMsg.style.display = 'block';
+        playParade();
+        setTimeout(() => { paradeMsg.style.display = 'none'; }, 4000);
+
+        function showMessage(text, duration = 2500) {
+            msgEl.textContent = text;
+            msgEl.style.display = 'block';
+            setTimeout(() => { msgEl.style.display = 'none'; }, duration);
+        }
+
+        const keys = {};
+        document.addEventListener('keydown', e => {
+            keys[e.key.toLowerCase()] = true;
+            if (e.key.toLowerCase() === 'e') tryInteract();
+            // Resume audio context on first user gesture if needed
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        });
+        document.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+        let yaw = 0, pitch = 0;
+        document.addEventListener('mousemove', e => {
+            if (document.pointerLockElement === renderer.domElement) {
+                yaw -= e.movementX * 0.002;
+                pitch = Math.max(-1.2, Math.min(1.2, pitch - e.movementY * 0.002));
+            }
+        });
+        renderer.domElement.addEventListener('click', () => {
+            renderer.domElement.requestPointerLock();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        });
+
+        function tryInteract() {
+            for (const stall of stalls) {
+                const dist = camera.position.distanceTo(stall.position);
+                if (dist < 4) {
+                    playInteract();
+                    showMessage(stall.userData.message);
+                    return;
+                }
+            }
+            if (camera.position.distanceTo(segments[0].position) < 6) {
+                playInteract();
+                showMessage('The dragon dances for good luck and joy! 🐉');
+            }
+        }
+
+        function updateMovement(delta) {
+            const sprint = keys['shift'] ? 1.8 : 1;
+            const speed = 7 * delta * sprint;
+            const dir = new THREE.Vector3();
+            if (keys['w'] || keys['arrowup']) dir.z -= 1;
+            if (keys['s'] || keys['arrowdown']) dir.z += 1;
+            if (keys['a'] || keys['arrowleft']) dir.x -= 1;
+            if (keys['d'] || keys['arrowright']) dir.x += 1;
+            if (dir.length()) {
+                dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0), yaw);
+                camera.position.addScaledVector(dir, speed);
+            }
+            camera.position.x = Math.max(-50, Math.min(55, camera.position.x));
+            camera.position.y = 1.6;
+            camera.position.z = Math.max(-280, Math.min(20, camera.position.z));
+            camera.rotation.order = 'YXZ';
+            camera.rotation.y = yaw;
+            camera.rotation.x = pitch;
+
+            collectibles.forEach(orb => {
+                if (orb.userData.collected) return;
+                if (camera.position.distanceTo(orb.position) < 1.5) {
+                    orb.userData.collected = true;
+                    orb.visible = false;
+                    score++;
+                    scoreEl.textContent = `Score: ${score} / 15`;
+                    playCollect();
+                    showMessage(`+1 Golden Orb! (${score}/15)`, 1200);
+                    if (score >= 15) {
+                        playSuccess();
+                        showMessage('🎉 You collected them all! Happy Lantern Festival! 🎉', 4000);
+                    }
+                }
+            });
+        }
+
+        let last = performance.now();
+        function animate() {
+            requestAnimationFrame(animate);
+            const now = performance.now();
+            const delta = Math.min((now - last)/1000, 0.05);
+            last = now;
+            const t = now * 0.001;
+
+            lanterns.forEach(l => {
+                l.position.y = l.userData.baseY + Math.sin(t*1.4 + l.userData.offset)*0.12;
+                l.rotation.z = Math.sin(t*0.7 + l.userData.offset)*0.06;
+            });
+            floatingLanterns.forEach((fl, i) => {
+                fl.position.x = 38 + Math.sin(t*0.4 + i)*3;
+                fl.position.z = -95 - i*8 + Math.cos(t*0.3 + i)*2;
+                fl.position.y = 0.7 + Math.sin(t*0.8 + i)*0.15;
+            });
+            collectibles.forEach(orb => {
+                if (orb.userData.collected) return;
+                orb.position.y = orb.userData.baseY + Math.sin(t*2 + orb.userData.offset)*0.25;
+                orb.rotation.y += delta * 2;
+            });
+            rabbits.forEach(r => {
+                r.userData.hop += delta * 4.5;
+                r.position.y = 0.35 + Math.abs(Math.sin(r.userData.hop))*0.45;
+                r.position.x += r.userData.dir * r.userData.speed * delta * 0.6;
+                if (r.position.x > 14 || r.position.x < -14) r.userData.dir *= -1;
+                r.rotation.y = r.userData.dir > 0 ? 1.57 : -1.57;
+            });
+            birds.forEach(b => {
+                b.userData.wing += delta * 9;
+                b.children[1].rotation.z = Math.sin(b.userData.wing)*0.7;
+                b.children[2].rotation.z = -Math.sin(b.userData.wing)*0.7;
+                b.position.x += b.userData.dir * b.userData.speed * delta;
+                if (b.position.x > 35 || b.position.x < -35) b.userData.dir *= -1;
+                b.rotation.y = b.userData.dir > 0 ? 1.57 : -1.57;
+            });
+
+            paradeProgress += delta * 7;
+            const headZ = 25 - paradeProgress;
+            segments.forEach((seg, i) => {
+                const offset = i * 1.55;
+                const waveX = Math.sin(t * 2.5 + i * 0.45) * 1.3;
+                const waveY = Math.sin(t * 1.8 + i * 0.35) * 0.3;
+                seg.position.set(waveX, waveY, headZ + offset);
+                seg.rotation.y = Math.sin(t * 1.8 + i * 0.3) * 0.22;
+            });
+            if (headZ < -280) {
+                paradeProgress = 0;
+                paradeMsg.style.display = 'block';
+                playParade();
+                setTimeout(() => { paradeMsg.style.display = 'none'; }, 3000);
+            }
+
+            updateMovement(delta);
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,2562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>岁华清梦 · 新春治愈旅拍 (4K 3D Healing Game)</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- 引入中文字体 -->
+    <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1a1412;
+            font-family: 'Noto Serif SC', serif;
+        }
+        .font-calligraphy {
+            font-family: 'Ma Shan Zheng', cursive;
+        }
+        #game-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            z-index: 1;
+        }
+        /* 相机闪白动画 */
+        @keyframes cameraFlash {
+            0% { opacity: 1; }
+            25% { opacity: 0.95; }
+            100% { opacity: 0; }
+        }
+        .flash-effect {
+            animation: cameraFlash 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        /* 中式印章样式 */
+        .chinese-seal {
+            border: 2px solid #c83228;
+            color: #c83228;
+            background: rgba(255, 248, 240, 0.85);
+            box-shadow: inset 0 0 0 1px #c83228;
+        }
+        /* 相机取景器网格线 */
+        .viewfinder-grid {
+            background-image: 
+                linear-gradient(to right, rgba(255,255,255,0.22) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.22) 1px, transparent 1px);
+            background-size: 33.333% 33.333%;
+        }
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 245, 235, 0.08);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(217, 119, 6, 0.5);
+            border-radius: 999px;
+        }
+        /* 拍立得相纸质感 */
+        .polaroid-card {
+            background: linear-gradient(145deg, #fffdf9 0%, #f7efe2 100%);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(212, 175, 55, 0.3);
+        }
+        /* 呼吸灯效 */
+        @keyframes lanternGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(239, 68, 68, 0.4); }
+            50% { box-shadow: 0 0 28px rgba(245, 158, 11, 0.7); }
+        }
+        .glow-pulse {
+            animation: lanternGlow 3s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="text-amber-50">
+
+    <!-- 3D 渲染画布 -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 相机闪白遮罩层 -->
+    <div id="flash-overlay" class="fixed inset-0 bg-white pointer-events-none opacity-0 z-50"></div>
+
+    <!-- 准星 (默认漫游模式显示) -->
+    <div id="crosshair" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10 transition-opacity duration-300">
+        <div class="w-1.5 h-1.5 rounded-full bg-amber-100/80 shadow-[0_0_8px_rgba(255,255,255,0.9)]"></div>
+    </div>
+
+    <!-- 顶部环境与区域指示 HUD -->
+    <div id="main-hud" class="fixed top-5 left-6 right-6 flex justify-between items-start pointer-events-none z-20 transition-opacity duration-300">
+        <!-- 左侧：游戏标题与当前生态区域 -->
+        <div class="flex flex-col gap-2">
+            <div class="flex items-center gap-3 bg-stone-900/65 backdrop-blur-md border border-amber-500/35 px-4 py-2.5 rounded-2xl shadow-lg">
+                <div class="w-9 h-9 rounded-full bg-gradient-to-br from-red-600 to-amber-600 flex items-center justify-center text-amber-100 font-calligraphy text-xl shadow-inner border border-amber-300/40">
+                    春
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-amber-300/85 tracking-widest">岁华清梦 · 广袤大世界</span>
+                        <span id="player-coords" class="text-[10px] font-mono text-amber-200/60 bg-black/30 px-1.5 py-0.5 rounded">0, 0</span>
+                    </div>
+                    <div id="biome-name" class="text-base font-bold text-amber-50 tracking-wide">绯红新春 · 祈福草原</div>
+                </div>
+            </div>
+            <!-- 区域诗意描述 -->
+            <div id="biome-desc" class="text-xs text-amber-100/90 bg-stone-900/45 backdrop-blur-sm px-3.5 py-1.5 rounded-xl border border-white/10 max-w-xs">
+                万亩青草随风翻涌成浪，朱红牌楼与祈愿古榕在暖阳下生辉。
+            </div>
+        </div>
+
+        <!-- 中央：实时方位罗盘与地标指引 -->
+        <div class="hidden md:flex flex-col items-center gap-1.5">
+            <div class="bg-stone-950/60 backdrop-blur-md border border-amber-500/30 px-4 py-1.5 rounded-full flex items-center gap-3 text-xs shadow-lg">
+                <span class="text-amber-400 font-bold" id="compass-heading">北 N</span>
+                <span class="text-white/20">|</span>
+                <span class="text-amber-100/80" id="nearest-landmark">距 祈福古榕 24m</span>
+                <span class="text-white/20">|</span>
+                <button onclick="toggleMapModal()" class="pointer-events-auto text-amber-300 hover:text-amber-100 font-medium transition flex items-center gap-1">
+                    <span>🗺️ 秘境传送</span>
+                    <kbd class="px-1.5 py-0.5 bg-amber-900/70 border border-amber-400/40 rounded text-[10px]">M</kbd>
+                </button>
+            </div>
+        </div>
+
+        <!-- 右侧：画质切换 & 音效 & 物品栏提示 -->
+        <div class="flex flex-col items-end gap-2.5 pointer-events-auto">
+            <div class="flex items-center gap-2">
+                <!-- 秘境传送按钮 (移动端/快捷) -->
+                <button onclick="toggleMapModal()" class="bg-stone-900/65 hover:bg-stone-800/85 backdrop-blur-md border border-amber-400/35 text-amber-200 text-xs px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-md">
+                    <span>🧭</span>
+                    <span>秘境导览 (M)</span>
+                </button>
+                <!-- 4K 超清渲染切换 -->
+                <button id="btn-quality" onclick="toggleQuality()" class="bg-stone-900/65 hover:bg-stone-800/85 backdrop-blur-md border border-amber-400/35 text-amber-200 text-xs px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-md">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="quality-dot"></span>
+                    <span id="quality-label">4K 极致高清</span>
+                </button>
+                <!-- 音效开关 -->
+                <button id="btn-audio" onclick="toggleAudio()" class="bg-stone-900/65 hover:bg-stone-800/85 backdrop-blur-md border border-amber-400/35 text-amber-200 text-xs px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-md">
+                    <span id="audio-icon">🔊</span>
+                    <span id="audio-label">古风天籁 (V)</span>
+                </button>
+            </div>
+
+            <!-- 初始物品栏快捷栏 -->
+            <div class="bg-stone-900/65 backdrop-blur-md border border-red-500/35 px-4 py-2.5 rounded-2xl flex items-center gap-4 shadow-xl">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-700/60 to-stone-800 border border-amber-400/50 flex items-center justify-center text-xl shadow-inner">
+                        📷
+                    </div>
+                    <div>
+                        <div class="text-xs font-bold text-amber-200">复古胶片相机</div>
+                        <div class="text-[11px] text-amber-100/70">已装备 · 按 <kbd class="px-1.5 py-0.5 bg-red-900/80 border border-red-400/40 rounded text-amber-200 font-sans">C</kbd> 取景</div>
+                    </div>
+                </div>
+                <div class="h-7 w-[1px] bg-white/15"></div>
+                <div class="flex items-center gap-2.5 cursor-pointer hover:opacity-90" onclick="toggleGallery()">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-800/60 to-stone-800 border border-red-400/50 flex items-center justify-center text-xl relative shadow-inner">
+                        🖼️
+                        <span id="photo-count-badge" class="absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center border border-amber-200">0</span>
+                    </div>
+                    <div>
+                        <div class="text-xs font-bold text-amber-200">新春相册</div>
+                        <div class="text-[11px] text-amber-100/70">按 <kbd class="px-1.5 py-0.5 bg-red-900/80 border border-red-400/40 rounded text-amber-200 font-sans">L</kbd> 观看</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部操作指引栏 -->
+    <div id="bottom-controls-hint" class="fixed bottom-5 left-1/2 -translate-x-1/2 pointer-events-none z-20 transition-opacity duration-300 w-max max-w-[96vw]">
+        <div class="bg-stone-950/65 backdrop-blur-md border border-amber-500/25 px-5 py-2.5 rounded-full flex flex-wrap justify-center items-center gap-3.5 text-xs text-amber-100/90 shadow-2xl">
+            <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded text-amber-300">W A S D</kbd> 漫步</span>
+            <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded text-amber-300">Shift</kbd> 御风疾行</span>
+            <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded text-amber-300">Space</kbd> 轻功跳跃</span>
+            <span><kbd class="px-1.5 py-0.5 bg-white/10 rounded text-amber-300">M / 1~6</kbd> 秘境传送</span>
+            <span class="text-red-300 font-medium"><kbd class="px-1.5 py-0.5 bg-red-900/70 border border-red-400/40 rounded text-amber-200">C</kbd> 相机</span>
+            <span class="text-amber-300 font-medium"><kbd class="px-1.5 py-0.5 bg-amber-900/70 border border-amber-400/40 rounded text-amber-200">L</kbd> 物品栏相册</span>
+        </div>
+    </div>
+
+    <!-- 秘境舆图与快速传送石碑界面 (按 M 键打开/关闭) -->
+    <div id="map-modal" class="fixed inset-0 bg-stone-950/85 backdrop-blur-xl z-40 hidden flex items-center justify-center p-4 sm:p-8">
+        <div class="max-w-4xl w-full bg-stone-900/90 border border-amber-500/40 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col gap-6">
+            <div class="flex justify-between items-center border-b border-amber-500/20 pb-4">
+                <div class="flex items-center gap-3">
+                    <span class="text-2xl">🧭</span>
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-bold text-amber-100">岁华山河舆图 · 传送石碑 (1200×1200 广袤秘境)</h2>
+                        <p class="text-xs text-amber-300/75">所有区域均可徒步无缝跨越，亦可点击下方秘境或按数字键 <kbd class="px-1.5 py-0.5 bg-white/10 rounded">1</kbd>-<kbd class="px-1.5 py-0.5 bg-white/10 rounded">6</kbd> 御风瞬息抵达</p>
+                    </div>
+                </div>
+                <button onclick="toggleMapModal()" class="bg-red-800/80 hover:bg-red-700 text-amber-100 border border-red-400/40 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+                    关闭舆图 (M)
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <button onclick="teleportToLandmark(0)" class="text-left p-4 rounded-2xl bg-gradient-to-br from-red-950/70 to-stone-800/80 hover:from-red-900/80 hover:to-amber-950/60 border border-red-500/35 transition group">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <span class="text-lg">🏮</span>
+                        <span class="text-xs font-mono bg-red-900/70 text-amber-200 px-2 py-0.5 rounded">快捷键 [1]</span>
+                    </div>
+                    <div class="font-bold text-amber-100 group-hover:text-amber-300">新春祈福主城 · 望春亭</div>
+                    <div class="text-xs text-amber-200/70 mt-1">朱红牌楼大道、祈福古榕树、望春亭与漫天升空的祈愿孔明灯。</div>
+                </button>
+
+                <button onclick="teleportToLandmark(1)" class="text-left p-4 rounded-2xl bg-gradient-to-br from-emerald-950/70 to-stone-800/80 hover:from-emerald-900/80 hover:to-stone-800 border border-emerald-500/35 transition group">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <span class="text-lg">🌿</span>
+                        <span class="text-xs font-mono bg-emerald-900/70 text-emerald-200 px-2 py-0.5 rounded">快捷键 [2]</span>
+                    </div>
+                    <div class="font-bold text-amber-100 group-hover:text-emerald-300">风吹翠浪 · 广袤大草原</div>
+                    <div class="text-xs text-amber-200/70 mt-1">绵延数里的起伏翠绿草坡，二十四万株绒密青草随风翻涌成浪。</div>
+                </button>
+
+                <button onclick="teleportToLandmark(2)" class="text-left p-4 rounded-2xl bg-gradient-to-br from-teal-950/70 to-stone-800/80 hover:from-teal-900/80 hover:to-stone-800 border border-teal-500/35 transition group">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <span class="text-lg">🎋</span>
+                        <span class="text-xs font-mono bg-teal-900/70 text-teal-200 px-2 py-0.5 rounded">快捷键 [3]</span>
+                    </div>
+                    <div class="font-bold text-amber-100 group-hover:text-teal-300">竹海听风 · 清音古禅院</div>
+                    <div class="text-xs text-amber-200/70 mt-1">东境万竿翠竹与山间飞瀑，青石古阶通往幽静的山林禅院。</div>
+                </button>
+
+                <button onclick="teleportToLandmark(3)" class="text-left p-4 rounded-2xl bg-gradient-to-br from-pink-950/70 to-stone-800/80 hover:from-pink-900/80 hover:to-stone-800 border border-pink-500/35 transition group">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <span class="text-lg">🌸</span>
+                        <span class="text-xs font-mono bg-pink-900/70 text-pink-200 px-2 py-0.5 rounded">快捷键 [4]</span>
+                    </div>
+                    <div class="font-bold text-amber-100 group-hover:text-pink-300">十里桃林 · 锦绣花海谷</div>
+                    <div class="text-xs text-amber-200/70 mt-1">西境五彩花田与落英缤纷的桃林溪流，拱桥水榭映花灯。</div>
+                </button>
+
+                <button onclick="teleportToLandmark(4)" class="text-left p-4 rounded-2xl bg-gradient-to-br from-sky-950/70 to-stone-800/80 hover:from-sky-900/80 hover:to-stone-800 border border-sky-500/35 transition group">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <span class="text-lg">🌊</span>
+                        <span class="text-xs font-mono bg-sky-900/70 text-sky-200 px-2 py-0.5 rounded">快捷键 [5]</span>
+                    </div>
+                    <div class="font-bold text-amber-100 group-hover:text-sky-300">沧海观澜 · 灯火长栈道</div>
+                    <div class="text-xs text-amber-200/70 mt-1">南境绵长黄金海岸与海岬观海阁，百米红灯笼栈道直通碧海。</div>
+                </button>
+
+                <button onclick="teleportToLandmark(5)" class="text-left p-4 rounded-2xl bg-gradient-to-br from-indigo-950/70 to-stone-800/80 hover:from-indigo-900/80 hover:to-stone-800 border border-indigo-400/35 transition group">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <span class="text-lg">❄️</span>
+                        <span class="text-xs font-mono bg-indigo-900/70 text-indigo-200 px-2 py-0.5 rounded">快捷键 [6]</span>
+                    </div>
+                    <div class="font-bold text-amber-100 group-hover:text-indigo-300">瑞雪映梅 · 北境温泉雪乡</div>
+                    <div class="text-xs text-amber-200/70 mt-1">北境银装冰湖与红梅雪原，热气氤氲的露天雪见温泉与春联木屋。</div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 相机取景器 UI (按 C 键开启) -->
+    <div id="camera-viewfinder" class="fixed inset-0 pointer-events-none z-30 hidden flex flex-col justify-between p-6 sm:p-10">
+        <!-- 九宫格辅助线 -->
+        <div class="absolute inset-8 sm:inset-12 border border-white/35 viewfinder-grid rounded-lg pointer-events-none">
+            <!-- 四角取景框加粗角标 -->
+            <div class="absolute -top-0.5 -left-0.5 w-8 h-8 border-t-4 border-l-4 border-amber-300 rounded-tl"></div>
+            <div class="absolute -top-0.5 -right-0.5 w-8 h-8 border-t-4 border-r-4 border-amber-300 rounded-tr"></div>
+            <div class="absolute -bottom-0.5 -left-0.5 w-8 h-8 border-b-4 border-l-4 border-amber-300 rounded-bl"></div>
+            <div class="absolute -bottom-0.5 -right-0.5 w-8 h-8 border-b-4 border-r-4 border-amber-300 rounded-br"></div>
+            <!-- 中心对焦框 -->
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 border border-amber-300/70 rounded-full flex items-center justify-center">
+                <div class="w-1.5 h-1.5 bg-red-500 rounded-full"></div>
+            </div>
+        </div>
+
+        <!-- 取景器顶部参数栏 -->
+        <div class="relative z-10 flex justify-between items-center px-4 pt-2">
+            <div class="flex items-center gap-3 bg-black/50 backdrop-blur-sm px-4 py-1.5 rounded-full border border-white/15 text-xs font-mono text-amber-200">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+                <span>REC · 4K RAW</span>
+                <span class="text-white/40">|</span>
+                <span id="vf-focal">35mm</span>
+                <span class="text-white/40">|</span>
+                <span>f/1.8</span>
+                <span class="text-white/40">|</span>
+                <span>ISO 100</span>
+            </div>
+            <!-- 新春印章水印预览 -->
+            <div class="chinese-seal px-2.5 py-1 rounded text-xs font-calligraphy tracking-widest shadow-md">
+                岁华清梦 · 丙午新春
+            </div>
+        </div>
+
+        <!-- 取景器底部快门提示 -->
+        <div class="relative z-10 flex flex-col items-center gap-3 pb-2">
+            <div class="bg-black/65 backdrop-blur-md border border-amber-400/40 px-6 py-3 rounded-2xl flex items-center gap-5 shadow-2xl pointer-events-auto">
+                <button onclick="takePhoto()" class="w-12 h-12 rounded-full bg-white border-4 border-red-600 shadow-lg hover:scale-105 active:scale-95 transition flex items-center justify-center group" title="拍照 (B)">
+                    <div class="w-8 h-8 rounded-full bg-red-600/90 group-hover:bg-red-500 transition"></div>
+                </button>
+                <div class="text-left">
+                    <div class="text-sm font-bold text-amber-100">按 <kbd class="px-2 py-0.5 bg-red-600 text-white rounded font-sans mx-1">B</kbd> 键定格此刻美好</div>
+                    <div class="text-xs text-amber-200/75">滚轮可调节焦距 · 按 <kbd class="px-1.5 py-0.5 bg-white/20 rounded font-sans">C</kbd> 收起相机</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 拍照后询问是否保存的弹窗 -->
+    <div id="save-photo-modal" class="fixed inset-0 bg-black/75 backdrop-blur-md z-40 hidden flex items-center justify-center p-4">
+        <div class="polaroid-card text-stone-800 max-w-lg w-full rounded-2xl p-5 sm:p-6 flex flex-col items-center transform transition-all scale-100">
+            <!-- 顶部中式装饰 -->
+            <div class="w-full flex justify-between items-center mb-3">
+                <span class="text-xs font-bold tracking-widest text-red-700 uppercase flex items-center gap-1.5">
+                    <span>🏮</span> 胶片显影完成
+                </span>
+                <span id="modal-biome-tag" class="text-xs bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded-full font-medium">
+                    祈福草原
+                </span>
+            </div>
+
+            <!-- 照片预览框 -->
+            <div class="relative w-full aspect-video bg-stone-900 rounded-xl overflow-hidden shadow-inner border border-stone-300 mb-4">
+                <img id="captured-preview-img" src="" alt="拍摄预览" class="w-full h-full object-cover">
+                <!-- 照片右下角中式印章 -->
+                <div class="absolute bottom-3 right-3 chinese-seal px-2 py-0.5 text-xs font-calligraphy rounded shadow">
+                    岁华清梦
+                </div>
+            </div>
+
+            <!-- 询问文案 -->
+            <h3 class="text-lg sm:text-xl font-bold text-stone-900 mb-1 text-center">是否将这张照片保存到物品栏？</h3>
+            <p class="text-xs sm:text-sm text-stone-600 mb-5 text-center">保存后可随时按 <kbd class="px-1.5 py-0.5 bg-stone-200 border border-stone-300 rounded text-stone-800 font-bold">L</kbd> 键打开新春相册欣赏，选择否则直接删除。</p>
+
+            <!-- 是 / 否 按钮 -->
+            <div class="grid grid-cols-2 gap-4 w-full">
+                <button id="btn-discard-photo" onclick="handleSaveDecision(false)" class="py-3 px-4 rounded-xl border-2 border-stone-300 hover:border-stone-400 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-sm transition flex items-center justify-center gap-2">
+                    <span>🗑️ 否 (直接删除)</span>
+                </button>
+                <button id="btn-confirm-save" onclick="handleSaveDecision(true)" class="py-3 px-4 rounded-xl bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-amber-600 text-amber-50 font-bold text-sm shadow-lg shadow-red-700/30 transition flex items-center justify-center gap-2">
+                    <span>✨ 是 (存入物品栏)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 物品栏相册界面 (按 L 键打开/退出) -->
+    <div id="gallery-modal" class="fixed inset-0 bg-stone-950/88 backdrop-blur-xl z-40 hidden flex flex-col justify-between p-5 sm:p-8">
+        <!-- 顶部标题栏 -->
+        <div class="flex justify-between items-center border-b border-amber-500/25 pb-4">
+            <div class="flex items-center gap-3">
+                <span class="text-2xl">🏮</span>
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-amber-100 tracking-wide">物品栏 · 新春旅拍珍藏册</h2>
+                    <p class="text-xs text-amber-300/75">共珍藏 <span id="gallery-total-count" class="font-bold text-amber-200">0</span> 张治愈瞬间 · 再次按 <kbd class="px-1.5 py-0.5 bg-red-900/80 border border-red-400/40 rounded text-amber-100">L</kbd> 键退出观看</p>
+                </div>
+            </div>
+            <button onclick="toggleGallery()" class="bg-red-800/80 hover:bg-red-700 text-amber-100 border border-red-400/40 px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2">
+                <span>退出相册 (L)</span>
+            </button>
+        </div>
+
+        <!-- 主体展示区 -->
+        <div id="gallery-content" class="flex-1 flex flex-col lg:flex-row items-center justify-center gap-6 my-4 overflow-hidden">
+            <!-- 空状态提示 -->
+            <div id="gallery-empty-state" class="text-center max-w-md p-8 rounded-3xl bg-stone-900/60 border border-amber-500/20">
+                <div class="text-5xl mb-4">📷</div>
+                <h3 class="text-lg font-bold text-amber-100 mb-2">相册里还是空空的呢</h3>
+                <p class="text-sm text-amber-200/70 leading-relaxed mb-5">
+                    去探索草原、竹林、花海、海岸与雪原吧！按 <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-amber-200">C</kbd> 打开相机，按 <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-amber-200">B</kbd> 拍下风景并保存到物品栏。
+                </p>
+                <button onclick="toggleGallery()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-red-600 text-white font-bold text-sm shadow-lg">
+                    返回旅程
+                </button>
+            </div>
+
+            <!-- 大图预览区 (有照片时显示) -->
+            <div id="gallery-viewer" class="hidden w-full h-full flex flex-col lg:flex-row items-center justify-center gap-6">
+                <!-- 左侧/上方拍立得大图 -->
+                <div class="polaroid-card p-4 sm:p-5 rounded-2xl max-w-3xl w-full flex flex-col shadow-2xl">
+                    <div class="relative w-full aspect-video bg-black rounded-xl overflow-hidden">
+                        <img id="gallery-main-img" src="" alt="珍藏照片" class="w-full h-full object-contain">
+                        <div class="absolute bottom-3 right-3 chinese-seal px-2.5 py-0.5 text-sm font-calligraphy rounded shadow">
+                            岁华清梦 · 珍藏
+                        </div>
+                    </div>
+                    <div class="pt-4 flex flex-wrap justify-between items-center gap-2 text-stone-800">
+                        <div>
+                            <div id="gallery-photo-title" class="font-bold text-base sm:text-lg text-stone-900">祈福草原 · 暖阳</div>
+                            <div id="gallery-photo-blessing" class="text-xs sm:text-sm text-red-700 font-medium mt-0.5">“愿新岁胜旧岁，欢愉且胜意。”</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="gallery-photo-time" class="text-xs text-stone-500 mr-2"></span>
+                            <button onclick="downloadCurrentPhoto()" class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition shadow">
+                                ⬇️ 保存原图到本地
+                            </button>
+                            <button onclick="deleteCurrentPhoto()" class="px-3 py-1.5 rounded-lg bg-stone-200 hover:bg-red-100 text-stone-700 hover:text-red-700 text-xs font-bold transition">
+                                删除
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧/下方缩略图列表 -->
+                <div class="w-full lg:w-72 max-h-40 lg:max-h-[70vh] overflow-y-auto flex lg:flex-col gap-3 p-2 bg-stone-900/50 rounded-2xl border border-white/10" id="gallery-thumbnails">
+                    <!-- 动态生成缩略图 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 浮动提示 Toast -->
+    <div id="toast-message" class="fixed top-20 left-1/2 -translate-x-1/2 bg-stone-900/90 border border-amber-400/50 text-amber-100 px-5 py-2.5 rounded-full text-sm font-medium shadow-2xl z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+        提示信息
+    </div>
+
+    <!-- 初始欢迎与操作引导遮罩 (点击进入沉浸模式) -->
+    <div id="start-overlay" class="fixed inset-0 bg-gradient-to-b from-stone-950/80 via-red-950/75 to-stone-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="max-w-xl w-full bg-stone-900/85 border border-amber-500/40 rounded-3xl p-7 sm:p-9 text-center shadow-[0_0_60px_rgba(220,38,38,0.25)] relative overflow-hidden">
+            <!-- 装饰红灯笼图标 -->
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-red-600 to-amber-600 text-3xl mb-4 shadow-lg glow-pulse border border-amber-300/50">
+                🏮
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-calligraphy text-amber-200 tracking-widest mb-2">岁华清梦 · 新春旅拍</h1>
+            <p class="text-xs sm:text-sm text-amber-300/80 tracking-widest mb-6">4K 3D 治愈系开放地貌探索与胶片摄影</p>
+            
+            <div class="bg-black/40 border border-white/10 rounded-2xl p-4 sm:p-5 text-left text-xs sm:text-sm text-amber-100/90 space-y-2.5 mb-7">
+                <div class="flex items-start gap-2.5">
+                    <span class="text-amber-400 font-bold">🌿 五大生态秘境：</span>
+                    <span>微风细腻草原、挂满红灯笼的新春祈福广场、幽静竹林丛林、绚烂花海、蔚蓝海岸与静谧雪原。</span>
+                </div>
+                <div class="flex items-start gap-2.5">
+                    <span class="text-red-400 font-bold">📷 随身胶片相机：</span>
+                    <span>按 <kbd class="px-1.5 py-0.5 bg-red-900/80 border border-red-400/40 rounded text-amber-200">C</kbd> 打开取景框，按 <kbd class="px-1.5 py-0.5 bg-red-900/80 border border-red-400/40 rounded text-amber-200">B</kbd> 闪白定格画面，自由选择存入物品栏。</span>
+                </div>
+                <div class="flex items-start gap-2.5">
+                    <span class="text-emerald-400 font-bold">🖼️ 物品栏相册：</span>
+                    <span>随时按 <kbd class="px-1.5 py-0.5 bg-red-900/80 border border-red-400/40 rounded text-amber-200">L</kbd> 打开新春珍藏相册，再次按 <kbd class="px-1.5 py-0.5 bg-red-900/80 border border-red-400/40 rounded text-amber-200">L</kbd> 退出。</span>
+                </div>
+            </div>
+
+            <button id="btn-start-game" onclick="startGame()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-red-700 via-red-600 to-amber-600 hover:from-red-600 hover:to-amber-500 text-amber-50 font-bold text-base sm:text-lg tracking-wider shadow-xl shadow-red-900/50 transition transform hover:scale-[1.02] active:scale-[0.98]">
+                踏入新春画卷 (点击锁定视角开始漫游)
+            </button>
+            <p class="text-[11px] text-amber-200/50 mt-3">提示：进入后移动鼠标环顾四周，按 ESC 可临时释放鼠标指针</p>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 岁华清梦 · 新春治愈旅拍 (Three.js 4K 渲染引擎与完整交互逻辑)
+         * ============================================================================
+         */
+
+        // --- 全局状态变量 ---
+        let scene, camera, renderer, clock;
+        let isGameStarted = false;
+        let isCameraOpen = false;       // C 键相机取景状态
+        let isSaveModalOpen = false;    // 拍照后询问保存弹窗状态
+        let isGalleryOpen = false;      // L 键相册打开状态
+        let isMapModalOpen = false;     // M 键秘境舆图打开状态
+        let isHighQuality = true;       // 4K 高清 DPR 模式
+        let pendingPhotoData = null;    // 刚拍摄待确认的照片数据
+        let savedPhotos = [];           // 物品栏保存的照片数组
+        let currentGalleryIndex = 0;    // 当前相册查看索引
+
+        // 玩家物理与控制状态 (柔和舒缓的治愈系漫步与轻跑节奏)
+        const player = {
+            position: new THREE.Vector3(0, 2.2, 48),
+            velocity: new THREE.Vector3(0, 0, 0),
+            yaw: 0,
+            pitch: -0.03,
+            height: 2.15,
+            speed: 10.5,
+            sprintMultiplier: 1.75,
+            jumpForce: 11.5,
+            isGrounded: true,
+            fov: 62
+        };
+
+        // 传送地标定义 (1200x1200 世界中的六大核心胜景)
+        const LANDMARKS = [
+            { name: "新春祈福主城 · 望春亭", x: 0, z: 46, yaw: 0 },
+            { name: "风吹翠浪 · 广袤大草原", x: -95, z: 75, yaw: -0.6 },
+            { name: "竹海听风 · 清音古禅院", x: 245, z: -25, yaw: -1.4 },
+            { name: "十里桃林 · 锦绣花海谷", x: -245, z: 20, yaw: 1.5 },
+            { name: "沧海观澜 · 灯火长栈道", x: 0, z: 245, yaw: Math.PI },
+            { name: "瑞雪映梅 · 北境温泉雪乡", x: 0, z: -265, yaw: 0 }
+        ];
+
+        const keys = {
+            KeyW: false, KeyA: false, KeyS: false, KeyD: false,
+            ShiftLeft: false, ShiftRight: false, Space: false
+        };
+
+        // 动画对象引用
+        let grassUniforms;
+        let instancedGrassMesh, grassPositionsData;
+        let waterMesh;
+        let skyLanterns = [];
+        let hangingLanterns = [];
+        let steamParticles = [];
+        let petalParticles, snowParticles, fireflyParticles;
+        let sunLight, hemiLight;
+        let proceduralTextures = {};
+
+        // 新春祝福语库
+        const NEW_YEAR_BLESSINGS = [
+            "“岁华清梦，愿新岁胜旧岁，欢愉且胜意。”",
+            "“万物更新，旧疾当愈，长安常安。”",
+            "“所求皆如愿，所行化坦途，多喜乐，长安宁。”",
+            "“春风得意启新程，策马扬鞭赴山海。”",
+            "“烟火向星辰，所愿皆成真，新春大吉。”",
+            "“山河远阔，人间烟火，岁岁年年皆安康。”"
+        ];
+
+        // --- Web Audio API 古风环境音与快门音效引擎 ---
+        const SoundEngine = {
+            ctx: null,
+            isMuted: false,
+            ambientGain: null,
+
+            init() {
+                if (this.ctx) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                this.ctx = new AudioCtx();
+                this.startAmbientWind();
+            },
+
+            // 合成柔和微风与海浪环境白噪音
+            startAmbientWind() {
+                if (!this.ctx) return;
+                const bufferSize = 2 * this.ctx.sampleRate;
+                const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const output = noiseBuffer.getChannelData(0);
+                let lastOut = 0.0;
+                for (let i = 0; i < bufferSize; i++) {
+                    const white = Math.random() * 2 - 1;
+                    output[i] = (lastOut + (0.02 * white)) / 1.02;
+                    lastOut = output[i];
+                    output[i] *= 0.18;
+                }
+
+                const whiteNoise = this.ctx.createBufferSource();
+                whiteNoise.buffer = noiseBuffer;
+                whiteNoise.loop = true;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 340;
+
+                this.ambientGain = this.ctx.createGain();
+                this.ambientGain.gain.value = 0.25;
+
+                whiteNoise.connect(filter);
+                filter.connect(this.ambientGain);
+                this.ambientGain.connect(this.ctx.destination);
+                whiteNoise.start(0);
+            },
+
+            // 播放清脆胶片快门声
+            playShutter() {
+                if (!this.ctx || this.isMuted) return;
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+
+                const now = this.ctx.currentTime;
+                // 机械快门两段咔嚓声
+                [0, 0.065].forEach((offset, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = idx === 0 ? 'triangle' : 'sine';
+                    osc.frequency.setValueAtTime(idx === 0 ? 920 : 640, now + offset);
+                    osc.frequency.exponentialRampToValueAtTime(110, now + offset + 0.045);
+
+                    gain.gain.setValueAtTime(0.35, now + offset);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.05);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + offset);
+                    osc.stop(now + offset + 0.055);
+                });
+            },
+
+            // 播放保存成功和弦音效
+            playChime() {
+                if (!this.ctx || this.isMuted) return;
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.06);
+                    gain.gain.linearRampToValueAtTime(0.16, now + idx * 0.06 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.55);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.06);
+                    osc.stop(now + idx * 0.06 + 0.6);
+                });
+            },
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.ambientGain && this.ctx) {
+                    this.ambientGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.25, this.ctx.currentTime, 0.1);
+                }
+                return this.isMuted;
+            }
+        };
+
+        // --- 4K 程序化高精度纹理合成系统 (Procedural PBR Textures) ---
+        function initProceduralTextures() {
+            // 1. 地面土壤与青石颗粒凹凸贴图 (terrainBump)
+            const terrainCanvas = document.createElement('canvas');
+            terrainCanvas.width = 512;
+            terrainCanvas.height = 512;
+            const tCtx = terrainCanvas.getContext('2d');
+            tCtx.fillStyle = '#808080';
+            tCtx.fillRect(0, 0, 512, 512);
+            // 绘制柔和细腻的泥土微颗粒与浅层起伏，避免尖锐噪点块
+            for (let i = 0; i < 6500; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const r = 1.5 + Math.random() * 4.5;
+                const shade = Math.floor(112 + Math.random() * 32);
+                const grad = tCtx.createRadialGradient(x, y, 0, x, y, r);
+                grad.addColorStop(0, `rgba(${shade},${shade},${shade}, 0.55)`);
+                grad.addColorStop(1, 'rgba(128,128,128, 0)');
+                tCtx.fillStyle = grad;
+                tCtx.beginPath();
+                tCtx.arc(x, y, r, 0, Math.PI * 2);
+                tCtx.fill();
+            }
+            const terrainBump = new THREE.CanvasTexture(terrainCanvas);
+            terrainBump.wrapS = THREE.RepeatWrapping;
+            terrainBump.wrapT = THREE.RepeatWrapping;
+            terrainBump.repeat.set(60, 60);
+            terrainBump.anisotropy = 8;
+            proceduralTextures.terrainBump = terrainBump;
+
+            // 2. 草叶纵向主叶脉与细腻叶丝高光贴图 (grassBlade - 亮度归一化避免整体变暗)
+            const grassCanvas = document.createElement('canvas');
+            grassCanvas.width = 128;
+            grassCanvas.height = 512;
+            const gCtx = grassCanvas.getContext('2d');
+            gCtx.fillStyle = '#e8e8e8';
+            gCtx.fillRect(0, 0, 128, 512);
+            for (let x = 6; x < 128; x += 8) {
+                const isCenter = Math.abs(x - 64) <= 4;
+                gCtx.strokeStyle = isCenter ? 'rgba(255, 255, 255, 0.9)' : 'rgba(195, 205, 185, 0.55)';
+                gCtx.lineWidth = isCenter ? 4 : 1.5;
+                gCtx.beginPath();
+                gCtx.moveTo(x, 0);
+                gCtx.lineTo(x, 512);
+                gCtx.stroke();
+            }
+            const grassTex = new THREE.CanvasTexture(grassCanvas);
+            grassTex.anisotropy = 4;
+            proceduralTextures.grassBlade = grassTex;
+
+            // 3. 中式红灯笼竖向竹骨筋纹与金丝回纹贴图 (lantern)
+            const lanternCanvas = document.createElement('canvas');
+            lanternCanvas.width = 512;
+            lanternCanvas.height = 512;
+            const lCtx = lanternCanvas.getContext('2d');
+            const lGrad = lCtx.createRadialGradient(256, 256, 30, 256, 256, 280);
+            lGrad.addColorStop(0, '#ff4d2e');
+            lGrad.addColorStop(0.65, '#d91e18');
+            lGrad.addColorStop(1, '#8c0e0a');
+            lCtx.fillStyle = lGrad;
+            lCtx.fillRect(0, 0, 512, 512);
+            // 竹骨筋纹
+            for (let x = 0; x <= 512; x += 32) {
+                lCtx.strokeStyle = 'rgba(70, 5, 5, 0.45)';
+                lCtx.lineWidth = 3;
+                lCtx.beginPath();
+                lCtx.moveTo(x, 0);
+                lCtx.lineTo(x, 512);
+                lCtx.stroke();
+            }
+            // 中腰描金吉祥饰带
+            lCtx.fillStyle = 'rgba(251, 191, 36, 0.82)';
+            lCtx.fillRect(0, 224, 512, 8);
+            lCtx.fillRect(0, 280, 512, 8);
+            for (let x = 16; x < 512; x += 32) {
+                lCtx.strokeStyle = '#fcd34d';
+                lCtx.lineWidth = 3;
+                lCtx.strokeRect(x - 10, 238, 20, 36);
+            }
+            const lanternTex = new THREE.CanvasTexture(lanternCanvas);
+            lanternTex.wrapS = THREE.RepeatWrapping;
+            lanternTex.wrapT = THREE.ClampToEdgeWrapping;
+            proceduralTextures.lantern = lanternTex;
+
+            // 4. 古建天然木纹贴图 (wood)
+            const woodCanvas = document.createElement('canvas');
+            woodCanvas.width = 256;
+            woodCanvas.height = 256;
+            const wCtx = woodCanvas.getContext('2d');
+            wCtx.fillStyle = '#c8b8a8';
+            wCtx.fillRect(0, 0, 256, 256);
+            for (let y = 0; y < 256; y += 3) {
+                wCtx.strokeStyle = `rgba(60, 35, 20, ${0.08 + Math.random() * 0.14})`;
+                wCtx.lineWidth = 1 + Math.random() * 1.5;
+                wCtx.beginPath();
+                wCtx.moveTo(0, y);
+                wCtx.bezierCurveTo(85, y + (Math.random() - 0.5) * 4, 170, y + (Math.random() - 0.5) * 4, 256, y);
+                wCtx.stroke();
+            }
+            const woodTex = new THREE.CanvasTexture(woodCanvas);
+            woodTex.wrapS = THREE.RepeatWrapping;
+            woodTex.wrapT = THREE.RepeatWrapping;
+            proceduralTextures.wood = woodTex;
+
+            // 5. 古建黛瓦瓦垄贴图 (roof)
+            const roofCanvas = document.createElement('canvas');
+            roofCanvas.width = 256;
+            roofCanvas.height = 256;
+            const rCtx = roofCanvas.getContext('2d');
+            rCtx.fillStyle = '#57534e';
+            rCtx.fillRect(0, 0, 256, 256);
+            for (let x = 0; x < 256; x += 16) {
+                const tileGrad = rCtx.createLinearGradient(x, 0, x + 16, 0);
+                tileGrad.addColorStop(0, '#292524');
+                tileGrad.addColorStop(0.5, '#78716c');
+                tileGrad.addColorStop(1, '#292524');
+                rCtx.fillStyle = tileGrad;
+                rCtx.fillRect(x, 0, 16, 256);
+            }
+            for (let y = 0; y < 256; y += 24) {
+                rCtx.fillStyle = 'rgba(20, 20, 20, 0.45)';
+                rCtx.fillRect(0, y, 256, 3);
+            }
+            const roofTex = new THREE.CanvasTexture(roofCanvas);
+            roofTex.wrapS = THREE.RepeatWrapping;
+            roofTex.wrapT = THREE.RepeatWrapping;
+            roofTex.repeat.set(6, 4);
+            proceduralTextures.roof = roofTex;
+
+            // 6. 动态海面水波纹理 (waterBump)
+            const waterCanvas = document.createElement('canvas');
+            waterCanvas.width = 512;
+            waterCanvas.height = 512;
+            const waCtx = waterCanvas.getContext('2d');
+            waCtx.fillStyle = '#808080';
+            waCtx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 320; i++) {
+                const wx = Math.random() * 512;
+                const wy = Math.random() * 512;
+                const rx = 18 + Math.random() * 45;
+                const ry = 4 + Math.random() * 10;
+                const grad = waCtx.createRadialGradient(wx, wy, 1, wx, wy, rx);
+                grad.addColorStop(0, 'rgba(235, 235, 235, 0.35)');
+                grad.addColorStop(1, 'rgba(128, 128, 128, 0)');
+                waCtx.fillStyle = grad;
+                waCtx.beginPath();
+                waCtx.ellipse(wx, wy, rx, ry, 0, 0, Math.PI * 2);
+                waCtx.fill();
+            }
+            const waterBumpTex = new THREE.CanvasTexture(waterCanvas);
+            waterBumpTex.wrapS = THREE.RepeatWrapping;
+            waterBumpTex.wrapT = THREE.RepeatWrapping;
+            waterBumpTex.repeat.set(36, 22);
+            waterBumpTex.anisotropy = 8;
+            proceduralTextures.waterBump = waterBumpTex;
+        }
+
+        // --- 游戏入口与渲染分辨率控制 ---
+        function startGame() {
+            SoundEngine.init();
+            isGameStarted = true;
+            const startOverlay = document.getElementById('start-overlay');
+            if (startOverlay) {
+                startOverlay.classList.add('hidden');
+            }
+            requestCanvasPointerLock();
+        }
+
+        function updateRendererResolution() {
+            if (!renderer) return;
+            const dpr = isHighQuality ? Math.min(window.devicePixelRatio || 1, 2.5) : 1;
+            renderer.setPixelRatio(dpr);
+            renderer.setSize(window.innerWidth, window.innerHeight, false);
+        }
+
+        // --- 地形高度与五大生态分区算法 (1200 x 1200 超大无缝开放世界) ---
+        /**
+         * 1200 x 1200 广袤箱庭空间分布 (坐标范围 -600 ~ +600)：
+         * 1. 中心及广袤腹地 (x: -165 ~ 165, z: -155 ~ 195): 广袤起伏大草原 + 中式新春庙会主城 (0, 0)
+         * 2. 东境及东南山谷 (x > 165, z: -180 ~ 210): 幽深万竿竹海 + 清音山林古禅院 + 碧潭飞瀑
+         * 3. 西境及西南丘陵 (x < -165, z: -180 ~ 210): 无垠十里桃林与锦绣五彩花海 + 花溪水榭
+         * 4. 南境及极南海域 (z > 195): 蔚蓝黄金海岸 + 百米灯火栈道 + 海岬观海阁 + 广阔碧波大洋
+         * 5. 北境及极北雪原 (z < -155): 绵延起伏雪丘 + 镜面冰湖 + 露天雪见温泉与春联雪乡
+         */
+        function getTerrainHeight(x, z) {
+            // 宏大起伏的山川丘陵波浪
+            let h = Math.sin(x * 0.0085) * Math.cos(z * 0.0085) * 6.5 +
+                    Math.sin(x * 0.022 + z * 0.019) * 2.1 +
+                    Math.cos(x * 0.055 - z * 0.048) * 0.55;
+
+            // 新春庙会主城与祈福大道平坦化 (x: -36~36, z: -45~65)
+            const distToPlaza = Math.hypot(x * 0.85, (z - 10) * 0.7);
+            if (distToPlaza < 58) {
+                const flatten = THREE.MathUtils.smoothstep(distToPlaza, 28, 58);
+                h *= flatten;
+            }
+
+            // 东境竹海古寺山坡逐渐抬升 (x > 165)
+            if (x > 165) {
+                const eastSlope = THREE.MathUtils.clamp((x - 165) / 260, 0, 1.3);
+                h += eastSlope * eastSlope * 22.0;
+                // 清音禅院平台平坦化 (x: 265, z: -25)
+                const distTemple = Math.hypot(x - 265, z + 25);
+                if (distTemple < 32) {
+                    const tFlat = THREE.MathUtils.smoothstep(distTemple, 18, 32);
+                    h = THREE.MathUtils.lerp(8.5, h, tFlat);
+                }
+            }
+
+            // 西境花海谷地柔和起伏与花溪河道 (x < -165)
+            if (x < -165) {
+                const westFactor = THREE.MathUtils.clamp((-165 - x) / 280, 0, 1);
+                h += Math.sin(z * 0.015) * 4.5 * westFactor;
+                // 花溪水榭平台 (x: -250, z: 20)
+                const distGazebo = Math.hypot(x + 250, z - 20);
+                if (distGazebo < 24) {
+                    const gFlat = THREE.MathUtils.smoothstep(distGazebo, 12, 24);
+                    h = THREE.MathUtils.lerp(1.5, h, gFlat);
+                }
+            }
+
+            // 北境雪原逐渐抬升为银装素裹的雪山与雪乡盆地 (z < -155)
+            if (z < -155) {
+                const snowFactor = THREE.MathUtils.clamp((-155 - z) / 280, 0, 1.35);
+                h += snowFactor * snowFactor * 28.0;
+                // 北境温泉雪乡平台平坦化 (x: 0, z: -275)
+                const distSnowVillage = Math.hypot(x, z + 275);
+                if (distSnowVillage < 42) {
+                    const sFlat = THREE.MathUtils.smoothstep(distSnowVillage, 22, 42);
+                    h = THREE.MathUtils.lerp(7.2, h, sFlat);
+                }
+            }
+
+            // 南境向黄金沙滩与蔚蓝大洋倾斜下降 (z > 175)
+            if (z > 175) {
+                const oceanSlope = THREE.MathUtils.clamp((z - 175) / 85, 0, 1.6);
+                h -= oceanSlope * 6.5;
+            }
+
+            return h;
+        }
+
+        // 获取玩家当前所在的生态区域信息
+        function getCurrentBiome(x, z) {
+            if (z > 205) {
+                return {
+                    id: 'ocean',
+                    name: '沧海观澜 · 黄金海岸与长栈道',
+                    desc: '海风吹拂万顷碧波，百米红灯笼木栈道与观海阁矗立在金沙碧海之间。'
+                };
+            }
+            if (z < -165) {
+                return {
+                    id: 'snow',
+                    name: '瑞雪映梅 · 北境温泉雪乡',
+                    desc: '银装素裹的广袤雪原，热气氤氲的露天雪见温泉与春联木屋温暖如春。'
+                };
+            }
+            if (x < -165) {
+                return {
+                    id: 'flower',
+                    name: '十里桃林 · 无垠锦绣花海',
+                    desc: '五彩花海随山丘铺展至天际，落英缤纷的桃林与拱桥水榭如诗如画。'
+                };
+            }
+            if (x > 165) {
+                return {
+                    id: 'forest',
+                    name: '竹海听风 · 清音古禅院',
+                    desc: '万竿翠竹遮天蔽日，山涧飞瀑泻入碧潭，青石阶通往幽静古禅院。'
+                };
+            }
+            return {
+                id: 'grassland',
+                name: '绯红新春 · 广袤祈福大草原',
+                desc: '一望无际的翠绿草浪在暖阳下翻涌，新春庙会牌楼与祈福古榕遥相呼应。'
+            };
+        }
+
+        // --- 初始化 Three.js 场景 ---
+        function initThree() {
+            clock = new THREE.Clock();
+            scene = new THREE.Scene();
+
+            // 广袤大世界治愈系暖金大气远景雾效
+            scene.fog = new THREE.FogExp2(0xf4d5b8, 0.00165);
+
+            camera = new THREE.PerspectiveCamera(player.fov, window.innerWidth / window.innerHeight, 0.2, 1400);
+            camera.position.copy(player.position);
+
+            const canvas = document.getElementById('game-canvas');
+            renderer = new THREE.WebGLRenderer({
+                canvas: canvas,
+                antialias: true,
+                powerPreference: "high-performance",
+                preserveDrawingBuffer: true
+            });
+
+            updateRendererResolution();
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.12;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+
+            initProceduralTextures();
+            setupLightingAndSky();
+            buildTerrain();
+            buildDynamicHighDensityGrass();
+            buildChineseNewYearGrandCity();
+            buildDenseForestAndZenTemple();
+            buildEndlessFlowerSea();
+            buildOceanAndLighthousePier();
+            buildSnowLandAndHotSpringVillage();
+            buildAtmosphericParticles();
+
+            setupEventListeners();
+            animate();
+        }
+        // --- 1. 光影与渐变治愈天空穹顶 (适配 1200x1200 广阔视野) ---
+        function setupLightingAndSky() {
+            const skyGeo = new THREE.SphereGeometry(980, 36, 36);
+            const skyMat = new THREE.ShaderMaterial({
+                side: THREE.BackSide,
+                depthWrite: false,
+                uniforms: {
+                    topColor: { value: new THREE.Color(0x4273b0) },
+                    midColor: { value: new THREE.Color(0xf4b686) },
+                    bottomColor: { value: new THREE.Color(0xfce1c5) },
+                    sunDirection: { value: new THREE.Vector3(-0.5, 0.35, -0.8).normalize() }
+                },
+                vertexShader: `
+                    varying vec3 vWorldPosition;
+                    void main() {
+                        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+                        vWorldPosition = worldPosition.xyz;
+                        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+                    }
+                `,
+                fragmentShader: `
+                    uniform vec3 topColor;
+                    uniform vec3 midColor;
+                    uniform vec3 bottomColor;
+                    uniform vec3 sunDirection;
+                    varying vec3 vWorldPosition;
+                    void main() {
+                        vec3 dir = normalize(vWorldPosition);
+                        float h = clamp(dir.y, 0.0, 1.0);
+                        vec3 col = mix(bottomColor, midColor, smoothstep(0.0, 0.25, h));
+                        col = mix(col, topColor, smoothstep(0.25, 0.85, h));
+                        float sunAmt = max(dot(dir, sunDirection), 0.0);
+                        col += vec3(1.0, 0.78, 0.45) * pow(sunAmt, 16.0) * 0.55;
+                        col += vec3(1.0, 0.95, 0.85) * pow(sunAmt, 180.0) * 1.2;
+                        gl_FragColor = vec4(col, 1.0);
+                    }
+                `
+            });
+            scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+            hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x6b7c59, 0.88);
+            hemiLight.position.set(0, 200, 0);
+            scene.add(hemiLight);
+
+            sunLight = new THREE.DirectionalLight(0xffdfa8, 1.45);
+            sunLight.position.set(-180, 145, -210);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 20;
+            sunLight.shadow.camera.far = 750;
+            const d = 260;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+        }
+
+        // --- 2. 1200 x 1200 连续无缝五大生态渐变地形 ---
+        function buildTerrain() {
+            const size = 1200;
+            const segments = 320;
+            const geo = new THREE.PlaneGeometry(size, size, segments, segments);
+            geo.rotateX(-Math.PI / 2);
+
+            const pos = geo.attributes.position;
+            const colors = [];
+            const color = new THREE.Color();
+
+            const grassCol = new THREE.Color(0x6b4c35);
+            const plazaCol = new THREE.Color(0xd8c3a5);
+            const flowerCol = new THREE.Color(0x735238);
+            const forestCol = new THREE.Color(0x4a3525);
+            const sandCol = new THREE.Color(0xf0d8b0);
+            const snowCol = new THREE.Color(0xf7fbff);
+
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const z = pos.getZ(i);
+                const y = getTerrainHeight(x, z);
+                pos.setY(i, y);
+
+                color.copy(grassCol);
+
+                // 新春主城青石大道
+                const distPlaza = Math.hypot(x * 0.85, (z - 10) * 0.7);
+                if (distPlaza < 48) {
+                    const t = 1 - THREE.MathUtils.smoothstep(distPlaza, 26, 48);
+                    color.lerp(plazaCol, t * 0.88);
+                }
+
+                // 西境花海
+                if (x < -140) {
+                    const t = THREE.MathUtils.clamp((-140 - x) / 60, 0, 1);
+                    color.lerp(flowerCol, t);
+                }
+
+                // 东境竹林丛林
+                if (x > 140) {
+                    const t = THREE.MathUtils.clamp((x - 140) / 60, 0, 1);
+                    color.lerp(forestCol, t);
+                }
+
+                // 南境黄金海岸
+                if (z > 165) {
+                    const t = THREE.MathUtils.clamp((z - 165) / 45, 0, 1);
+                    color.lerp(sandCol, t);
+                }
+
+                // 北境雪原
+                if (z < -140) {
+                    const t = THREE.MathUtils.clamp((-140 - z) / 55, 0, 1);
+                    color.lerp(snowCol, t);
+                }
+
+                const noise = (Math.sin(x * 0.18) * Math.cos(z * 0.18)) * 0.032;
+                color.offsetHSL(0, 0, noise);
+
+                colors.push(color.r, color.g, color.b);
+            }
+
+            geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            geo.computeVertexNormals();
+
+            const mat = new THREE.MeshStandardMaterial({
+                vertexColors: true,
+                bumpMap: proceduralTextures.terrainBump,
+                bumpScale: 0.14,
+                roughness: 0.92,
+                metalness: 0.02
+            });
+
+            const terrainMesh = new THREE.Mesh(geo, mat);
+            terrainMesh.receiveShadow = true;
+            scene.add(terrainMesh);
+        }
+
+        // --- 3. 4K 超细腻动态环绕草浪系统 (240,000 株次表面散射风吹草叶) ---
+        /**
+         * 使用“摄像机动态流式草场网格”技术：
+         * 在玩家周围 150m 半径内高密度分布 240,000 株多段弯曲尖叶草，
+         * 采用高向心聚拢分布与双面背光透射着色器，呈现如丝绒般浓密起伏的 4K 草海。
+         */
+        const GRASS_COUNT = 240000;
+        const GRASS_RADIUS = 150;
+        let lastGrassCenterX = 99999;
+        let lastGrassCenterZ = 99999;
+
+        function buildDynamicHighDensityGrass() {
+            // 采用 4 段 9 顶点柔顺弧形草叶，赋予草叶自然的重力下垂弯曲感，彻底告别笔直僵硬
+            const bladeGeo = new THREE.BufferGeometry();
+            const vertices = new Float32Array([
+                -0.068, 0.00, 0.000,
+                 0.068, 0.00, 0.000,
+                -0.056, 0.28, 0.018,
+                 0.056, 0.28, 0.018,
+                -0.040, 0.56, 0.065,
+                 0.040, 0.56, 0.065,
+                -0.020, 0.82, 0.145,
+                 0.020, 0.82, 0.145,
+                 0.000, 1.05, 0.255
+            ]);
+            const indices = [
+                0, 1, 2,  1, 3, 2,
+                2, 3, 4,  3, 5, 4,
+                4, 5, 6,  5, 7, 6,
+                6, 7, 8
+            ];
+            const uvs = new Float32Array([
+                0.0, 0.00,  1.0, 0.00,
+                0.1, 0.28,  0.9, 0.28,
+                0.2, 0.56,  0.8, 0.56,
+                0.35, 0.82, 0.65, 0.82,
+                0.5, 1.00
+            ]);
+            bladeGeo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+            bladeGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+            bladeGeo.setIndex(indices);
+            bladeGeo.computeVertexNormals();
+
+            grassUniforms = {
+                uTime: { value: 0 },
+                uBladeTex: { value: proceduralTextures.grassBlade }
+            };
+
+            const grassMat = new THREE.ShaderMaterial({
+                uniforms: grassUniforms,
+                side: THREE.DoubleSide,
+                vertexShader: `
+                    uniform float uTime;
+                    varying vec3 vColor;
+                    varying vec2 vUv;
+                    varying float vWaveCrest;
+
+                    void main() {
+                        vUv = uv;
+                        #ifdef USE_INSTANCING_COLOR
+                            vColor = instanceColor;
+                        #else
+                            vColor = vec3(0.45, 0.72, 0.32);
+                        #endif
+
+                        vec4 worldPos = instanceMatrix * vec4(position, 1.0);
+
+                        // 松软微风层次：主风浪 + 细碎草尖轻颤 + 柔顺弧形下压
+                        float spatialSeed = worldPos.x * 0.43 + worldPos.z * 0.37;
+                        float windPhase = worldPos.x * 0.10 + worldPos.z * 0.08 + uTime * 1.95;
+                        float gust = sin(worldPos.x * 0.028 - uTime * 1.05) * 0.5 + 0.5;
+                        float flutter = sin(spatialSeed + uTime * 4.2) * 0.08;
+
+                        // 越靠近草尖越柔软弯曲，中段呈优雅弧线
+                        float bendFactor = pow(uv.y, 1.45);
+                        float swayAmount = bendFactor * (0.34 + gust * 0.48 + flutter);
+                        vWaveCrest = gust * uv.y;
+
+                        float dirX = sin(windPhase) * 0.85 + cos(windPhase * 0.53) * 0.35;
+                        float dirZ = cos(windPhase * 0.82) * 0.75 + sin(spatialSeed) * 0.25;
+
+                        worldPos.x += dirX * swayAmount;
+                        worldPos.z += dirZ * swayAmount;
+                        // 弯曲时草尖自然下沉，增加蓬松垂坠感
+                        worldPos.y -= bendFactor * bendFactor * (0.16 + gust * 0.22);
+
+                        gl_Position = projectionMatrix * viewMatrix * worldPos;
+                    }
+                `,
+                fragmentShader: `
+                    uniform sampler2D uBladeTex;
+                    varying vec3 vColor;
+                    varying vec2 vUv;
+                    varying float vWaveCrest;
+
+                    void main() {
+                        float veinFactor = texture2D(uBladeTex, vUv).r;
+                        vec3 rootColor = vColor * 0.52;
+                        vec3 tipColor = vColor * 1.48 + vec3(0.18, 0.16, 0.04);
+                        vec3 finalColor = mix(rootColor, tipColor, smoothstep(0.0, 1.0, vUv.y));
+                        // 叠加细腻纵向叶脉明暗纹理，保持青翠透亮
+                        finalColor *= (0.86 + veinFactor * 0.24);
+                        // 阳光穿透草浪波峰的暖金微光
+                        finalColor += vec3(0.16, 0.15, 0.04) * vWaveCrest;
+                        gl_FragColor = vec4(finalColor, 1.0);
+                    }
+                `
+            });
+
+            instancedGrassMesh = new THREE.InstancedMesh(bladeGeo, grassMat, GRASS_COUNT);
+            instancedGrassMesh.frustumCulled = false;
+
+            // 预生成相对偏移与色彩数据 (增加自然倾倒角 tiltX / tiltZ，营造蓬松交错的草丛)
+            grassPositionsData = new Float32Array(GRASS_COUNT * 7); // dx, dz, rotY, scaleW, scaleH, tiltX, tiltZ
+            const color = new THREE.Color();
+
+            for (let i = 0; i < GRASS_COUNT; i++) {
+                const r = Math.pow(Math.random(), 0.82) * GRASS_RADIUS;
+                const theta = Math.random() * Math.PI * 2;
+                grassPositionsData[i * 7 + 0] = Math.cos(theta) * r;
+                grassPositionsData[i * 7 + 1] = Math.sin(theta) * r;
+                grassPositionsData[i * 7 + 2] = Math.random() * Math.PI * 2;
+                grassPositionsData[i * 7 + 3] = 0.88 + Math.random() * 0.78;
+                grassPositionsData[i * 7 + 4] = 0.68 + Math.random() * 1.18;
+                // 赋予每一株草随机的蓬松倾角 (-0.32 ~ +0.32 弧度)，交错铺展如软垫
+                grassPositionsData[i * 7 + 5] = (Math.random() - 0.5) * 0.64;
+                grassPositionsData[i * 7 + 6] = (Math.random() - 0.5) * 0.64;
+
+                const hueShift = (Math.random() - 0.5) * 0.055;
+                const lightShift = (Math.random() - 0.4) * 0.13;
+                color.setHSL(0.26 + hueShift, 0.62, 0.43 + lightShift);
+                instancedGrassMesh.setColorAt(i, color);
+            }
+            if (instancedGrassMesh.instanceColor) instancedGrassMesh.instanceColor.needsUpdate = true;
+            scene.add(instancedGrassMesh);
+
+            updateGrassAroundPlayer(player.position.x, player.position.z, true);
+        }
+
+        const _grassDummy = new THREE.Object3D();
+        function updateGrassAroundPlayer(px, pz, force = false) {
+            if (!instancedGrassMesh) return;
+            if (!force && Math.hypot(px - lastGrassCenterX, pz - lastGrassCenterZ) < 10) return;
+
+            lastGrassCenterX = px;
+            lastGrassCenterZ = pz;
+
+            const snapX = Math.round(px / 2) * 2;
+            const snapZ = Math.round(pz / 2) * 2;
+
+            for (let i = 0; i < GRASS_COUNT; i++) {
+                const wx = snapX + grassPositionsData[i * 7 + 0];
+                const wz = snapZ + grassPositionsData[i * 7 + 1];
+
+                const distPlaza = Math.hypot(wx * 0.85, (wz - 10) * 0.7);
+                if (wz > 178 || wz < -162 || distPlaza < 25) {
+                    _grassDummy.scale.set(0, 0, 0);
+                    _grassDummy.updateMatrix();
+                    instancedGrassMesh.setMatrixAt(i, _grassDummy.matrix);
+                    continue;
+                }
+
+                const wy = getTerrainHeight(wx, wz);
+                _grassDummy.position.set(wx, wy - 0.06, wz);
+                _grassDummy.rotation.set(
+                    grassPositionsData[i * 7 + 5],
+                    grassPositionsData[i * 7 + 2],
+                    grassPositionsData[i * 7 + 6]
+                );
+                const sw = grassPositionsData[i * 7 + 3];
+                const sh = grassPositionsData[i * 7 + 4];
+                _grassDummy.scale.set(sw, sh, sw);
+                _grassDummy.updateMatrix();
+                instancedGrassMesh.setMatrixAt(i, _grassDummy.matrix);
+            }
+            instancedGrassMesh.instanceMatrix.needsUpdate = true;
+        }
+
+        // --- 4. 中式新年庙会主城与祈福大道 ---
+        function buildChineseNewYearGrandCity() {
+            const cnyGroup = new THREE.Group();
+
+            // 4.1 广场中央巨型祈福古榕树
+            cnyGroup.add(createWishTree(0, getTerrainHeight(0, 0), 0));
+
+            // 4.2 东西南北四方宏伟朱红牌楼
+            const archPositions = [
+                { x: 0, z: 36, rotY: 0 },
+                { x: 0, z: -36, rotY: Math.PI },
+                { x: -36, z: 0, rotY: Math.PI / 2 },
+                { x: 36, z: 0, rotY: -Math.PI / 2 }
+            ];
+            archPositions.forEach(p => {
+                cnyGroup.add(createChineseArchway(p.x, getTerrainHeight(p.x, p.z), p.z, p.rotY));
+            });
+
+            // 4.3 四角重檐飞角“望春亭”古风凉亭
+            const pavilionCoords = [
+                [-22, 22], [22, 22], [-22, -22], [22, -22]
+            ];
+            pavilionCoords.forEach(([px, pz]) => {
+                cnyGroup.add(createChinesePavilion(px, getTerrainHeight(px, pz), pz));
+            });
+
+            // 4.4 绵延向四方的红灯笼御道 (延伸至 150 米处引导玩家探索四大秘境)
+            for (let dist = 48; dist <= 156; dist += 18) {
+                [-6, 6].forEach(offset => {
+                    // 南北大道
+                    cnyGroup.add(createLanternPost(offset, getTerrainHeight(offset, dist), dist));
+                    cnyGroup.add(createLanternPost(offset, getTerrainHeight(offset, -dist), -dist));
+                    // 东西大道
+                    cnyGroup.add(createLanternPost(dist, getTerrainHeight(dist, offset), offset));
+                    cnyGroup.add(createLanternPost(-dist, getTerrainHeight(-dist, offset), offset));
+                });
+            }
+
+            // 4.5 120 盏缓缓升空的祈愿孔明灯覆盖全城与草原上空
+            const lanternGeo = new THREE.CylinderGeometry(0.55, 0.38, 1.15, 12, 1, true);
+            const lanternMat = new THREE.MeshBasicMaterial({
+                color: 0xffaa33,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.92
+            });
+
+            for (let i = 0; i < 120; i++) {
+                const skyLantern = new THREE.Mesh(lanternGeo, lanternMat);
+                const sx = (Math.random() - 0.5) * 650;
+                const sy = 15 + Math.random() * 110;
+                const sz = (Math.random() - 0.5) * 650;
+                skyLantern.position.set(sx, sy, sz);
+                skyLantern.userData = {
+                    baseX: sx,
+                    baseZ: sz,
+                    speedY: 1.2 + Math.random() * 1.4,
+                    phase: Math.random() * Math.PI * 2
+                };
+                cnyGroup.add(skyLantern);
+                skyLanterns.push(skyLantern);
+            }
+
+            scene.add(cnyGroup);
+        }
+
+        // 创建传统中式四角“望春亭”
+        function createChinesePavilion(x, y, z) {
+            const pav = new THREE.Group();
+            pav.position.set(x, y, z);
+
+            const stoneMat = new THREE.MeshStandardMaterial({
+                color: 0xd6d3d1,
+                bumpMap: proceduralTextures.terrainBump,
+                bumpScale: 0.12,
+                roughness: 0.8
+            });
+            const redMat = new THREE.MeshStandardMaterial({
+                color: 0x991b1b,
+                map: proceduralTextures.wood,
+                bumpMap: proceduralTextures.wood,
+                bumpScale: 0.06,
+                roughness: 0.45
+            });
+            const roofMat = new THREE.MeshStandardMaterial({
+                color: 0x44403c,
+                map: proceduralTextures.roof,
+                bumpMap: proceduralTextures.roof,
+                bumpScale: 0.15,
+                roughness: 0.6
+            });
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6, roughness: 0.3 });
+
+            // 台基
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 0.5, 8), stoneMat);
+            base.position.y = 0.25;
+            base.receiveShadow = true;
+            pav.add(base);
+
+            // 四根朱红立柱
+            [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]].forEach(([px, pz]) => {
+                const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 4.2, 10), redMat);
+                col.position.set(px, 2.5, pz);
+                col.castShadow = true;
+                pav.add(col);
+            });
+
+            // 攒尖宝顶黛瓦屋檐
+            const lowerRoof = new THREE.Mesh(new THREE.ConeGeometry(4.8, 1.8, 4), roofMat);
+            lowerRoof.position.y = 5.3;
+            lowerRoof.rotation.y = Math.PI / 4;
+            lowerRoof.castShadow = true;
+            pav.add(lowerRoof);
+
+            const upperRoof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.5, 4), roofMat);
+            upperRoof.position.y = 6.5;
+            upperRoof.rotation.y = Math.PI / 4;
+            pav.add(upperRoof);
+
+            const finial = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), goldMat);
+            finial.position.y = 7.4;
+            pav.add(finial);
+
+            // 亭心悬挂一盏大红灯笼
+            const centerLantern = createRedLanternMesh(0.42);
+            centerLantern.position.y = 3.8;
+            pav.add(centerLantern);
+            hangingLanterns.push(centerLantern);
+
+            return pav;
+        }
+
+        function toggleQuality() {
+            isHighQuality = !isHighQuality;
+            updateRendererResolution();
+            const label = document.getElementById('quality-label');
+            const dot = document.getElementById('quality-dot');
+            if (isHighQuality) {
+                label.textContent = '4K 极致高清';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                showToast('已切换至 4K 极致高清渲染');
+            } else {
+                label.textContent = '流畅节能';
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                showToast('已切换至流畅节能渲染');
+            }
+        }
+
+        function toggleAudio() {
+            SoundEngine.init();
+            const muted = SoundEngine.toggleMute();
+            document.getElementById('audio-icon').textContent = muted ? '🔇' : '🔊';
+            document.getElementById('audio-label').textContent = muted ? '已静音 (V)' : '古风天籁 (V)';
+        }
+
+        // 创建挂满红丝带与灯笼的古风许愿大树
+        function createWishTree(x, y, z) {
+            const tree = new THREE.Group();
+            tree.position.set(x, y, z);
+
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.9 });
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.85, 7.5, 12), trunkMat);
+            trunk.position.y = 3.6;
+            trunk.castShadow = true;
+            tree.add(trunk);
+
+            const foliageColors = [0xd9383a, 0xe85d56, 0xf28b82, 0xc92a2a];
+            const crownOffsets = [
+                [0, 8.8, 0, 4.8], [-3.2, 7.6, 1.6, 3.3], [3.3, 7.8, -1.4, 3.4],
+                [1.5, 8.4, 2.9, 3.1], [-1.7, 8.1, -2.8, 3.0], [0, 11.2, 0, 3.2]
+            ];
+            crownOffsets.forEach(([ox, oy, oz, r], idx) => {
+                const mat = new THREE.MeshStandardMaterial({
+                    color: foliageColors[idx % foliageColors.length],
+                    roughness: 0.75
+                });
+                const sphere = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 2), mat);
+                sphere.position.set(ox, oy, oz);
+                sphere.castShadow = true;
+                tree.add(sphere);
+            });
+
+            for (let i = 0; i < 24; i++) {
+                const a = (i / 24) * Math.PI * 2;
+                const dist = 3.0 + (i % 3) * 1.1;
+                const lx = Math.cos(a) * dist;
+                const lz = Math.sin(a) * dist;
+                const ly = 5.6 + (i % 2) * 0.9;
+
+                if (i % 2 === 0) {
+                    const lantern = createRedLanternMesh(0.32);
+                    lantern.position.set(lx, ly, lz);
+                    tree.add(lantern);
+                    hangingLanterns.push(lantern);
+                } else {
+                    const ribbon = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.08, 1.1, 0.02),
+                        new THREE.MeshBasicMaterial({ color: 0xef233c })
+                    );
+                    ribbon.position.set(lx, ly, lz);
+                    tree.add(ribbon);
+                }
+            }
+
+            const treeLight = new THREE.PointLight(0xff6b35, 2.2, 42);
+            treeLight.position.set(0, 7.2, 0);
+            tree.add(treeLight);
+
+            return tree;
+        }
+
+        // 创建传统中式朱红牌楼
+        function createChineseArchway(x, y, z, rotY) {
+            const arch = new THREE.Group();
+            arch.position.set(x, y, z);
+            arch.rotation.y = rotY;
+
+            const redWoodMat = new THREE.MeshStandardMaterial({
+                color: 0xa81c1c,
+                map: proceduralTextures.wood,
+                bumpMap: proceduralTextures.wood,
+                bumpScale: 0.06,
+                roughness: 0.45
+            });
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.3, metalness: 0.6 });
+            const roofMat = new THREE.MeshStandardMaterial({
+                color: 0x292524,
+                map: proceduralTextures.roof,
+                bumpMap: proceduralTextures.roof,
+                bumpScale: 0.15,
+                roughness: 0.6
+            });
+
+            [-3.8, 3.8].forEach(px => {
+                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 7.0, 12), redWoodMat);
+                pillar.position.set(px, 3.5, 0);
+                pillar.castShadow = true;
+                arch.add(pillar);
+
+                const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 1.1), new THREE.MeshStandardMaterial({ color: 0xd6d3d1 }));
+                base.position.set(px, 0.35, 0);
+                arch.add(base);
+            });
+
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.65, 0.65), redWoodMat);
+            beam.position.set(0, 6.1, 0);
+            arch.add(beam);
+
+            const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.95, 0.72), goldMat);
+            plaque.position.set(0, 6.1, 0);
+            arch.add(plaque);
+
+            const mainRoof = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.55, 1.8), roofMat);
+            mainRoof.position.set(0, 6.85, 0);
+            mainRoof.castShadow = true;
+            arch.add(mainRoof);
+
+            const ridge = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.35, 0.45), goldMat);
+            ridge.position.set(0, 7.25, 0);
+            arch.add(ridge);
+
+            [-2.5, 2.5].forEach(lx => {
+                const lantern = createRedLanternMesh(0.36);
+                lantern.position.set(lx, 5.2, 0.55);
+                arch.add(lantern);
+                hangingLanterns.push(lantern);
+            });
+
+            return arch;
+        }
+
+        // 创建灯笼立柱
+        function createLanternPost(x, y, z) {
+            const postGroup = new THREE.Group();
+            postGroup.position.set(x, y, z);
+
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.6 });
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.6, 8), woodMat);
+            pole.position.y = 1.8;
+            pole.castShadow = true;
+            postGroup.add(pole);
+
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.1), woodMat);
+            arm.position.set(0.35, 3.45, 0);
+            postGroup.add(arm);
+
+            const lantern = createRedLanternMesh(0.28);
+            lantern.position.set(0.7, 2.95, 0);
+            postGroup.add(lantern);
+            hangingLanterns.push(lantern);
+
+            return postGroup;
+        }
+
+        // 创建发光中式红灯笼网格
+        function createRedLanternMesh(scale = 0.3) {
+            const group = new THREE.Group();
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                map: proceduralTextures.lantern,
+                emissive: 0xdc2626,
+                emissiveMap: proceduralTextures.lantern,
+                emissiveIntensity: 0.85,
+                bumpMap: proceduralTextures.lantern,
+                bumpScale: 0.04,
+                roughness: 0.38
+            });
+            const goldMat = new THREE.MeshStandardMaterial({
+                color: 0xfbbf24,
+                metalness: 0.6,
+                roughness: 0.3
+            });
+
+            const body = new THREE.Mesh(new THREE.SphereGeometry(scale, 14, 12), bodyMat);
+            body.scale.set(1.0, 1.25, 1.0);
+            group.add(body);
+
+            const topCap = new THREE.Mesh(new THREE.CylinderGeometry(scale * 0.45, scale * 0.55, scale * 0.25, 12), goldMat);
+            topCap.position.y = scale * 1.2;
+            group.add(topCap);
+
+            const botCap = new THREE.Mesh(new THREE.CylinderGeometry(scale * 0.55, scale * 0.45, scale * 0.25, 12), goldMat);
+            botCap.position.y = -scale * 1.2;
+            group.add(botCap);
+
+            const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.08, scale * 1.3, 8), bodyMat);
+            tassel.position.y = -scale * 1.9;
+            group.add(tassel);
+
+            return group;
+        }
+
+        // --- 5. 东境：万竿翠竹海与清音山林古禅院 (x > 160) ---
+        function buildDenseForestAndZenTemple() {
+            const forestGroup = new THREE.Group();
+
+            // 5.1 1,600 株高耸青竹
+            const bambooCount = 1600;
+            const bambooGeo = new THREE.CylinderGeometry(0.12, 0.16, 14, 8);
+            bambooGeo.translate(0, 7, 0);
+            const bambooMat = new THREE.MeshStandardMaterial({ color: 0x4d8c3a, roughness: 0.45 });
+            const bambooInst = new THREE.InstancedMesh(bambooGeo, bambooMat, bambooCount);
+            const dummy = new THREE.Object3D();
+            const col = new THREE.Color();
+
+            let bIdx = 0;
+            for (let i = 0; i < bambooCount; i++) {
+                const bx = 155 + Math.random() * 340;
+                const bz = -180 + Math.random() * 360;
+                // 留出清音禅院庭院空地 (265, -25)
+                if (Math.hypot(bx - 265, bz + 25) < 28) continue;
+
+                const by = getTerrainHeight(bx, bz);
+                dummy.position.set(bx, by - 0.2, bz);
+                dummy.rotation.set((Math.random() - 0.5) * 0.08, Math.random() * Math.PI, (Math.random() - 0.5) * 0.08);
+                const s = 0.8 + Math.random() * 0.75;
+                dummy.scale.set(s, s, s);
+                dummy.updateMatrix();
+                bambooInst.setMatrixAt(bIdx, dummy.matrix);
+
+                col.setHSL(0.28 + (Math.random() - 0.5) * 0.04, 0.55, 0.38 + Math.random() * 0.12);
+                bambooInst.setColorAt(bIdx, col);
+                bIdx++;
+            }
+            bambooInst.count = bIdx;
+            bambooInst.castShadow = true;
+            bambooInst.receiveShadow = true;
+            forestGroup.add(bambooInst);
+
+            // 5.2 220 棵参天阔叶古木
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+            const leafMats = [
+                new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.8 }),
+                new THREE.MeshStandardMaterial({ color: 0x40916c, roughness: 0.8 }),
+                new THREE.MeshStandardMaterial({ color: 0x74c69d, roughness: 0.75 })
+            ];
+
+            for (let i = 0; i < 220; i++) {
+                const tx = 175 + Math.random() * 350;
+                const tz = -185 + Math.random() * 370;
+                if (Math.hypot(tx - 265, tz + 25) < 32) continue;
+                const ty = getTerrainHeight(tx, tz);
+
+                const tree = new THREE.Group();
+                tree.position.set(tx, ty, tz);
+
+                const h = 8 + Math.random() * 7;
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.65, h, 8), trunkMat);
+                trunk.position.y = h / 2;
+                trunk.castShadow = true;
+                tree.add(trunk);
+
+                const crown = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(3.4 + Math.random() * 2.2, 1),
+                    leafMats[i % leafMats.length]
+                );
+                crown.position.y = h + 1.5;
+                crown.castShadow = true;
+                tree.add(crown);
+
+                forestGroup.add(tree);
+            }
+
+            // 5.3 清音山林古禅院地标 (265, -25)
+            const templeY = getTerrainHeight(265, -25);
+            const temple = new THREE.Group();
+            temple.position.set(265, templeY, -25);
+
+            const hallBase = new THREE.Mesh(new THREE.BoxGeometry(18, 1.2, 12), new THREE.MeshStandardMaterial({ color: 0xa8a29e }));
+            hallBase.position.y = 0.6;
+            temple.add(hallBase);
+
+            const hallBody = new THREE.Mesh(new THREE.BoxGeometry(15, 5.5, 9), new THREE.MeshStandardMaterial({ color: 0x991b1b }));
+            hallBody.position.y = 3.9;
+            hallBody.castShadow = true;
+            temple.add(hallBody);
+
+            const hallRoof = new THREE.Mesh(new THREE.ConeGeometry(12.5, 4.2, 4), new THREE.MeshStandardMaterial({ color: 0x1c1917 }));
+            hallRoof.position.y = 8.6;
+            hallRoof.rotation.y = Math.PI / 4;
+            hallRoof.castShadow = true;
+            temple.add(hallRoof);
+
+            // 禅院前古风灯笼柱
+            [-6, 6].forEach(lz => {
+                temple.add(createLanternPost(-11, 0, lz));
+            });
+
+            forestGroup.add(temple);
+            scene.add(forestGroup);
+        }
+
+        // --- 6. 西境：十里桃林与锦绣五彩花海谷 (x < -160) ---
+        function buildEndlessFlowerSea() {
+            const flowerCount = 26000;
+            const flowerGeo = new THREE.CircleGeometry(0.42, 6);
+            const flowerMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                side: THREE.DoubleSide,
+                roughness: 0.6
+            });
+
+            const flowerInst = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerCount);
+            const dummy = new THREE.Object3D();
+            const color = new THREE.Color();
+
+            const palette = [
+                new THREE.Color(0xffd166), // 金黄油菜花
+                new THREE.Color(0xff8fab), // 桃花粉
+                new THREE.Color(0xc77dff), // 薰衣草紫
+                new THREE.Color(0xff9f1c), // 暖橙波斯菊
+                new THREE.Color(0xfff3b0)  // 纯白雏菊
+            ];
+
+            let idx = 0;
+            for (let i = 0; i < flowerCount; i++) {
+                const fx = -145 - Math.random() * 380;
+                const fz = -180 + Math.random() * 360;
+                const fy = getTerrainHeight(fx, fz);
+
+                dummy.position.set(fx, fy + 0.28 + Math.random() * 0.25, fz);
+                dummy.rotation.set(
+                    (Math.random() - 0.5) * 0.6,
+                    Math.random() * Math.PI * 2,
+                    (Math.random() - 0.5) * 0.6
+                );
+                const s = 0.8 + Math.random() * 1.1;
+                dummy.scale.set(s, s, s);
+                dummy.updateMatrix();
+                flowerInst.setMatrixAt(idx, dummy.matrix);
+
+                const band = Math.abs(Math.floor((fz + 180) / 36)) % palette.length;
+                color.copy(palette[band]);
+                color.offsetHSL((Math.random() - 0.5) * 0.03, 0, (Math.random() - 0.5) * 0.08);
+                flowerInst.setColorAt(idx, color);
+                idx++;
+            }
+
+            flowerInst.instanceMatrix.needsUpdate = true;
+            if (flowerInst.instanceColor) flowerInst.instanceColor.needsUpdate = true;
+            scene.add(flowerInst);
+
+            // 十里桃林 (85 株盛开粉桃树)
+            const pinkMat = new THREE.MeshStandardMaterial({ color: 0xff9ebb, roughness: 0.7 });
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x593a2e, roughness: 0.9 });
+            for (let i = 0; i < 85; i++) {
+                const px = -165 - Math.random() * 330;
+                const pz = -165 + Math.random() * 330;
+                const py = getTerrainHeight(px, pz);
+                const pTree = new THREE.Group();
+                pTree.position.set(px, py, pz);
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.52, 4.8, 8), trunkMat);
+                trunk.position.y = 2.4;
+                pTree.add(trunk);
+                const blossom = new THREE.Mesh(new THREE.IcosahedronGeometry(3.1, 1), pinkMat);
+                blossom.position.y = 5.2;
+                blossom.castShadow = true;
+                pTree.add(blossom);
+                scene.add(pTree);
+            }
+
+            // 花海湖心水榭亭台 (-250, 20)
+            const gazeboY = getTerrainHeight(-250, 20);
+            const gazebo = createChinesePavilion(-250, gazeboY, 20);
+            scene.add(gazebo);
+        }
+
+        // --- 7. 南境：黄金海岸、百米红灯笼栈道与海岬观海阁 (z > 180) ---
+        function buildOceanAndLighthousePier() {
+            const waterGeo = new THREE.PlaneGeometry(1400, 700, 120, 60);
+            waterGeo.rotateX(-Math.PI / 2);
+
+            const waterMat = new THREE.MeshStandardMaterial({
+                color: 0x1a8596,
+                emissive: 0x093b47,
+                emissiveIntensity: 0.35,
+                bumpMap: proceduralTextures.waterBump,
+                bumpScale: 0.25,
+                roughnessMap: proceduralTextures.waterBump,
+                roughness: 0.16,
+                metalness: 0.68,
+                transparent: true,
+                opacity: 0.91
+            });
+
+            waterMesh = new THREE.Mesh(waterGeo, waterMat);
+            waterMesh.position.set(0, -1.85, 515);
+            scene.add(waterMesh);
+
+            // 7.2 百米古风木质观景栈道 (z 从 185 延伸至 295)
+            const boardwalk = new THREE.Group();
+            const woodMat = new THREE.MeshStandardMaterial({
+                color: 0x9c6644,
+                map: proceduralTextures.wood,
+                bumpMap: proceduralTextures.wood,
+                bumpScale: 0.1,
+                roughness: 0.72
+            });
+            const railMat = new THREE.MeshStandardMaterial({
+                color: 0x9e2a2b,
+                map: proceduralTextures.wood,
+                roughness: 0.55
+            });
+
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.3, 112), woodMat);
+            deck.position.set(0, -0.33, 240);
+            deck.receiveShadow = true;
+            boardwalk.add(deck);
+
+            const platform = new THREE.Mesh(new THREE.BoxGeometry(16, 0.35, 16), woodMat);
+            platform.position.set(0, -0.33, 300);
+            platform.receiveShadow = true;
+            boardwalk.add(platform);
+
+            // 栈道两侧立柱与红灯笼
+            for (let pz = 188; pz <= 292; pz += 13) {
+                [-2.6, 2.6].forEach(px => {
+                    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.8, 8), railMat);
+                    post.position.set(px, 0.8, pz);
+                    boardwalk.add(post);
+
+                    const lantern = createRedLanternMesh(0.26);
+                    lantern.position.set(px, 1.9, pz);
+                    boardwalk.add(lantern);
+                    hangingLanterns.push(lantern);
+                });
+            }
+
+            // 栈道尽头海岬观海阁
+            boardwalk.add(createChinesePavilion(0, -0.15, 300));
+            scene.add(boardwalk);
+        }
+
+        // --- 8. 北境：凛冬雪原、覆雪青松与热气氤氲的雪见温泉村 (z < -155) ---
+        function buildSnowLandAndHotSpringVillage() {
+            const snowGroup = new THREE.Group();
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.9 });
+            const pineMat = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.8 });
+            const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+
+            // 8.1 240 棵覆雪北境青松
+            for (let i = 0; i < 240; i++) {
+                const sx = (Math.random() - 0.5) * 950;
+                const sz = -165 - Math.random() * 360;
+                // 留出北境温泉雪乡空地 (0, -275)
+                if (Math.hypot(sx, sz + 275) < 42) continue;
+
+                const sy = getTerrainHeight(sx, sz);
+                const pine = new THREE.Group();
+                pine.position.set(sx, sy, sz);
+
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.45, 3.8, 8), trunkMat);
+                trunk.position.y = 1.9;
+                pine.add(trunk);
+
+                for (let layer = 0; layer < 3; layer++) {
+                    const radius = 2.6 - layer * 0.55;
+                    const height = 2.8;
+                    const coneY = 3.8 + layer * 1.65;
+
+                    const cone = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 8), pineMat);
+                    cone.position.y = coneY;
+                    cone.castShadow = true;
+                    pine.add(cone);
+
+                    const snowCap = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.88, height * 0.45, 8), snowCapMat);
+                    snowCap.position.y = coneY + height * 0.28;
+                    pine.add(snowCap);
+                }
+
+                const scale = 0.9 + Math.random() * 0.85;
+                pine.scale.set(scale, scale, scale);
+                snowGroup.add(pine);
+            }
+
+            // 8.2 北境雪乡与露天雪见温泉地标 (0, -275)
+            const villageY = getTerrainHeight(0, -275);
+            const village = new THREE.Group();
+            village.position.set(0, villageY, -275);
+
+            // 碧蓝温润的露天温泉池
+            const springWater = new THREE.Mesh(
+                new THREE.CylinderGeometry(9.5, 9.5, 0.4, 24),
+                new THREE.MeshStandardMaterial({
+                    color: 0x38bdf8,
+                    emissive: 0x0284c7,
+                    emissiveIntensity: 0.45,
+                    roughness: 0.15
+                })
+            );
+            springWater.position.y = 0.25;
+            village.add(springWater);
+
+            // 温泉周围白雪石块围栏与暖光灯笼
+            for (let i = 0; i < 16; i++) {
+                const a = (i / 16) * Math.PI * 2;
+                const rock = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(1.1, 1),
+                    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 })
+                );
+                rock.position.set(Math.cos(a) * 10.2, 0.5, Math.sin(a) * 10.2);
+                village.add(rock);
+
+                if (i % 4 === 0) {
+                    village.add(createLanternPost(Math.cos(a) * 12.5, 0, Math.sin(a) * 12.5));
+                }
+            }
+
+            // 三座覆雪木屋与红灯笼
+            [[-22, -12], [22, -12], [0, -26]].forEach(([cx, cz]) => {
+                const cabin = new THREE.Group();
+                cabin.position.set(cx, 0, cz);
+                const walls = new THREE.Mesh(new THREE.BoxGeometry(7, 4.2, 6), new THREE.MeshStandardMaterial({ color: 0x6b4423 }));
+                walls.position.y = 2.1;
+                cabin.add(walls);
+
+                const roof = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.8, 4), snowCapMat);
+                roof.position.y = 5.4;
+                roof.rotation.y = Math.PI / 4;
+                cabin.add(roof);
+
+                // 暖黄透光窗棂
+                const win = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 6.1), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+                win.position.y = 2.2;
+                cabin.add(win);
+
+                village.add(cabin);
+            });
+
+            snowGroup.add(village);
+            scene.add(snowGroup);
+        }
+
+        // --- 9. 大气治愈飘落粒子 (花瓣、雪花、萤火虫覆盖全图) ---
+        function buildAtmosphericParticles() {
+            // 1. 西境花海飞舞花瓣
+            const petalCount = 2400;
+            const petalGeo = new THREE.BufferGeometry();
+            const petalPos = new Float32Array(petalCount * 3);
+            for (let i = 0; i < petalCount; i++) {
+                petalPos[i * 3] = -140 - Math.random() * 380;
+                petalPos[i * 3 + 1] = 1 + Math.random() * 24;
+                petalPos[i * 3 + 2] = -180 + Math.random() * 360;
+            }
+            petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPos, 3));
+            petalParticles = new THREE.Points(petalGeo, new THREE.PointsMaterial({
+                color: 0xffb3c6, size: 0.34, transparent: true, opacity: 0.88
+            }));
+            scene.add(petalParticles);
+
+            // 2. 北境雪原轻柔雪花
+            const snowCount = 3600;
+            const snowGeo = new THREE.BufferGeometry();
+            const snowPos = new Float32Array(snowCount * 3);
+            for (let i = 0; i < snowCount; i++) {
+                snowPos[i * 3] = (Math.random() - 0.5) * 950;
+                snowPos[i * 3 + 1] = 1 + Math.random() * 38;
+                snowPos[i * 3 + 2] = -150 - Math.random() * 380;
+            }
+            snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+            snowParticles = new THREE.Points(snowGeo, new THREE.PointsMaterial({
+                color: 0xffffff, size: 0.36, transparent: true, opacity: 0.92
+            }));
+            scene.add(snowParticles);
+
+            // 3. 草原与竹林暖金萤火虫
+            const fireflyCount = 1500;
+            const fireflyGeo = new THREE.BufferGeometry();
+            const fireflyPos = new Float32Array(fireflyCount * 3);
+            for (let i = 0; i < fireflyCount; i++) {
+                fireflyPos[i * 3] = (Math.random() - 0.5) * 650;
+                fireflyPos[i * 3 + 1] = 1.0 + Math.random() * 14;
+                fireflyPos[i * 3 + 2] = -150 + Math.random() * 330;
+            }
+            fireflyGeo.setAttribute('position', new THREE.BufferAttribute(fireflyPos, 3));
+            fireflyParticles = new THREE.Points(fireflyGeo, new THREE.PointsMaterial({
+                color: 0xffe066, size: 0.3, transparent: true, opacity: 0.85
+            }));
+            scene.add(fireflyParticles);
+        }
+
+        // --- 相机拍照、闪白与物品栏相册交互逻辑 ---
+
+        // 切换相机取景模式 (C 键)
+        function toggleCameraMode() {
+            if (isSaveModalOpen || isGalleryOpen || isMapModalOpen) return;
+            isCameraOpen = !isCameraOpen;
+
+            const vf = document.getElementById('camera-viewfinder');
+            const hud = document.getElementById('main-hud');
+            const hint = document.getElementById('bottom-controls-hint');
+            const cross = document.getElementById('crosshair');
+
+            if (isCameraOpen) {
+                vf.classList.remove('hidden');
+                hud.classList.add('opacity-0');
+                hint.classList.add('opacity-0');
+                cross.classList.add('opacity-0');
+                showToast('📷 已打开胶片相机取景器 (按 B 键拍照)');
+            } else {
+                vf.classList.add('hidden');
+                hud.classList.remove('opacity-0');
+                hint.classList.remove('opacity-0');
+                cross.classList.remove('opacity-0');
+                // 恢复默认焦距
+                player.fov = 62;
+                camera.fov = player.fov;
+                camera.updateProjectionMatrix();
+                document.getElementById('vf-focal').textContent = '35mm';
+            }
+        }
+
+        // 触发拍照 (B 键，仅在相机开启时有效)
+        function takePhoto() {
+            if (!isCameraOpen || isSaveModalOpen || isGalleryOpen || isMapModalOpen) return;
+
+            SoundEngine.init();
+            SoundEngine.playShutter();
+
+            // 1. 立即强制渲染一帧纯净的 3D 画面，确保截图高清无遮挡
+            renderer.render(scene, camera);
+            const rawDataUrl = renderer.domElement.toDataURL('image/jpeg', 0.95);
+
+            // 2. 触发全屏闪白动画
+            const flashEl = document.getElementById('flash-overlay');
+            flashEl.classList.remove('flash-effect');
+            void flashEl.offsetWidth; // 强制重绘以重新触发动画
+            flashEl.classList.add('flash-effect');
+
+            // 3. 记录当前生态地点与新春祝福
+            const biome = getCurrentBiome(player.position.x, player.position.z);
+            const blessing = NEW_YEAR_BLESSINGS[Math.floor(Math.random() * NEW_YEAR_BLESSINGS.length)];
+            const now = new Date();
+            const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+
+            pendingPhotoData = {
+                id: Date.now(),
+                dataUrl: rawDataUrl,
+                biomeName: biome.name,
+                blessing: blessing,
+                time: timeStr
+            };
+
+            // 4. 闪白渐隐后弹出确认保存询问框
+            setTimeout(() => {
+                openSaveConfirmModal();
+            }, 340);
+        }
+
+        // 打开“是否保存到物品栏”确认弹窗
+        function openSaveConfirmModal() {
+            isSaveModalOpen = true;
+            // 退出指针锁定以便玩家点击“是”或“否”按钮（同时支持 Enter / Esc 快捷键）
+            if (document.pointerLockElement) {
+                document.exitPointerLock();
+            }
+
+            document.getElementById('captured-preview-img').src = pendingPhotoData.dataUrl;
+            document.getElementById('modal-biome-tag').textContent = pendingPhotoData.biomeName;
+            document.getElementById('save-photo-modal').classList.remove('hidden');
+        }
+
+        // 处理玩家选择“是”或“否”
+        function handleSaveDecision(shouldSave) {
+            if (!isSaveModalOpen) return;
+
+            if (shouldSave && pendingPhotoData) {
+                savedPhotos.unshift(pendingPhotoData);
+                updatePhotoCountBadge();
+                SoundEngine.playChime();
+                showToast('✨ 照片已存入物品栏！按 L 键可随时观看');
+            } else {
+                showToast('🗑️ 已直接删除该照片');
+            }
+
+            pendingPhotoData = null;
+            isSaveModalOpen = false;
+            document.getElementById('save-photo-modal').classList.add('hidden');
+
+            // 自动重新锁定鼠标指针继续沉浸漫游
+            requestCanvasPointerLock();
+        }
+
+        // 更新右上角物品栏照片数量徽章
+        function updatePhotoCountBadge() {
+            document.getElementById('photo-count-badge').textContent = savedPhotos.length;
+            document.getElementById('gallery-total-count').textContent = savedPhotos.length;
+        }
+
+        // 打开/关闭物品栏相册 (L 键)
+        function toggleGallery() {
+            if (isSaveModalOpen) return;
+            if (isMapModalOpen) {
+                isMapModalOpen = false;
+                document.getElementById('map-modal').classList.add('hidden');
+            }
+
+            isGalleryOpen = !isGalleryOpen;
+            const galleryModal = document.getElementById('gallery-modal');
+
+            if (isGalleryOpen) {
+                // 如果相机开着，先收起取景器 UI
+                if (isCameraOpen) {
+                    isCameraOpen = false;
+                    document.getElementById('camera-viewfinder').classList.add('hidden');
+                    document.getElementById('main-hud').classList.remove('opacity-0');
+                    document.getElementById('bottom-controls-hint').classList.remove('opacity-0');
+                    document.getElementById('crosshair').classList.remove('opacity-0');
+                }
+                if (document.pointerLockElement) {
+                    document.exitPointerLock();
+                }
+                currentGalleryIndex = 0;
+                renderGalleryView();
+                galleryModal.classList.remove('hidden');
+            } else {
+                galleryModal.classList.add('hidden');
+                requestCanvasPointerLock();
+            }
+        }
+
+        // 渲染物品栏相册界面内容
+        function renderGalleryView() {
+            updatePhotoCountBadge();
+            const emptyState = document.getElementById('gallery-empty-state');
+            const viewer = document.getElementById('gallery-viewer');
+
+            if (savedPhotos.length === 0) {
+                emptyState.classList.remove('hidden');
+                viewer.classList.add('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            viewer.classList.remove('hidden');
+
+            if (currentGalleryIndex >= savedPhotos.length) {
+                currentGalleryIndex = Math.max(0, savedPhotos.length - 1);
+            }
+
+            const current = savedPhotos[currentGalleryIndex];
+            document.getElementById('gallery-main-img').src = current.dataUrl;
+            document.getElementById('gallery-photo-title').textContent = current.biomeName;
+            document.getElementById('gallery-photo-blessing').textContent = current.blessing;
+            document.getElementById('gallery-photo-time').textContent = `拍摄于 ${current.time}`;
+
+            // 渲染右侧缩略图列表
+            const thumbContainer = document.getElementById('gallery-thumbnails');
+            thumbContainer.innerHTML = '';
+            savedPhotos.forEach((photo, index) => {
+                const isSelected = index === currentGalleryIndex;
+                const item = document.createElement('div');
+                item.className = `flex-shrink-0 w-32 lg:w-full cursor-pointer rounded-xl overflow-hidden border-2 transition ${
+                    isSelected ? 'border-amber-400 scale-[1.02] shadow-lg' : 'border-white/15 opacity-70 hover:opacity-100'
+                }`;
+                item.onclick = () => {
+                    currentGalleryIndex = index;
+                    renderGalleryView();
+                };
+                item.innerHTML = `
+                    <div class="relative aspect-video bg-black">
+                        <img src="${photo.dataUrl}" alt="${photo.biomeName}" class="w-full h-full object-cover">
+                        <div class="absolute bottom-1 left-1.5 right-1.5 text-[10px] text-white bg-black/60 backdrop-blur-sm px-1.5 py-0.5 rounded truncate">
+                            ${photo.biomeName}
+                        </div>
+                    </div>
+                `;
+                thumbContainer.appendChild(item);
+            });
+        }
+
+        // 下载当前相册查看的照片到本地
+        function downloadCurrentPhoto() {
+            if (savedPhotos.length === 0) return;
+            const current = savedPhotos[currentGalleryIndex];
+            const link = document.createElement('a');
+            link.href = current.dataUrl;
+            link.download = `岁华清梦_${current.biomeName.replace(/\s+/g, '')}_${current.id}.jpg`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('⬇️ 高清照片已开始下载');
+        }
+
+        // 删除当前相册查看的照片
+        function deleteCurrentPhoto() {
+            if (savedPhotos.length === 0) return;
+            savedPhotos.splice(currentGalleryIndex, 1);
+            renderGalleryView();
+            showToast('🗑️ 已从物品栏移除该照片');
+        }
+
+        // 打开/关闭秘境舆图与传送石碑 (M 键)
+        function toggleMapModal() {
+            if (isSaveModalOpen || isGalleryOpen) return;
+            isMapModalOpen = !isMapModalOpen;
+            const mapModal = document.getElementById('map-modal');
+            if (isMapModalOpen) {
+                if (document.pointerLockElement) document.exitPointerLock();
+                mapModal.classList.remove('hidden');
+            } else {
+                mapModal.classList.add('hidden');
+                requestCanvasPointerLock();
+            }
+        }
+
+        // 御风传送至指定地标 (索引 0~5)
+        function teleportToLandmark(index) {
+            const lm = LANDMARKS[index];
+            if (!lm) return;
+
+            if (isMapModalOpen) {
+                isMapModalOpen = false;
+                document.getElementById('map-modal').classList.add('hidden');
+            }
+
+            const targetY = getTerrainHeight(lm.x, lm.z) + player.height + 0.5;
+            player.position.set(lm.x, targetY, lm.z);
+            player.velocity.set(0, 0, 0);
+            player.yaw = lm.yaw;
+            player.pitch = -0.02;
+
+            // 立即刷新脚下高密度草场
+            updateGrassAroundPlayer(player.position.x, player.position.z, true);
+
+            SoundEngine.init();
+            SoundEngine.playChime();
+            showToast(`✨ 已御风抵达：${lm.name}`);
+            requestCanvasPointerLock();
+        }
+
+        function requestCanvasPointerLock() {
+            const canvas = document.getElementById('game-canvas');
+            if (canvas.requestPointerLock) {
+                canvas.requestPointerLock();
+            }
+        }
+
+        // 浮动提示条
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast-message');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2400);
+        }
+
+        // --- 键盘、鼠标与窗口事件监听 ---
+        function setupEventListeners() {
+            // 窗口自适应
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                updateRendererResolution();
+            });
+
+            // 点击画布锁定视角
+            document.getElementById('game-canvas').addEventListener('click', () => {
+                if (isGameStarted && !isSaveModalOpen && !isGalleryOpen && !isMapModalOpen && !document.pointerLockElement) {
+                    requestCanvasPointerLock();
+                }
+            });
+
+            // 鼠标移动旋转视角 (支持 PointerLock 以及拖拽备用)
+            let isDragging = false;
+            document.addEventListener('mousedown', () => { isDragging = true; });
+            document.addEventListener('mouseup', () => { isDragging = false; });
+
+            document.addEventListener('mousemove', (e) => {
+                if (!isGameStarted || isSaveModalOpen || isGalleryOpen || isMapModalOpen) return;
+                if (document.pointerLockElement === document.getElementById('game-canvas') || isDragging) {
+                    const sensitivity = 0.0022;
+                    player.yaw -= e.movementX * sensitivity;
+                    player.pitch -= e.movementY * sensitivity;
+                    player.pitch = THREE.MathUtils.clamp(player.pitch, -Math.PI * 0.44, Math.PI * 0.44);
+                }
+            });
+
+            // 相机模式下鼠标滚轮变焦
+            window.addEventListener('wheel', (e) => {
+                if (!isCameraOpen || isSaveModalOpen || isGalleryOpen || isMapModalOpen) return;
+                player.fov = THREE.MathUtils.clamp(player.fov + e.deltaY * 0.03, 24, 75);
+                camera.fov = player.fov;
+                camera.updateProjectionMatrix();
+                const focalMm = Math.round(2170 / player.fov);
+                document.getElementById('vf-focal').textContent = `${focalMm}mm`;
+            });
+
+            // 键盘按下事件
+            window.addEventListener('keydown', (e) => {
+                if (e.code in keys) {
+                    keys[e.code] = true;
+                }
+
+                // 如果正在询问“是否保存到物品栏”弹窗中
+                if (isSaveModalOpen) {
+                    if (e.code === 'Enter' || e.code === 'KeyY') {
+                        e.preventDefault();
+                        handleSaveDecision(true);
+                    } else if (e.code === 'Escape' || e.code === 'KeyN') {
+                        e.preventDefault();
+                        handleSaveDecision(false);
+                    }
+                    return;
+                }
+
+                // M 键：打开 / 关闭秘境舆图
+                if (e.code === 'KeyM') {
+                    e.preventDefault();
+                    if (!isGameStarted) startGame();
+                    toggleMapModal();
+                    return;
+                }
+
+                // V 键：静音切换
+                if (e.code === 'KeyV') {
+                    e.preventDefault();
+                    toggleAudio();
+                    return;
+                }
+
+                // 数字键 1~6 快速传送各大秘境
+                if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(e.code) && !isGalleryOpen) {
+                    e.preventDefault();
+                    if (!isGameStarted) startGame();
+                    const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
+                    teleportToLandmark(idx);
+                    return;
+                }
+
+                // L 键：打开 / 退出物品栏照片观看
+                if (e.code === 'KeyL') {
+                    e.preventDefault();
+                    if (!isGameStarted) startGame();
+                    toggleGallery();
+                    return;
+                }
+
+                // 相册打开时支持左右方向键切换照片
+                if (isGalleryOpen) {
+                    if (e.code === 'ArrowRight' && savedPhotos.length > 0) {
+                        currentGalleryIndex = (currentGalleryIndex + 1) % savedPhotos.length;
+                        renderGalleryView();
+                    } else if (e.code === 'ArrowLeft' && savedPhotos.length > 0) {
+                        currentGalleryIndex = (currentGalleryIndex - 1 + savedPhotos.length) % savedPhotos.length;
+                        renderGalleryView();
+                    }
+                    return;
+                }
+
+                // C 键：打开 / 关闭相机
+                if (e.code === 'KeyC') {
+                    e.preventDefault();
+                    if (!isGameStarted) startGame();
+                    toggleCameraMode();
+                    return;
+                }
+
+                // B 键：开启相机时拍照
+                if (e.code === 'KeyB') {
+                    if (isCameraOpen) {
+                        e.preventDefault();
+                        takePhoto();
+                    } else {
+                        showToast('请先按 C 键打开相机取景器');
+                    }
+                    return;
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.code in keys) {
+                    keys[e.code] = false;
+                }
+            });
+        }
+
+        // --- 玩家移动、实时罗盘与地形碰撞更新 ---
+        let lastBiomeId = '';
+        function updatePlayerMovement(delta) {
+            if (!isGameStarted || isSaveModalOpen || isGalleryOpen || isMapModalOpen) return;
+
+            const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+            const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+
+            const moveDir = new THREE.Vector3();
+            if (keys.KeyW) moveDir.add(forward);
+            if (keys.KeyS) moveDir.sub(forward);
+            if (keys.KeyD) moveDir.add(right);
+            if (keys.KeyA) moveDir.sub(right);
+
+            if (moveDir.lengthSq() > 0) {
+                moveDir.normalize();
+            }
+
+            const isSprinting = keys.ShiftLeft || keys.ShiftRight;
+            const currentSpeed = player.speed * (isSprinting ? player.sprintMultiplier : 1.0);
+
+            player.velocity.x = moveDir.x * currentSpeed;
+            player.velocity.z = moveDir.z * currentSpeed;
+
+            if (keys.Space && player.isGrounded) {
+                player.velocity.y = player.jumpForce;
+                player.isGrounded = false;
+            }
+            player.velocity.y -= 28.0 * delta;
+
+            // 1200 x 1200 广袤边界限制 (-540 ~ +540)
+            player.position.x = THREE.MathUtils.clamp(player.position.x + player.velocity.x * delta, -540, 540);
+            player.position.z = THREE.MathUtils.clamp(player.position.z + player.velocity.z * delta, -540, 315);
+            player.position.y += player.velocity.y * delta;
+
+            // 地面与海上百米木栈道高度贴合
+            let groundY = getTerrainHeight(player.position.x, player.position.z);
+            if (Math.abs(player.position.x) < 3.2 && player.position.z >= 184 && player.position.z <= 296) {
+                groundY = Math.max(groundY, -0.18);
+            } else if (Math.abs(player.position.x) < 9.0 && player.position.z >= 292 && player.position.z <= 308) {
+                groundY = Math.max(groundY, -0.18);
+            }
+
+            if (player.position.y <= groundY + player.height) {
+                player.position.y = groundY + player.height;
+                player.velocity.y = 0;
+                player.isGrounded = true;
+            }
+
+            camera.position.copy(player.position);
+            if (moveDir.lengthSq() > 0 && player.isGrounded) {
+                camera.position.y += Math.sin(clock.getElapsedTime() * (isSprinting ? 14 : 9.5)) * 0.065;
+            }
+
+            const euler = new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ');
+            camera.quaternion.setFromEuler(euler);
+
+            // 动态流式刷新玩家周围 240,000 株高密度细腻草浪
+            updateGrassAroundPlayer(player.position.x, player.position.z);
+
+            // 更新坐标、罗盘方位与最近地标提示
+            document.getElementById('player-coords').textContent = `${Math.round(player.position.x)}, ${Math.round(player.position.z)}`;
+            updateCompassHUD();
+
+            // 更新当前生态区域 HUD 显示
+            const biome = getCurrentBiome(player.position.x, player.position.z);
+            if (biome.id !== lastBiomeId) {
+                lastBiomeId = biome.id;
+                document.getElementById('biome-name').textContent = biome.name;
+                document.getElementById('biome-desc').textContent = biome.desc;
+            }
+        }
+
+        function updateCompassHUD() {
+            // 计算罗盘朝向
+            let deg = ((-player.yaw * 180 / Math.PI) % 360 + 360) % 360;
+            const dirs = ['北 N', '东北 NE', '东 E', '东南 SE', '南 S', '西南 SW', '西 W', '西北 NW'];
+            const dirIndex = Math.round(deg / 45) % 8;
+            document.getElementById('compass-heading').textContent = dirs[dirIndex];
+
+            // 查找最近地标距离
+            let nearest = LANDMARKS[0];
+            let minDist = Infinity;
+            for (const lm of LANDMARKS) {
+                const d = Math.hypot(player.position.x - lm.x, player.position.z - lm.z);
+                if (d < minDist) {
+                    minDist = d;
+                    nearest = lm;
+                }
+            }
+            const shortName = nearest.name.split(' · ')[1] || nearest.name;
+            document.getElementById('nearest-landmark').textContent = `距 ${shortName} ${Math.round(minDist)}m`;
+        }
+
+        // --- 主渲染循环 ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            // 1. 更新草叶风吹着色器时间
+            if (grassUniforms) {
+                grassUniforms.uTime.value = elapsed;
+            }
+
+            // 2. 更新海洋波浪动态起伏与水面波光贴图流动
+            if (waterMesh) {
+                if (proceduralTextures.waterBump) {
+                    proceduralTextures.waterBump.offset.x = elapsed * 0.025;
+                    proceduralTextures.waterBump.offset.y = elapsed * 0.018;
+                }
+                const pos = waterMesh.geometry.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    const wx = pos.getX(i);
+                    const wz = pos.getZ(i);
+                    const wave = Math.sin(wx * 0.12 + elapsed * 1.8) * 0.18 +
+                                 Math.cos(wz * 0.16 + elapsed * 1.4) * 0.14;
+                    pos.setY(i, wave);
+                }
+                pos.needsUpdate = true;
+                waterMesh.geometry.computeVertexNormals();
+            }
+
+            // 3. 更新悬挂红灯笼微风摆动
+            hangingLanterns.forEach((lantern, i) => {
+                lantern.rotation.z = Math.sin(elapsed * 2.0 + i) * 0.08;
+                lantern.rotation.x = Math.cos(elapsed * 1.6 + i) * 0.05;
+            });
+
+            // 4. 更新升空孔明灯缓缓飘升
+            skyLanterns.forEach(sl => {
+                sl.position.y += sl.userData.speedY * delta;
+                sl.position.x = sl.userData.baseX + Math.sin(elapsed * 0.5 + sl.userData.phase) * 2.5;
+                sl.position.z = sl.userData.baseZ + Math.cos(elapsed * 0.4 + sl.userData.phase) * 2.5;
+                if (sl.position.y > 95) {
+                    sl.position.y = 10;
+                }
+            });
+
+            // 5. 更新飘落花瓣与雪花粒子 (适配 1200x1200 大地图范围)
+            if (petalParticles) {
+                const pPos = petalParticles.geometry.attributes.position;
+                for (let i = 0; i < pPos.count; i++) {
+                    let y = pPos.getY(i) - 1.1 * delta;
+                    let x = pPos.getX(i) + Math.sin(elapsed + i) * 0.6 * delta;
+                    if (y < 0.2) y = 24;
+                    pPos.setY(i, y);
+                    pPos.setX(i, x);
+                }
+                pPos.needsUpdate = true;
+            }
+
+            if (snowParticles) {
+                const sPos = snowParticles.geometry.attributes.position;
+                for (let i = 0; i < sPos.count; i++) {
+                    let y = sPos.getY(i) - 1.6 * delta;
+                    let x = sPos.getX(i) + Math.cos(elapsed * 0.8 + i) * 0.5 * delta;
+                    if (y < 0.5) y = 38;
+                    sPos.setY(i, y);
+                    sPos.setX(i, x);
+                }
+                sPos.needsUpdate = true;
+            }
+
+            // 6. 更新玩家控制与渲染画面
+            updatePlayerMovement(delta);
+            renderer.render(scene, camera);
+        }
+
+        // 页面加载完成后启动引擎
+        window.onload = function () {
+            initThree();
+        };
+    </script>
+</body>
+</html>

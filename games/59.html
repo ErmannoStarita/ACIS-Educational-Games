@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Festival Bike Ride — Chinese Festivals</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body { overflow: hidden; background: #0a1520; font-family: system-ui, -apple-system, sans-serif; color: #ffd700; }
+  #gameCanvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  #ui { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+
+  #hud {
+    position: absolute; top: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+  }
+  .hud-box {
+    background: rgba(20, 40, 70, 0.85); border: 2px solid #ffd700;
+    border-radius: 12px; padding: 8px 14px; font-size: 15px;
+    box-shadow: 0 0 14px rgba(255, 180, 0, 0.25);
+  }
+  .hud-box div { margin: 2px 0; }
+  #festivalName {
+    text-align: center; font-weight: 700; color: #ffaa00; min-width: 140px;
+  }
+
+  .screen {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, #1a3a5c 0%, #071018 70%);
+    pointer-events: auto; z-index: 20; padding: 16px;
+  }
+  h1 {
+    font-size: clamp(26px, 6vw, 44px); color: #ffd700;
+    text-shadow: 0 0 18px #ff6600, 0 0 40px #cc3300;
+    margin-bottom: 6px; text-align: center;
+  }
+  .subtitle { font-size: 15px; color: #ffaa66; margin-bottom: 14px; text-align: center; }
+  p.desc {
+    max-width: 420px; text-align: center; margin-bottom: 18px;
+    color: #ccddee; line-height: 1.5; font-size: 14px;
+  }
+  button {
+    background: linear-gradient(180deg, #e65c00, #992200);
+    border: 2px solid #ffd700; color: #fff; font-size: 16px;
+    padding: 11px 28px; margin: 6px; border-radius: 26px;
+    cursor: pointer; pointer-events: auto; font-weight: 700;
+    box-shadow: 0 4px 14px rgba(255, 100, 0, 0.4);
+  }
+  button:hover { transform: scale(1.05); }
+  button:active { transform: scale(0.96); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .upgrade-row {
+    display: flex; align-items: center; justify-content: space-between;
+    width: min(380px, 92vw); background: rgba(0,0,0,0.5);
+    border: 1px solid #ffd700; border-radius: 10px; padding: 10px 12px; margin: 6px 0;
+  }
+  .upgrade-name { font-weight: 700; color: #ffd700; font-size: 14px; }
+  .upgrade-desc { font-size: 11px; color: #ffbb77; }
+  .price { color: #ffaa00; margin-right: 8px; min-width: 58px; text-align: right; font-size: 13px; }
+
+  #instructions {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.7); padding: 7px 16px; border-radius: 18px;
+    font-size: 12px; color: #aaccff; white-space: nowrap;
+  }
+  #scorePopup {
+    position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 24px; color: #ffd700; text-shadow: 0 0 12px #ff4400;
+    opacity: 0; transition: opacity 0.2s; pointer-events: none; font-weight: 800;
+  }
+  .hidden { display: none !important; }
+
+  #mobileControls {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    height: 120px; display: none; pointer-events: none; z-index: 15;
+  }
+  .m-btn {
+    position: absolute; width: 68px; height: 68px; border-radius: 50%;
+    border: 3px solid #ffd700; color: #fff; font-size: 22px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+  #btnLeft  { left: 16px;  bottom: 22px; background: rgba(30,60,120,0.8); }
+  #btnRight { left: 98px;  bottom: 22px; background: rgba(30,60,120,0.8); }
+  #btnBoost { right: 16px; bottom: 18px; width: 84px; height: 84px; background: rgba(220,80,0,0.85); font-size: 13px; }
+  .m-btn.active { transform: scale(0.9); background: rgba(255,180,0,0.85) !important; }
+  @media (max-width: 900px) {
+    #mobileControls { display: block; }
+    #instructions { bottom: 130px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<div id="ui">
+  <div id="hud" class="hidden">
+    <div class="hud-box">
+      <div>Distance: <span id="dist">0</span> m</div>
+      <div>Luck: <span id="luck">0</span> 🧧</div>
+      <div>Lives: <span id="lives">3</span></div>
+    </div>
+    <div class="hud-box" id="festivalName">Spring Festival</div>
+    <div class="hud-box" style="text-align:right">
+      <div>Score</div>
+      <div style="font-size:19px;font-weight:700" id="score">0</div>
+    </div>
+  </div>
+
+  <div id="titleScreen" class="screen">
+    <h1>节日单车</h1>
+    <div class="subtitle">Festival Bike Ride</div>
+    <p class="desc">
+      Ride your bicycle through China’s most beloved festivals.
+      Collect red envelopes, lanterns and mooncakes while dodging obstacles.
+      From Spring Festival fireworks to Mid-Autumn moonlight — keep pedaling!
+    </p>
+    <button id="startBtn">Start Riding</button>
+    <button id="shopBtn">Upgrades</button>
+    <div style="margin-top:18px;font-size:12px;color:#88aacc;text-align:center;line-height:1.5">
+      A/D or ←→ steer &nbsp;•&nbsp; Space / Boost to speed up<br>
+      Collect festival items • Avoid obstacles
+    </div>
+  </div>
+
+  <div id="shopScreen" class="screen hidden">
+    <h1>Upgrades</h1>
+    <div class="subtitle">Spend your luck points</div>
+    <div id="shopLuck" style="font-size:17px;margin-bottom:12px">Luck: 0 🧧</div>
+    
+    <div class="upgrade-row">
+      <div><div class="upgrade-name">Faster Bike</div><div class="upgrade-desc">Higher top speed</div></div>
+      <div class="price" id="priceSpeed">35 🧧</div>
+      <button id="buySpeed">Buy</button>
+    </div>
+    <div class="upgrade-row">
+      <div><div class="upgrade-name">Better Handling</div><div class="upgrade-desc">Sharper steering</div></div>
+      <div class="price" id="priceHandle">40 🧧</div>
+      <button id="buyHandle">Buy</button>
+    </div>
+    <div class="upgrade-row">
+      <div><div class="upgrade-name">Magnet</div><div class="upgrade-desc">Pull items closer</div></div>
+      <div class="price" id="priceMagnet">50 🧧</div>
+      <button id="buyMagnet">Buy</button>
+    </div>
+    <div class="upgrade-row">
+      <div><div class="upgrade-name">Extra Life</div><div class="upgrade-desc">Start with more lives</div></div>
+      <div class="price" id="priceLife">45 🧧</div>
+      <button id="buyLife">Buy</button>
+    </div>
+    <div class="upgrade-row">
+      <div><div class="upgrade-name">Lucky Start</div><div class="upgrade-desc">Begin with a shield</div></div>
+      <div class="price" id="priceShield">80 🧧</div>
+      <button id="buyShield">Buy</button>
+    </div>
+    
+    <button id="backBtn" style="margin-top:14px">Back</button>
+  </div>
+
+  <div id="gameOverScreen" class="screen hidden">
+    <h1>Ride Over</h1>
+    <div class="subtitle" id="finalStats">Distance: 0 m • Score: 0</div>
+    <div id="highScoreLine" style="color:#ffaa00;margin-bottom:12px;font-size:14px"></div>
+    <button id="retryBtn">Ride Again</button>
+    <button id="shopFromOver">Upgrades</button>
+    <button id="menuBtn">Main Menu</button>
+  </div>
+
+  <div id="instructions" class="hidden">A/D steer • Hold Space / Boost for speed • Collect festival items!</div>
+  <div id="scorePopup"></div>
+  
+  <div id="mobileControls">
+    <div class="m-btn" id="btnLeft">←</div>
+    <div class="m-btn" id="btnRight">→</div>
+    <div class="m-btn" id="btnBoost">BOOST</div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+const FESTIVALS = [
+  { name: "Spring Festival", color: 0xff2200, items: "red envelopes" },
+  { name: "Lantern Festival", color: 0xffaa00, items: "lanterns" },
+  { name: "Dragon Boat", color: 0x2288ff, items: "zongzi" },
+  { name: "Mid-Autumn", color: 0xffdd88, items: "mooncakes" },
+  { name: "Qingming", color: 0x44aa66, items: "willow" },
+  { name: "Double Ninth", color: 0xcc66ff, items: "chrysanthemum" }
+];
+
+const state = {
+  luck: 0, score: 0, distance: 0, lives: 3, maxLives: 3,
+  speed: 14, handle: 1.0, hasMagnet: false, magnetLevel: 0,
+  hasShieldUpgrade: false, shield: false,
+  isPlaying: false, keys: {},
+  platforms: [], items: [], obstacles: [], particles: [],
+  lastZ: 0, festivalIndex: 0, festivalTimer: 0,
+  touchLeft: false, touchRight: false, touchBoost: false,
+  invincible: 0, highScore: 0, shake: 0, bikeLean: 0
+};
+
+try {
+  const s = JSON.parse(localStorage.getItem('festivalBike_v1') || '{}');
+  Object.assign(state, {
+    luck: s.luck ?? 0, speed: s.speed ?? 14, handle: s.handle ?? 1.0,
+    hasMagnet: s.hasMagnet ?? false, magnetLevel: s.magnetLevel ?? 0,
+    maxLives: s.maxLives ?? 3, hasShieldUpgrade: s.hasShieldUpgrade ?? false,
+    highScore: s.highScore ?? 0
+  });
+} catch(e) {}
+
+function save() {
+  localStorage.setItem('festivalBike_v1', JSON.stringify({
+    luck: state.luck, speed: state.speed, handle: state.handle,
+    hasMagnet: state.hasMagnet, magnetLevel: state.magnetLevel,
+    maxLives: state.maxLives, hasShieldUpgrade: state.hasShieldUpgrade,
+    highScore: state.highScore
+  }));
+}
+
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a1520);
+scene.fog = new THREE.FogExp2(0x0e1c30, 0.014);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 220);
+camera.position.set(0, 6, 10);
+
+scene.add(new THREE.AmbientLight(0x6688aa, 0.45));
+const sun = new THREE.DirectionalLight(0xffe0bb, 1.0);
+sun.position.set(10, 25, 5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+scene.add(sun);
+
+const festivalLight = new THREE.PointLight(0xff4400, 2.0, 50);
+scene.add(festivalLight);
+const goldLight = new THREE.PointLight(0xffcc66, 1.2, 30);
+scene.add(goldLight);
+
+// Moon
+const moon = new THREE.Mesh(new THREE.SphereGeometry(3.5, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffeecc }));
+moon.position.set(18, 22, -50);
+scene.add(moon);
+
+// Materials
+const redMat = new THREE.MeshStandardMaterial({ color: 0xc41010, roughness: 0.4, metalness: 0.1 });
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.8, roughness: 0.25 });
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 });
+const grassMat = new THREE.MeshStandardMaterial({ color: 0x1a3a1a, roughness: 0.85 });
+const bikeMat = new THREE.MeshStandardMaterial({ color: 0xcc2200, metalness: 0.4, roughness: 0.4 });
+const frameMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.6, roughness: 0.3 });
+const lanternMat = new THREE.MeshStandardMaterial({ color: 0xff2200, emissive: 0xff1100, emissiveIntensity: 0.7 });
+const itemMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.7, roughness: 0.3, emissive: 0x553300, emissiveIntensity: 0.3 });
+const shieldMat = new THREE.MeshBasicMaterial({ color: 0x44aaff, transparent: true, opacity: 0.3 });
+
+// ===== BIKE =====
+const bike = new THREE.Group();
+scene.add(bike);
+
+// Frame
+const frame = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 1.4), frameMat);
+frame.position.y = 0.55; bike.add(frame);
+const seat = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.08, 0.35), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+seat.position.set(0, 0.75, -0.35); bike.add(seat);
+
+// Wheels
+function makeWheel() {
+  const w = new THREE.Group();
+  const tire = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.07, 8, 16), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+  tire.rotation.y = Math.PI/2; w.add(tire);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.08, 8), goldMat);
+  hub.rotation.z = Math.PI/2; w.add(hub);
+  return w;
+}
+const wheelF = makeWheel(); wheelF.position.set(0, 0.38, 0.55); bike.add(wheelF);
+const wheelB = makeWheel(); wheelB.position.set(0, 0.38, -0.55); bike.add(wheelB);
+
+// Handlebar
+const handle = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.05), frameMat);
+handle.position.set(0, 0.95, 0.45); bike.add(handle);
+const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.4, 0.05), frameMat);
+post.position.set(0, 0.75, 0.45); bike.add(post);
+
+// Rider (simple)
+const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.45, 4, 8), new THREE.MeshStandardMaterial({ color: 0xf5d0a0 }));
+body.position.set(0, 1.15, -0.1); bike.add(body);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), new THREE.MeshStandardMaterial({ color: 0xf5d0a0 }));
+head.position.set(0, 1.55, -0.1); bike.add(head);
+// Red scarf
+const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.1, 0.2), redMat);
+scarf.position.set(0, 1.35, 0.05); bike.add(scarf);
+
+const shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 16), shieldMat);
+shieldMesh.visible = false; bike.add(shieldMesh);
+
+bike.position.set(0, 0, 0);
+
+// Road
+const road = new THREE.Mesh(new THREE.BoxGeometry(14, 0.2, 400), roadMat);
+road.position.set(0, -0.1, 100); road.receiveShadow = true; scene.add(road);
+const grassL = new THREE.Mesh(new THREE.BoxGeometry(30, 0.15, 400), grassMat);
+grassL.position.set(-22, -0.12, 100); scene.add(grassL);
+const grassR = grassL.clone(); grassR.position.x = 22; scene.add(grassR);
+
+// ===== HELPERS =====
+function makeLantern() {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.55, 10), lanternMat));
+  const top = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.18, 8), goldMat);
+  top.position.y = 0.36; g.add(top);
+  g.add(new THREE.PointLight(0xff3300, 0.6, 5));
+  return g;
+}
+
+function createItem(x, y, z, type = 'envelope') {
+  const g = new THREE.Group();
+  if (type === 'envelope') {
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.6, 0.06), redMat));
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.15, 0.07), goldMat);
+    s.position.y = 0.08; g.add(s);
+  } else if (type === 'lantern') {
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.5, 10), lanternMat));
+    const t = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.15, 8), goldMat);
+    t.position.y = 0.32; g.add(t);
+  } else if (type === 'mooncake') {
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 12), new THREE.MeshStandardMaterial({ color: 0xddaa55 })));
+  } else {
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), itemMat));
+  }
+  g.position.set(x, y, z);
+  scene.add(g);
+  state.items.push({ mesh: g, collected: false, value: type === 'envelope' ? 5 : 2, type });
+}
+
+function createObstacle(x, y, z, type = 'barrier') {
+  const g = new THREE.Group();
+  let radius = 0.9;
+  if (type === 'barrier') {
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.4), redMat));
+    const top = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.15, 0.5), goldMat);
+    top.position.y = 0.5; g.add(top);
+  } else if (type === 'cart') {
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 1.2), new THREE.MeshStandardMaterial({ color: 0x5a3a1a })));
+    radius = 1.2;
+  } else {
+    // floating lantern hazard
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 1.0, 10), lanternMat));
+    g.add(new THREE.PointLight(0xff2200, 1, 6));
+    radius = 1.0;
+  }
+  g.position.set(x, y, z);
+  scene.add(g);
+  state.obstacles.push({ mesh: g, radius, hit: false, type });
+}
+
+function createFirework(x, y, z) {
+  const colors = [0xff0000, 0xffd700, 0xff4400, 0xffffff, 0x44aaff];
+  for (let i = 0; i < 24; i++) {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.07, 4, 4), new THREE.MeshBasicMaterial({ color: colors[Math.floor(Math.random()*colors.length)], transparent: true }));
+    p.position.set(x, y, z);
+    scene.add(p);
+    state.particles.push({
+      mesh: p, vx: (Math.random()-0.5)*10, vy: Math.random()*12+2, vz: (Math.random()-0.5)*10, life: 1.3+Math.random()*0.5
+    });
+  }
+}
+
+function clearWorld() {
+  [...state.items, ...state.obstacles, ...state.particles].forEach(o => scene.remove(o.mesh));
+  state.items = []; state.obstacles = []; state.particles = [];
+}
+
+function generateSection(startZ) {
+  const fest = FESTIVALS[state.festivalIndex % FESTIVALS.length];
+  for (let i = 0; i < 12; i++) {
+    const z = startZ + i * 9 + Math.random()*3;
+    // Items
+    if (Math.random() > 0.25) {
+      const types = state.festivalIndex % 3 === 0 ? ['envelope','envelope','lantern'] :
+                    state.festivalIndex % 3 === 1 ? ['lantern','lantern','envelope'] : ['mooncake','envelope','lantern'];
+      createItem((Math.random()-0.5)*8, 0.8 + Math.random()*0.5, z, types[Math.floor(Math.random()*types.length)]);
+    }
+    // Obstacles
+    if (i > 1 && Math.random() > 0.45) {
+      const ox = (Math.random()-0.5)*7;
+      const types = ['barrier','cart','lantern'];
+      createObstacle(ox, 0.45, z + 3 + Math.random()*2, types[Math.floor(Math.random()*3)]);
+    }
+    // Decorative lanterns on sides
+    if (Math.random() > 0.5) {
+      const lan = makeLantern();
+      lan.position.set((Math.random()>0.5?1:-1)*(6+Math.random()*3), 1.5+Math.random(), z);
+      scene.add(lan);
+      // track for cleanup roughly
+      state.particles.push({ mesh: lan, life: 999, isDecor: true });
+    }
+  }
+  state.lastZ = startZ + 110;
+}
+
+function startGame() {
+  state.lives = state.maxLives;
+  state.score = 0; state.distance = 0;
+  state.festivalIndex = 0; state.festivalTimer = 0;
+  state.invincible = 0; state.shake = 0;
+  state.shield = state.hasShieldUpgrade;
+  shieldMesh.visible = state.shield;
+  bike.position.set(0, 0, 0);
+  clearWorld();
+  generateSection(15);
+  document.getElementById('titleScreen').classList.add('hidden');
+  document.getElementById('shopScreen').classList.add('hidden');
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('instructions').classList.remove('hidden');
+  updateFestivalUI();
+  state.isPlaying = true;
+}
+
+function updateFestivalUI() {
+  const f = FESTIVALS[state.festivalIndex % FESTIVALS.length];
+  document.getElementById('festivalName').textContent = f.name;
+  festivalLight.color.setHex(f.color);
+}
+
+function loseLife() {
+  if (state.invincible > 0 || state.shield) {
+    if (state.shield) {
+      state.shield = false; shieldMesh.visible = false;
+      showPopup('Shield broke!'); state.invincible = 1.2;
+    }
+    return;
+  }
+  state.lives--;
+  state.shake = 0.4;
+  state.invincible = 1.6;
+  if (state.lives <= 0) { endGame(); return; }
+  bike.position.x = 0;
+  showPopup(`Lives: ${state.lives}`);
+}
+
+function endGame() {
+  state.isPlaying = false;
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('instructions').classList.add('hidden');
+  if (state.score > state.highScore) {
+    state.highScore = state.score;
+    document.getElementById('highScoreLine').textContent = 'New High Score!';
+  } else {
+    document.getElementById('highScoreLine').textContent = `High Score: ${state.highScore}`;
+  }
+  document.getElementById('finalStats').textContent =
+    `Distance: ${state.distance} m  •  Luck: ${state.luck}  •  Score: ${state.score}`;
+  document.getElementById('gameOverScreen').classList.remove('hidden');
+  save();
+}
+
+function showPopup(txt) {
+  const el = document.getElementById('scorePopup');
+  el.textContent = txt;
+  el.style.opacity = '1';
+  setTimeout(() => el.style.opacity = '0', 700);
+}
+
+// Input
+window.addEventListener('keydown', e => {
+  state.keys[e.code] = true;
+  if (['Space'].includes(e.code)) e.preventDefault();
+});
+window.addEventListener('keyup', e => { state.keys[e.code] = false; });
+
+const btnLeft = document.getElementById('btnLeft');
+const btnRight = document.getElementById('btnRight');
+const btnBoost = document.getElementById('btnBoost');
+function bindTouch(btn, key) {
+  const down = e => { e.preventDefault(); e.stopPropagation(); state[key] = true; btn.classList.add('active'); };
+  const up = e => { e.preventDefault(); state[key] = false; btn.classList.remove('active'); };
+  btn.addEventListener('pointerdown', down);
+  btn.addEventListener('pointerup', up);
+  btn.addEventListener('pointerleave', up);
+  btn.addEventListener('pointercancel', up);
+}
+bindTouch(btnLeft, 'touchLeft');
+bindTouch(btnRight, 'touchRight');
+bindTouch(btnBoost, 'touchBoost');
+
+// Update
+const clock = new THREE.Clock();
+let wheelRot = 0;
+
+function update(dt) {
+  if (!state.isPlaying) return;
+
+  const boosting = state.keys['Space'] || state.keys['ShiftLeft'] || state.touchBoost;
+  let spd = state.speed * (boosting ? 1.55 : 1.0);
+  spd += Math.min(state.distance / 500, 5);
+
+  bike.position.z += spd * dt;
+
+  // Steering
+  let steer = 0;
+  if (state.keys['KeyA'] || state.keys['ArrowLeft'] || state.touchLeft) steer -= 1;
+  if (state.keys['KeyD'] || state.keys['ArrowRight'] || state.touchRight) steer += 1;
+  bike.position.x += steer * spd * 0.55 * state.handle * dt;
+  bike.position.x = THREE.MathUtils.clamp(bike.position.x, -6.5, 6.5);
+
+  // Lean
+  state.bikeLean = THREE.MathUtils.lerp(state.bikeLean, -steer * 0.35, 0.1);
+  bike.rotation.z = state.bikeLean;
+
+  // Wheel spin
+  wheelRot += spd * dt * 2.5;
+  wheelF.rotation.x = wheelRot;
+  wheelB.rotation.x = wheelRot;
+
+  // Festival change every ~120m
+  state.festivalTimer += spd * dt;
+  if (state.festivalTimer > 120) {
+    state.festivalTimer = 0;
+    state.festivalIndex++;
+    updateFestivalUI();
+    showPopup(FESTIVALS[state.festivalIndex % FESTIVALS.length].name);
+    createFirework(bike.position.x, 4, bike.position.z + 5);
+  }
+
+  // Items
+  for (const it of state.items) {
+    if (it.collected) continue;
+    if (state.hasMagnet) {
+      const d = bike.position.distanceTo(it.mesh.position);
+      if (d < 5 + state.magnetLevel * 2) it.mesh.position.lerp(bike.position, 0.1);
+    }
+    if (bike.position.distanceTo(it.mesh.position) < 1.3) {
+      it.collected = true;
+      scene.remove(it.mesh);
+      state.luck += it.value;
+      state.score += it.value * 10;
+      showPopup(it.type === 'envelope' ? '+5 🧧' : '+2');
+      if (it.type === 'envelope') createFirework(it.mesh.position.x, it.mesh.position.y, it.mesh.position.z);
+    }
+  }
+  state.items.forEach(it => {
+    if (!it.collected) {
+      it.mesh.rotation.y += dt * 3;
+      it.mesh.position.y += Math.sin(clock.elapsedTime * 4 + it.mesh.position.x) * 0.004;
+    }
+  });
+
+  // Obstacles
+  for (const o of state.obstacles) {
+    if (o.hit) continue;
+    if (o.type === 'lantern') o.mesh.position.y = 1.2 + Math.sin(clock.elapsedTime * 2 + o.mesh.position.x) * 0.4;
+    if (bike.position.distanceTo(o.mesh.position) < o.radius + 0.6) {
+      o.hit = true;
+      createFirework(o.mesh.position.x, o.mesh.position.y, o.mesh.position.z);
+      scene.remove(o.mesh);
+      loseLife();
+      break;
+    }
+  }
+
+  if (state.invincible > 0) {
+    state.invincible -= dt;
+    shieldMesh.visible = true;
+    shieldMesh.material.opacity = 0.25 + Math.sin(clock.elapsedTime * 10) * 0.12;
+    if (state.invincible <= 0 && !state.shield) shieldMesh.visible = false;
+  }
+  if (state.shake > 0) state.shake -= dt;
+
+  // Particles
+  for (let i = state.particles.length-1; i >= 0; i--) {
+    const p = state.particles[i];
+    if (p.isDecor) continue;
+    p.mesh.position.x += p.vx * dt;
+    p.mesh.position.y += p.vy * dt;
+    p.mesh.position.z += p.vz * dt;
+    p.vy -= 18 * dt;
+    p.life -= dt;
+    if (p.mesh.material) p.mesh.material.opacity = Math.max(0, p.life);
+    if (p.life <= 0) { scene.remove(p.mesh); state.particles.splice(i, 1); }
+  }
+
+  state.distance = Math.floor(bike.position.z);
+  state.score = Math.max(state.score, state.distance * 2 + state.luck * 8);
+
+  // Camera
+  const target = new THREE.Vector3(bike.position.x * 0.5, 5.5, bike.position.z - 9);
+  camera.position.lerp(target, 1 - Math.pow(0.001, dt));
+  if (state.shake > 0) {
+    camera.position.x += (Math.random()-0.5) * state.shake * 1.5;
+    camera.position.y += (Math.random()-0.5) * state.shake;
+  }
+  camera.lookAt(bike.position.x, 1.2, bike.position.z + 6);
+
+  festivalLight.position.set(bike.position.x, 8, bike.position.z + 4);
+  goldLight.position.set(bike.position.x + 4, 5, bike.position.z);
+
+  // Move road texture feel
+  road.position.z = bike.position.z + 80;
+  grassL.position.z = bike.position.z + 80;
+  grassR.position.z = bike.position.z + 80;
+
+  document.getElementById('dist').textContent = state.distance;
+  document.getElementById('luck').textContent = state.luck;
+  document.getElementById('lives').textContent = state.lives;
+  document.getElementById('score').textContent = state.score;
+
+  if (bike.position.z > state.lastZ - 60) {
+    generateSection(state.lastZ);
+  }
+}
+
+// Shop
+function updateShop() {
+  document.getElementById('shopLuck').textContent = `Luck: ${state.luck} 🧧`;
+  const sCost = 35 + Math.floor((state.speed-14)*12);
+  document.getElementById('priceSpeed').textContent = sCost + ' 🧧';
+  document.getElementById('buySpeed').disabled = state.luck < sCost;
+  const hCost = 40 + Math.floor((state.handle-1)*50);
+  document.getElementById('priceHandle').textContent = hCost + ' 🧧';
+  document.getElementById('buyHandle').disabled = state.luck < hCost;
+  const mCost = state.hasMagnet ? (30+state.magnetLevel*25) : 50;
+  document.getElementById('priceMagnet').textContent = state.magnetLevel>=3 ? 'Max' : mCost+' 🧧';
+  document.getElementById('buyMagnet').disabled = state.magnetLevel>=3 || state.luck < mCost;
+  document.getElementById('buyMagnet').textContent = state.hasMagnet ? 'Upgrade' : 'Buy';
+  const lCost = 45 + (state.maxLives-3)*35;
+  document.getElementById('priceLife').textContent = lCost + ' 🧧';
+  document.getElementById('buyLife').disabled = state.luck < lCost || state.maxLives >= 6;
+  document.getElementById('priceShield').textContent = state.hasShieldUpgrade ? 'Owned' : '80 🧧';
+  document.getElementById('buyShield').disabled = state.hasShieldUpgrade || state.luck < 80;
+  document.getElementById('buyShield').textContent = state.hasShieldUpgrade ? 'Owned' : 'Buy';
+}
+
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('retryBtn').onclick = startGame;
+document.getElementById('menuBtn').onclick = () => {
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  document.getElementById('titleScreen').classList.remove('hidden');
+};
+document.getElementById('shopBtn').onclick = () => {
+  document.getElementById('titleScreen').classList.add('hidden');
+  document.getElementById('shopScreen').classList.remove('hidden');
+  updateShop();
+};
+document.getElementById('shopFromOver').onclick = () => {
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  document.getElementById('shopScreen').classList.remove('hidden');
+  updateShop();
+};
+document.getElementById('backBtn').onclick = () => {
+  document.getElementById('shopScreen').classList.add('hidden');
+  document.getElementById('titleScreen').classList.remove('hidden');
+  save();
+};
+
+document.getElementById('buySpeed').onclick = () => {
+  const cost = 35 + Math.floor((state.speed-14)*12);
+  if (state.luck >= cost) { state.luck -= cost; state.speed += 1.2; updateShop(); save(); }
+};
+document.getElementById('buyHandle').onclick = () => {
+  const cost = 40 + Math.floor((state.handle-1)*50);
+  if (state.luck >= cost) { state.luck -= cost; state.handle += 0.15; updateShop(); save(); }
+};
+document.getElementById('buyMagnet').onclick = () => {
+  const cost = state.hasMagnet ? (30+state.magnetLevel*25) : 50;
+  if (state.luck >= cost && state.magnetLevel < 3) {
+    state.luck -= cost; state.hasMagnet = true; state.magnetLevel++; updateShop(); save();
+  }
+};
+document.getElementById('buyLife').onclick = () => {
+  const cost = 45 + (state.maxLives-3)*35;
+  if (state.luck >= cost && state.maxLives < 6) { state.luck -= cost; state.maxLives++; updateShop(); save(); }
+};
+document.getElementById('buyShield').onclick = () => {
+  if (!state.hasShieldUpgrade && state.luck >= 80) {
+    state.luck -= 80; state.hasShieldUpgrade = true; updateShop(); save();
+  }
+};
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  update(dt);
+  renderer.render(scene, camera);
+}
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// Background lanterns
+for (let i = 0; i < 18; i++) {
+  const lan = makeLantern();
+  lan.position.set((Math.random()-0.5)*50, 2+Math.random()*10, -20+Math.random()*80);
+  scene.add(lan);
+}
+
+animate();
+</script>
+</body>
+</html>

@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Year of the Goat: Gusu Water Town</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; background: #0b0d24; color: #fff4d6;
+         font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { display: block; }
+  .screen { position: fixed; inset: 0; display: none; overflow-y: auto;
+            background: rgba(20, 5, 10, 0.82); text-align: center; cursor: pointer; padding: 24px; }
+  .screen.show { display: flex; }
+  .panel { margin: auto; max-width: 640px; border: 3px solid #f2c14e; border-radius: 16px;
+           background: #8f1220; padding: 28px; }
+  h1 { color: #ffd76a; font-size: 32px; margin-bottom: 8px; }
+  p { margin: 8px 0; line-height: 1.5; }
+  .big { font-size: 22px; color: #ffd76a; }
+  button { margin-top: 14px; padding: 12px 28px; font-size: 18px; font-weight: bold; border: 0;
+           border-radius: 8px; background: #ffd76a; color: #7a0d18; cursor: pointer; }
+  #hud { position: fixed; top: 12px; left: 12px; right: 12px; display: flex;
+         justify-content: space-between; font-size: 20px; font-weight: bold;
+         text-shadow: 0 2px 4px #000; pointer-events: none; }
+  #dot { position: fixed; top: 50%; left: 50%; width: 6px; height: 6px; margin: -3px;
+         border-radius: 50%; background: #fff; pointer-events: none; }
+  #card { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: none;
+          width: min(600px, 92vw); text-align: center; background: #a81626;
+          border: 3px solid #f2c14e; border-radius: 14px; padding: 16px; }
+  #cardHan { font-size: 40px; color: #ffd76a; }
+  #cardPin { font-size: 18px; font-style: italic; }
+  #card { max-height: 70vh; overflow-y: auto; }
+  #who { font-weight: bold; color: #ffd76a; }
+  #options p { background: #fff4d6; color: #7a0d18; border-radius: 8px; padding: 6px; font-weight: bold; }
+  #prompt { position: fixed; top: 60%; width: 100%; text-align: center; font-size: 22px; font-weight: bold;
+            text-shadow: 0 2px 4px #000; pointer-events: none; }
+  #list { text-align: left; font-size: 15px; margin-top: 12px; }
+  #list p { border-top: 1px solid #d9a441; padding-top: 8px; }
+  #error { color: #ffe08a; font-weight: bold; min-height: 1.5em; }
+  .row button { margin: 4px; padding: 7px 14px; font-size: 15px; background: #fff4d6; }
+  .row button.on { background: #ffd76a; outline: 3px solid #fff; }
+  #startKid canvas, #winKid canvas { margin: 0 auto; }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <span id="score">Score: 0</span>
+  <span id="found">Friends: 0 / 5</span>
+  <span id="time">Time: 0:00</span>
+</div>
+<div id="dot"></div>
+
+<div id="prompt"></div>
+<div id="card">
+  <div id="who"></div>
+  <div id="cardHan"></div>
+  <div id="cardPin"></div>
+  <p id="cardFact"></p>
+  <div id="options"></div>
+  <p><small id="hint"></small></p>
+</div>
+
+<div id="start" class="screen show">
+  <div class="panel">
+    <h1>羊年大吉</h1>
+    <p><i>yáng nián dà jí</i> (great luck in the Year of the Goat)</p>
+    <p class="big">Gusu 姑苏 Water Town: Year of the Goat 2027</p>
+    <p><i>Gūsū</i> is an old name for the city of Suzhou.</p>
+    <p>Your friends 青禾 Qīng Hé and 安安 Ān'ān walk with you at night.</p>
+    <p>Made by <b id="name"></b></p>
+    <p>Talk to <b>5 people</b> on the street. Each one gives you a quiz: a Chinese word,<br>
+       China's history and world history. Look for the golden beams of light.</p>
+    <p><b>Mouse</b>: look &nbsp; <b>W A S D</b>: walk &nbsp; <b>E</b>: talk / next &nbsp; <b>1 2 3</b>: answer &nbsp; <b>Esc</b>: pause</p>
+    <p>100 points per correct answer, plus a bonus for speed.</p>
+    <p class="big">Dress up 打扮 <i>dǎban</i></p>
+    <div id="startKid"></div>
+    <div class="row" id="genderRow"></div>
+    <div class="row" id="colorRow"></div>
+    <div class="row" id="hatRow"></div>
+    <button id="go">Start game</button>
+  </div>
+</div>
+
+<div id="pause" class="screen">
+  <div class="panel">
+    <h1>Paused 暂停</h1>
+    <p><i>zàn tíng</i></p>
+    <button>Click to resume</button>
+  </div>
+</div>
+
+<div id="win" class="screen">
+  <div class="panel">
+    <h1>恭喜发财</h1>
+    <p><i>gōng xǐ fā cái</i> (wishing you prosperity)</p>
+    <p class="big">You talked with all 5 people!</p>
+    <p id="result"></p>
+    <div id="winKid"></div>
+    <div id="list"></div>
+    <button id="again">Play again / change outfit</button>
+  </div>
+</div>
+
+<div style="position:fixed;bottom:8px;width:100%;text-align:center;pointer-events:none;z-index:5">
+  <span id="error"></span>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ===== CHANGE YOUR NAME HERE =====
+const PLAYER_NAME = "Your name";
+
+// Each question: [Chinese, pinyin, question, [right answer, wrong, wrong], fact]
+const PEOPLE = [
+  { name: "王阿姨 Wáng āyí", english: "Auntie Wang", x: 3, z: 24, gender: "girl", color: 0x23834f,
+    hello: ["你好！", "Nǐ hǎo!", "Hello! Can you answer my three questions?"], quiz: [
+    ["你好", "nǐ hǎo", "What does this word mean?", ["Hello", "Goodbye", "Sorry"], "你好 is a common way to say hello."],
+    ["秦始皇", "Qín Shǐhuáng", "Who was he?", ["The first emperor of China", "A famous poet", "The inventor of paper"], "Qin Shi Huang unified China and became its first emperor in 221 BC."],
+    ["月球", "yuèqiú", "When did people first walk on the Moon?", ["1969", "1945", "2001"], "Apollo 11 landed the first people on the Moon in 1969."]
+  ]},
+  { name: "李叔叔 Lǐ shūshu", english: "Uncle Li", x: -3.5, z: 12, gender: "boy", color: 0x2457b8,
+    hello: ["新年好！", "Xīnnián hǎo!", "Happy New Year! Try my quiz."], quiz: [
+    ["谢谢", "xièxie", "What does this word mean?", ["Thank you", "Please", "Good night"], "谢谢 means thank you."],
+    ["造纸术", "zàozhǐshù", "Who is traditionally credited with improving papermaking in 105 AD?", ["Cai Lun", "Confucius", "Zheng He"], "Cai Lun, an official of the Han dynasty, presented his papermaking method in 105 AD."],
+    ["金字塔", "jīnzìtǎ", "In which country are the pyramids of Giza?", ["Egypt", "Greece", "India"], "The pyramids of Giza in Egypt were built more than 4,000 years ago."]
+  ]},
+  { name: "小美 Xiǎo Měi", english: "Xiao Mei", x: 3.5, z: -2, gender: "girl", color: 0xe8639a,
+    hello: ["我们做朋友吧！", "Wǒmen zuò péngyou ba!", "Let's be friends! First, a quiz."], quiz: [
+    ["朋友", "péngyou", "What does this word mean?", ["Friend", "Teacher", "Family"], "朋友 means friend."],
+    ["兵马俑", "bīngmǎyǒng", "The Terracotta Army is near which city?", ["Xi'an", "Shanghai", "Guangzhou"], "The Terracotta Army near Xi'an was made to guard the tomb of Qin Shi Huang."],
+    ["奥运会", "Àoyùnhuì", "Where did the ancient Olympic Games begin?", ["Greece", "Italy", "China"], "The ancient Olympic Games were held at Olympia in Greece."]
+  ]},
+  { name: "张爷爷 Zhāng yéye", english: "Grandpa Zhang", x: -3, z: -18, gender: "boy", color: 0xa3101c,
+    hello: ["你来了！", "Nǐ lái le!", "You're here! Let me test you."], quiz: [
+    ["羊", "yáng", "Which animal is this?", ["Goat or sheep", "Horse", "Monkey"], "羊 is the 8th animal of the Chinese zodiac."],
+    ["故宫", "Gùgōng", "In which city is the Forbidden City?", ["Beijing", "Nanjing", "Hong Kong"], "The Forbidden City in Beijing was completed in 1420, during the Ming dynasty."],
+    ["飞机", "fēijī", "Who made the first powered, controlled airplane flight in 1903?", ["The Wright brothers", "Thomas Edison", "Isaac Newton"], "Orville and Wilbur Wright flew near Kitty Hawk, USA, in 1903."]
+  ]},
+  { name: "小龙 Xiǎo Lóng", english: "Xiao Long", x: 2.5, z: -33, gender: "boy", color: 0xe0a416,
+    hello: ["恭喜发财！", "Gōngxǐ fācái!", "Wishing you prosperity! Last questions from me."], quiz: [
+    ["新年快乐", "xīnnián kuàilè", "What does this phrase mean?", ["Happy New Year", "Happy birthday", "Good morning"], "新年快乐 means Happy New Year."],
+    ["丝绸之路", "Sīchóu zhī Lù", "What was the Silk Road?", ["Trade routes linking China with lands to the west", "A street where only silk was made", "A river in southern China"], "The Silk Road trade routes grew during the Han dynasty."],
+    ["第二次世界大战", "Dì-èr Cì Shìjiè Dàzhàn", "In which year did World War II end?", ["1945", "1918", "1969"], "World War II ended in 1945."]
+  ]}
+];
+
+const $ = id => document.getElementById(id);
+$("name").textContent = PLAYER_NAME;
+
+if (!window.THREE) {
+  $("error").textContent = "Three.js did not load. Check your internet connection and reload.";
+}
+
+// ---------- Scene ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1230);
+scene.fog = new THREE.Fog(0x0b1230, 22, 80);
+
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 200);
+camera.rotation.order = "YXZ";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.prepend(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xb8c4ff, 0.55));
+const sun = new THREE.DirectionalLight(0x8899ff, 0.35);
+sun.position.set(10, 20, 5);
+scene.add(sun);
+[-28, 0, 28].forEach(z => {
+  const light = new THREE.PointLight(0xff8844, 1, 32);
+  light.position.set(0, 5, z);
+  scene.add(light);
+});
+
+// ---------- Helpers ----------
+const colliders = [];
+const mat = (color, glow = 0) =>
+  new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: glow });
+
+function add(geo, material, x, y, z, parent = scene) {
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+const box = (w, h, d, color, x, y, z, parent, glow) =>
+  add(new THREE.BoxGeometry(w, h, d), mat(color, glow), x, y, z, parent);
+const ball = (r, color, x, y, z, parent, glow) =>
+  add(new THREE.SphereGeometry(r, 16, 12), mat(color, glow), x, y, z, parent);
+const cyl = (rt, rb, h, color, x, y, z, parent) =>
+  add(new THREE.CylinderGeometry(rt, rb, h, 14), mat(color), x, y, z, parent);
+const solid = (x, z, w, d) =>
+  colliders.push({ x1: x - w / 2, x2: x + w / 2, z1: z - d / 2, z2: z + d / 2 });
+
+// Text signs are drawn in code, so no image files are needed
+function sign(text, w, h, x, y, z, rotY = 0) {
+  const c = document.createElement("canvas");
+  c.width = 128 * w; c.height = 128 * h;
+  const g = c.getContext("2d");
+  g.fillStyle = "#b5121b"; g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = "#ffd76a"; g.lineWidth = 8; g.strokeRect(4, 4, c.width - 8, c.height - 8);
+  g.fillStyle = "#ffd76a"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = "bold " + Math.min(c.height * 0.7, c.width / text.length * 0.85) + "px serif";
+  g.fillText(text, c.width / 2, c.height / 2);
+  const m = add(new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }), x, y, z);
+  m.rotation.y = rotY;
+  return m;
+}
+
+// ---------- Street ----------
+box(30, 0.2, 90, 0x8b9092, 0, -0.1, 0);
+for (let z = -42; z <= 42; z += 3) box(18, 0.02, 0.08, 0x6d7274, 0, 0.01, z);
+
+// Houses on both sides
+for (let z = -38; z <= 38; z += 8) {
+  [-1, 1].forEach(s => {
+    const h = 5 + Math.abs(z % 3);
+    box(5, h, 7.4, 0xeeeae0, s * 12, h / 2, z);
+    box(6.4, 0.4, 8, 0x252a2e, s * 11.8, h + 0.2, z);
+    box(4.4, 0.5, 7, 0x353c41, s * 11.8, h + 0.65, z);
+    box(0.1, 2.6, 1.6, 0xa3141c, s * 9.45, 1.3, z);
+    [-2.4, 2.4].forEach(o => box(0.1, 1.2, 1.3, 0xffc76b, s * 9.45, 2.3, z + o, scene, 0.7));
+    sign("福", 1, 1, s * 9.38, 3.4, z, -s * Math.PI / 2);
+  });
+}
+// End walls
+box(30, 7, 1, 0xd9d5ca, 0, 3.5, 44);
+box(30, 7, 1, 0xd9d5ca, 0, 3.5, -44);
+
+// Canal with stone edge and small arched bridges
+box(1.2, 0.03, 86, 0x3f7f86, -8.7, 0.03, 0, scene, 0.25);
+box(0.2, 0.3, 86, 0xb9bcb8, -8, 0.15, 0);
+[-14, 2, 28].forEach(z => {
+  const arch = add(new THREE.TorusGeometry(0.75, 0.16, 8, 20, Math.PI), mat(0xb9bcb8), -8.7, 0.05, z);
+  arch.scale.y = 0.8;
+});
+
+// Willow trees
+[-34, -14, 2, 15, 28].forEach(z => {
+  cyl(0.12, 0.18, 3, 0x5d4632, -8.2, 1.5, z);
+  ball(0.9, 0x8cae5c, -8.2, 3.4, z).scale.y = 0.7;
+  for (let i = 0; i < 10; i++)
+    box(0.05, 1.5, 0.05, 0x9dbf68, -8.2 + Math.cos(i * 0.63) * 0.8, 2.6, z + Math.sin(i * 0.63) * 0.8);
+});
+
+// Bamboo clumps
+[-30, -13, 2, 14, 27].forEach(z => {
+  for (let i = 0; i < 7; i++) {
+    const x = 8.9 + (i % 3) * 0.2, h = 3 + (i % 4) * 0.5;
+    cyl(0.06, 0.07, h, 0x5f9650, x, h / 2, z + i * 0.25 - 0.75);
+    ball(0.3, 0x74a85c, x, h, z + i * 0.25 - 0.75).scale.y = 0.4;
+  }
+});
+
+// Distant mountains in the mist
+for (let i = 0; i < 14; i++) {
+  const s = i % 2 ? 1 : -1;
+  add(new THREE.ConeGeometry(11, 20 + (i % 4) * 5, 7), mat(0x4f6b68), s * (30 + (i % 3) * 5), 9, -48 + i * 7);
+}
+
+// Lantern strings
+const lanterns = [];
+for (let z = -36; z <= 36; z += 6) {
+  box(19, 0.04, 0.04, 0x222222, 0, 5.4, z);
+  for (let x = -6; x <= 6; x += 3) {
+    const g = new THREE.Group();
+    g.position.set(x, 5.4, z);
+    scene.add(g);
+    ball(0.45, 0xe3262f, 0, -0.65, 0, g, 0.6).scale.y = 0.8;
+    cyl(0.2, 0.2, 0.12, 0xffd76a, 0, -0.27, 0, g);
+    cyl(0.2, 0.2, 0.12, 0xffd76a, 0, -1.02, 0, g);
+    box(0.06, 0.4, 0.06, 0xffd76a, 0, -1.28, 0, g);
+    lanterns.push(g);
+  }
+}
+
+// Gates
+[[30, "姑苏"], [-30, "新年快乐"]].forEach(([z, text]) => {
+  [-7.5, 7.5].forEach(x => { cyl(0.4, 0.45, 7, 0xb5121b, x, 3.5, z); solid(x, z, 0.9, 0.9); });
+  box(17, 0.5, 0.8, 0xb5121b, 0, 6, z);
+  box(18, 0.35, 1.6, 0x1f5c4a, 0, 7.4, z);
+  sign(text, 6, 1.2, 0, 6.8, z + 0.45);
+  sign(text, 6, 1.2, 0, 6.8, z - 0.45, Math.PI);
+});
+
+// Market stalls
+[[6, 22, 0xe3262f], [-6, 20, 0xf2a93b], [-6, 8, 0x2e8b57], [6, -6, 0xf2a93b],
+ [-6, -24, 0xe3262f], [6, -21, 0x2e8b57]].forEach(([x, z, color]) => {
+  box(2, 1, 3, 0x7a4a28, x, 0.5, z);
+  [-0.9, 0.9].forEach(dx => [-1.4, 1.4].forEach(dz => cyl(0.06, 0.06, 2.8, 0x4a2c18, x + dx, 1.4, z + dz)));
+  box(2.4, 0.2, 3.4, color, x, 2.9, z);
+  solid(x, z, 2, 3);
+});
+
+// ---------- Chinese food (one kind on each stall) ----------
+function food(x, z, name, make) {
+  for (let i = -1; i <= 1; i++) make(x, z + i * 0.9);
+  const s = Math.sign(x);
+  sign(name, 2.6, 0.5, x - s * 1.02, 0.6, z, -s * Math.PI / 2);
+}
+const plate = (x, z) => cyl(0.42, 0.34, 0.07, 0x9fd0e8, x, 1.04, z);
+
+food(6, 22, "饺子 jiǎozi", (x, z) => {          // dumplings
+  plate(x, z);
+  [-0.18, 0, 0.18].forEach(d => ball(0.16, 0xfff0d0, x + d, 1.15, z).scale.set(0.6, 0.7, 1.4));
+});
+food(-6, 20, "包子 bāozi", (x, z) => {           // buns in a bamboo steamer
+  cyl(0.42, 0.42, 0.22, 0xc99a55, x, 1.11, z);
+  [-0.18, 0.18].forEach(d => {
+    ball(0.2, 0xfffaf0, x + d, 1.3, z);
+    ball(0.05, 0xe8d8b8, x + d, 1.5, z);
+  });
+});
+food(-6, 8, "鱼 yú", (x, z) => {                 // fish
+  plate(x, z);
+  ball(0.2, 0xd9822b, x, 1.18, z).scale.set(1.7, 0.7, 0.8);
+  const tail = add(new THREE.ConeGeometry(0.16, 0.25, 4), mat(0xc96f1e), x - 0.42, 1.18, z);
+  tail.rotation.z = -Math.PI / 2;
+  ball(0.035, 0x111111, x + 0.25, 1.25, z + 0.1);
+});
+food(6, -6, "年糕 niángāo", (x, z) => {          // New Year cake
+  plate(x, z);
+  cyl(0.3, 0.3, 0.22, 0xb8742a, x, 1.18, z);
+  ball(0.07, 0xc0151d, x, 1.33, z);
+});
+food(-6, -24, "汤圆 tāngyuán", (x, z) => {       // sweet rice balls
+  cyl(0.38, 0.22, 0.25, 0xc0262f, x, 1.13, z);
+  [[-0.14, 0], [0.14, 0], [0, 0.14], [0, -0.14]].forEach(([a, b]) => ball(0.11, 0xffffff, x + a, 1.29, z + b));
+});
+food(6, -21, "糖葫芦 tánghúlu", (x, z) => {      // candied hawthorn sticks
+  cyl(0.18, 0.22, 0.15, 0x6b4426, x, 1.07, z);
+  cyl(0.025, 0.025, 1, 0xd9b77a, x, 1.6, z);
+  for (let i = 0; i < 4; i++) ball(0.13, 0xd6101c, x, 1.4 + i * 0.22, z, scene, 0.35);
+});
+
+// ---------- Pandas ----------
+const pandas = [];
+function panda(x, z, rotY) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+  scene.add(g);
+  const white = 0xf4f4f0, black = 0x18181c;
+  ball(0.65, white, 0, 0.7, 0, g, 0.15);
+  [-1, 1].forEach(s => {
+    ball(0.28, black, s * 0.42, 0.25, 0.35, g);                    // feet
+    ball(0.22, black, s * 0.55, 0.9, 0.25, g).scale.y = 1.5;       // arms
+  });
+  const head = new THREE.Group();
+  head.position.y = 1.6;
+  g.add(head);
+  ball(0.48, white, 0, 0, 0, head, 0.15);
+  [-1, 1].forEach(s => {
+    ball(0.16, black, s * 0.34, 0.38, 0, head);                    // ears
+    ball(0.13, black, s * 0.18, 0.05, 0.4, head).scale.z = 0.6;    // eye patches
+    ball(0.035, 0xffffff, s * 0.17, 0.07, 0.49, head, 0.8);
+  });
+  ball(0.08, black, 0, -0.13, 0.47, head);
+  cyl(0.04, 0.04, 1.3, 0x4f9a3a, 0.15, 1, 0.65, g).rotation.z = 0.7;   // bamboo
+  solid(x, z, 1.4, 1.4);
+  pandas.push(head);
+}
+panda(6.5, 33, -2.2);
+panda(7, 8, -Math.PI / 2);
+panda(-7, -6, Math.PI / 2);
+panda(-7, -35, 0.8);
+panda(4.5, -39, -0.4);
+panda(-3.5, 33, 2.6);
+sign("熊猫 xióngmāo", 3, 0.6, -8.7, 4.4, 33, Math.PI / 2);
+
+// ---------- Dress up ----------
+const outfit = { gender: "girl", color: 0xd7182a, hat: "none" };
+
+function makeKid(look = outfit) {
+  const g = new THREE.Group();
+  const skin = 0xf2c49b, hair = 0x1b1210, gold = 0xffd13d;
+  const girl = look.gender === "girl";
+  const legs = [], arms = [];
+  [-0.16, 0.16].forEach(x => {
+    const leg = new THREE.Group();
+    leg.position.set(x, 0.65, 0);
+    g.add(leg);
+    box(0.18, 0.6, 0.2, girl ? skin : 0x252a44, 0, -0.35, 0, leg);
+    box(0.22, 0.12, 0.3, 0x7a0d18, 0, -0.59, 0.05, leg);
+    legs.push(leg);
+  });
+  if (girl) cyl(0.25, 0.55, 0.85, look.color, 0, 0.95, 0, g);
+  else cyl(0.3, 0.34, 0.8, look.color, 0, 0.98, 0, g);
+  [1.1, 0.95, 0.8].forEach(y => ball(0.04, gold, 0, y, girl ? 0.34 + (1.1 - y) * 0.3 : 0.34, g));
+  [-1, 1].forEach(s => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(s * 0.3, 1.37, 0);
+    g.add(shoulder);
+    const arm = box(0.14, 0.6, 0.16, look.color, s * 0.1, -0.27, 0, shoulder);
+    arm.rotation.z = s * 0.35;
+    ball(0.09, skin, s * 0.22, -0.59, 0, shoulder);
+    arms.push(shoulder);
+  });
+  g.userData = { legs, arms };
+  ball(0.34, skin, 0, 1.69, 0, g, 0.1);
+  ball(0.36, hair, 0, 1.77, -0.07, g);
+  [-0.12, 0.12].forEach(x => ball(0.04, 0x111111, x, 1.7, 0.33, g));
+  box(0.14, 0.035, 0.03, 0xb52b35, 0, 1.55, 0.31, g);
+  if (girl) [-0.33, 0.33].forEach(x => {
+    ball(0.16, hair, x, 2.02, -0.05, g);
+    ball(0.06, 0xe3262f, x, 1.95, 0.1, g, 0.4);
+  });
+  if (look.hat === "horns") [-0.2, 0.2].forEach(x => {
+    const horn = add(new THREE.TorusGeometry(0.17, 0.05, 8, 16, Math.PI), mat(gold, 0.4), x, 2.08, 0.05, g);
+    horn.rotation.y = Math.PI / 2;
+  });
+  if (look.hat === "cap") {
+    cyl(0.2, 0.31, 0.24, 0xa3101c, 0, 2.1, -0.03, g);
+    ball(0.08, gold, 0, 2.27, -0.03, g, 0.4);
+  }
+  if (look.hat === "flower") {
+    for (let i = 0; i < 5; i++)
+      ball(0.07, 0xff7fb0, 0.22 + Math.cos(i * 1.256) * 0.09, 2.04 + Math.sin(i * 1.256) * 0.09, 0.2, g, 0.4);
+    ball(0.05, gold, 0.22, 2.04, 0.25, g, 0.4);
+  }
+  return g;
+}
+
+// Small 3D preview of your character
+const kidRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+kidRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+kidRenderer.setSize(180, 220);
+$("startKid").appendChild(kidRenderer.domElement);
+const kidScene = new THREE.Scene();
+kidScene.add(new THREE.AmbientLight(0xffffff, 0.7));
+const kidLight = new THREE.DirectionalLight(0xffffff, 0.5);
+kidLight.position.set(2, 3, 4);
+kidScene.add(kidLight);
+const kidCamera = new THREE.PerspectiveCamera(40, 180 / 220, 0.1, 20);
+kidCamera.position.set(0, 1.25, 3.6);
+kidCamera.lookAt(0, 1.15, 0);
+let kid = null;
+
+// Your own sleeves and hands, seen in first person
+const sleeveMat = mat(outfit.color, 0.15);
+scene.add(camera);
+[-1, 1].forEach(s => {
+  const arm = new THREE.Group();
+  arm.position.set(s * 0.36, -0.33, -0.65);
+  arm.rotation.set(0.35, s * 0.25, 0);
+  add(new THREE.BoxGeometry(0.11, 0.11, 0.36), sleeveMat, 0, 0, 0.08, arm);
+  box(0.115, 0.115, 0.04, 0xffd13d, 0, 0, -0.1, arm, 0.3);
+  ball(0.06, 0xf2c49b, 0, 0, -0.17, arm, 0.2);
+  camera.add(arm);
+});
+
+function dress() {
+  if (kid) kidScene.remove(kid);
+  kid = makeKid();
+  kidScene.add(kid);
+  sleeveMat.color.setHex(outfit.color);
+  sleeveMat.emissive.setHex(outfit.color);
+}
+
+function choices(rowId, key, options) {
+  options.forEach(([label, value]) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.className = outfit[key] === value ? "on" : "";
+    b.addEventListener("click", () => {
+      outfit[key] = value;
+      [...$(rowId).children].forEach(c => c.className = c === b ? "on" : "");
+      dress();
+    });
+    $(rowId).appendChild(b);
+  });
+}
+choices("genderRow", "gender", [["Girl 女孩 nǚhái", "girl"], ["Boy 男孩 nánhái", "boy"]]);
+choices("colorRow", "color", [["Red 红", 0xd7182a], ["Gold 金", 0xe0a416], ["Pink 粉", 0xe8639a],
+                              ["Blue 蓝", 0x2457b8], ["Green 绿", 0x23834f]]);
+choices("hatRow", "hat", [["No hat", "none"], ["Goat horns", "horns"], ["Festival cap", "cap"], ["Flower", "flower"]]);
+dress();
+
+// Goat statue at the far end
+const goat = new THREE.Group();
+goat.position.set(0, 0, -40);
+scene.add(goat);
+box(4, 1, 2.4, 0xb5121b, 0, 0.5, 0, goat);
+box(2.2, 1.1, 1, 0xf5efe0, 0, 2.3, 0, goat);
+[-0.8, 0.8].forEach(x => [-0.3, 0.3].forEach(z => box(0.25, 0.8, 0.25, 0xd8cfbb, x, 1.4, z, goat)));
+box(0.8, 0.8, 0.7, 0xf5efe0, 1.2, 3.1, 0, goat);
+box(0.5, 0.4, 0.5, 0xe8dcc4, 1.65, 2.95, 0, goat);
+[-0.2, 0.2].forEach(z => {
+  ball(0.07, 0x111111, 1.62, 3.25, z, goat);
+  const horn = add(new THREE.TorusGeometry(0.45, 0.1, 8, 20, Math.PI), mat(0xffc83d, 0.3), 0.8, 3.5, z, goat);
+  horn.rotation.z = 0.3;
+});
+const beard = add(new THREE.ConeGeometry(0.15, 0.5, 8), mat(0xd8cfbb), 1.6, 2.5, 0, goat);
+beard.rotation.x = Math.PI;
+solid(0, -40, 4, 2.4);
+sign("丁未羊年", 5, 1.2, 0, 5, -43.4);
+
+// Stars
+function points(positions, color, size) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  const p = new THREE.Points(geo, new THREE.PointsMaterial({ color, size, fog: false, transparent: true }));
+  scene.add(p);
+  return p;
+}
+const stars = [];
+for (let i = 0; i < 400; i++)
+  stars.push((Math.random() - 0.5) * 160, 25 + Math.random() * 40, (Math.random() - 0.5) * 160);
+points(stars, 0xffffff, 0.25);
+add(new THREE.SphereGeometry(3, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false }), -18, 32, -70);
+
+// ---------- Walking and dancing ----------
+function animate(body, t, action) {
+  const { legs, arms } = body.userData;
+  const swing = action === "walk" ? Math.sin(t * 7) * 0.5 : 0;
+  const dance = action === "dance";
+  legs.forEach((leg, i) => {
+    const s = i ? 1 : -1;
+    leg.rotation.x = swing * s;
+    leg.rotation.z = dance ? s * Math.max(0, Math.sin(t * 6) * s) * 0.45 : 0;
+  });
+  arms.forEach((arm, i) => {
+    const s = i ? 1 : -1;
+    arm.rotation.x = -swing * s;
+    arm.rotation.z = dance ? s * (1.7 + Math.sin(t * 6 + i * Math.PI) * 0.7) : 0;
+  });
+  body.position.y = dance ? Math.abs(Math.sin(t * 6)) * 0.18 : 0;
+}
+
+// ---------- People to talk to ----------
+const people = PEOPLE.map(p => {
+  const body = makeKid({ gender: p.gender, color: p.color, hat: "none" });
+  body.position.set(p.x, 0, p.z);
+  scene.add(body);
+  body.add(sign(p.name, 2.4, 0.5, 0, 2.65, 0));
+  const beam = add(new THREE.CylinderGeometry(0.15, 0.15, 6, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffd76a, transparent: true, opacity: 0.22, depthWrite: false }),
+    p.x, 6, p.z);
+  return { info: p, body, beam, done: false, step: 0 };
+});
+
+// ---------- Your two friends (original characters) ----------
+const friends = [
+  { name: "青禾 Qīng Hé", gender: "girl", color: 0x23a08a, side: -1.7 },
+  { name: "安安 Ān'ān", gender: "boy", color: 0xd9701e, side: 1.7 }
+].map(f => {
+  const body = makeKid({ gender: f.gender, color: f.color, hat: "none" });
+  const label = sign(f.name, 1.6, 0.4, 0, 2.55, 0);
+  body.add(label);
+  scene.add(body);
+  return { body, side: f.side };
+});
+
+// Walk a little ahead of the player, one on each side
+function moveFriends(blend) {
+  friends.forEach(f => {
+    const x = camera.position.x - Math.sin(yaw) * 2.8 + Math.cos(yaw) * f.side;
+    const z = camera.position.z - Math.cos(yaw) * 2.8 - Math.sin(yaw) * f.side;
+    const p = f.body.position;
+    p.x += (Math.max(-7.5, Math.min(8.5, x)) - p.x) * blend;
+    p.z += (Math.max(-42, Math.min(42, z)) - p.z) * blend;
+    f.body.rotation.y = Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
+  });
+}
+
+// ---------- Game state ----------
+let state = "start";          // start, playing, reading, paused, won
+let resumeState = "playing";
+let yaw = 0, pitch = 0, elapsed = 0, found = 0, score = 0;
+const keys = {};
+let fireworks = [], nextFirework = 0;
+
+const formatTime = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+
+function updateHud() {
+  $("score").textContent = "Score: " + score;
+  $("found").textContent = "Friends: " + found + " / " + PEOPLE.length;
+  $("time").textContent = "Time: " + formatTime(elapsed);
+}
+
+function show(id) {
+  ["start", "pause", "win"].forEach(s => $(s).classList.toggle("show", s === id));
+}
+
+function reset() {
+  elapsed = found = score = 0;
+  yaw = pitch = 0;
+  resumeState = "playing";
+  camera.position.set(0, 1.7, 38);
+  moveFriends(1);
+  people.forEach(p => { p.done = false; p.beam.visible = true; });
+  talk = null;
+  correct = 0;
+  $("prompt").textContent = "";
+  fireworks.forEach(f => scene.remove(f.mesh));
+  fireworks = [];
+  $("card").style.display = "none";
+  $("list").innerHTML = "";
+  updateHud();
+}
+
+let talk = null, correct = 0;
+
+const nearby = () => people.find(p => !p.done &&
+  Math.hypot(p.body.position.x - camera.position.x, p.body.position.z - camera.position.z) < 2.5);
+
+function say(han, pin, text, options, hint) {
+  $("who").textContent = talk.person.info.name + " (" + talk.person.info.english + ")";
+  $("cardHan").textContent = han;
+  $("cardPin").textContent = pin;
+  $("cardFact").textContent = text;
+  $("options").innerHTML = "";
+  options.forEach((o, i) => {
+    const p = document.createElement("p");
+    p.textContent = (i + 1) + ".  " + o;
+    $("options").appendChild(p);
+  });
+  $("hint").textContent = hint;
+  $("card").style.display = "block";
+}
+
+function startTalk(person) {
+  talk = { person, index: -1, options: null };
+  state = "reading";          // timer stops while you talk
+  $("prompt").textContent = "";
+  say(...person.info.hello, [], "Press E to start the quiz");
+}
+
+function nextStep() {
+  talk.index++;
+  const q = talk.person.info.quiz[talk.index];
+  if (q) {
+    talk.options = q[3].slice().sort(() => Math.random() - 0.5);
+    say(q[0], q[1], q[2], talk.options, "Press 1, 2 or 3");
+    return;
+  }
+  talk.person.done = true;
+  talk.person.beam.visible = false;
+  talk = null;
+  found++;
+  updateHud();
+  $("card").style.display = "none";
+  if (found < PEOPLE.length) { state = "playing"; return; }
+  win();
+}
+
+function answer(i) {
+  if (!talk.options || !talk.options[i]) return;
+  const q = talk.person.info.quiz[talk.index];
+  const right = talk.options[i] === q[3][0];
+  if (right) { score += 100; correct++; }
+  talk.options = null;
+  const verdict = right ? "对了 duì le! Correct. " : "Not quite. The answer is: " + q[3][0] + ". ";
+  say(q[0], q[1], verdict + q[4], [], "Press E to continue");
+  const p = document.createElement("p");
+  p.textContent = q[0] + " (" + q[1] + "): " + q[4];
+  $("list").appendChild(p);
+  updateHud();
+}
+
+function win() {
+  const bonus = Math.max(0, Math.round(300 - elapsed * 2));
+  score += bonus;
+  updateHud();
+  state = "won";
+  $("result").textContent = "Correct: " + correct + " / 15 | Time: " + formatTime(elapsed) +
+    " | Speed bonus: " + bonus + " | Final score: " + score;
+  $("winKid").appendChild(kidRenderer.domElement);
+  show("win");
+  document.exitPointerLock();
+}
+
+// ---------- Controls ----------
+function lockFailed() {
+  $("error").textContent = "Mouse lock failed. Wait a second and click again.";
+}
+
+function lockMouse() {
+  $("error").textContent = "";
+  try {
+    const request = renderer.domElement.requestPointerLock();
+    if (request && request.catch) request.catch(lockFailed);
+  } catch (e) { lockFailed(); }
+}
+
+$("go").addEventListener("click", () => { reset(); lockMouse(); });
+$("pause").addEventListener("click", lockMouse);
+$("again").addEventListener("click", () => {
+  reset();
+  state = "start";
+  $("startKid").appendChild(kidRenderer.domElement);
+  show("start");
+});
+document.addEventListener("pointerlockerror", lockFailed);
+
+document.addEventListener("pointerlockchange", () => {
+  Object.keys(keys).forEach(k => keys[k] = false);
+  if (document.pointerLockElement === renderer.domElement) {
+    $("error").textContent = "";
+    state = resumeState;
+    resumeState = "playing";
+    show(null);
+  } else if (state === "playing" || state === "reading") {
+    resumeState = state;
+    state = "paused";
+    show("pause");
+  }
+});
+
+document.addEventListener("mousemove", e => {
+  if (state !== "playing" && state !== "reading") return;
+  yaw -= e.movementX * 0.0022;
+  pitch = Math.max(-1.4, Math.min(1.4, pitch - e.movementY * 0.0022));
+});
+document.addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (e.repeat) return;
+  if (state === "playing" && e.code === "KeyE") {
+    const person = nearby();
+    if (person) startTalk(person);
+  } else if (state === "reading") {
+    if (e.code === "KeyE" && !talk.options) nextStep();
+    const n = ["1", "2", "3"].indexOf(e.code.slice(-1));
+    if (n >= 0 && /^(Digit|Numpad)/.test(e.code)) answer(n);
+  }
+});
+document.addEventListener("keyup", e => keys[e.code] = false);
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- Movement ----------
+const RADIUS = 0.4;
+const blocked = (x, z) =>
+  x > 8.8 || x < -7.8 || Math.abs(z) > 42.5 ||
+  colliders.some(c => x > c.x1 - RADIUS && x < c.x2 + RADIUS && z > c.z1 - RADIUS && z < c.z2 + RADIUS);
+
+function move(dt) {
+  const forward = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  const side = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  if (!forward && !side) return;
+  const step = 6 * dt / Math.hypot(forward, side);
+  const dx = (-Math.sin(yaw) * forward + Math.cos(yaw) * side) * step;
+  const dz = (-Math.cos(yaw) * forward - Math.sin(yaw) * side) * step;
+  // Check each direction separately so you slide along obstacles
+  if (!blocked(camera.position.x + dx, camera.position.z)) camera.position.x += dx;
+  if (!blocked(camera.position.x, camera.position.z + dz)) camera.position.z += dz;
+}
+
+// ---------- Fireworks ----------
+function updateFireworks(dt) {
+  nextFirework -= dt;
+  if (state === "won" && nextFirework <= 0) {
+    nextFirework = 0.5;
+    const x = camera.position.x + (Math.random() - 0.5) * 30;
+    const y = 12 + Math.random() * 8;
+    const z = camera.position.z - Math.cos(yaw) * 25;
+    const pos = [], vel = [];
+    for (let i = 0; i < 90; i++) {
+      pos.push(x, y, z);
+      vel.push(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
+        .normalize().multiplyScalar(3 + Math.random() * 3));
+    }
+    const color = [0xff4444, 0xffd76a, 0x66ff99, 0xff77dd][Math.floor(Math.random() * 4)];
+    fireworks.push({ mesh: points(pos, color, 0.4), vel, life: 1.8 });
+  }
+  fireworks = fireworks.filter(f => {
+    f.life -= dt;
+    const a = f.mesh.geometry.attributes.position;
+    f.vel.forEach((v, i) => {
+      v.y -= 2 * dt;
+      a.setXYZ(i, a.getX(i) + v.x * dt, a.getY(i) + v.y * dt, a.getZ(i) + v.z * dt);
+    });
+    a.needsUpdate = true;
+    f.mesh.material.opacity = Math.max(0, f.life / 1.8);
+    if (f.life > 0) return true;
+    scene.remove(f.mesh);
+    f.mesh.geometry.dispose();
+    f.mesh.material.dispose();
+    return false;
+  });
+}
+
+// ---------- Main loop ----------
+const clock = new THREE.Clock();
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  if (state === "playing") {
+    elapsed += dt;
+    move(dt);
+    moveFriends(Math.min(1, dt * 2));
+    const person = nearby();
+    $("prompt").textContent = person ? "Press E to talk with " + person.info.english : "";
+    updateHud();
+  }
+
+  if (state !== "paused") {
+    // People walk, then dance, and stop to face you when you come close
+    people.forEach((p, i) => {
+      const pos = p.body.position;
+      const dx = camera.position.x - pos.x, dz = camera.position.z - pos.z;
+      const close = Math.hypot(dx, dz) < 3.2;
+      let action = "stand";
+      if (!close || state === "won") {
+        p.step += dt;
+        action = (p.step + i * 2) % 10 < 6 ? "walk" : "dance";
+      }
+      if (action === "walk") {
+        const next = p.info.z + Math.sin(p.step * 0.7) * 2;
+        p.body.rotation.y = next > pos.z ? 0 : Math.PI;
+        pos.z += Math.max(-dt * 1.5, Math.min(dt * 1.5, next - pos.z));
+      } else {
+        p.body.rotation.y = Math.atan2(dx, dz);
+      }
+      p.beam.position.z = pos.z;
+      animate(p.body, t, action);
+    });
+
+    // Your friends walk with you and dance when you stop
+    const walking = state === "playing" && (keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD);
+    friends.forEach(f => animate(f.body, t, walking ? "walk" : "dance"));
+
+    lanterns.forEach((l, i) => l.rotation.z = Math.sin(t * 1.5 + i) * 0.08);
+    pandas.forEach((head, i) => head.rotation.z = Math.sin(t * 2 + i) * 0.15);
+    updateFireworks(dt);
+  }
+
+  if (state === "start" || state === "won") {
+    kid.rotation.y = Math.sin(t) * 0.6;
+    animate(kid, t, state === "won" ? "dance" : "stand");
+    kidRenderer.render(kidScene, kidCamera);
+  }
+
+  camera.rotation.set(pitch, yaw, 0);
+  renderer.render(scene, camera);
+}
+
+reset();
+loop();
+</script>
+</body>
+</html>

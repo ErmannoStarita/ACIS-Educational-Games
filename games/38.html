@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>陈小明 · 中国新年3D走动游戏 · 最终优化版</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: #0a0a12;
+            user-select: none;
+        }
+        canvas { display: block; }
+        #ui-container {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        /* ===== HUD ===== */
+        #hud {
+            position: absolute;
+            top: 20px; left: 20px;
+            display: flex;
+            gap: 12px;
+            pointer-events: none;
+            flex-wrap: wrap;
+        }
+        .hud-item {
+            background: linear-gradient(135deg, rgba(20,10,10,0.88), rgba(45,22,10,0.88));
+            color: #ffd966;
+            padding: 9px 18px;
+            border-radius: 40px;
+            border: 2px solid #c0392b;
+            box-shadow: 0 0 22px rgba(255,215,0,0.22), inset 0 0 18px rgba(255,215,0,0.04);
+            font-size: 1.02rem;
+            letter-spacing: 1px;
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            transition: transform 0.2s;
+        }
+        .hud-item .icon { font-size: 1.25rem; }
+        .hud-item .value { color: #fff8e7; font-weight: 700; min-width: 18px; text-align: center; }
+        .hud-item.bump {
+            animation: bump 0.35s ease;
+        }
+        @keyframes bump {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.18); }
+            100% { transform: scale(1); }
+        }
+        /* ===== 我的更改面板 ===== */
+        #my-changes-panel {
+            position: absolute;
+            top: 20px; right: 20px;
+            background: linear-gradient(135deg, rgba(25,25,35,0.96), rgba(15,15,25,0.96));
+            color: #f0e68c;
+            padding: 18px 22px;
+            border-radius: 18px;
+            border-left: 6px solid #e6b800;
+            max-width: 350px;
+            font-size: 0.84rem;
+            pointer-events: none;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.75);
+            line-height: 1.7;
+            display: none;
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        #my-changes-panel h3 {
+            margin: 0 0 10px 0;
+            color: #ffb347;
+            font-size: 1.08rem;
+            border-bottom: 1px solid #b8860b;
+            padding-bottom: 6px;
+            letter-spacing: 1px;
+        }
+        #my-changes-panel ul { margin: 0; padding-left: 18px; }
+        #my-changes-panel li { margin-bottom: 7px; }
+        #my-changes-panel li strong { color: #ffcc66; }
+        /* ===== 问题面板 ===== */
+        #question-panel {
+            position: absolute;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, rgba(12,12,22,0.97), rgba(22,16,28,0.97));
+            color: #fff8e7;
+            padding: 24px 32px;
+            border-radius: 28px;
+            border: 2px solid #f1c40f;
+            box-shadow: 0 0 55px rgba(241,196,15,0.32), 0 10px 45px rgba(0,0,0,0.85);
+            z-index: 20;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            max-width: 94%;
+            width: 740px;
+            pointer-events: auto;
+            display: none;
+            flex-direction: column;
+            gap: 16px;
+            animation: popUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        @keyframes popUp {
+            from { opacity: 0; transform: translateX(-50%) translateY(30px) scale(0.94); }
+            to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+        }
+        #question-text {
+            font-size: 1.12rem;
+            font-weight: 600;
+            color: #ffd966;
+            line-height: 1.6;
+        }
+        #question-text .english {
+            font-size: 0.88rem;
+            color: #a0c0e0;
+            font-weight: normal;
+            display: block;
+            margin-top: 4px;
+        }
+        #question-text .hanzi-pinyin {
+            display: block;
+            font-size: 0.84rem;
+            color: #7fb0d0;
+            font-weight: normal;
+            margin-top: 6px;
+            letter-spacing: 0.5px;
+        }
+        .answer-buttons {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .answer-btn {
+            background: linear-gradient(135deg, #c0392b, #a93226);
+            border: none;
+            color: white;
+            padding: 12px 22px;
+            border-radius: 50px;
+            font-size: 0.98rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 0 #7a1f1a, 0 4px 15px rgba(0,0,0,0.4);
+            letter-spacing: 0.5px;
+            flex: 1 1 auto;
+            min-width: 140px;
+        }
+        .answer-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            transform: translateY(-3px);
+            box-shadow: 0 7px 0 #7a1f1a, 0 8px 20px rgba(0,0,0,0.5);
+        }
+        .answer-btn:active:not(:disabled) {
+            transform: translateY(1px);
+            box-shadow: 0 3px 0 #7a1f1a;
+        }
+        .answer-btn.correct {
+            background: linear-gradient(135deg, #27ae60, #1e8449);
+            box-shadow: 0 4px 0 #145a2e, 0 0 28px rgba(39,174,96,0.65);
+        }
+        .answer-btn.wrong {
+            background: linear-gradient(135deg, #7f8c8d, #5d6d6e);
+            box-shadow: 0 4px 0 #3d4a4b;
+        }
+        .answer-btn:disabled { cursor: default; opacity: 0.85; transform: none !important; }
+        /* ===== 状态消息 ===== */
+        #status-message {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, rgba(10,5,5,0.96), rgba(35,18,5,0.96));
+            color: #ffd966;
+            padding: 20px 46px;
+            border-radius: 60px;
+            font-size: 1.6rem;
+            font-weight: bold;
+            border: 3px solid #f1c40f;
+            z-index: 30;
+            display: none;
+            text-align: center;
+            pointer-events: none;
+            white-space: nowrap;
+            box-shadow: 0 0 85px rgba(241,196,15,0.5), 0 0 30px rgba(255,100,0,0.3);
+            letter-spacing: 2px;
+            text-shadow: 0 0 20px rgba(255,200,0,0.8);
+            animation: statusPop 0.3s ease;
+        }
+        @keyframes statusPop {
+            from { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+        /* ===== 开始画面 ===== */
+        #start-screen {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: radial-gradient(ellipse at center, #1a0a0a 0%, #0d0505 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            color: #f5e6d3;
+            text-align: center;
+            padding: 20px;
+            transition: opacity 0.6s ease;
+        }
+        #start-screen.fade-out { opacity: 0; pointer-events: none; }
+        #start-screen h1 {
+            font-size: 3.6rem;
+            margin: 0;
+            background: linear-gradient(180deg, #ffd966, #e6b800, #b8860b);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 45px rgba(230,184,0,0.5);
+            letter-spacing: 6px;
+            font-weight: 900;
+        }
+        #start-screen h2 {
+            font-size: 1.65rem;
+            margin: 18px 0 6px;
+            color: #ffb347;
+            font-weight: 400;
+            letter-spacing: 3px;
+        }
+        #start-screen .subtitle {
+            font-size: 1.1rem;
+            color: #d4b48c;
+            margin-bottom: 34px;
+            border-top: 1px solid rgba(184,134,11,0.4);
+            padding-top: 22px;
+            letter-spacing: 4px;
+        }
+        #start-btn {
+            background: linear-gradient(135deg, #c0392b, #a93226);
+            color: white;
+            border: none;
+            padding: 17px 62px;
+            font-size: 1.65rem;
+            border-radius: 80px;
+            cursor: pointer;
+            font-weight: bold;
+            letter-spacing: 4px;
+            box-shadow: 0 10px 0 #7a1f1a, 0 0 50px rgba(230,126,34,0.5);
+            transition: all 0.15s ease;
+            margin-top: 10px;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.4);
+        }
+        #start-btn:hover {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            transform: translateY(-5px);
+            box-shadow: 0 15px 0 #7a1f1a, 0 0 70px rgba(230,126,34,0.7);
+        }
+        #start-btn:active {
+            transform: translateY(5px);
+            box-shadow: 0 5px 0 #7a1f1a, 0 0 30px rgba(230,126,34,0.5);
+        }
+        .start-footer {
+            position: absolute;
+            bottom: 22px;
+            color: #8a7a6a;
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+        }
+        /* ===== 操作提示 ===== */
+        .controls-hint {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10,10,20,0.72);
+            color: #bbb;
+            padding: 9px 26px;
+            border-radius: 40px;
+            font-size: 0.92rem;
+            z-index: 15;
+            pointer-events: none;
+            border: 1px solid rgba(255,215,0,0.18);
+            backdrop-filter: blur(5px);
+            white-space: nowrap;
+            letter-spacing: 1px;
+            transition: opacity 0.5s;
+        }
+        .controls-hint kbd {
+            background: rgba(255,215,0,0.15);
+            border: 1px solid rgba(255,215,0,0.4);
+            border-radius: 6px;
+            padding: 2px 7px;
+            font-family: inherit;
+            color: #ffd966;
+            margin: 0 1px;
+            font-size: 0.85rem;
+        }
+        /* ===== 胜利覆盖层 ===== */
+        #victory-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: radial-gradient(ellipse at center, rgba(20,5,5,0.85) 0%, rgba(5,0,0,0.95) 100%);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            z-index: 50;
+            pointer-events: none;
+            text-align: center;
+        }
+        #victory-overlay .big-text {
+            font-size: 4rem;
+            font-weight: 900;
+            background: linear-gradient(180deg, #ffd966, #e6b800, #b8860b);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 60px rgba(255,215,0,0.6);
+            letter-spacing: 8px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        #victory-overlay .sub-text {
+            font-size: 1.45rem;
+            color: #ffb347;
+            margin-top: 20px;
+            letter-spacing: 4px;
+        }
+        @keyframes pulse {
+            0%,100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.9; }
+        }
+        /* ===== 加载画面 ===== */
+        #loading-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: #0a0a12;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            transition: opacity 0.5s;
+        }
+        #loading-overlay.hidden { opacity: 0; pointer-events: none; }
+        .spinner {
+            width: 58px; height: 58px;
+            border: 4px solid rgba(255,215,0,0.2);
+            border-top-color: #ffd966;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        /* 响应式 */
+        @media (max-width: 680px) {
+            #start-screen h1 { font-size: 2.2rem; letter-spacing: 3px; }
+            #start-screen h2 { font-size: 1.1rem; }
+            #question-panel { padding: 18px 20px; width: 94%; }
+            .answer-btn { min-width: 100px; padding: 10px 14px; font-size: 0.9rem; }
+            .hud-item { font-size: 0.85rem; padding: 7px 12px; }
+            .controls-hint { font-size: 0.78rem; padding: 7px 14px; white-space: normal; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 加载画面 -->
+    <div id="loading-overlay"><div class="spinner"></div></div>
+
+    <!-- 开始画面 -->
+    <div id="start-screen">
+        <h1>🏮 陈小明 · 中国新年3D走动游戏 🏮</h1>
+        <h2>WASD 移动 · 点击收集 · 知识问答</h2>
+        <div class="subtitle">🧧 探索 · 学习 · 收集 🧧</div>
+        <button id="start-btn">开始游戏</button>
+        <div class="start-footer">按 M 键查看“我的更改” | 收集金币并回答问题解锁新区域</div>
+    </div>
+
+    <!-- UI容器 -->
+    <div id="ui-container">
+        <!-- HUD -->
+        <div id="hud">
+            <div class="hud-item" id="coin-hud">
+                <span class="icon">🧧</span>
+                <span>金币</span>
+                <span class="value" id="coin-count">0</span>
+                <span style="opacity:0.7;">/</span>
+                <span class="value" id="coin-total">5</span>
+            </div>
+            <div class="hud-item">
+                <span class="icon">🗺️</span>
+                <span>区域</span>
+                <span class="value" id="zone-display">1</span>
+            </div>
+        </div>
+
+        <!-- 我的更改面板 -->
+        <div id="my-changes-panel">
+            <h3>📝 我的更改 (按 M 切换)</h3>
+            <ul>
+                <li><strong>添加了“福气小蛇”角色</strong> — 因为蛇年象征智慧与灵活，我让它作为可操控的向导。</li>
+                <li><strong>新增“饺子厨房”地点</strong> — 用3D模型展示包饺子，因为饺子是北方年夜饭必备。</li>
+                <li><strong>设计了“红包问答挑战”</strong> — 必须答对一道春节知识题才能解锁下一区域，让学习变得有趣。</li>
+                <li><strong>加入了三个真实春节知识</strong>（英文+汉字+拼音） — 展示在每道问答题上，确保大家学到真实文化。</li>
+                <li><strong>升级为可走动的3D模式</strong> — 现在可以用 WASD 自由移动小蛇，视角会平滑跟随。</li>
+                <li><strong>优化了画面与操作手感</strong> — 增加了动态光照、平滑镜头、金币悬浮动画和更精致的UI。</li>
+                <li><strong>加入了花瓣粒子与胜利覆盖层</strong> — 让节日氛围更浓，通关庆祝更有仪式感。</li>
+                <li><strong>修复了之前金币收集后不更新的问题</strong> — 现在每一枚金币都计入总数并实时刷新。</li>
+            </ul>
+        </div>
+
+        <!-- 问题面板 -->
+        <div id="question-panel">
+            <div id="question-text">问题加载中...</div>
+            <div class="answer-buttons" id="answer-buttons"></div>
+        </div>
+
+        <!-- 状态消息 -->
+        <div id="status-message"></div>
+
+        <!-- 操作提示 -->
+        <div class="controls-hint">
+            ⌨️ <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 &nbsp;|&nbsp; 🖱️ 点击金币收集 &nbsp;|&nbsp; <kbd>M</kbd> 查看更改
+        </div>
+    </div>
+
+    <!-- 胜利覆盖层 -->
+    <div id="victory-overlay">
+        <div class="big-text">🎉 新年快乐 🎉</div>
+        <div class="sub-text">万事如意 · 恭喜通关</div>
+    </div>
+
+    <!-- 引入 Three.js -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.126.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.126.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ==================== 基础场景 ====================
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0a18);
+        scene.fog = new THREE.FogExp2(0x0a0a18, 0.011);
+
+        const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 200);
+        camera.position.set(0, 10, 16);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.12;
+        document.body.appendChild(renderer.domElement);
+
+        // ==================== 相机控制 ====================
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.autoRotate = false;
+        controls.enableZoom = true;
+        controls.enablePan = false;
+        controls.maxPolarAngle = Math.PI / 2.15;
+        controls.minDistance = 9;
+        controls.maxDistance = 22;
+        controls.target.set(0, 1.2, 0);
+
+        // ==================== 灯光 ====================
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+
+        const mainLight = new THREE.DirectionalLight(0xffeedd, 1.25);
+        mainLight.position.set(8, 16, 10);
+        mainLight.castShadow = true;
+        mainLight.shadow.mapSize.set(1024, 1024);
+        mainLight.shadow.camera.left = -15;
+        mainLight.shadow.camera.right = 15;
+        mainLight.shadow.camera.top = 15;
+        mainLight.shadow.camera.bottom = -15;
+        mainLight.shadow.bias = -0.0005;
+        scene.add(mainLight);
+
+        const backLight = new THREE.PointLight(0x4488ff, 0.55);
+        backLight.position.set(-8, 5, -10);
+        scene.add(backLight);
+
+        const lanternLight1 = new THREE.PointLight(0xff5500, 0.9, 18);
+        lanternLight1.position.set(5, 4, 5);
+        scene.add(lanternLight1);
+        const lanternLight2 = new THREE.PointLight(0xff5500, 0.9, 18);
+        lanternLight2.position.set(-5, 4, -5);
+        scene.add(lanternLight2);
+        const lanternLight3 = new THREE.PointLight(0xffaa00, 0.55, 15);
+        lanternLight3.position.set(0, 5, 0);
+        scene.add(lanternLight3);
+
+        // ==================== 地面 ====================
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x4a1a1a, roughness: 0.75, metalness: 0.1 });
+        const floor = new THREE.Mesh(new THREE.CircleGeometry(16, 64), floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = -0.01;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        const gridHelper = new THREE.GridHelper(24, 24, 0x8b3a3a, 0x5a2a2a);
+        gridHelper.position.y = 0;
+        scene.add(gridHelper);
+
+        // 中心福字圆盘
+        const fuDiscMat = new THREE.MeshStandardMaterial({ color: 0xc0392b, emissive: 0x330000 });
+        const fuDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.08, 32), fuDiscMat);
+        fuDisc.position.set(0, 0.04, 0);
+        fuDisc.receiveShadow = true;
+        scene.add(fuDisc);
+        const ringMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x442200 });
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.06, 16, 48), ringMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.08;
+        scene.add(ring);
+
+        // ==================== 玩家：福气小蛇 ====================
+        const playerGroup = new THREE.Group();
+
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0x442200, roughness: 0.4, metalness: 0.1 });
+        const bodyPositions = [
+            [0, 0.4, 0], [0.5, 0.4, -0.3], [1.0, 0.42, -0.6], [1.5, 0.5, -0.8],
+            [1.9, 0.65, -0.9], [2.2, 0.9, -0.9], [2.4, 1.2, -0.8], [2.5, 1.5, -0.6]
+        ];
+        bodyPositions.forEach((pos, i) => {
+            const r = 0.42 - i * 0.025;
+            const sphere = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 18), bodyMat);
+            sphere.position.set(pos[0], pos[1], pos[2]);
+            sphere.castShadow = true;
+            sphere.receiveShadow = true;
+            playerGroup.add(sphere);
+        });
+
+        const headMat = new THREE.MeshStandardMaterial({ color: 0xffcc00, emissive: 0x442200, roughness: 0.35 });
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.58, 20, 20), headMat);
+        head.position.set(2.75, 1.7, -0.5);
+        head.castShadow = true;
+        playerGroup.add(head);
+
+        // 眼睛
+        const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+        const eye1White = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), eyeWhiteMat);
+        eye1White.position.set(3.0, 1.85, -0.28);
+        playerGroup.add(eye1White);
+        const eye2White = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), eyeWhiteMat);
+        eye2White.position.set(3.0, 1.85, -0.72);
+        playerGroup.add(eye2White);
+        const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
+        eye1.position.set(3.05, 1.88, -0.28);
+        playerGroup.add(eye1);
+        const eye2 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
+        eye2.position.set(3.05, 1.88, -0.72);
+        playerGroup.add(eye2);
+
+        // 小红帽
+        const hatMat = new THREE.MeshStandardMaterial({ color: 0xc0392b, emissive: 0x220000 });
+        const hat = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.7, 10), hatMat);
+        hat.position.set(2.75, 2.15, -0.5);
+        hat.rotation.x = 0.15;
+        hat.castShadow = true;
+        playerGroup.add(hat);
+        const hatBall = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x442200 }));
+        hatBall.position.set(2.75, 2.5, -0.5);
+        playerGroup.add(hatBall);
+
+        // 尾巴尖
+        const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0x442200 }));
+        tailTip.position.set(-0.25, 0.4, 0.25);
+        playerGroup.add(tailTip);
+
+        // 舌头
+        const tongueMat = new THREE.MeshStandardMaterial({ color: 0xff3333 });
+        const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.4), tongueMat);
+        tongue.position.set(3.15, 1.75, -0.5);
+        playerGroup.add(tongue);
+
+        playerGroup.position.set(0, 0, 0);
+        playerGroup.rotation.y = -0.4;
+        scene.add(playerGroup);
+
+        const playerState = { speed: 5.5 };
+
+        // ==================== 饺子厨房 ====================
+        const kitchenGroup = new THREE.Group();
+        const tableMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.7 });
+        const tableTop = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 2.2), tableMat);
+        tableTop.position.set(0, 0.85, 0);
+        tableTop.castShadow = true;
+        tableTop.receiveShadow = true;
+        kitchenGroup.add(tableTop);
+
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.8 });
+        const legPos = [[-1.3, 0.42, -0.9], [1.3, 0.42, -0.9], [-1.3, 0.42, 0.9], [1.3, 0.42, 0.9]];
+        legPos.forEach(p => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.84, 0.18), legMat);
+            leg.position.set(p[0], p[1], p[2]);
+            leg.castShadow = true;
+            leg.receiveShadow = true;
+            kitchenGroup.add(leg);
+        });
+
+        const plateMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, roughness: 0.3, metalness: 0.1 });
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.08, 24), plateMat);
+        plate.position.set(0, 1.0, 0);
+        plate.castShadow = true;
+        plate.receiveShadow = true;
+        kitchenGroup.add(plate);
+
+        const plateRing = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.03, 8, 32), new THREE.MeshStandardMaterial({ color: 0xc0392b }));
+        plateRing.rotation.x = Math.PI / 2;
+        plateRing.position.set(0, 1.05, 0);
+        kitchenGroup.add(plateRing);
+
+        const dumplingMat = new THREE.MeshStandardMaterial({ color: 0xf5deb3, roughness: 0.6 });
+        const dumplingPos = [[-0.35, 1.1, 0.25], [0.35, 1.1, -0.15], [0, 1.1, 0.45], [-0.25, 1.1, -0.35], [0.4, 1.1, 0.3], [0.1, 1.1, -0.4]];
+        dumplingPos.forEach(p => {
+            const dump = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), dumplingMat);
+            dump.position.set(p[0], p[1], p[2]);
+            dump.scale.set(1.15, 0.75, 1);
+            dump.castShadow = true;
+            kitchenGroup.add(dump);
+        });
+
+        const bowlMat = new THREE.MeshStandardMaterial({ color: 0x2e86c1, roughness: 0.4 });
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 0.25, 16), bowlMat);
+        bowl.position.set(1.2, 1.08, 0.6);
+        bowl.castShadow = true;
+        kitchenGroup.add(bowl);
+
+        kitchenGroup.position.set(4, 0, -4);
+        scene.add(kitchenGroup);
+
+        // ==================== 灯笼 ====================
+        function createLantern(x, y, z, color = 0xff3333) {
+            const group = new THREE.Group();
+            const bodyMat = new THREE.MeshStandardMaterial({ color: color, emissive: 0x441100, roughness: 0.5 });
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.9, 10), bodyMat);
+            body.castShadow = true;
+            group.add(body);
+            const topMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x332200 });
+            const top = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 10), topMat);
+            top.position.y = 0.5;
+            group.add(top);
+            const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 10), topMat);
+            bottom.position.y = -0.5;
+            group.add(bottom);
+            const tasselMat = new THREE.MeshStandardMaterial({ color: 0xffd700 });
+            const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.35, 6), tasselMat);
+            tassel.position.y = -0.72;
+            group.add(tassel);
+            const light = new THREE.PointLight(color, 0.3, 6);
+            light.position.y = -0.2;
+            group.add(light);
+            group.position.set(x, y, z);
+            return group;
+        }
+
+        scene.add(createLantern(6, 3.8, 6, 0xff4444));
+        scene.add(createLantern(-6, 3.8, 6, 0xff4444));
+        scene.add(createLantern(6, 3.8, -6, 0xffaa44));
+        scene.add(createLantern(-6, 3.8, -6, 0xffaa44));
+        scene.add(createLantern(0, 4.2, 0, 0xff5555));
+
+        // ==================== 星空 & 花瓣 ====================
+        const starsGeometry = new THREE.BufferGeometry();
+        const starsCount = 800;
+        const starPositions = new Float32Array(starsCount * 3);
+        for (let i = 0; i < starsCount * 3; i += 3) {
+            starPositions[i] = (Math.random() - 0.5) * 300;
+            starPositions[i+1] = (Math.random() - 0.5) * 300;
+            starPositions[i+2] = (Math.random() - 0.5) * 300;
+        }
+        starsGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starsMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, transparent: true, opacity: 0.8 });
+        const stars = new THREE.Points(starsGeometry, starsMaterial);
+        scene.add(stars);
+
+        const petalCount = 60;
+        const petalGeo = new THREE.BufferGeometry();
+        const petalPositions = new Float32Array(petalCount * 3);
+        const petalSpeeds = [];
+        for (let i = 0; i < petalCount; i++) {
+            petalPositions[i*3] = (Math.random() - 0.5) * 30;
+            petalPositions[i*3+1] = Math.random() * 20;
+            petalPositions[i*3+2] = (Math.random() - 0.5) * 30;
+            petalSpeeds.push({ y: 0.3 + Math.random() * 0.6, x: (Math.random() - 0.5) * 0.3, z: (Math.random() - 0.5) * 0.3 });
+        }
+        petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPositions, 3));
+        const petalMat = new THREE.PointsMaterial({ color: 0xffaa88, size: 0.25, transparent: true, opacity: 0.7 });
+        const petals = new THREE.Points(petalGeo, petalMat);
+        scene.add(petals);
+
+        // ==================== 游戏状态 ====================
+        const state = {
+            coinsCollected: 0,
+            totalCoins: 5,
+            zone: 1,
+            questionsAnswered: 0,
+            currentQuestionIndex: -1,
+            canAnswer: true,
+            gameWon: false,
+            gameStarted: false
+        };
+
+        const coins = [];
+
+        // 界面元素
+        const coinCountSpan = document.getElementById('coin-count');
+        const coinTotalSpan = document.getElementById('coin-total');
+        const zoneDisplay = document.getElementById('zone-display');
+        const coinHud = document.getElementById('coin-hud');
+        const questionPanel = document.getElementById('question-panel');
+        const questionText = document.getElementById('question-text');
+        const answerButtons = document.getElementById('answer-buttons');
+        const statusMessage = document.getElementById('status-message');
+        const myChangesPanel = document.getElementById('my-changes-panel');
+        const startScreen = document.getElementById('start-screen');
+        const startBtn = document.getElementById('start-btn');
+        const victoryOverlay = document.getElementById('victory-overlay');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const controlsHint = document.querySelector('.controls-hint');
+
+        coinTotalSpan.textContent = state.totalCoins;
+
+        // 题目
+        const questions = [
+            {
+                question: "春节时，人们贴红纸、放鞭炮，传说中的怪兽害怕什么颜色？",
+                english: "What color is the monster Nian afraid of?",
+                hanzi: "年兽害怕什么颜色？",
+                pinyin: "Nián shòu hàipà shénme yánsè?",
+                options: ["红色 Red", "蓝色 Blue", "绿色 Green", "黄色 Yellow"],
+                correct: 0
+            },
+            {
+                question: "年夜饭中常吃饺子，它的形状像什么？",
+                english: "What does the shape of dumplings resemble?",
+                hanzi: "饺子像什么？",
+                pinyin: "Jiǎozi xiàng shénme?",
+                options: ["元宝 (金锭) Gold ingot", "月亮 Moon", "太阳 Sun", "星星 Star"],
+                correct: 0
+            },
+            {
+                question: "红包里通常装的是什么？",
+                english: "What is usually put inside red envelopes?",
+                hanzi: "红包里通常放什么？",
+                pinyin: "Hóngbāo lǐ tōngcháng fàng shénme?",
+                options: ["钱/压岁钱 Money", "糖果 Candy", "小玩具 Toy", "祝福纸条 Notes"],
+                correct: 0
+            }
+        ];
+
+        // 创建收集品
+        function createCollectible(type, x, y, z) {
+            const group = new THREE.Group();
+            if (type === 'coin') {
+                const mat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x553300, roughness: 0.3, metalness: 0.6 });
+                const coinMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 20), mat);
+                coinMesh.rotation.x = Math.PI / 2;
+                coinMesh.castShadow = true;
+                coinMesh.receiveShadow = true;
+                group.add(coinMesh);
+                const inner = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.05, 8, 20), new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0x442200 }));
+                inner.rotation.x = Math.PI / 2;
+                inner.position.z = 0.07;
+                group.add(inner);
+                const glowMat = new THREE.SpriteMaterial({ color: 0xffd700, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending });
+                const glow = new THREE.Sprite(glowMat);
+                glow.scale.set(1.5, 1.5, 1);
+                group.add(glow);
+            } else {
+                const mat = new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0x330000, roughness: 0.4 });
+                const box = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.12), mat);
+                box.castShadow = true;
+                box.receiveShadow = true;
+                group.add(box);
+                const fuMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x332200 });
+                const fu = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.12), fuMat);
+                fu.position.set(0, 0, 0.07);
+                group.add(fu);
+                const glowMat = new THREE.SpriteMaterial({ color: 0xff5555, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending });
+                const glow = new THREE.Sprite(glowMat);
+                glow.scale.set(1.5, 1.5, 1);
+                group.add(glow);
+            }
+            group.position.set(x, y, z);
+            group.userData = { type, collected: false, baseY: y, floatOffset: Math.random() * 10, rotationSpeed: 0.01 + Math.random() * 0.01 };
+            scene.add(group);
+            coins.push(group);
+        }
+
+        createCollectible('coin', -3, 1.3, 5);
+        createCollectible('coin', 3, 1.3, 5);
+        createCollectible('coin', -4, 1.6, -3);
+        createCollectible('coin', 2, 1.6, -5);
+        createCollectible('redpacket', 0, 2.0, -3);
+
+        // 收集
+        function collectItem(item) {
+            if (item.userData.collected) return;
+            item.userData.collected = true;
+            item.visible = false;
+            state.coinsCollected++;
+            coinCountSpan.textContent = state.coinsCollected;
+            coinHud.classList.add('bump');
+            setTimeout(() => coinHud.classList.remove('bump'), 350);
+
+            showStatus(`✨ 收集到${item.userData.type === 'coin' ? '金币' : '红包'}！`, 800);
+
+            if (state.questionsAnswered < questions.length && state.canAnswer && !state.gameWon) {
+                setTimeout(() => {
+                    if (state.questionsAnswered < questions.length && state.canAnswer && !state.gameWon) {
+                        askQuestion(state.questionsAnswered);
+                    }
+                }, 400);
+            }
+
+            if (state.coinsCollected >= state.totalCoins && state.questionsAnswered >= questions.length) {
+                winGame();
+            } else if (state.coinsCollected >= state.totalCoins) {
+                showStatus('🎉 所有金币收集完毕！继续答题解锁区域吧！', 2200);
+            }
+        }
+
+        function showStatus(text, duration = 2000) {
+            statusMessage.textContent = text;
+            statusMessage.style.display = 'block';
+            if (duration > 0) {
+                clearTimeout(window.statusTimeout);
+                window.statusTimeout = setTimeout(() => {
+                    statusMessage.style.display = 'none';
+                }, duration);
+            }
+        }
+
+        function askQuestion(index) {
+            if (index >= questions.length || !state.canAnswer || state.gameWon) return;
+            state.canAnswer = false;
+            const q = questions[index];
+            state.currentQuestionIndex = index;
+
+            questionText.innerHTML = `
+                ${q.question}<br>
+                <span class="english">${q.english}</span>
+                <span class="hanzi-pinyin">${q.hanzi} · ${q.pinyin}</span>
+            `;
+            answerButtons.innerHTML = '';
+            q.options.forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'answer-btn';
+                btn.textContent = opt;
+                btn.onclick = () => handleAnswer(i, btn);
+                answerButtons.appendChild(btn);
+            });
+            questionPanel.style.display = 'flex';
+            controlsHint.style.opacity = '0';
+        }
+
+        function handleAnswer(selectedIndex, btnElement) {
+            if (state.currentQuestionIndex === -1) return;
+            const q = questions[state.currentQuestionIndex];
+            const allBtns = answerButtons.querySelectorAll('.answer-btn');
+
+            if (selectedIndex === q.correct) {
+                btnElement.classList.add('correct');
+                allBtns.forEach(b => b.disabled = true);
+                state.questionsAnswered++;
+
+                if (state.questionsAnswered === 1) {
+                    state.zone = 2;
+                    zoneDisplay.textContent = '2';
+                    showStatus('🎊 答对了！解锁“饺子厨房”区域！', 2200);
+                } else if (state.questionsAnswered === 2) {
+                    state.zone = 3;
+                    zoneDisplay.textContent = '3';
+                    showStatus('🎊 答对了！解锁“蛇年福气”区域！', 2200);
+                } else if (state.questionsAnswered === 3) {
+                    showStatus('🏆 恭喜！你已掌握所有春节知识！', 2200);
+                }
+
+                setTimeout(() => {
+                    questionPanel.style.display = 'none';
+                    controlsHint.style.opacity = '1';
+                    state.canAnswer = true;
+                    state.currentQuestionIndex = -1;
+                    if (state.coinsCollected >= state.totalCoins && state.questionsAnswered >= questions.length) {
+                        winGame();
+                    } else if (state.coinsCollected >= state.totalCoins && state.questionsAnswered < questions.length) {
+                        showStatus('🎉 所有金币收集完毕！继续收集下一个金币来触发问题吧！', 2500);
+                    }
+                }, 1400);
+            } else {
+                btnElement.classList.add('wrong');
+                btnElement.disabled = true;
+                showStatus('❌ 再想想哦！看看其他选项', 1400);
+            }
+        }
+
+        function winGame() {
+            if (state.gameWon) return;
+            state.gameWon = true;
+            questionPanel.style.display = 'none';
+            controlsHint.style.opacity = '0';
+            victoryOverlay.style.display = 'flex';
+            showStatus('🎉🏮 恭喜你！你完成了中国新年游戏！ 🏮🎉', 5000);
+            setTimeout(() => { statusMessage.style.display = 'none'; }, 5500);
+        }
+
+        // ==================== 键盘控制 ====================
+        const keyStates = { w: false, a: false, s: false, d: false };
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'm' || e.key === 'M') {
+                myChangesPanel.style.display = myChangesPanel.style.display === 'none' ? 'block' : 'none';
+                return;
+            }
+            if (!state.gameStarted || state.gameWon) return;
+            const key = e.key.toLowerCase();
+            if (key === 'w') { keyStates.w = true; e.preventDefault(); }
+            if (key === 'a') { keyStates.a = true; e.preventDefault(); }
+            if (key === 's') { keyStates.s = true; e.preventDefault(); }
+            if (key === 'd') { keyStates.d = true; e.preventDefault(); }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const key = e.key.toLowerCase();
+            if (key === 'w') { keyStates.w = false; e.preventDefault(); }
+            if (key === 'a') { keyStates.a = false; e.preventDefault(); }
+            if (key === 's') { keyStates.s = false; e.preventDefault(); }
+            if (key === 'd') { keyStates.d = false; e.preventDefault(); }
+        });
+
+        // ==================== 点击收集 ====================
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        renderer.domElement.addEventListener('click', (event) => {
+            if (!state.gameStarted || state.gameWon) return;
+            if (questionPanel.style.display === 'flex') return;
+
+            mouse.x = (event.clientX / renderer.domElement.clientWidth) * 2 - 1;
+            mouse.y = -(event.clientY / renderer.domElement.clientHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const clickable = coins.filter(c => !c.userData.collected);
+            const intersects = raycaster.intersectObjects(clickable, true);
+            if (intersects.length > 0) {
+                let obj = intersects[0].object;
+                while (obj.parent && !coins.includes(obj)) {
+                    obj = obj.parent;
+                }
+                if (coins.includes(obj)) {
+                    collectItem(obj);
+                }
+            }
+        });
+
+        // ==================== 动画循环 ====================
+        let clock = new THREE.Clock();
+
+        function animate() {
+            const delta = Math.min(clock.getDelta(), 0.1);
+            const elapsedTime = performance.now() / 1000;
+
+            // 玩家移动
+            if (state.gameStarted && !state.gameWon) {
+                let moveX = 0, moveZ = 0;
+                if (keyStates.w) moveZ -= 1;
+                if (keyStates.s) moveZ += 1;
+                if (keyStates.a) moveX -= 1;
+                if (keyStates.d) moveX += 1;
+
+                if (moveX !== 0 || moveZ !== 0) {
+                    const length = Math.sqrt(moveX * moveX + moveZ * moveZ);
+                    moveX /= length;
+                    moveZ /= length;
+
+                    const newX = playerGroup.position.x + moveX * playerState.speed * delta;
+                    const newZ = playerGroup.position.z + moveZ * playerState.speed * delta;
+
+                    const distFromCenter = Math.sqrt(newX * newX + newZ * newZ);
+                    if (distFromCenter < 13) {
+                        playerGroup.position.x = newX;
+                        playerGroup.position.z = newZ;
+                    }
+
+                    const targetAngle = Math.atan2(moveX, moveZ);
+                    let angleDiff = targetAngle - playerGroup.rotation.y;
+                    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+                    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+                    playerGroup.rotation.y += angleDiff * 12 * delta;
+                }
+
+                playerGroup.position.y = Math.sin(elapsedTime * 1.8) * 0.12;
+                head.rotation.z = Math.sin(elapsedTime * 2.2) * 0.08;
+
+                const targetPos = new THREE.Vector3(playerGroup.position.x, playerGroup.position.y + 1.2, playerGroup.position.z);
+                controls.target.lerp(targetPos, 8 * delta);
+
+                const currentOffset = camera.position.clone().sub(controls.target);
+                if (currentOffset.length() > 20 || currentOffset.length() < 6) {
+                    camera.position.copy(controls.target).add(new THREE.Vector3(0, 9, 14));
+                }
+            }
+
+            // 金币动画
+            coins.forEach((coin) => {
+                if (!coin.userData.collected) {
+                    coin.position.y = coin.userData.baseY + Math.sin(elapsedTime * 2.5 + coin.userData.floatOffset) * 0.2;
+                    coin.rotation.y += coin.userData.rotationSpeed;
+                    const glow = coin.children.find(c => c.isSprite);
+                    if (glow) {
+                        glow.material.opacity = 0.25 + Math.sin(elapsedTime * 3 + coin.userData.floatOffset) * 0.15;
+                    }
+                }
+            });
+
+            // 花瓣飘落
+            const positions = petals.geometry.attributes.position.array;
+            for (let i = 0; i < petalCount; i++) {
+                positions[i*3+1] -= petalSpeeds[i].y * delta * 2;
+                positions[i*3] += petalSpeeds[i].x * delta;
+                positions[i*3+2] += petalSpeeds[i].z * delta;
+                if (positions[i*3+1] < 0) {
+                    positions[i*3+1] = 20;
+                    positions[i*3] = (Math.random() - 0.5) * 30;
+                    positions[i*3+2] = (Math.random() - 0.5) * 30;
+                }
+            }
+            petals.geometry.attributes.position.needsUpdate = true;
+
+            stars.rotation.y += 0.00008;
+
+            lanternLight1.intensity = 0.8 + Math.sin(elapsedTime * 3) * 0.15;
+            lanternLight2.intensity = 0.8 + Math.sin(elapsedTime * 3 + 1) * 0.15;
+
+            controls.update();
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+
+        // ==================== 窗口自适应 ====================
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // ==================== 开始游戏 ====================
+        startBtn.addEventListener('click', () => {
+            startScreen.classList.add('fade-out');
+            setTimeout(() => { startScreen.style.display = 'none'; }, 600);
+            state.gameStarted = true;
+            controls.target.set(0, 1.2, 0);
+            camera.position.set(0, 10, 16);
+        });
+
+        // 加载完成
+        setTimeout(() => { loadingOverlay.classList.add('hidden'); }, 500);
+
+        zoneDisplay.textContent = state.zone;
+        coinCountSpan.textContent = state.coinsCollected;
+        questionPanel.style.display = 'none';
+
+        console.log('🎮 游戏已就绪！WASD 移动小蛇，点击金币收集，答对问题解锁区域。');
+    </script>
+</body>
+</html>

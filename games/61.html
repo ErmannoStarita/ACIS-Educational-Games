@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ocean Game - Fully Restored Hook Version</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;}
+body{
+    background:#0a1a2a;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+}
+canvas{
+    border-radius:20px;
+    box-shadow:inset 0 0 30px #3f9edd,0 0 0 2px #3c8db0;
+}
+</style>
+</head>
+
+<body>
+<canvas id="gameCanvas" width="1000" height="550"></canvas>
+
+<script>
+(function(){
+
+const canvas=document.getElementById("gameCanvas");
+const ctx=canvas.getContext("2d");
+
+const WORLD_W=3000;
+const WORLD_H=1200;
+
+let camera={x:0,y:0};
+
+// ---------- TIMER ----------
+let startTime=Date.now();
+let gameOver=false;
+
+// ---------- PLAYER ----------
+let fish={
+    x:1500,y:600,
+    radius:20,
+    seaweed:0,
+    color:"#FFD966"
+};
+
+// ---------- HOOK ENEMY (REPLACES SHARK) ----------
+let fisher={x:500,y:200};
+let hook={x:700,y:300,speed:3.3};
+
+// ---------- UPGRADES ----------
+let speedMult=1.0;
+let doubleSeaweed=false;
+let magnet=false;
+
+// ---------- ENTITIES ----------
+let seaweeds=[];
+let trashItems=[];
+let largeTrash=[];
+
+// ---------- ZONES ----------
+const CAVE={x:400,y:300,w:180,h:130};
+const REEF={x:2400,y:750,w:250,h:150};
+
+// ---------- INPUT ----------
+const keys={};
+window.addEventListener("keydown",e=>{
+    keys[e.key]=true;
+    if(e.key==="e"||e.key==="E"||e.key===" ")interact();
+});
+window.addEventListener("keyup",e=>keys[e.key]=false);
+
+// ---------- SPAWN ----------
+function spawnSeaweed(){
+    let r=Math.random();
+    seaweeds.push({
+        x:Math.random()*WORLD_W,
+        y:Math.random()*WORLD_H,
+        baseY:0,
+        sway:Math.random()*Math.PI*2,
+        vx:(Math.random()-0.5)*0.3,
+        type:r>0.92?"rare":r<0.08?"toxic":"normal",
+        value:r>0.92?3:r<0.08?-2:1
+    });
+    seaweeds[seaweeds.length-1].baseY=seaweeds[seaweeds.length-1].y;
+}
+
+function spawnTrash(){
+    const types=['bottle','can','bag','cup'];
+    trashItems.push({
+        x:Math.random()*WORLD_W,
+        y:Math.random()*WORLD_H,
+        type:types[Math.floor(Math.random()*types.length)]
+    });
+}
+
+function spawnLargeTrash(){
+    const types=['net','crate','tire'];
+    largeTrash.push({
+        x:Math.random()*WORLD_W,
+        y:Math.random()*WORLD_H,
+        size:1.5+Math.random()*1.5
+    });
+}
+
+// init world
+for(let i=0;i<45;i++)spawnSeaweed();
+for(let i=0;i<30;i++)spawnTrash();
+for(let i=0;i<15;i++)spawnLargeTrash();
+
+// ---------- INTERACT ----------
+function interact(){
+
+    let nearCave=Math.hypot(fish.x-CAVE.x,fish.y-CAVE.y)<120;
+    let nearReef=Math.hypot(fish.x-REEF.x,fish.y-REEF.y)<140;
+
+    if(nearCave && fish.seaweed>=10){
+        fish.seaweed-=10;
+        if(!doubleSeaweed)doubleSeaweed=true;
+        else magnet=true;
+    }
+
+    if(nearReef){
+        fish.color=["#FFD966","#F78E69","#9DD9D2","#FFA5A5","#B980F0","#7FCC6D"]
+        [Math.floor(Math.random()*6)];
+    }
+}
+
+// ---------- COLLISION ----------
+function blocked(x,y){
+    for(let t of largeTrash){
+        let d=Math.hypot(x-t.x,y-t.y);
+        if(d<40*t.size)return true;
+    }
+    return false;
+}
+
+// ---------- PLAYER ----------
+function updatePlayer(){
+
+    let nx=fish.x;
+    let ny=fish.y;
+
+    if(keys["ArrowUp"])ny-=3;
+    if(keys["ArrowDown"])ny+=3;
+    if(keys["ArrowLeft"])nx-=3;
+    if(keys["ArrowRight"])nx+=3;
+
+    if(!blocked(nx,fish.y))fish.x=nx;
+    if(!blocked(fish.x,ny))fish.y=ny;
+}
+
+// ---------- HOOK AI ----------
+function updateHook(){
+
+    if(gameOver)return;
+
+    let dx=fish.x-hook.x;
+    let dy=fish.y-hook.y;
+    let dist=Math.hypot(dx,dy);
+
+    let nx=hook.x+(dx/dist)*hook.speed;
+    let ny=hook.y+(dy/dist)*hook.speed;
+
+    for(let t of largeTrash){
+        let d=Math.hypot(nx-t.x,ny-t.y);
+        if(d<50*t.size){
+            nx+=dy/dist*2;
+            ny-=dx/dist*2;
+        }
+    }
+
+    hook.x=nx;
+    hook.y=ny;
+
+    if(dist<20)gameOver=true;
+}
+
+// ---------- UPDATE ----------
+function update(){
+
+    if(gameOver)return;
+
+    updatePlayer();
+    updateHook();
+
+    // 🌿 SEAWEED (FULL RESTORED + FIXED)
+    for(let i=seaweeds.length-1;i>=0;i--){
+        let w=seaweeds[i];
+
+        w.x+=w.vx;
+
+        let dx=fish.x-w.x;
+        let dy=fish.y-w.baseY;
+        let dist=Math.hypot(dx,dy);
+
+        if(dist<25){
+            fish.seaweed+=doubleSeaweed?w.value*2:w.value;
+            if(fish.seaweed<0)fish.seaweed=0;
+            seaweeds.splice(i,1);
+            spawnSeaweed();
+        }
+    }
+
+    camera.x=fish.x-canvas.width/2;
+    camera.y=fish.y-canvas.height/2;
+}
+
+// ---------- DRAW ----------
+function draw(){
+
+    ctx.fillStyle="#08344d";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    let t=Math.floor((Date.now()-startTime)/1000);
+    ctx.fillStyle="#fff";
+    ctx.fillText("Time: "+t+"s",450,30);
+
+    // SEAWEED
+    for(let w of seaweeds){
+        let sway=Math.sin(Date.now()*0.003+w.sway)*5;
+
+        ctx.fillStyle=
+            w.type==="rare"?"#f1c40f":
+            w.type==="toxic"?"#9b59b6":
+            "#2ecc71";
+
+        ctx.fillRect(w.x-camera.x,w.baseY-camera.y+sway,6,25);
+    }
+
+    // HOOK ROPE (STRING)
+    ctx.strokeStyle="#ddd";
+    ctx.beginPath();
+    ctx.moveTo(fisher.x-camera.x,fisher.y-camera.y);
+    ctx.lineTo(hook.x-camera.x,hook.y-camera.y);
+    ctx.stroke();
+
+    // HOOK
+    ctx.fillStyle="silver";
+    ctx.beginPath();
+    ctx.arc(hook.x-camera.x,hook.y-camera.y,10,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(hook.x-camera.x,hook.y-camera.y+6,6,0,Math.PI);
+    ctx.stroke();
+
+    // FISH
+    ctx.fillStyle=fish.color;
+    ctx.beginPath();
+    ctx.ellipse(fish.x-camera.x,fish.y-camera.y,22,16,0,0,Math.PI*2);
+    ctx.fill();
+
+    if(gameOver){
+        ctx.fillStyle="#fff";
+        ctx.font="40px monospace";
+        ctx.fillText("YOU DIED",360,250);
+    }
+}
+
+// ---------- LOOP ----------
+function loop(){
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+loop();
+
+})();
+</script>
+
+</body>
+</html>

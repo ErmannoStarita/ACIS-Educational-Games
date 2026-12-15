@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lantern Street: The Celestial Festival</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cormorant+Garamond:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#e2b857;--ink:rgba(10,10,32,.78);--ivory:#fff3d6;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#070b1e;overflow:hidden;font-family:"Cormorant Garamond",Georgia,serif;color:var(--ivory)}
+canvas{display:block}
+.panel{background:var(--ink);border:1px solid var(--gold);box-shadow:inset 0 0 0 3px #0a0a20,inset 0 0 0 4px rgba(226,184,87,.5),0 0 24px rgba(0,0,0,.5);border-radius:6px;padding:12px 18px;backdrop-filter:blur(4px)}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;font-size:18px}
+#hud>*{position:absolute}
+#quest{left:16px;top:calc(16px + env(safe-area-inset-top,0px));max-width:310px}
+#quest h3{margin:0 0 6px;color:var(--gold);font-family:"Cinzel Decorative",serif;font-size:15px;letter-spacing:1px}
+#quest div{margin:2px 0}#quest .ok{color:#8fe3a0;text-decoration:line-through;opacity:.8}
+#counter{left:50%;transform:translateX(-50%);top:calc(16px + env(safe-area-inset-top,0px));font-size:22px;color:var(--gold)}
+#controls{left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.5}
+#prompt{left:50%;bottom:18%;transform:translateX(-50%);display:none;color:var(--gold);font-size:21px;animation:pulse 1.4s infinite}
+#toast{left:50%;top:22%;transform:translate(-50%,-10px);max-width:min(560px,86vw);text-align:center;font-size:21px;opacity:0;transition:.4s}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#dot{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,230,160,.8)}
+@keyframes pulse{50%{box-shadow:inset 0 0 0 3px #0a0a20,0 0 22px rgba(226,184,87,.7)}}
+.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:10;padding:24px;background:radial-gradient(ellipse at 50% 40%,rgba(120,10,25,.55),rgba(7,11,30,.94) 70%)}
+.ov.show{display:flex}
+.ov h1{font-family:"Cinzel Decorative",serif;font-size:clamp(34px,7vw,76px);margin:0;color:var(--gold);text-shadow:0 0 28px rgba(255,170,40,.6);letter-spacing:3px}
+.ov h2{font-weight:500;letter-spacing:6px;margin:6px 0 18px;font-size:clamp(16px,2.6vw,26px)}
+.ov p{max-width:560px;font-size:19px;line-height:1.5;margin:6px 0}
+.cn{font-size:42px;color:#ff4a3a;margin:4px;text-shadow:0 0 18px #f80}
+.gbtn{font:700 20px "Cormorant Garamond",serif;letter-spacing:3px;color:#2a0508;background:linear-gradient(#f6d77c,#c9972b);border:2px solid #fff0b0;border-radius:4px;padding:12px 30px;margin:8px;cursor:pointer;box-shadow:0 0 20px rgba(255,190,60,.5);transition:transform .2s}
+.gbtn:hover{transform:scale(1.06)}
+#mute{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px));z-index:20;padding:6px 14px;font-size:22px;margin:0}
+@keyframes glow{0%,100%{text-shadow:0 0 18px rgba(255,170,40,.5)}50%{text-shadow:0 0 44px rgba(255,200,80,.95),0 0 90px rgba(255,80,40,.5)}}
+@keyframes flt{from{transform:translateY(105vh) rotate(-8deg)}to{transform:translateY(-15vh) rotate(8deg)}}
+.fl{position:fixed;left:0;top:0;font-size:34px;pointer-events:none;animation:flt linear infinite;opacity:.8;filter:drop-shadow(0 0 10px #f90)}
+#mini{right:16px;top:calc(76px + env(safe-area-inset-top,0px))}
+#compass{left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top,0px));width:min(380px,60vw);height:30px;padding:0;overflow:hidden}
+#compass span{position:absolute;top:3px;transform:translateX(-50%);font-size:16px;color:var(--gold);white-space:nowrap}
+#ach{position:fixed;left:50%;top:calc(120px + env(safe-area-inset-top,0px));transform:translate(-50%,-20px);opacity:0;transition:.5s;z-index:15;pointer-events:none;color:var(--gold);font-size:20px}
+#ach.show{opacity:1;transform:translate(-50%,0)}
+#cd{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:9;pointer-events:none;font:700 clamp(60px,14vw,160px) serif;color:var(--gold);text-shadow:0 0 40px #f60}
+#cd.show{display:flex}
+#set{margin-top:10px;font-size:17px;text-align:left}#set label{display:block;margin:6px 0}
+/* ===== Tinkie v3 additions ===== */
+#mute{z-index:40}
+#chBtn{position:fixed;right:calc(92px + env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px));z-index:40;padding:6px 14px;font-size:18px;margin:0;background:linear-gradient(#ffb3e0,#b066ff);color:#2a0540;border-color:#ffe0f6;box-shadow:0 0 18px rgba(200,120,255,.6)}
+.gbtn.alt{background:linear-gradient(#ffb3e0,#b066ff);color:#2a0540;border-color:#ffe0f6;box-shadow:0 0 20px rgba(200,120,255,.55)}
+@keyframes shine{to{background-position:300% 0}}
+@keyframes shine2{to{background-position:200% 0}}
+@keyframes glowf{0%,100%{filter:drop-shadow(0 0 10px rgba(255,170,40,.55))}50%{filter:drop-shadow(0 0 26px rgba(255,120,200,.9))}}
+@keyframes swing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+#title{justify-content:flex-start;overflow-y:auto;background:radial-gradient(ellipse at 15% 15%,rgba(255,45,85,.6),transparent 52%),radial-gradient(ellipse at 85% 20%,rgba(255,190,40,.5),transparent 52%),radial-gradient(ellipse at 20% 90%,rgba(53,184,255,.4),transparent 55%),radial-gradient(ellipse at 85% 85%,rgba(176,102,255,.5),transparent 55%),rgba(7,11,30,.9)}
+#title .tw{margin:auto 0;display:flex;flex-direction:column;align-items:center;padding:10px 0;position:relative;z-index:1}
+#title h1{background:linear-gradient(90deg,#ff3b3b,#ffb52e,#ffe14d,#3ddc84,#35b8ff,#b066ff,#ff6ec7,#ff3b3b);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;text-shadow:none;animation:shine 7s linear infinite,glowf 3s ease-in-out infinite}
+#title h2{background:linear-gradient(90deg,#ffe9a8,#ff9ad0,#9ad8ff,#ffe9a8);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;animation:shine2 5s linear infinite}
+.by{font:700 clamp(20px,3.2vw,32px) "Cinzel Decorative","Cormorant Garamond",serif;letter-spacing:3px;margin:2px 0 10px;padding:6px 22px;border-radius:40px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08)}
+.by span{background:linear-gradient(90deg,#ff6b81,#ffb52e,#3ddc84,#35b8ff,#b066ff,#ff6b81);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;animation:shine 6s linear infinite}
+.didyou{max-width:640px;margin:8px 0;padding:10px 18px;border-radius:12px;background:linear-gradient(90deg,rgba(255,60,90,.28),rgba(255,190,40,.25));border:1px solid rgba(255,225,150,.6);font-size:19px;line-height:1.5}
+.cnx{font:700 26px "Noto Serif SC","Songti SC","Microsoft YaHei",serif;color:#ff6b5a;text-shadow:0 0 12px #f80;margin:0 4px}
+.pyx{font:italic 600 21px Georgia,"Segoe UI",serif;color:var(--gold)}
+.lanrow{display:flex;gap:clamp(10px,2.4vw,22px);margin:14px 0 18px;justify-content:center}
+.cl{--c:#ff2d55;display:block;width:34px;height:42px;border-radius:46% 46% 44% 44%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55) 0,transparent 35%),radial-gradient(circle at 50% 45%,var(--c) 45%,rgba(0,0,0,.45) 125%);box-shadow:0 0 18px var(--c);position:relative;transform-origin:50% -16px;animation:swing 2.6s ease-in-out infinite}
+.cl::before{content:"";position:absolute;left:50%;top:-8px;width:16px;height:8px;margin-left:-8px;background:#e2b857;border-radius:3px 3px 0 0}
+.cl::after{content:"";position:absolute;left:50%;bottom:-16px;width:3px;height:16px;margin-left:-1.5px;background:#e2b857}
+.cl:nth-child(2){animation-delay:-.4s}.cl:nth-child(3){animation-delay:-.8s}.cl:nth-child(4){animation-delay:-1.2s}.cl:nth-child(5){animation-delay:-1.6s}.cl:nth-child(6){animation-delay:-2s}.cl:nth-child(7){animation-delay:-2.3s}
+.fcn{font:700 60px "Noto Serif SC","Songti SC","Microsoft YaHei",serif;color:#ff4a3a;text-shadow:0 0 18px #f80;margin:2px 0 0;line-height:1.2}
+.fpy{font:italic 600 30px Georgia,"Segoe UI",serif;color:var(--gold);letter-spacing:2px;margin:0 0 6px}
+.fmsg{background:rgba(255,215,120,.12);border-left:4px solid var(--gold);padding:8px 12px;text-align:left;font-size:19px;border-radius:4px;margin:8px 0;line-height:1.45}
+.qb{display:block;width:100%;font-size:18px!important;padding:8px 14px!important;margin:6px 0!important;letter-spacing:1px!important;text-align:left}
+.qb:disabled{cursor:default;filter:grayscale(.6)}
+#changes{z-index:25;background:radial-gradient(ellipse at 50% 30%,rgba(120,40,160,.65),rgba(7,11,30,.96) 70%)}
+.chbox{width:min(700px,94vw);max-height:90vh;overflow:auto;text-align:left;padding:18px 26px}
+.chbox h1{font-size:clamp(28px,5vw,46px);text-align:center;background:linear-gradient(90deg,#ff6b81,#ffb52e,#3ddc84,#35b8ff,#b066ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;text-shadow:none}
+.chs{text-align:center;color:var(--gold);letter-spacing:2px;margin:4px 0 14px;font-size:20px;font-weight:700}
+.chl{list-style:none;counter-reset:c;padding:0;margin:0 0 12px}
+.chl li{counter-increment:c;position:relative;padding:10px 12px 10px 56px;margin:8px 0;background:rgba(255,255,255,.07);border-radius:8px;font-size:20px;line-height:1.4}
+.chl li::before{content:counter(c);position:absolute;left:12px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2a0508;background:var(--c,#f6d77c)}
+.chl li:nth-child(1){--c:#ff6b81}.chl li:nth-child(2){--c:#ffb52e}.chl li:nth-child(3){--c:#3ddc84}.chl li:nth-child(4){--c:#35b8ff}.chl li:nth-child(5){--c:#c48bff}
+.chbox .btnrow{text-align:center}
+.chk{text-align:center;font-size:14px;opacity:.7;margin-top:4px}
+</style></head><body>
+<div id="hud">
+ <div id="quest" class="panel"></div>
+ <div id="counter" class="panel">🧧 <b id="cnt">0</b> / 3</div>
+ <div id="controls" class="panel">WASD / Arrow keys: move · Mouse: look (drag if cursor is not captured) · Shift: run<br>E or click: interact · F: fireworks · P / Esc: pause · N: mute · M: My Changes</div>
+ <div id="prompt" class="panel"></div><div id="toast" class="panel"></div><div id="dot"></div>
+</div>
+<button id="mute" class="gbtn" title="Mute / unmute (N)">🔊</button>
+<button id="chBtn" class="gbtn" title="My Changes (M)">✨ My Changes (M)</button>
+<div id="loading" class="ov show"><h2>Lighting the lanterns…</h2></div>
+<div id="title" class="ov"><div class="tw"><div class="cn">新春快乐</div><h1>LANTERN STREET</h1><h2>THE CELESTIAL FESTIVAL</h2>
+ <div class="by">✨ Created by <span>Tinkie</span> ✨</div>
+ <div class="lanrow"><i class="cl" style="--c:#ff2d55"></i><i class="cl" style="--c:#ffb52e"></i><i class="cl" style="--c:#ffe14d"></i><i class="cl" style="--c:#3ddc84"></i><i class="cl" style="--c:#35b8ff"></i><i class="cl" style="--c:#b066ff"></i><i class="cl" style="--c:#ff6ec7"></i></div>
+ <div class="didyou">💡 <b>Did you know?</b> Chinese New Year is also called <b>Spring Festival</b> — <span class="cnx">春节</span> <i class="pyx">Chūn Jié</i></div>
+ <p>A night of lanterns, fireworks and fortune awaits. Wander the festival street, wake the golden dragon, and find the three hidden red envelopes.</p>
+ <p style="font-size:17px">New: visit the Lucky Lantern Garden, find the Golden Lucky Envelope and answer the quiz to open the Spring Festival Gate!</p>
+ <p style="font-size:16px;opacity:.85">WASD / Arrows to walk · Mouse to look · E to interact · F for fireworks · Shift to run · M for My Changes · N to mute</p>
+ <div><button class="gbtn" id="startBtn">START EXPLORATION</button><button class="gbtn alt" id="chBtn2">✨ MY CHANGES (M)</button></div></div></div>
+<div id="pause" class="ov"><h1 style="font-size:46px">PAUSED</h1><p>Take a breath beneath the lanterns.</p>
+ <button class="gbtn" id="resumeBtn">RESUME</button><button class="gbtn" id="restartBtn">RESTART</button></div>
+<div id="end" class="ov"><div class="cn">福</div><h1 style="font-size:clamp(30px,5vw,56px)">FESTIVAL COMPLETE</h1>
+ <p>All three red envelopes are yours. Gong Xi Fa Cai — may the year ahead overflow with joy, health and prosperity!</p>
+ <p id="endStats" style="color:var(--gold)"></p><button class="gbtn" id="againBtn">PLAY AGAIN</button></div>
+
+<div id="changes" class="ov"><div class="panel chbox"><h1>MY CHANGES</h1><div class="chs">MY CHANGES – CREATED BY TINKIE</div>
+ <ol class="chl"><li>I added Lucky Lantern Garden to teach players about Chinese New Year.</li><li>I added a Lucky Red Envelope Challenge to explain the meaning of red envelopes.</li><li>I added a Spring Festival Quiz Gate to make the game more educational.</li><li>I added three Chinese New Year facts in English, Chinese and pinyin.</li><li>I added my name to the start screen.</li></ol>
+ <div class="btnrow"><button class="gbtn" id="chClose">CLOSE</button></div><div class="chk">Press M or Esc to return to the game</div></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+if(!window.THREE){document.body.innerHTML='<p style="padding:40px">Three.js could not load. Check your connection and reload.</p>';return;}
+const $=id=>document.getElementById(id),R=(a,b)=>a+Math.random()*(b-a),PICK=a=>a[Math.random()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let state='loading';
+
+/* ---------- Renderer, scene, camera ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x070b24);scene.fog=new THREE.FogExp2(0x0b1030,0.0065);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,600);camera.rotation.order='YXZ';
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+/* ---------- Texture + mesh helpers ---------- */
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;}
+function textTex(txt,w,h,bg,fg,font){return canvasTex(w,h,g=>{g.fillStyle=bg;g.fillRect(0,0,w,h);g.strokeStyle='#e2b857';g.lineWidth=6;g.strokeRect(5,5,w-10,h-10);g.fillStyle=fg;g.font=font;g.textAlign='center';g.textBaseline='middle';g.fillText(txt,w/2,h/2+3);});}
+const glowTex=canvasTex(64,64,g=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.35,'rgba(255,255,255,.35)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);});
+const stoneTex=canvasTex(256,256,g=>{g.fillStyle='#14172a';g.fillRect(0,0,256,256);for(let y=0;y<4;y++)for(let x=0;x<4;x++){g.fillStyle=`hsl(228,18%,${15+Math.random()*11}%)`;g.fillRect(x*64+2,y*64+2,60,60);}});
+const winTex=canvasTex(128,128,(g,w,h)=>{const r=g.createLinearGradient(0,0,0,h);r.addColorStop(0,'#ffe9a8');r.addColorStop(1,'#ff9a3a');g.fillStyle=r;g.fillRect(0,0,w,h);g.strokeStyle='#4a0a0a';g.lineWidth=5;for(let i=0;i<=4;i++){g.beginPath();g.moveTo(i*32,0);g.lineTo(i*32,h);g.moveTo(0,i*32);g.lineTo(w,i*32);g.stroke();}});
+const M={red:new THREE.MeshStandardMaterial({color:0xa3121b,roughness:.6}),
+ gold:new THREE.MeshStandardMaterial({color:0xd9a826,metalness:.7,roughness:.35,emissive:0x2e1d00}),
+ wood:new THREE.MeshStandardMaterial({color:0x2a0e0b,roughness:.8}),
+ roof:new THREE.MeshStandardMaterial({color:0x1b2a3a,roughness:.5,side:THREE.DoubleSide}),
+ roofG:new THREE.MeshStandardMaterial({color:0xc99a24,metalness:.6,roughness:.4,emissive:0x2e1d00,side:THREE.DoubleSide}),
+ door:new THREE.MeshStandardMaterial({color:0x5c0a10,emissive:0x2a0000,roughness:.6}),
+ win:new THREE.MeshBasicMaterial({map:winTex})};
+function box(w,h,d,mat,x,y,z,cast){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=!!cast;m.receiveShadow=true;return m;}
+function plane(w,h,mat,x,y,z,ry){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);m.position.set(x,y,z);m.rotation.y=ry||0;return m;}
+function plight(c,i,d,x,y,z){const l=new THREE.PointLight(c,i,d,2);l.position.set(x,y,z);scene.add(l);return l;}
+/* Curved-eave roof: concave lathe pyramid with upturned corners + gold eave slab */
+function roof(g,y,s,mat){const r=(s+2)/Math.SQRT2;
+ const pts=[[r*1.1,.5],[r,.12],[r*.62,.18],[r*.3,.75],[.001,2.2]].map(p=>new THREE.Vector2(p[0],p[1]));
+ const m=new THREE.Mesh(new THREE.LatheGeometry(pts,4),mat);m.rotation.y=Math.PI/4;m.position.y=y;m.castShadow=true;g.add(m);
+ g.add(box(s+2,.28,s+2,M.gold,0,y-.05,0));}
+const circ=[];const addC=(x,z,r)=>circ.push([x,z,r]);
+
+/* ---------- Sky: moon, clouds, stars, lights ---------- */
+const moon=new THREE.Mesh(new THREE.SphereGeometry(10,32,24),new THREE.MeshBasicMaterial({color:0xffe4a0,fog:false}));moon.position.set(-40,80,-170);scene.add(moon);
+function sprite(c,o,sx,sy,x,y,z,add){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:c,transparent:true,opacity:o,fog:false,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending}));s.scale.set(sx,sy,1);s.position.set(x,y,z);scene.add(s);}
+sprite(0xffc860,.55,80,80,-40,80,-169,true);
+[[-70,74,-165,90,16],[-10,88,-168,110,14],[30,66,-160,80,12],[-50,62,-163,70,10]].forEach(c=>sprite(0x2c3a70,.6,c[3],c[4],c[0],c[1],c[2],false));
+{const n=700,a=new Float32Array(n*3);for(let i=0;i<n;i++){const th=R(0,6.283),ph=R(.1,1.2),r=380;a[i*3]=Math.sin(ph)*Math.cos(th)*r;a[i*3+1]=Math.cos(ph)*r*.8+20;a[i*3+2]=Math.sin(ph)*Math.sin(th)*r;}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:1.8,sizeAttenuation:false,fog:false,color:0xffffff})));}
+scene.add(new THREE.HemisphereLight(0x5568b8,0x2a1020,.6));
+const moonL=new THREE.DirectionalLight(0x9fb4ff,.75);moonL.castShadow=true;moonL.shadow.mapSize.set(1024,1024);
+Object.assign(moonL.shadow.camera,{left:-35,right:35,top:35,bottom:-35,far:160});scene.add(moonL,moonL.target);
+const flash=new THREE.PointLight(0xffffff,0,300,1.5);scene.add(flash);
+[[0,6,30],[0,6,2],[0,6,-24]].forEach(p=>plight(0xffa040,1.1,30,p[0],p[1],p[2]));
+
+/* ---------- Ground, walls ---------- */
+const dark=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.MeshStandardMaterial({color:0x090b17,roughness:1}));dark.rotation.x=-Math.PI/2;dark.position.y=-.05;scene.add(dark);
+function floor(w,d,x,z){const t=stoneTex.clone();t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(w/4,d/4);
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshStandardMaterial({map:t,roughness:.25,metalness:.3}));m.rotation.x=-Math.PI/2;m.position.set(x,0,z);m.receiveShadow=true;scene.add(m);}
+floor(15.4,87,0,10.5);floor(48,29,0,-47.5);floor(11,50,0,-87);
+const ring=new THREE.Mesh(new THREE.RingGeometry(9,9.6,64),new THREE.MeshBasicMaterial({color:0xd4a52a,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.set(0,.03,-47);scene.add(ring);
+function wall(x,z,w,d){scene.add(box(w,.9,d,M.red,x,.45,z),box(w+.2,.18,d+.2,M.gold,x,.95,z));}
+wall(-24.2,-37.5,.5,9);wall(-24.2,-54,.5,16);wall(24.2,-39,.5,12);wall(24.2,-55.5,.5,13);wall(-14.5,-62,19,.5);wall(14.5,-62,19,.5);wall(-5.7,-87,.4,50);wall(5.7,-87,.4,50);
+
+/* ---------- Lantern bookkeeping (instanced later) ---------- */
+const lan=[],LC=[0xff2418,0xffb52e,0xff7a1c,0xff3b2a];
+const addLan=(x,y,z)=>lan.push({x,y,z,c:PICK(LC)});
+function lanString(z,x0,x1,y,sag,n){const p=[];for(let i=0;i<=16;i++){const t=i/16;p.push(new THREE.Vector3(x0+(x1-x0)*t,y-Math.sin(t*Math.PI)*sag,z));}
+ scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:0xd4a52a})));
+ for(let k=1;k<=n;k++){const t=k/(n+1);addLan(x0+(x1-x0)*t+R(-.2,.2),y-Math.sin(t*Math.PI)*sag-.5-R(0,.5),z);}}
+function pole(x,z,h){const m=new THREE.Mesh(new THREE.CylinderGeometry(.1,.14,h,8),M.red);m.position.set(x,h/2,z);m.castShadow=true;scene.add(m);addC(x,z,.35);}
+
+/* ---------- Street buildings ---------- */
+const CH=['福','春','喜','财','吉','乐','安','禄','寿'];
+function building(side,z,idx){
+ const g=new THREE.Group(),S=8,f=-side*(S/2+.03),f2=-side*3.03,ry=-side*Math.PI/2;
+ g.add(box(S+.6,.5,S+.6,M.wood,0,.25,0),box(S,4,S,M.red,0,2.5,0,true));roof(g,4.5,S,M.roof);
+ g.add(box(S-2,2.8,S-2,M.red,0,5.9,0,true));roof(g,7.3,S-2,M.roof);
+ {const fn=new THREE.Mesh(new THREE.SphereGeometry(.3,10,8),M.gold);fn.position.y=9.6;g.add(fn);}
+ [-1,1].forEach(s=>{g.add(box(.35,4,.35,M.gold,f,2.5,s*(S/2-.2)));g.add(plane(1.7,1.6,M.win,f,2.6,s*2.6,ry));g.add(plane(1.4,1.4,M.win,f2,5.9,s*1.4,ry));});
+ g.add(plane(1.8,2.8,M.door,f,1.9,0,ry));
+ g.add(plane(3,.8,new THREE.MeshBasicMaterial({map:textTex(CH[idx%9],128,40,'#8c0f16','#f6d77c','bold 30px "Noto Serif SC","Songti SC",serif')}),f,3.9,0,ry));
+ [-1,1].forEach(s=>{for(let k=0;k<3;k++){const r=new THREE.Mesh(new THREE.TorusGeometry(.2,.03,6,10),M.gold);r.rotation.x=Math.PI/2;r.position.set(f,.9+k*1.3,s*(S/2-.2));g.add(r);}});
+ g.add(box(.08,.1,S,M.wood,f*1.07,.95,0));[-1,0,1].forEach(k=>g.add(box(.08,.9,.08,M.wood,f*1.07,.5,k*3.8)));
+ [-1,1].forEach(a=>[-1,1].forEach(b=>{const c=new THREE.Mesh(new THREE.ConeGeometry(.14,.7,6),M.gold);c.position.set(a*5.5,5.2,b*5.5);g.add(c);}));
+ g.position.set(side*12.5,0,z);scene.add(g);
+ [-3.3,3.3].forEach(o=>addLan(side*7.8,3.5,z+o));
+}
+for(let i=0;i<9;i++){const z=35-i*8;building(-1,z,i);building(1,z,i+4);}
+const blossomM=new THREE.MeshStandardMaterial({color:0xffb3c6,emissive:0x5a2335,roughness:.9}),trunkM=new THREE.MeshStandardMaterial({color:0x3b2418}),blobG=new THREE.IcosahedronGeometry(1,1);
+function tree(x,z){const g=new THREE.Group(),t=new THREE.Mesh(new THREE.CylinderGeometry(.12,.22,2.8,6),trunkM);t.position.y=1.4;g.add(t);
+ for(let i=0;i<5;i++){const b=new THREE.Mesh(blobG,blossomM);b.position.set(R(-.9,.9),R(2.6,3.8),R(-.9,.9));b.scale.setScalar(R(.7,1.2));g.add(b);}
+ g.position.set(x,0,z);scene.add(g);addC(x,z,.5);}
+for(let z=46;z>-32;z-=12){tree(-6.8,z);tree(6.8,z-6);}
+[[-21,-36],[21,-36],[-21,-59],[21,-59]].forEach(p=>tree(p[0],p[1]));
+for(let z=50;z>=-32;z-=4)lanString(z,-8.6,8.6,7.4,1.9,8);
+
+/* ---------- Entrance archway ---------- */
+{const g=new THREE.Group();g.position.set(0,0,42);
+ [-7.8,7.8].forEach(x=>{g.add(box(1,10,1,M.red,x,5,0,true),box(1.3,.5,1.3,M.gold,x,.25,0),box(1.3,.5,1.3,M.gold,x,9.6,0));addC(x,42,1);});
+ g.add(box(17.6,1.4,1.2,M.red,0,9.3,0,true),box(17.6,.3,1.4,M.gold,0,10.1,0));
+ [-5.5,0,5.5].forEach(x=>{const h=new THREE.Group();h.position.x=x;roof(h,10.2,4.2,M.roofG);g.add(h);});
+ const sm=new THREE.MeshBasicMaterial({map:textTex('LANTERN STREET · 新春大吉',512,100,'#7d0c14','#f6d77c','bold 46px "Cinzel Decorative","Noto Serif SC",serif')});
+ g.add(plane(10,1.95,sm,0,9.3,.65),plane(10,1.95,sm,0,9.3,-.65,Math.PI));
+ scene.add(g);plight(0xffc060,1.6,30,0,7,43);
+ for(const x of[-3,3]){addLan(x,7.6,41.2);addLan(x,7.6,42.8);}}
+
+/* ---------- Plaza decoration + central dragon ---------- */
+lanString(-38,-23.2,23.2,9.2,2.2,13);lanString(-56,-23.2,23.2,9.2,2.2,13);
+[-38,-56].forEach(z=>{pole(-23.2,z,9.2);pole(23.2,z,9.2);});
+for(let i=0;i<8;i++){const a=i/8*6.283,x=Math.cos(a)*12.5,z=-47+Math.sin(a)*12.5;pole(x,z,4);addLan(x,4.3,z);addLan(x,3.5,z+.5);}
+const dragon=new THREE.Group();dragon.position.set(0,1.2,-47);scene.add(dragon);
+{const pd=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.8,1.2,32),new THREE.MeshStandardMaterial({color:0x3a3d52,roughness:.4,metalness:.3}));pd.position.set(0,.6,-47);pd.receiveShadow=true;scene.add(pd);
+ const tr=new THREE.Mesh(new THREE.TorusGeometry(3.45,.12,8,48),M.gold);tr.rotation.x=Math.PI/2;tr.position.set(0,1.2,-47);scene.add(tr);addC(0,-47,3.8);}
+const dm=new THREE.MeshStandardMaterial({color:0xe0a81a,metalness:.85,roughness:.28,emissive:0x6a3d00,emissiveIntensity:.5});
+const sph=new THREE.SphereGeometry(1,16,12),spine=new THREE.ConeGeometry(.35,.8,6),N=60,segs=[];
+for(let i=0;i<N;i++){const g=new THREE.Group(),b=new THREE.Mesh(sph,dm),s=new THREE.Mesh(spine,M.red);s.position.y=.95;b.castShadow=true;g.add(b,s);g.scale.setScalar(.3+.5*i/N);dragon.add(g);segs.push(g);}
+const head=new THREE.Group();{const hm=new THREE.Mesh(sph,dm);hm.scale.set(.9,.75,1.3);head.add(hm);
+ const sn=new THREE.Mesh(new THREE.BoxGeometry(.7,.45,.9),dm);sn.position.set(0,-.15,1.2);head.add(sn);
+ const eyeM=new THREE.MeshBasicMaterial({color:0xff2200});
+ [-1,1].forEach(s=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.14,8,8),eyeM);e.position.set(s*.45,.3,.7);head.add(e);
+  const h=new THREE.Mesh(new THREE.ConeGeometry(.14,1.1,6),M.red);h.position.set(s*.4,.85,-.2);h.rotation.x=-.5;head.add(h);
+  const w=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,1.6,5),dm);w.position.set(s*.4,-.15,1.7);w.rotation.set(1.2,0,s*.5);head.add(w);});}
+dragon.add(head);
+const dragonLight=plight(0xffb030,1.2,30,0,6,-47);
+let dragonBoost=0;const headW=new THREE.Vector3();
+function dragonPose(t,boost){const rot=t*(boost>0?.6:.15),P=u=>{const a=u*4.6+rot;return new THREE.Vector3(Math.cos(a)*2.6,.8+u*4.3+Math.sin(u*10-t*(boost>0?5:2))*.35,Math.sin(a)*2.6);};
+ segs.forEach((s,i)=>s.position.copy(P(i/(N-1))));const p=P(1),q=P(1.03);head.position.copy(p);head.lookAt(dragon.position.clone().add(q));
+ dragon.localToWorld(headW.copy(p));}
+
+/* ---------- Magical lantern ---------- */
+const ML={x:6.3,z:-12};pole(ML.x,ML.z,2.6);
+const mlMat=new THREE.MeshStandardMaterial({color:0xff3320,emissive:0xff4010,emissiveIntensity:1.2,roughness:.5});
+const ml=new THREE.Mesh(new THREE.SphereGeometry(.75,20,16),mlMat);ml.scale.y=.85;ml.position.set(ML.x,3.4,ML.z);scene.add(ml);
+scene.add(box(.6,.15,.6,M.gold,ML.x,4.2,ML.z),box(.6,.15,.6,M.gold,ML.x,2.6,ML.z));
+const mlLight=plight(0xffa030,1.4,16,ML.x,3.4,ML.z);let lanternBoost=0;
+
+/* ---------- Fortune pavilion + fireworks launcher ---------- */
+{const g=new THREE.Group();g.position.set(-15,0,-46);g.add(box(5,.4,5,M.gold,0,.2,0));
+ [[-2.2,-2.2],[2.2,-2.2],[-2.2,2.2],[2.2,2.2]].forEach(p=>g.add(box(.3,3.6,.3,M.red,p[0],2.2,p[1],true)));
+ roof(g,4,5,M.roofG);g.add(box(.9,1,3.4,M.wood,-1.4,.9,0),box(1,.12,3.6,M.gold,-1.4,1.45,0));
+ g.add(plane(3.6,.9,new THREE.MeshBasicMaterial({map:textTex('求签 · FORTUNE',256,64,'#7d0c14','#f6d77c','bold 28px "Noto Serif SC",serif')}),2.5,3.5,0,Math.PI/2));
+ const l=new THREE.Mesh(new THREE.SphereGeometry(.4,12,10),new THREE.MeshBasicMaterial({color:0xffb040}));l.position.set(0,3,0);g.add(l);
+ scene.add(g);plight(0xff9a40,1.3,18,-15,3,-46);addC(-15,-46,2.4);}
+const btn=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.18,16),new THREE.MeshStandardMaterial({color:0xff2a2a,emissive:0xff1010,emissiveIntensity:1}));
+{const pd=new THREE.Mesh(new THREE.CylinderGeometry(.7,.85,1.1,16),new THREE.MeshStandardMaterial({color:0x3a3d52,roughness:.4}));pd.position.set(15,.55,-46);scene.add(pd);
+ btn.position.set(15,1.2,-46);scene.add(btn,box(.9,.15,.9,M.gold,15,1.1,-46));addC(15,-46,1);plight(0xff4030,.8,8,15,2,-46);}
+
+/* ---------- Temple in the distance ---------- */
+{const g=new THREE.Group();g.position.set(0,0,-128);
+ for(let i=0;i<3;i++)g.add(box(26-i*3,.6,22-i*3,M.wood,0,.3+i*.6,0));
+ g.add(box(16,7,16,M.red,0,5.2,0,true));roof(g,8.7,16,M.roofG);g.add(box(10,3.4,10,M.red,0,10.4,0,true));roof(g,12.1,10,M.roofG);
+ for(let i=-3;i<=3;i++)g.add(box(.7,7,.7,M.gold,i*2.4,5.2,8.2));
+ g.add(plane(4.5,5,new THREE.MeshBasicMaterial({color:0xffc060,fog:false}),0,4.5,8.1));
+ const fin=new THREE.Mesh(new THREE.SphereGeometry(.6,10,8),M.gold);fin.position.y=14.8;g.add(fin);
+ scene.add(g);plight(0xffa040,2.2,70,0,6,-118);}
+
+/* ---------- TINKIE v3 scenery: Lucky Lantern Garden, Spring Festival Gate, Reunion Courtyard ---------- */
+const GC=[0xff2d55,0xffb52e,0x3ddc84,0x35b8ff,0xb066ff,0xff6ec7,0xffe14d];
+const gAdd=(x,y,z,c)=>lan.push({x,y,z,c:c||PICK(GC)});
+function gStr(z,x0,x1,y,sag,n,pal){const p=[];for(let i=0;i<=16;i++){const t=i/16;p.push(new THREE.Vector3(x0+(x1-x0)*t,y-Math.sin(t*Math.PI)*sag,z));}
+ scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:0xd4a52a})));
+ for(let k=1;k<=n;k++){const t=k/(n+1);lan.push({x:x0+(x1-x0)*t,y:y-Math.sin(t*Math.PI)*sag-.5-R(0,.4),z,c:pal[k%pal.length]});}}
+function flat(w,d,x,z,mat,y){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m;}
+function stonePath(w,d,x,z){const t=stoneTex.clone();t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(w/4,d/4);flat(w,d,x,z,new THREE.MeshStandardMaterial({map:t,roughness:.3,metalness:.25}),.03);}
+function gPole(x,z,c){pole(x,z,3);gAdd(x,3.4,z,c);}
+const bedM=[0xff2d55,0xffb52e,0xff6ec7,0xb066ff,0xffe14d].map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.35,roughness:.6})),bedG=new THREE.IcosahedronGeometry(.28,1);
+function bed(x,z){for(let i=0;i<4;i++){const f=new THREE.Mesh(bedG,bedM[(Math.random()*5)|0]);f.position.set(x+R(-.5,.5),.28+R(0,.15),z+R(-.5,.5));f.scale.setScalar(R(.7,1.2));scene.add(f);}}
+const SIGNF='bold 36px "Noto Serif SC","Songti SC","Microsoft YaHei",serif';
+function archway(g){[-2.4,2.4].forEach(s=>g.add(box(.7,4.6,.7,M.red,0,2.3,s,true),box(.95,.3,.95,M.gold,0,4.7,s),box(.95,.3,.95,M.gold,0,.15,s)));
+ g.add(box(.8,.7,5.8,M.red,0,4.95,0,true),box(.95,.18,6,M.gold,0,5.35,0));roof(g,5.45,3.2,M.roofG);}
+
+/* === Lucky Lantern Garden (west side of the plaza, open to everyone) === */
+flat(27.6,28,-38.5,-47.5,new THREE.MeshStandardMaterial({color:0x163a2a,roughness:1}),.012);
+stonePath(28,3,-37.8,-44);stonePath(3,27,-30,-47.5);
+wall(-52.3,-47.5,.5,28.2);wall(-38.5,-61.5,27.6,.5);wall(-38.5,-33.5,27.6,.5);
+for(let x=-50;x<=-26;x+=4){bed(x,-41.2);bed(x,-46.8);}
+[-58,-54,-50,-38,-35].forEach(z=>{bed(-32.2,z);bed(-27.8,z);});
+{const pw=new THREE.Mesh(new THREE.CircleGeometry(3.4,40),new THREE.MeshStandardMaterial({color:0x17508a,emissive:0x0a2a55,roughness:.1,metalness:.7}));pw.rotation.x=-Math.PI/2;pw.position.set(-39,.05,-51);scene.add(pw);
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(3.45,.16,8,48),M.gold);rim.rotation.x=Math.PI/2;rim.position.set(-39,.15,-51);scene.add(rim);addC(-39,-51,3.8);
+ for(let i=0;i<9;i++){const a=i/9*6.283+.3,r=R(.8,2.8);gAdd(-39+Math.cos(a)*r,.35,-51+Math.sin(a)*r);}
+ for(let i=0;i<6;i++){const l=new THREE.Mesh(new THREE.CircleGeometry(.35,10),new THREE.MeshStandardMaterial({color:0x2e8b57}));l.rotation.x=-Math.PI/2;l.position.set(-39+R(-2,2),.07,-51+R(-2,2));scene.add(l);}}
+tree(-27,-59);tree(-49.5,-59);tree(-49.5,-35);tree(-27.5,-35.5);tree(-44,-60);
+[[-51,-40],[-26,-40],[-51,-56],[-26,-56]].forEach(p=>pole(p[0],p[1],5.2));gStr(-40,-51,-26,5.2,1.3,7,GC);gStr(-56,-51,-26,5.2,1.3,7,GC);
+[[-47,-41.4],[-36,-41.4],[-47,-46.6],[-36,-46.6]].forEach((p,i)=>gPole(p[0],p[1],GC[i*2%7]));
+{const g=new THREE.Group();g.position.set(-24.2,0,-44);scene.add(g);archway(g);
+ const sm=new THREE.MeshBasicMaterial({map:textTex('幸运灯笼园 · LUCKY LANTERN GARDEN',840,100,'#7d0c14','#f6d77c',SIGNF)});
+ g.add(plane(5.6,.67,sm,.43,4.95,0,Math.PI/2),plane(5.6,.67,sm,-.43,4.95,0,-Math.PI/2));
+ [-2.6,2.6].forEach(s=>lan.push({x:-23.4,y:4.1,z:-44+s,c:0xffb52e}));}
+plight(0xffa8d0,1.6,34,-38,6,-47);
+
+/* === Reunion Courtyard (east side of the plaza, behind the Quiz Gate) === */
+stonePath(27.6,28,38.5,-47.5);stonePath(1.8,4,24.2,-47);
+wall(52.3,-47.5,.5,28.2);wall(38.5,-61.5,27.6,.5);wall(38.5,-33.5,27.6,.5);
+{const rug=new THREE.Mesh(new THREE.CircleGeometry(5.6,48),new THREE.MeshStandardMaterial({color:0x7d0c14,roughness:.9}));rug.rotation.x=-Math.PI/2;rug.position.set(38.5,.05,-47.5);scene.add(rug);
+ const rr=new THREE.Mesh(new THREE.TorusGeometry(5.4,.07,6,64),M.gold);rr.rotation.x=Math.PI/2;rr.position.set(38.5,.07,-47.5);scene.add(rr);}
+const tbl=new THREE.Group();tbl.position.set(38.5,0,-47.5);scene.add(tbl);
+const susan=new THREE.Group();susan.position.y=1.1;tbl.add(susan);
+{const wd=new THREE.MeshStandardMaterial({color:0x6a0d12,roughness:.5,metalness:.1}),pl=new THREE.MeshStandardMaterial({color:0xfff3d6,roughness:.4});
+ const top=new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,.18,40),wd);top.position.y=.95;top.castShadow=true;top.receiveShadow=true;tbl.add(top);
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(2.6,.07,8,48),M.gold);rim.rotation.x=Math.PI/2;rim.position.y=1.04;tbl.add(rim);
+ const ped=new THREE.Mesh(new THREE.CylinderGeometry(.5,.8,.9,16),wd);ped.position.y=.45;tbl.add(ped);
+ const sus=new THREE.Mesh(new THREE.CylinderGeometry(2.15,2.15,.04,36),M.gold);sus.position.y=-.03;susan.add(sus);
+ const fishG=new THREE.SphereGeometry(.28,12,8),dumG=new THREE.SphereGeometry(.12,8,6),tanG=new THREE.SphereGeometry(.13,8,6),grnG=new THREE.SphereGeometry(.22,10,6);
+ const fm=c=>new THREE.MeshStandardMaterial({color:c,roughness:.5,emissive:c,emissiveIntensity:.15});
+ for(let i=0;i<8;i++){const a=i/8*6.283,px=Math.cos(a)*1.45,pz=Math.sin(a)*1.45,pp=new THREE.Mesh(new THREE.CylinderGeometry(.38,.34,.05,16),pl);pp.position.set(px,.04,pz);susan.add(pp);
+  const k=i%4;
+  if(k===0){const f=new THREE.Mesh(fishG,fm(0xff8c3a));f.scale.set(1.5,.5,.8);f.position.set(px,.17,pz);f.rotation.y=-a;susan.add(f);}
+  else if(k===1){for(let j=0;j<3;j++){const d=new THREE.Mesh(dumG,fm(0xfff4dc));d.scale.set(1,.7,.8);d.position.set(px+(j-1)*.17,.14,pz+(j%2)*.1);susan.add(d);}}
+  else if(k===2){for(let j=0;j<3;j++){const o=new THREE.Mesh(tanG,fm(0xff9a1f));o.position.set(px+(j-1)*.15,.15,pz+(j%2)*.12-.05);susan.add(o);}}
+  else{const v=new THREE.Mesh(grnG,fm(0x3fae4e));v.scale.set(1,.5,1);v.position.set(px,.14,pz);susan.add(v);}}
+ for(let i=0;i<8;i++){const a=i/8*6.283+.39,st=new THREE.Mesh(new THREE.CylinderGeometry(.38,.32,.5,14),M.red);st.position.set(Math.cos(a)*3.3,.25,Math.sin(a)*3.3);st.castShadow=true;tbl.add(st);const c=new THREE.Mesh(new THREE.TorusGeometry(.36,.04,6,16),M.gold);c.rotation.x=Math.PI/2;c.position.set(Math.cos(a)*3.3,.5,Math.sin(a)*3.3);tbl.add(c);}
+ const lamp=new THREE.Mesh(new THREE.SphereGeometry(1.1,20,14),new THREE.MeshStandardMaterial({color:0xff3320,emissive:0xff4010,emissiveIntensity:1.1,roughness:.5}));lamp.scale.y=.85;lamp.position.y=5.4;tbl.add(lamp);
+ tbl.add(box(.8,.18,.8,M.gold,0,6.35,0),box(.8,.18,.8,M.gold,0,4.45,0));
+ const cord=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,3,5),M.gold);cord.position.y=7.9;tbl.add(cord);
+ const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff7a30,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending}));gl.scale.set(6,6,1);gl.position.y=5.4;tbl.add(gl);}
+addC(38.5,-47.5,4);
+function kq(x,z){const g=new THREE.Group();g.position.set(x,0,z);
+ const pot=new THREE.Mesh(new THREE.CylinderGeometry(.5,.38,.7,12),M.red);pot.position.y=.35;
+ const rm=new THREE.Mesh(new THREE.TorusGeometry(.5,.05,6,16),M.gold);rm.rotation.x=Math.PI/2;rm.position.y=.7;
+ const fol=new THREE.Mesh(new THREE.SphereGeometry(.9,12,10),new THREE.MeshStandardMaterial({color:0x1f6b34,roughness:.9}));fol.position.y=1.5;g.add(pot,rm,fol);
+ for(let i=0;i<10;i++){const th=R(0,6.283),ph=R(.3,2.4),o=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),new THREE.MeshStandardMaterial({color:0xff9a1f,emissive:0x602800,roughness:.5}));o.position.set(Math.sin(ph)*Math.cos(th)*.92,1.5+Math.cos(ph)*.92,Math.sin(ph)*Math.sin(th)*.92);g.add(o);}
+ scene.add(g);addC(x,z,.8);}
+[[28,-37],[49,-37],[28,-58],[49,-58]].forEach(p=>kq(p[0],p[1]));
+tree(46,-40);
+{const rb=[0xd0101c,0xffc81e];for(let i=0;i<22;i++){const a=R(0,6.283),r=R(.3,1.1),m=new THREE.Mesh(new THREE.BoxGeometry(.05,R(.4,.8),.01),new THREE.MeshBasicMaterial({color:rb[i%2]}));m.position.set(46+Math.cos(a)*r,R(1.9,3),-40+Math.sin(a)*r);m.rotation.y=a;scene.add(m);}}
+{const bm=new THREE.MeshBasicMaterial({map:textTex('团圆院 · REUNION COURTYARD',640,100,'#7d0c14','#f6d77c',SIGNF)});
+ scene.add(plane(8,1.25,bm,38.5,3.4,-61.1,0),box(8.6,1.8,.2,M.red,38.5,3.4,-61.3),box(.3,4.2,.3,M.red,34,2.1,-61.1,true),box(.3,4.2,.3,M.red,43,2.1,-61.1,true));}
+[[26,-40],[51,-40],[26,-55],[51,-55]].forEach(p=>pole(p[0],p[1],5.2));gStr(-40,26,51,5.2,1.3,7,LC);gStr(-55,26,51,5.2,1.3,7,LC);
+plight(0xffc070,1.6,34,38.5,6,-47.5);
+
+/* === Spring Festival Quiz Gate (east wall of the plaza) === */
+const gateG=new THREE.Group();gateG.position.set(24.2,0,-47);scene.add(gateG);archway(gateG);
+{const gs=new THREE.MeshBasicMaterial({map:textTex('SPRING FESTIVAL GATE · 春节之门',840,100,'#7d0c14','#f6d77c',SIGNF)});
+ gateG.add(plane(5.6,.67,gs,-.43,4.95,0,-Math.PI/2),plane(5.6,.67,gs,.43,4.95,0,Math.PI/2));
+ [-2.6,2.6].forEach(s=>lan.push({x:23.2,y:4.1,z:-47+s,c:0xff2418}));}
+const doorTex=ch=>canvasTex(128,224,(g,w,h)=>{g.fillStyle='#a3121b';g.fillRect(0,0,w,h);g.strokeStyle='#e2b857';g.lineWidth=6;g.strokeRect(4,4,w-8,h-8);g.lineWidth=2;g.strokeRect(14,14,w-28,h-28);
+ g.fillStyle='#f6d77c';g.font='bold 92px "Noto Serif SC","Songti SC","Microsoft YaHei",serif';g.textAlign='center';g.textBaseline='middle';g.fillText(ch,w/2,86);
+ for(let r=0;r<3;r++)for(let c=0;c<3;c++){g.beginPath();g.arc(32+c*32,150+r*22,6,0,6.283);g.fill();}});
+const doors=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(0,0,s*2.05);
+ p.add(box(.16,3.7,2,M.red,0,1.85,-s*1.02,true),plane(1.8,3.15,new THREE.MeshBasicMaterial({map:doorTex(s<0?'春':'节')}),-.09,1.9,-s*1.02,-Math.PI/2));gateG.add(p);return p;});
+const lockG=new THREE.Group();lockG.position.set(-.3,1.7,0);lockG.add(box(.16,.42,.5,M.gold,0,0,0));
+{const sh=new THREE.Mesh(new THREE.TorusGeometry(.14,.04,8,16,Math.PI),M.gold);sh.rotation.y=Math.PI/2;sh.position.y=.21;lockG.add(sh);}gateG.add(lockG);
+const lockS=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff3040,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending}));lockS.scale.set(2.6,2.6,1);lockS.position.set(-.5,1.7,0);gateG.add(lockS);
+
+/* ---------- Approach lanterns + build instanced lanterns ---------- */
+for(let z=-66;z>=-106;z-=8){[-5.1,5.1].forEach(x=>{pole(x,z,3.2);addLan(x,3.6,z);});}
+{const n=lan.length,geo=new THREE.SphereGeometry(.42,14,10),bm=c=>new THREE.MeshBasicMaterial(c);
+ const im=new THREE.InstancedMesh(geo,bm({color:0xffffff}),n),
+  ih=new THREE.InstancedMesh(geo,bm({color:0xffffff,transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false}),n),
+  ir=new THREE.InstancedMesh(new THREE.BoxGeometry(.1,.9,.03),bm({color:0xffffff}),n),o=new THREE.Object3D(),c=new THREE.Color();
+ lan.forEach((l,i)=>{o.position.set(l.x,l.y,l.z);o.scale.set(1,.85,1);o.updateMatrix();im.setMatrixAt(i,o.matrix);im.setColorAt(i,c.setHex(l.c));
+  o.scale.set(2.6,2.2,2.6);o.updateMatrix();ih.setMatrixAt(i,o.matrix);ih.setColorAt(i,c.setHex(l.c));
+  o.position.y=l.y-.85;o.scale.set(1,1,1);o.updateMatrix();ir.setMatrixAt(i,o.matrix);ir.setColorAt(i,c.setHex(i%2?0xffd24a:0xc8102e));});
+ scene.add(im,ih,ir);}
+
+/* ---------- Particles (fireworks, sparkles, golden lantern dust) ---------- */
+const PN=3500,pPos=new Float32Array(PN*3).fill(-999),pCol=new Float32Array(PN*3),pBase=new Float32Array(PN*3),pVel=new Float32Array(PN*3),pLife=new Float32Array(PN),pMax=new Float32Array(PN),pG=new Float32Array(PN);let pi=0;
+const pGeo=new THREE.BufferGeometry();pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));pGeo.setAttribute('color',new THREE.BufferAttribute(pCol,3));
+const pts=new THREE.Points(pGeo,new THREE.PointsMaterial({size:.9,map:glowTex,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));pts.frustumCulled=false;scene.add(pts);
+const tc=new THREE.Color();
+function emit(x,y,z,vx,vy,vz,hex,life,g){const i=pi++%PN;tc.setHex(hex);pPos.set([x,y,z],i*3);pVel.set([vx,vy,vz],i*3);pBase.set([tc.r,tc.g,tc.b],i*3);pLife[i]=pMax[i]=life;pG[i]=g;}
+function updP(dt){for(let i=0;i<PN;i++){if(pLife[i]<=0)continue;pLife[i]-=dt;const k=i*3;if(pLife[i]<=0){pPos[k+1]=-999;continue;}
+ pVel[k+1]-=pG[i]*dt;pPos[k]+=pVel[k]*dt;pPos[k+1]+=pVel[k+1]*dt;pPos[k+2]+=pVel[k+2]*dt;const f=pLife[i]/pMax[i];pCol[k]=pBase[k]*f;pCol[k+1]=pBase[k+1]*f;pCol[k+2]=pBase[k+2]*f;}
+ pGeo.attributes.position.needsUpdate=pGeo.attributes.color.needsUpdate=true;}
+const COLS=[0xff3b3b,0xffc940,0x4fd1ff,0xff7ad9,0x7dff8a,0xffffff,0xff9a3c];
+function burst(x,y,z,hex){const pat=(Math.random()*4)|0,h2=PICK(COLS);for(let i=0;i<110;i++){let th=R(0,6.283),ph=Math.acos(R(-1,1)),s=14*R(.5,1),L=R(1.4,2.2),c=i%5?hex:0xffffff;if(pat===1){ph=Math.PI/2+R(-.06,.06);s=13;}else if(pat===2){s=i%2?14:7;c=i%2?hex:h2;}else if(pat===3){s=R(5,10);L=R(2.6,3.6);c=i%3?0xffd27a:hex;}emit(x,y,z,Math.sin(ph)*Math.cos(th)*s,Math.cos(ph)*s,Math.sin(ph)*Math.sin(th)*s,c,L,pat===3?3:6);}
+ flash.position.set(x,y,z);flash.intensity=3;flash.color.setHex(hex);sfx.boom();}
+const rockets=[];const launch=(x,z,hex)=>rockets.push({x,y:1,z,ty:R(34,58),hex:hex||PICK(COLS)});
+
+/* ---------- Audio (synthesised, no assets) ---------- */
+let AC=null,master=null,noiseBuf=null,muted=false;
+function tone(f,type,v,dur,when){if(!AC)return;const t=AC.currentTime+(when||0),o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05);}
+function noise(v,dur,fq){if(!AC)return;const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain(),t=AC.currentTime;s.buffer=noiseBuf;f.type='lowpass';f.frequency.value=fq;
+ g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+dur);}
+const sfx={chime(){[659,784,988,1319].forEach((f,i)=>tone(f,'sine',.22,.6,i*.09));},blip(){tone(440,'square',.05,.15);tone(660,'square',.05,.2,.08);},
+ gong(){tone(110,'sine',.4,3);tone(165,'sine',.2,2.5);},boom(){noise(.3,.7,500);tone(70,'sine',.35,.5);}};
+function initAudio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=muted?0:.7*VOL;master.connect(AC.destination);
+ noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ [65.4,98].forEach(f=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=.05;o.connect(g);g.connect(master);o.start();});
+ const sc=[261.6,293.7,329.6,392,440,523.3,587.3,659.3,784];let idx=3;
+ setInterval(()=>{if(state==='pause')return;idx=clamp(idx+PICK([-2,-1,-1,1,1,2]),0,sc.length-1);tone(sc[idx],'triangle',.16,2.2);if(Math.random()<.3)tone(sc[idx]/2,'sine',.1,3);},650);
+}catch(e){AC=null;}}
+function toggleMute(){muted=!muted;if(master)master.gain.value=muted?0:.7*VOL;$('mute').textContent=muted?'🔇':'🔊';}
+
+/* ---------- Game state, quest, interactions ---------- */
+const FORTUNES=['Great wealth will find you before the lanterns burn out.','A long-awaited reunion brings joy to your doorstep.','Your next bold step will be rewarded tenfold.','Health and laughter will fill every room you enter.','A kind word you gave long ago returns as good fortune.','Doors you thought closed are about to swing open.','Patience, like gold, grows brighter with time.','A pleasant surprise arrives with the first spring rain.','Your hard work blossoms like plum trees in winter.','Happiness follows those who share their red envelopes.'];
+const QT={dragon:'Touch the Golden Dragon',lantern:'Awaken the Magical Lantern',fireworks:'Launch the fireworks',fortune:'Draw a fortune at the Pavilion',tang:'Buy a tanghulu (糖葫芦) from the vendor',greet:'Greet 3 festival-goers',lion:'Watch the lion dance (舞狮)',riddle:'Solve 2 lantern riddles (猜灯谜)',couplet:'Get a spring couplet (写春联)',wish:'Release a sky lantern (放孔明灯)',sugar:'Get a sugar painting (糖画)',ring:'Win the ring toss (套圈)',spark:'Play with sparklers (小烟花)'};
+let done={},got=0,toastT=0;
+function setQuest(){$('quest').innerHTML='<h3>FESTIVAL QUEST</h3>'+Object.keys(QT).map(k=>`<div class="${done[k]?'ok':''}">${done[k]?'✔':'○'} ${QT[k]}</div>`).join('')+`<div class="${got===3?'ok':''}">${got===3?'✔':'○'} Find the hidden red envelopes (${got}/3)</div><div style="font-size:14px;opacity:.7;margin-top:4px">Golden sparkles hint at hidden envelopes.</div>`+bonusHTML();$('cnt').textContent=got;checkWin();}
+function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),ms||4000);}
+function actDragon(){done.dragon=1;dragonBoost=6;sfx.gong();toast('The Golden Dragon awakens! Gong Xi Fa Cai — may prosperity follow you all year long.',5000);setQuest();}
+function actLantern(){done.lantern=1;lanternBoost=7;sfx.chime();toast('The Magical Lantern glows with festival light — golden wishes drift skyward.',4500);setQuest();}
+function volley(){for(let i=0;i<10;i++)setTimeout(()=>launch(player.x+R(-35,35),player.z-R(30,75)),i*300);setTimeout(()=>{for(let k=0;k<6;k++)launch(player.x+R(-35,35),player.z-R(30,75));},3300);}
+function actFireworks(){done.fireworks=1;sfx.blip();volley();toast('Let the festival sky bloom!',3000);setQuest();}
+function actFortune(){done.fortune=1;sfx.chime();toast('🏮 Your fortune: '+PICK(FORTUNES),6500);setQuest();}
+const inter=[{x:0,z:-47,r:7.5,label:'Touch the Golden Dragon',fn:actDragon},{x:ML.x,z:ML.z,r:3.8,label:'Awaken the Magical Lantern',fn:actLantern},
+ {x:15,z:-46,r:3.6,label:'Launch the Fireworks (or press F anywhere)',fn:actFireworks},{x:-15,z:-46,r:5.5,label:'Draw a Fortune',fn:actFortune}];
+let cur=null;
+const envs=[[-7,19.5],[-19,-52],[4.6,-99.5]].map(p=>{const g=new THREE.Group();g.add(box(.5,.75,.1,new THREE.MeshStandardMaterial({color:0xd0101c,emissive:0x550000}),0,0,0),box(.5,.12,.12,M.gold,0,.22,0),box(.14,.14,.14,M.gold,0,-.05,.06));
+ g.position.set(p[0],.9,p[1]);scene.add(g);return{g,x:p[0],z:p[1],taken:false};});
+
+/* ---------- Crowd of villagers + tanghulu stall ---------- */
+scene.add(camera);
+const tM=new THREE.MeshStandardMaterial({color:0xc4121c,roughness:.12,metalness:.1,emissive:0x400000});
+function makeTang(n){const g=new THREE.Group(),s=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,1,5),M.wood);s.position.y=.5;g.add(s);
+ for(let i=0;i<n;i++){const b=new THREE.Mesh(new THREE.SphereGeometry(.075,10,8),tM);b.position.y=.55+i*.15;g.add(b);}return g;}
+const held=makeTang(5);held.position.set(.32,-.5,-.7);held.rotation.set(.25,0,-.3);held.visible=false;camera.add(held);
+let heldT=0,gcount=0,callT=3;
+const ROB=[0xc8102e,0xd9a826,0x1f7a8c,0x6a2c91,0x2b6e3e,0xe0603a];
+function personOld(rob,s,hat,lant){const g=new THREE.Group(),m=c=>new THREE.MeshStandardMaterial({color:c,roughness:.7});
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,.9,10),m(rob));body.position.y=.95;body.castShadow=true;
+ const hd=new THREE.Mesh(new THREE.SphereGeometry(.17,12,10),m(0xf2c9a0));hd.position.y=1.62;g.add(body,hd);
+ const legs=[-1,1].map(x=>{const l=new THREE.Group(),b=new THREE.Mesh(new THREE.BoxGeometry(.12,.5,.14),m(0x2a1a14));b.position.y=-.25;l.add(b);l.position.set(x*.1,.5,0);g.add(l);return l;});
+ if(hat){const h=new THREE.Mesh(new THREE.ConeGeometry(.2,.18,10),m(0x8c0f16));h.position.y=1.8;g.add(h);}
+ if(lant){const st=new THREE.Mesh(new THREE.CylinderGeometry(.015,.015,.5,5),M.wood),lb=new THREE.Mesh(new THREE.SphereGeometry(.1,10,8),new THREE.MeshBasicMaterial({color:0xff6a2a}));st.position.set(.34,1.15,.1);lb.position.set(.34,.85,.1);g.add(st,lb);}
+ g.scale.setScalar(s);g.userData.legs=legs;scene.add(g);return g;}
+const GREETS=['新年好！Happy New Year!','恭喜发财！Gong Xi Fa Cai!','Have you tried the tanghulu yet? It is wonderful!','The fireworks are lovely tonight!','福到啦！May your year overflow with joy.','Touch the golden dragon — it brings luck!','Lucky red envelopes are hidden around here…'];
+function greet(w){w.pause=3;sfx.blip();toast('🏮 '+PICK(GREETS),3500);gcount++;if(gcount>=3&&!done.greet){done.greet=1;setQuest();}}
+/* Detailed villagers: tang-suit jacket, sleeves, hands, hair, face, shoes, swinging arms */
+const IDLE=[],PMC={},pm=(c,r)=>PMC[c+'/'+(r||.7)]||(PMC[c+'/'+(r||.7)]=new THREE.MeshStandardMaterial({color:c,roughness:r||.7}));
+const PG={torso:new THREE.CylinderGeometry(.19,.26,.62,14),skirt:new THREE.CylinderGeometry(.26,.31,.4,14),belt:new THREE.CylinderGeometry(.27,.27,.07,14),sleeve:new THREE.CylinderGeometry(.06,.08,.42,8),sh:new THREE.SphereGeometry(.075,8,6),hand:new THREE.SphereGeometry(.055,8,6),leg:new THREE.CylinderGeometry(.065,.06,.5,8),shoe:new THREE.BoxGeometry(.12,.07,.22),head:new THREE.SphereGeometry(.15,16,12),neck:new THREE.CylinderGeometry(.05,.05,.1,8),hair:new THREE.SphereGeometry(.165,14,10,0,6.283,0,1.45),eye:new THREE.SphereGeometry(.018,6,6),cheek:new THREE.SphereGeometry(.028,6,6),bun:new THREE.SphereGeometry(.07,8,6),collar:new THREE.TorusGeometry(.11,.028,6,14),cap:new THREE.SphereGeometry(.17,12,8,0,6.283,0,1.25)};
+function person(rob,s,hat,lant){
+ const g=new THREE.Group(),kid=s<.8,ad=(geo,mat,x,y,z,p)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);(p||g).add(m);return m;};
+ const trim=pm(0xe2b857,.4),pants=pm(PICK([0x1a1a2a,0x2a1a14,0x20303a])),hairM=pm(Math.random()<.15?0xaaaaaa:0x15100e),skin=pm(0xf2c9a0,.6);
+ ad(PG.torso,pm(rob),0,1.06,0).castShadow=true;ad(PG.skirt,pm(rob),0,.68,0);ad(PG.belt,trim,0,.8,0);ad(PG.collar,trim,0,1.36,0).rotation.x=Math.PI/2;
+ const legs=[-1,1].map(x=>{const l=new THREE.Group();l.position.set(x*.1,.5,0);g.add(l);ad(PG.leg,pants,0,-.25,0,l);ad(PG.shoe,pm(0x111111),0,-.48,.04,l);return l;});
+ const arms=[-1,1].map(x=>{const a=new THREE.Group();a.position.set(x*.25,1.3,0);g.add(a);ad(PG.sh,pm(rob),0,0,0,a);ad(PG.sleeve,pm(rob),0,-.21,0,a);ad(PG.hand,skin,0,-.46,0,a);return a;});
+ const head=new THREE.Group();head.position.y=1.43;g.add(head);ad(PG.neck,skin,0,0,0,head);
+ ad(PG.head,skin,0,.14,0,head).scale.set(1,1.06,1);
+ ad(PG.hair,hairM,0,.15,-.012,head);ad(PG.hair,hairM,0,.1,-.06,head).scale.set(1,1.1,.9);
+ [-1,1].forEach(x=>{ad(PG.eye,pm(0x111111),x*.055,.16,.138,head);ad(PG.cheek,pm(0xff9a9a),x*.09,.1,.115,head).scale.z=.5;});
+ if(kid)[-1,1].forEach(x=>{ad(PG.bun,hairM,x*.15,.26,0,head);ad(PG.eye,pm(0xc8102e),x*.15,.2,0,head).scale.setScalar(1.4);});
+ else if(Math.random()<.4)ad(PG.bun,hairM,0,.3,-.04,head);
+ if(hat){ad(PG.cap,pm(0x8c0f16),0,.15,0,head);ad(PG.bun,trim,0,.33,0,head).scale.setScalar(.45);}
+ if(lant){ad(PG.eye,pm(0x5a3a1a),0,-.54,0,arms[1]).scale.set(.5,5,.5);const lb=new THREE.Mesh(new THREE.SphereGeometry(.1,10,8),new THREE.MeshBasicMaterial({color:0xff6a2a}));lb.position.set(0,-.66,0);arms[1].add(lb);}
+ else if(Math.random()<.2){const t=makeTang(4);t.scale.setScalar(.5);t.position.set(0,-.46,.02);arms[0].add(t);}
+ g.scale.setScalar(kid?.78:s);if(kid)head.scale.setScalar(1.28);
+ g.userData={legs,arms,head};scene.add(g);return g;}
+const W=[];
+for(let i=0;i<22;i++){const orb=i>=16,kid=Math.random()<.2,
+ w={g:person(PICK(ROB),kid?.65:R(.95,1.1),Math.random()<.4,Math.random()<.4),orb,pause:0,ph:R(0,6),sp:R(.8,1.5),dir:Math.random()<.5?1:-1,
+  x:R(-5.2,5.2),z:R(-30,46),a:R(0,6.28),r:R(6,9.5),r2:2.4,label:'Greet the festival-goer'};
+ if(orb){w.sp=R(.08,.16)*(Math.random()<.5?-1:1);}
+ w.fn=()=>greet(w);w.g.position.set(w.x,0,w.z);W.push(w);
+ inter.push({get x(){return w.x},get z(){return w.z},r:2.4,label:'Greet the festival-goer',fn:w.fn});}
+/* Tanghulu stall at (-8,-38) */
+{const g=new THREE.Group();g.position.set(-8,0,-38);
+ g.add(box(2.6,.9,1.2,M.wood,0,.45,0,true),box(2.8,.12,1.4,M.gold,0,.95,0));
+ [-1.3,1.3].forEach(x=>g.add(box(.12,2.8,.12,M.red,x,1.4,-.6)));
+ const aw=box(3.2,.12,2,M.red,0,2.8,.1,true);aw.rotation.x=.22;g.add(aw,box(3.2,.2,.1,M.gold,0,2.55,1.05));
+ g.add(plane(2.4,.6,new THREE.MeshBasicMaterial({map:textTex('糖葫芦',256,64,'#7d0c14','#f6d77c','bold 38px "Noto Serif SC",serif')}),0,2.1,1.1));
+ for(let i=0;i<7;i++){const t=makeTang(5);t.position.set((i-3)*.3,1,-.2);t.rotation.z=(i-3)*.14;g.add(t);}
+ [-1.4,1.4].forEach(x=>{const l=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),new THREE.MeshBasicMaterial({color:0xff7a2a}));l.position.set(x,2.4,1);g.add(l);});
+ scene.add(g);plight(0xffa040,1.2,14,-8,2.4,-37);addC(-8,-38,1.7);}
+const vendor=person(0x1f7a8c,1.05,true,false);vendor.position.set(-8,0,-38.9);
+inter.push({x:-8,z:-38,r:4.5,label:'Buy a tanghulu (糖葫芦)',fn:()=>{if(heldT>0){toast('You still have one — enjoy it first!',2500);return;}
+ heldT=12;held.visible=true;done.tang=1;sfx.chime();toast('糖葫芦到手！Sweet, sour and crunchy — Happy New Year!',4000);setQuest();}});
+function npcUpdate(dt){
+ W.forEach(w=>{let nx=w.x,nz=w.z,na=w.a,nd=w.dir;
+  if(w.pause>0)w.pause-=dt;else{
+   if(w.orb){na=w.a+w.sp*dt;nx=Math.cos(na)*w.r;nz=-47+Math.sin(na)*w.r;}else{nz=w.z+w.dir*w.sp*dt;if(nz>46||nz<-30)nd=-w.dir;}
+   if(!(state==='play'&&Math.hypot(nx-player.x,nz-player.z)<1.2)){const dx=nx-w.x,dz=nz-w.z;if(dx||dz)w.g.rotation.y=Math.atan2(dx,dz);w.x=nx;w.z=nz;w.a=na;w.dir=nd;w.ph+=dt*6;}}
+  w.g.position.x=w.x;w.g.position.z=w.z;const s=Math.sin(w.ph),l=w.g.userData.legs;l[0].rotation.x=s*.6;l[1].rotation.x=-s*.6;w.g.position.y=Math.abs(s)*.03;});
+ vendor.rotation.z=Math.sin(T*3)*.05;
+ if(heldT>0){heldT-=dt;held.position.y=-.5+Math.sin(T*3)*.01;if(heldT<=0){held.visible=false;noise(.25,.25,3000);toast('Crunch! Delicious.',2500);}}
+ callT-=dt;if(callT<=0&&state==='play'&&Math.hypot(player.x+8,player.z+38)<14){callT=14;toast('糖葫芦——又酸又甜的糖葫芦喽！',3000);}}
+
+/* ---------- More festival activities ---------- */
+IDLE.push({g:vendor,idle:1,ph:0,pause:0});
+const norm=a=>((a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
+function peopleAnim(){W.concat(IDLE).forEach(w=>{const u=w.g.userData,p=w.g.position,d=Math.hypot(player.x-p.x,player.z-p.z),s=Math.sin(w.ph||0),mv=!w.idle&&w.pause<=0,wave=(w.pause>0&&!w.stand)||(w.idle&&d<9);
+ u.arms[0].rotation.x=mv?s*.5:Math.sin(T*1.5)*.04;u.arms[1].rotation.x=wave?-2.5+Math.sin(T*9)*.35:mv?-s*.5:0;
+ const tg=d<6?clamp(norm(Math.atan2(player.x-p.x,player.z-p.z)-w.g.rotation.y),-1,1):0;u.head.rotation.y+=(tg-u.head.rotation.y)*.1;});}
+function stall(x,z,title,col){const g=new THREE.Group();g.position.set(x,0,z);
+ [-1.6,1.6].forEach(px=>g.add(box(.14,3,.14,M.red,px,1.5,0)));g.add(box(3.6,2.2,.16,col,0,1.9,0),box(3.8,.2,.3,M.gold,0,3.1,0),box(3.8,.2,.3,M.gold,0,.8,0));
+ g.add(plane(2.6,.7,new THREE.MeshBasicMaterial({map:textTex(title,256,64,'#7d0c14','#f6d77c','bold 36px serif')}),0,2.7,.1));scene.add(g);return g;}
+function vban(t){return new THREE.MeshBasicMaterial({map:canvasTex(96,320,(g,w,h)=>{g.fillStyle='#a3121b';g.fillRect(0,0,w,h);g.strokeStyle='#e2b857';g.lineWidth=4;g.strokeRect(3,3,w-6,h-6);g.fillStyle='#f6d77c';g.font='bold 38px serif';g.textAlign='center';[...t].forEach((c,i)=>g.fillText(c,w/2,44+i*42));})});}
+/* Riddle stall + host */
+{const g=stall(-9,-57.5,'猜灯谜',M.red);for(let i=0;i<6;i++){const l=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),new THREE.MeshBasicMaterial({color:i%2?0xffb52e:0xff3b2a}));l.position.set(-1.3+i*.52,1.9,.15);g.add(l,box(.1,.3,.02,pm(0xffffff),-1.3+i*.52,1.6,.15));}
+ const h=person(0x6a2c91,1.05,true,false);h.position.set(-9,0,-56);IDLE.push({g:h,idle:1,ph:0,pause:0});plight(0xffa040,1,12,-9,3,-55);addC(-9,-57.5,1.9);}
+/* Couplet stall + calligrapher */
+{const g=stall(9,-57.5,'写春联',pm(0x5a0a10));g.add(plane(.6,2,vban('天增岁月人增寿'),-1.2,1.85,.1),plane(.6,2,vban('春满乾坤福满门'),1.2,1.85,.1),box(2.4,.9,.9,M.wood,0,.45,1.2),box(2.6,.1,1.1,M.gold,0,.95,1.2));
+ const h=person(0x2b3a6a,1.05,true,false);h.position.set(9,0,-55.6);IDLE.push({g:h,idle:1,ph:0,pause:0});plight(0xffa040,1,12,9,3,-55);addC(9,-56.3,1.9);}
+/* Sky-lantern station */
+{const g=new THREE.Group();g.position.set(19,0,-54);g.add(box(1.2,.9,2.4,M.wood,0,.45,0,true),box(1.3,.1,2.5,M.gold,0,.95,0));
+ for(let i=0;i<5;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(.18,.26,.5,4),new THREE.MeshBasicMaterial({color:0xffb340}));m.rotation.y=Math.PI/4;m.position.set(0,1.25,-.9+i*.45);g.add(m);}
+ g.add(box(.12,2.8,.12,M.red,-.8,1.4,-1.1),plane(2,.6,new THREE.MeshBasicMaterial({map:textTex('孔明灯',192,56,'#7d0c14','#f6d77c','bold 34px serif')}),-.8,2.7,0,-Math.PI/2));scene.add(g);addC(19,-54,1.4);}
+const skyLans=[],WISH=['May your family stay healthy and together.','May every dream you carry take flight.','May the new year bring peace and laughter.','May good fortune find your doorstep.'];
+function actWish(){done.wish=1;sfx.chime();const m=new THREE.Mesh(new THREE.CylinderGeometry(.25,.34,.7,4),new THREE.MeshBasicMaterial({color:0xffb340}));m.rotation.y=Math.PI/4;
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffa040,transparent:true,opacity:.8,fog:false,depthWrite:false,blending:THREE.AdditiveBlending}));sp.scale.set(3.2,3.2,1);m.add(sp);
+ m.position.set(19+R(-.6,.6),1.6,-54+R(-.6,.6));scene.add(m);skyLans.push({m,vx:R(-.3,.3),vz:R(-.3,.1)});if(skyLans.length>14)scene.remove(skyLans.shift().m);toast('🏮 '+PICK(WISH),4500);setQuest();}
+/* Lion dance */
+const LION=new THREE.Group();LION.position.set(10,0,-41);scene.add(LION);
+const lR=pm(0xc8102e,.6),lG=new THREE.MeshStandardMaterial({color:0xf0c040,metalness:.5,roughness:.4,emissive:0x3a2800});
+const lhead=new THREE.Group();lhead.position.set(0,1.05,.9);LION.add(lhead);const jaw=new THREE.Group();jaw.position.set(0,-.25,.3);lhead.add(jaw);
+{const L=(geo,mat,x,y,z,p)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);(p||lhead).add(m);return m;};
+ L(new THREE.SphereGeometry(.6,20,16),lR,0,0,0).castShadow=true;
+ for(let i=0;i<14;i++){const a=i/14*6.283;L(new THREE.ConeGeometry(.12,.45,6),lG,Math.cos(a)*.62,Math.sin(a)*.58,-.1).rotation.z=a-Math.PI/2;}
+ [-1,1].forEach(x=>{L(new THREE.SphereGeometry(.15,10,8),pm(0xffffff),x*.25,.2,.5);L(new THREE.SphereGeometry(.07,8,6),pm(0x111111),x*.25,.2,.63);});
+ L(new THREE.ConeGeometry(.1,.5,6),lG,0,.7,.25).rotation.x=.4;L(new THREE.SphereGeometry(.11,10,8),lG,0,-.02,.6);
+ L(new THREE.BoxGeometry(.8,.18,.6),lR,0,0,.1,jaw);L(new THREE.ConeGeometry(.1,.35,6),pm(0xffffff),0,-.25,.25,jaw).rotation.x=Math.PI;
+ for(let i=0;i<6;i++){const b=L(new THREE.SphereGeometry(.5-i*.04,14,10),i%2?lG:lR,0,.8-i*.03,-.35-i*.55,LION);b.scale.z=1.3;}
+ [[-.2,.9],[.2,.9],[-.2,-2.5],[.2,-2.5]].forEach(p=>L(new THREE.CylinderGeometry(.09,.08,.7,8),lG,p[0],.35,p[1],LION));
+ L(new THREE.ConeGeometry(.3,.9,8),lG,0,.7,-3.9,LION).rotation.x=-1.2;}
+{const d=new THREE.Group();d.position.set(13.5,0,-41);const dr=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,.8,20),lR);dr.position.y=.55;d.add(dr);
+ [.3,1.1].forEach(y=>{const r=new THREE.Mesh(new THREE.TorusGeometry(.6,.04,6,24),lG);r.rotation.x=Math.PI/2;r.position.y=y;d.add(r);});scene.add(d);addC(13.5,-41,.9);}
+/* Riddle + couplet modal */
+const modal=document.createElement('div');modal.className='panel';modal.style.cssText='position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:12;display:none;max-width:min(580px,90vw);text-align:center;font-size:22px;line-height:1.5;max-height:88vh;overflow:auto';document.body.appendChild(modal);
+let rc=0,rcur=null,qcur=null,lionT=0,beat=0,bi=0;
+function openModal(h){state='ui';$('prompt').style.display='none';unlock();modal.innerHTML=h;modal.style.display='block';}
+function closeModal(){modal.style.display='none';rcur=null;qcur=null;if(state==='ui'){state='play';lock();}}
+addEventListener('keydown',e=>{if(state!=='ui')return;if(/^Digit[1-3]$/.test(e.code)){answer(+e.code[5]-1);qAnswer(+e.code[5]-1);}if(e.code==='Escape'||(e.code==='Enter'&&!qcur)||(e.code==='KeyE'&&!rcur&&!qcur))setTimeout(closeModal,0);});
+const RID=[{q:'千条线，万条线，掉进水里看不见。',o:['雨 (rain)','雪 (snow)','雾 (fog)'],a:0},{q:'有时落在山腰，有时挂在树梢，有时像面圆镜，有时像把镰刀。',o:['太阳 (sun)','月亮 (moon)','星星 (star)'],a:1},{q:'红红脸蛋圆又圆，挂在门前过大年。',o:['灯笼 (lantern)','苹果 (apple)','气球 (balloon)'],a:0},{q:'不点不亮，一点就红，空中开花，人人称赞。',o:['蜡烛 (candle)','烟花 (fireworks)','太阳 (sun)'],a:1}];
+function actRiddle(){rcur=PICK(RID);openModal(`<div style='color:var(--gold);letter-spacing:3px'>猜灯谜 · LANTERN RIDDLE</div><p>${rcur.q}</p>`+rcur.o.map((t,i)=>`<button class='gbtn' style='font-size:18px;padding:8px 16px' data-i='${i}'>${i+1}. ${t}</button>`).join('')+`<div style='font-size:14px;opacity:.7'>Press 1 / 2 / 3 or click · Esc to leave</div>`);
+ modal.querySelectorAll('button').forEach(b=>b.onclick=()=>answer(+b.dataset.i));}
+function answer(i){if(state!=='ui'||!rcur)return;if(i===rcur.a){rc++;sfx.chime();toast('🎉 答对了！Correct! ('+rc+')',3000);if(rc>=2&&!done.riddle){done.riddle=1;setQuest();}closeModal();}else{sfx.blip();toast('再想想！Not quite — try again.',2000);}}
+const CPL=[['天增岁月人增寿','春满乾坤福满门','福满人间'],['一帆风顺年年好','万事如意步步高','吉祥如意'],['春回大地百花艳','福满人间万象新','万象更新'],['和顺一门有百福','平安二字值千金','平安是福']];
+function actCouplet(){const c=PICK(CPL),st=`background:#a3121b;color:#f6d77c;border:2px solid #e2b857;font-family:serif;`,v=t=>`<div style='${st}writing-mode:vertical-rl;padding:12px 10px;font-size:26px;letter-spacing:6px'>${t}</div>`;
+ openModal(`<div style='color:var(--gold);letter-spacing:3px;margin-bottom:8px'>春联 · SPRING COUPLET</div><div style='display:flex;justify-content:center;align-items:flex-start;gap:14px'>${v(c[1])}<div style='${st}padding:10px 18px;font-size:30px'>${c[2]}</div>${v(c[0])}</div><p style='font-size:16px;opacity:.8'>The calligrapher writes it just for you · press E to close</p><button class='gbtn' id='cplOk' style='font-size:16px;padding:6px 16px'>OK</button>`);
+ modal.querySelector('#cplOk').onclick=closeModal;sfx.chime();done.couplet=1;setQuest();}
+inter.push({x:10,z:-41,r:6,label:'Watch the Lion Dance (舞狮)',fn:()=>{lionT=9;done.lion=1;sfx.gong();toast('舞狮献瑞！The lion nods — good luck is coming your way!',5000);setQuest();}},
+ {x:-9,z:-56,r:4.5,label:'Guess a Lantern Riddle (猜灯谜)',fn:actRiddle},{x:9,z:-56,r:4.5,label:'Get a Spring Couplet (写春联)',fn:actCouplet},{x:19,z:-54,r:4,label:'Release a Sky Lantern (放孔明灯)',fn:actWish});
+function actUpdate(dt){
+ if(lionT>0){lionT-=dt;const a=T*1.2;LION.position.x=10+Math.cos(a)*1.5;LION.position.z=-41+Math.sin(a)*1.5;LION.rotation.y=-a;LION.position.y=Math.max(0,Math.sin(T*6))*.4;
+  lhead.rotation.x=Math.sin(T*6)*.25;jaw.rotation.x=Math.sin(T*12)*.3+.3;
+  if(Math.random()<.8)emit(LION.position.x+R(-1,1),2.2,LION.position.z+R(-1,1),R(-2,2),R(2,5),R(-2,2),PICK([0xff3b3b,0xffc940,0xffffff]),1.6,4);
+  beat-=dt;if(beat<=0){beat=.25;tone(bi++%4?70:95,'sine',.5,.25);if(bi%2)noise(.1,.08,5000);}}
+ else{LION.position.x+=(10-LION.position.x)*.05;LION.position.z+=(-41-LION.position.z)*.05;LION.position.y*=.9;LION.rotation.y*=.95;lhead.rotation.x*=.9;jaw.rotation.x*=.9;lhead.rotation.y=Math.sin(T*1.5)*.15;}
+ for(let i=skyLans.length-1;i>=0;i--){const l=skyLans[i],p=l.m.position;p.x+=l.vx*dt;p.z+=l.vz*dt;p.y+=(1.1+p.y*.03)*dt;l.m.scale.y=1+Math.sin(T*6+i)*.04;
+  if(Math.random()<.1)emit(p.x,p.y-.4,p.z,0,-.3,0,0xffc060,1.2,0);if(p.y>95){scene.remove(l.m);skyLans.splice(i,1);}}}
+
+/* ---------- Sugar painting, ring toss, sparklers ---------- */
+{const g=stall(20,-39.5,'糖画',pm(0x5a0a10));g.add(box(2.2,.9,1.2,M.wood,0,.45,2.1),box(2.4,.1,1.4,M.gold,0,.95,2.1));
+ const h=person(0xd9a826,1.05,true,false);h.position.set(20,0,-38.4);IDLE.push({g:h,idle:1,ph:0,pause:0});plight(0xffa040,1,12,20,3,-38);addC(20,-38.6,1.7);}
+const SUG=[['🐉','龙 Dragon — strength and luck'],['🐇','兔 Rabbit — gentle and quick'],['🐎','马 Horse — swift success'],['🐼','熊猫 Panda — calm and joy'],['🐟','鱼 Fish — surplus every year'],['🦋','蝶 Butterfly — blossoming joy']];
+function actSugar(){const r=PICK(SUG);openModal(`<div style='color:var(--gold);letter-spacing:3px'>糖画 · SUGAR PAINTING</div><div id='sp' style='font-size:84px;margin:6px'>${r[0]}</div><p id='spt'>The artist is drawing…</p><button class='gbtn' id='spOk' style='font-size:16px;padding:6px 16px'>OK</button>`);
+ const sp=modal.querySelector('#sp'),t=modal.querySelector('#spt');modal.querySelector('#spOk').onclick=closeModal;let n=0;
+ const iv=setInterval(()=>{if(state!=='ui'||n++>12){clearInterval(iv);if(state==='ui'){sp.textContent=r[0];t.textContent=r[1];sfx.chime();done.sugar=1;setQuest();}return;}sp.textContent=PICK(SUG)[0];tone(500+n*40,'triangle',.08,.1);},110);}
+/* Ring toss stand */
+{const g=new THREE.Group();g.position.set(-21,0,-52);g.add(box(1.4,.9,3.4,M.wood,0,.45,0,true),box(1.5,.1,3.5,M.gold,0,.95,0));
+ for(let i=0;i<4;i++){g.add(box(.05,.5,.05,M.gold,0,1.25,-1.2+i*.8));const pz=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),pm(PICK([0xff3b3b,0x4fd1ff,0xffd24a,0x7dff8a]),.4));pz.position.set(0,1.7,-1.2+i*.8);g.add(pz);}
+ [-1.9,1.9].forEach(z=>g.add(box(.1,3,.1,M.red,0,1.5,z)));g.add(box(.1,.12,3.9,M.red,0,3,0),plane(2.4,.6,new THREE.MeshBasicMaterial({map:textTex('套圈',160,56,'#7d0c14','#f6d77c','bold 34px serif')}),.08,2.6,0,Math.PI/2));
+ scene.add(g);addC(-21,-52,1.9);}
+const rings=[];let rleft=3,rhit=0,rfly=null,rclear=0;
+function actRing(){if(rfly||rclear>0)return;const hit=Math.random()<.45,pz=-53.2+((Math.random()*4)|0)*.8;
+ const m=new THREE.Mesh(new THREE.TorusGeometry(.18,.03,8,16),new THREE.MeshStandardMaterial({color:PICK([0xff3b3b,0xffd24a]),emissive:0x331100}));m.rotation.x=Math.PI/2;scene.add(m);
+ rfly={m,from:new THREE.Vector3(player.x,1.3,player.z),to:new THREE.Vector3(-21+(hit?0:R(.4,.9)),hit?1.35:.1,pz+(hit?0:R(-.4,.4))),t:0,hit};rings.push({m});rleft--;sfx.blip();}
+/* Sparkler kids */
+const spark=new THREE.Group();{const st=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,.5,5),pm(0x888888));st.position.y=.25;const tip=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),new THREE.MeshBasicMaterial({color:0xfff2b0}));tip.position.y=.52;spark.add(st,tip);}
+spark.position.set(.3,-.45,-.7);spark.rotation.set(.3,0,-.25);spark.visible=false;camera.add(spark);let sparkT=0;
+const KID=[[2,-56],[4.2,-55],[3,-53.5]].map(p=>{const k=person(PICK(ROB),.65,false,false);k.position.set(p[0],0,p[1]);IDLE.push({g:k,idle:1,ph:0,pause:0});return k;});
+inter.push({x:20,z:-38,r:4.5,label:'Get a Sugar Painting (糖画)',fn:actSugar},
+ {x:-21,z:-52,r:5,get label(){return 'Throw a Ring (套圈) — '+(rclear>0?'next round soon':rleft+' rings left');},fn:actRing},
+ {x:3,z:-55,r:4.5,label:'Play with Sparklers (小烟花)',fn:()=>{sparkT=12;spark.visible=true;done.spark=1;sfx.blip();toast('✨ 小烟花！Wave your sparkler — Happy New Year!',3500);setQuest();}});
+function moreUpdate(dt){
+ if(rfly){const f=rfly;f.t+=dt/.9;const t=Math.min(f.t,1);f.m.position.lerpVectors(f.from,f.to,t);f.m.position.y+=Math.sin(Math.PI*t)*1.4;
+  if(t>=1){if(f.hit){rhit++;sfx.chime();for(let i=0;i<30;i++)emit(f.to.x,1.5,f.to.z,R(-2,2),R(1,4),R(-2,2),0xffd24a,1.2,4);toast('套中了！Ring on the peg! ('+rhit+')',1800);}else{sfx.blip();toast('差一点！So close!',1200);}
+   rfly=null;if(rleft===0){rclear=3;toast(rhit>=2?'🎁 套圈大赢家！You won the ring toss — '+rhit+'/3!':'Round over: '+rhit+'/3 rings. Try again!',3500);if(rhit>=2&&!done.ring){done.ring=1;setQuest();}}}}
+ if(rclear>0){rclear-=dt;if(rclear<=0){rings.forEach(r=>scene.remove(r.m));rings.length=0;rleft=3;rhit=0;}}
+ KID.forEach(k=>{if(Math.hypot(player.x-k.position.x,player.z-k.position.z)<30){const hp=k.userData.arms[1].localToWorld(new THREE.Vector3(0,-.55,.05));for(let i=0;i<3;i++)emit(hp.x,hp.y,hp.z,R(-1.5,1.5),R(-.5,2),R(-1.5,1.5),PICK([0xffe9a0,0xffffff,0xffb040]),.5,5);}});
+ if(sparkT>0){sparkT-=dt;const wp=spark.localToWorld(new THREE.Vector3(0,.55,0));for(let i=0;i<4;i++)emit(wp.x,wp.y,wp.z,R(-1.2,1.2),R(-.3,1.5),R(-1.2,1.2),PICK([0xffe9a0,0xffffff,0xffb040]),.5,5);if(sparkT<=0)spark.visible=false;}}
+
+/* ================= DIRECTOR'S CUT UPGRADE ================= */
+let SENS=.0024,VOL=1,minimapOn=true,goldN=0,winPending=0,cineT=0,lightT=99,gongHit=0,gongT=0,cdFire=0,achT=0,mmT=0,LI=null,ss=null,shootT=6;
+const gset=new Set(),shown=new Set(),IF=p=>inter.find(i=>i.label.startsWith(p));
+const pct=()=>Math.round((Object.keys(done).length+got+goldN+gongHit)/22*100);
+/* Falling cherry-blossom petals (follow the player) */
+const PETN=260,petG=new THREE.BufferGeometry(),petA=new Float32Array(PETN*3);
+for(let i=0;i<PETN;i++){petA[i*3]=R(-25,25);petA[i*3+1]=R(0,14);petA[i*3+2]=R(-25,25);}
+petG.setAttribute('position',new THREE.BufferAttribute(petA,3));
+const pet=new THREE.Points(petG,new THREE.PointsMaterial({size:.3,map:glowTex,color:0xffb7c8,transparent:true,opacity:.9,depthWrite:false}));pet.frustumCulled=false;scene.add(pet);
+/* Sky: twinkling stars, drifting clouds */
+const stars=scene.children.filter(o=>o.isPoints&&o.material.fog===false&&o.material.size===1.8),clouds=scene.children.filter(o=>o.isSprite&&o.material.color.getHex()===0x2c3a70);
+stars.forEach(s=>{s.material.transparent=true;});
+/* Glowing dragon eyes */
+const eyeS=[-1,1].map(x=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff5020,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));s.position.set(x*.45,.3,.75);head.add(s);return s;});
+/* Golden ingots (optional collectibles) */
+const golds=[[-6.9,38],[6.9,-20],[22,-60.5],[-22.5,-34.5],[-4.4,-80]].map(p=>{const g=new THREE.Group(),m=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,.3,4),new THREE.MeshStandardMaterial({color:0xffc830,metalness:.9,roughness:.2,emissive:0x704000}));m.rotation.y=Math.PI/4;m.scale.z=.6;g.add(m);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffd060,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));s.scale.set(1.6,1.6,1);g.add(s);g.position.set(p[0],.7,p[1]);scene.add(g);return{g,x:p[0],z:p[1],taken:false};});
+$('counter').insertAdjacentHTML('beforeend',"<span id='gcnt' style='margin-left:12px;font-size:18px'>🪙 0/5</span>");
+/* Festival gong */
+const gong=new THREE.Group();gong.position.set(-4.5,0,-35.5);[-.9,.9].forEach(x=>gong.add(box(.12,2.4,.12,M.red,x,1.2,0)));gong.add(box(2,.12,.12,M.gold,0,2.35,0));
+const gdisc=new THREE.Group();gdisc.position.set(0,2.3,0);{const gd=new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,.06,28),new THREE.MeshStandardMaterial({color:0xd9a826,metalness:.9,roughness:.25,emissive:0x3a2200}));gd.rotation.x=Math.PI/2;gd.position.y=-.8;gdisc.add(gd);}
+gong.add(gdisc);scene.add(gong);addC(-4.5,-35.5,1.1);
+inter.push({x:-4.5,z:-35.5,r:3.5,label:'Strike the Festival Gong (敲锣)',fn:()=>{gongT=3;gongHit=1;sfx.gong();tone(220,'sine',.3,3);for(let i=0;i<50;i++){const a=i/50*6.283;emit(-4.5,1.6,-35.5,Math.cos(a)*4,R(-.3,.5),Math.sin(a)*4,0xffd24a,1.4,0);}toast('🔔 咚——! The gong echoes across the festival!',3000);setQuest();}});
+/* Better tanghulu display + purchase confirmation */
+{const b=new THREE.Group();b.position.set(-7.1,.95,-38);const st=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,.9,10),pm(0xc9a45a));st.position.y=.45;b.add(st);
+ for(let i=0;i<16;i++){const t=makeTang(6);t.position.y=.7;t.rotation.set(R(-.5,.5),R(0,6),R(-.5,.5));b.add(t);}scene.add(b);
+ scene.add(plane(.9,.3,new THREE.MeshBasicMaterial({map:textTex('¥8',120,40,'#7d0c14','#f6d77c','bold 26px serif')}),-8,1.25,-37.35));}
+IF('Buy a tanghulu').fn=()=>{if(heldT>0){toast('You still have one — enjoy it first!',2500);return;}heldT=12;held.visible=true;done.tang=1;sfx.chime();tone(1568,'sine',.12,.3,.1);toast('🧾 Purchase confirmed: 糖葫芦 × 1 — ¥8. Sweet, sour, crunchy — enjoy!',4500);setQuest();};
+/* Dragon celebration, wish sprite, fortune scroll */
+IF('Touch the Golden').fn=()=>{actDragon();for(let i=0;i<8;i++)setTimeout(()=>launch(R(-25,25),R(-65,-30)),i*250);for(let i=0;i<90;i++){const a=i/90*6.283;emit(Math.cos(a)*3.8,1.4,-47+Math.sin(a)*3.8,Math.cos(a)*3,R(1,4),Math.sin(a)*3,0xffd24a,2,-.5);}};
+const wishTex=canvasTex(128,128,g=>{g.fillStyle='#ffd24a';g.shadowColor='#ff9a00';g.shadowBlur=18;g.font='bold 80px serif';g.textAlign='center';g.textBaseline='middle';g.fillText('愿',64,66);}),wishes=[];
+IF('Awaken the Magical').fn=()=>{actLantern();const s=new THREE.Sprite(new THREE.SpriteMaterial({map:wishTex,transparent:true,depthWrite:false,fog:false}));s.scale.set(1.4,1.4,1);s.position.set(ML.x,4,ML.z);scene.add(s);wishes.push({s,t:0});};
+IF('Draw a Fortune').fn=()=>{const f=PICK(FORTUNES),gr=PICK(['大吉 Great Blessing','上吉 Excellent','中吉 Good Fortune','小吉 Small Blessing']),lk=(Math.random()*9+1)|0,col=PICK(['Red','Gold','Jade green','Ivory']),roll=`background:#f3e2b3;color:#6b1010;border:2px solid #b8860b;font-family:serif;`,rod=`width:16px;height:150px;background:#7d0c14;border:2px solid #e2b857;border-radius:8px`;
+ openModal(`<div style='color:var(--gold);letter-spacing:3px'>求签 · FORTUNE SCROLL</div><div style='display:flex;align-items:center;justify-content:center;margin:10px 0'><div style='${rod}'></div><div style='${roll}padding:16px 22px;max-width:380px'><div style='font-size:30px;font-weight:700'>${gr}</div><p style='font-size:20px;margin:8px 0'>${f}</p><div style='font-size:15px'>Lucky number ${lk} · Lucky colour ${col}</div></div><div style='${rod}'></div></div><button class='gbtn' id='fOk' style='font-size:16px;padding:6px 16px'>OK</button>`);
+ modal.querySelector('#fOk').onclick=closeModal;sfx.chime();done.fortune=1;setQuest();};
+/* Varied NPC dialogue; unique greetings count toward the quest */
+const NAMES=['Amei','Lao Chen','Xiao Hu','Auntie Lin','Uncle Wang','Mei Mei','Ah Fu','Grandma Li'],LINES=['新年好！Happy New Year!','恭喜发财！Gong Xi Fa Cai!','Have you tried the tanghulu? It is wonderful!','The lion dance is worth watching — do not miss it!','福到啦！May your year overflow with joy.','Touch the golden dragon — it brings luck!','I heard red envelopes are hidden near the trees…','They say the temple at the end of the road glows all night.','The riddle stall is fun — try to beat me!','Make a wish with a sky lantern!','春节 Chūn Jié — Chinese New Year is also called Spring Festival!','年夜饭 Nián Yè Fàn — families have a reunion dinner at New Year.','红包 Hóng Bāo — red envelopes are given as good wishes for the new year.','There is a Lucky Lantern Garden on the west side of the plaza!','A golden envelope is hidden somewhere along the street…','The Spring Festival Gate on the east side opens if you answer a quiz!'];
+inter.filter(i=>i.label==='Greet the festival-goer').forEach((it,k)=>{const w=W[k];w.nm=NAMES[k%NAMES.length];it.fn=()=>{w.pause=3;w.stand=0;sfx.blip();w.c=(w.c||0)+1;toast(`💬 ${w.nm}: ${LINES[(k+w.c)%LINES.length]}`,3500);if(!gset.has(k)){gset.add(k);if(gset.size>=3)done.greet=1;setQuest();}};});
+/* Minimap + compass */
+const mini=document.createElement('canvas');mini.width=mini.height=150;mini.id='mini';mini.className='panel';mini.style.cssText+=';padding:0;width:150px;height:150px;border-radius:50%';$('hud').appendChild(mini);const mg=mini.getContext('2d');
+function drawMini(){mini.style.display=minimapOn?'block':'none';if(!minimapOn)return;mg.setTransform(1,0,0,1,0,0);mg.fillStyle='rgba(8,10,30,.9)';mg.fillRect(0,0,150,150);
+ const sc=2,c=Math.cos(yaw),s=Math.sin(yaw);mg.setTransform(c*sc,s*sc,-s*sc,c*sc,75,75);mg.translate(-player.x,-player.z);
+ mg.fillStyle='rgba(226,184,87,.28)';mg.fillRect(-7.6,-33,15.2,87);mg.fillRect(-24,-62,48,29);mg.fillRect(-5.4,-112,10.8,50);mg.fillRect(-51.8,-61,26.6,27);mg.fillRect(-25.6,-45.7,2,3.4);mg.fillStyle=gateOpen?'rgba(226,184,87,.28)':'rgba(226,184,87,.1)';mg.fillRect(25.2,-61,26.6,27);
+ inter.forEach(it=>{const n=it.label==='Greet the festival-goer';mg.fillStyle=n?'#fff':'#ffd24a';mg.beginPath();mg.arc(it.x,it.z,n?.9:2.2,0,6.283);mg.fill();});
+ mg.setTransform(1,0,0,1,0,0);mg.fillStyle='#ff4a3a';mg.beginPath();mg.moveTo(75,66);mg.lineTo(70,82);mg.lineTo(80,82);mg.fill();}
+const comp=document.createElement('div');comp.id='compass';comp.className='panel';$('hud').appendChild(comp);
+const LM=[['龙',0,-47],['庙',0,-128],['糖',-8,-38],['狮',10,-41],['签',-15,-46],['灯',6.3,-12],['锣',-4.5,-35.5],['园',-38.5,-47.5],['门',24.2,-47]].map(l=>{const s=document.createElement('span');s.textContent=l[0];comp.appendChild(s);return{s,x:l[1],z:l[2]};});
+{const m=document.createElement('span');m.textContent='▾';m.style.left='50%';m.style.top='-4px';comp.appendChild(m);}
+function drawCompass(){const c=Math.cos(yaw),s=Math.sin(yaw);LM.forEach(l=>{const dx=l.x-player.x,dz=l.z-player.z,phi=Math.atan2(dx*c-dz*s,-dx*s-dz*c),v=Math.abs(phi)<1.2;l.s.style.display=v?'block':'none';l.s.style.left=(50+phi/1.2*48)+'%';});}
+/* Achievements, completion check, countdown element, settings */
+const ach=document.createElement('div');ach.id='ach';ach.className='panel';document.body.appendChild(ach);const cdEl=document.createElement('div');cdEl.id='cd';document.body.appendChild(cdEl);
+const achQ=[];let achBusy=0;
+const ACH=[['First Lanterns Lit',()=>lightT>5&&state!=='title'],['Dragon Whisperer',()=>done.dragon],['Wish Maker',()=>done.lantern],['Sky Painter',()=>done.fireworks],['Fortune Seeker',()=>done.fortune],['Sweet Tooth',()=>done.tang],['Good Neighbour',()=>done.greet],['Gong Master',()=>gongHit],['Lion Dance Fan',()=>done.lion],['Riddle Solver',()=>done.riddle],['Lucky Finder',()=>got>=1],['Treasure Hunter',()=>got>=3],['Gold Collector',()=>goldN>=5],['Lantern Gardener',()=>lanN>=7],['Golden Finder',()=>goldEnv],['Quiz Champion',()=>gateOpen],['Festival Master',()=>winPending||state==='cine'||state==='end']];
+function achNext(){if(achBusy||!achQ.length)return;achBusy=1;ach.textContent='🏆 Achievement unlocked: '+achQ.shift();ach.classList.add('show');setTimeout(()=>{ach.classList.remove('show');setTimeout(()=>{achBusy=0;achNext();},500);},2800);}
+function checkAch(){ACH.forEach(a=>{if(!shown.has(a[0])&&a[1]()){shown.add(a[0]);achQ.push(a[0]);achNext();$('alist').textContent='Achievements ('+shown.size+'/'+ACH.length+'): '+[...shown].join(' · ');}});}
+function checkWin(){$('quest').insertAdjacentHTML('beforeend',`<div style='margin-top:6px'>Greeted: ${gset.size}/3 · Completion: <b>${pct()}%</b></div>`);
+ if($('gcnt'))$('gcnt').textContent=`🪙 ${goldN}/5`;
+ if(!winPending&&state!=='end'&&state!=='cine'&&Object.keys(QT).every(k=>done[k])&&got===3)winPending=1;}
+{const st=document.createElement('div');st.id='set';st.className='panel';
+ st.innerHTML=`<b style='color:var(--gold)'>SETTINGS</b><label>Volume <input type='range' id='sVol' min='0' max='1' step='.05' value='1'></label><label>Mouse sensitivity <input type='range' id='sSens' min='.001' max='.006' step='.0002' value='.0024'></label><label><input type='checkbox' id='sMap' checked> Minimap</label><label><input type='checkbox' id='sPet' checked> Falling petals</label><div id='alist' style='font-size:14px;margin-top:8px;max-width:420px'>Achievements (0/${ACH.length})</div>`;$('pause').appendChild(st);
+ $('sVol').oninput=e=>{VOL=+e.target.value;if(master)master.gain.value=muted?0:.7*VOL;};$('sSens').oninput=e=>{SENS=+e.target.value;};$('sMap').onchange=e=>{minimapOn=e.target.checked;};$('sPet').onchange=e=>{petG.setDrawRange(0,e.target.checked?PETN:0);};}
+for(let i=0;i<14;i++){const f=document.createElement('div');f.className='fl';f.textContent=PICK(['🏮','🧧','🎆','✨','🐲','🌸','🎇']);f.style.left=R(2,96)+'%';f.style.animationDuration=R(12,26)+'s';f.style.animationDelay=-R(0,20)+'s';f.style.fontSize=R(22,46)+'px';$('title').appendChild(f);}
+const LAND=[[0,3,-47,8],[-15,3,-46,4],[0,8,43,9],[10,2,-41,5],[0,5,-122,8]];
+function upgradeUpdate(dt){
+ /* petals */
+ for(let i=0;i<PETN;i++){const k=i*3;petA[k+1]-=(.7+(i%5)*.12)*dt;petA[k]+=Math.sin(T*.8+i)*.5*dt;petA[k+2]+=Math.cos(T*.6+i*1.3)*.3*dt;if(petA[k+1]<0){petA[k]=R(-25,25);petA[k+1]=R(11,15);petA[k+2]=R(-25,25);}}
+ petG.attributes.position.needsUpdate=true;pet.position.set(player.x,0,player.z);
+ /* sky */
+ stars.forEach(s=>{s.material.opacity=.75+Math.sin(T*3)*.25;});clouds.forEach(c=>{c.position.x+=dt*1.2;if(c.position.x>120)c.position.x=-120;});
+ shootT-=dt;if(shootT<=0){shootT=R(8,14);ss={x:R(-80,40),y:R(70,95),t:0};}
+ if(ss){ss.t+=dt;ss.x+=45*dt;ss.y-=14*dt;for(let i=0;i<2;i++)emit(ss.x,ss.y,-150,0,0,0,0xfff2c0,.9,0);if(ss.t>.9)ss=null;}
+ /* golden motes around landmarks */
+ if(Math.random()<.5){const L=PICK(LAND);emit(L[0]+R(-L[3],L[3]),L[1]+R(0,3),L[2]+R(-L[3],L[3]),R(-.2,.2),R(.2,.6),R(-.2,.2),0xffd27a,3,-.05);}
+ /* dragon eyes, gong, wishes */
+ const ek=(dragonBoost>0?1.7:.8)*(1+Math.sin(T*4)*.2);eyeS.forEach(s=>s.scale.set(ek,ek,1));
+ if(gongT>0){gongT-=dt;gdisc.rotation.x=Math.sin(gongT*22)*.2*(gongT/3);}
+ for(let i=wishes.length-1;i>=0;i--){const w=wishes[i];w.t+=dt;w.s.position.y+=dt*1.2;w.s.position.x+=Math.sin(w.t*2)*.01;w.s.material.opacity=Math.max(0,1-w.t/5);if(w.t>5){scene.remove(w.s);wishes.splice(i,1);}}
+ /* lantern-lighting sequence + countdown */
+ lightT+=dt;if(!LI)LI=scene.children.filter(o=>o.isInstancedMesh);const lk=clamp(lightT/5,0,1),le=lk*lk*(3-2*lk);LI.forEach(m=>m.material.color.setScalar(.1+.9*le));
+ if(lightT<4.6&&(state==='play'||state==='ui')){cdEl.classList.add('show');cdEl.textContent=lightT<1?'3':lightT<2?'2':lightT<3?'1':'新春快乐';
+  if(!cdFire&&lightT>3){cdFire=1;for(let i=0;i<6;i++)setTimeout(()=>launch(player.x+R(-30,30),player.z-R(40,80)),i*250);}}else cdEl.classList.remove('show');
+ /* NPC naturalness */
+ W.forEach(w=>{if(w.pause<=0){w.stand=0;if(Math.random()<.0006){w.pause=R(2,4.5);w.stand=1;}}w.g.rotation.z=Math.sin(w.ph)*.035;});
+ /* envelope sparkle + ingots */
+ envs.forEach(e=>{if(e.taken)return;if(Math.hypot(player.x-e.x,player.z-e.z)<8&&Math.random()<.4){const a=R(0,6.283);emit(e.x+Math.cos(a)*.6,e.g.position.y+R(-.3,.3),e.z+Math.sin(a)*.6,0,R(.2,.8),0,0xfff0a0,1,-.1);}});
+ golds.forEach(o=>{if(o.taken)return;o.g.rotation.y+=dt*2;o.g.position.y=.7+Math.sin(T*2)*.1;const d=Math.hypot(player.x-o.x,player.z-o.z);if(d<14&&Math.random()<.1)emit(o.x+R(-.3,.3),1,o.z+R(-.3,.3),0,R(.3,.9),0,0xffd24a,1.2,-.2);
+  if(state==='play'&&d<1.8){o.taken=true;o.g.visible=false;goldN++;sfx.chime();for(let k=0;k<30;k++)emit(o.x,1,o.z,R(-3,3),R(0,4),R(-3,3),0xffd24a,1.4,4);toast(`🪙 Golden ingot found! (${goldN}/5)`,3000);setQuest();}});
+ /* achievements, HUD */
+ achT-=dt;if(achT<=0){achT=.5;checkAch();}
+ if(state==='play'||state==='ui'){mmT+=dt;if(mmT>.08){mmT=0;drawMini();drawCompass();}}
+ /* final cinematic */
+ if(winPending&&state==='play'){winPending=0;state='cine';cineT=0;unlock();$('prompt').style.display='none';dragonBoost=8;sfx.gong();toast('🎊 All festival objectives complete! Gong Xi Fa Cai!',6000);for(let i=0;i<10;i++)setTimeout(()=>launch(R(-25,25),R(-70,-30)),i*300);}
+ if(state==='cine'){cineT+=dt;const a=cineT*.45;camera.position.set(Math.cos(a)*15,4+cineT*.6,-47+Math.sin(a)*15);camera.lookAt(0,5,-47);
+  if(Math.random()<.12)launch(R(-25,25),R(-70,-30));if(Math.random()<.5)emit(R(-8,8),R(1,8),-47+R(-8,8),R(-1,1),R(1,3),R(-1,1),PICK([0xffd24a,0xff3b3b]),2,-.1);if(cineT>7.5)complete();}}
+
+/* ================= TINKIE v3: Lucky Lantern Garden, Golden Envelope, Quiz Gate, My Changes ================= */
+let lanN=0,goldEnv=0,gateOpen=false,gateAmt=0,dinnerDone=0,chOpen=false,chPrev='play';
+function inGarden(x,z){return(x>-51.8&&x<=-25.2&&z>-61&&z<-34)||(x>-25.6&&x<=-23.8&&Math.abs(z+44)<1.7);}
+function inCourt(x,z){return gateOpen&&((x>=25.2&&x<51.8&&z>-61&&z<-34)||(x>=23.8&&x<25.6&&Math.abs(z+47)<1.7));}
+
+/* Real Chinese New Year facts: English + Chinese characters + pinyin. The first three are the key facts. */
+const LF=[
+ {cn:'春节',py:'Chūn Jié',en:'Chinese New Year is also called Spring Festival.',msg:'Lanterns light up the Spring Festival to welcome a bright, happy new year!'},
+ {cn:'年夜饭',py:'Nián Yè Fàn',en:'Families have a reunion dinner during Chinese New Year.',msg:'A glowing lantern is like a light left on at home. It says: come back, sit together and share a meal!'},
+ {cn:'红包',py:'Hóng Bāo',en:'Red envelopes are given as good wishes for the new year.',msg:'Red lanterns and red envelopes share the same lucky colour. Both carry wishes for happiness and good fortune!'},
+ {cn:'元宵节',py:'Yuánxiāo Jié',en:'The Lantern Festival is on the 15th day of the first lunar month and ends the New Year celebrations.',msg:'On that night people hang glowing lanterns, guess riddles and eat sweet rice balls called tāngyuán (汤圆).'},
+ {cn:'红色',py:'Hóng Sè',en:'In Chinese culture, red is a lucky colour that stands for happiness and good fortune.',msg:'That is why so many lanterns and decorations are red. They invite good luck in!'},
+ {cn:'灯笼',py:'Dēng Long',en:'Lanterns are lights made of paper or silk that people hang up during Chinese New Year.',msg:'A lantern stands for light, hope and a bright future. Hanging one is a way to welcome good luck.'},
+ {cn:'猜灯谜',py:'Cāi Dēng Mí',en:'At the Lantern Festival, people write riddles on lanterns and guess the answers together.',msg:'Try the Lantern Riddle stall in the plaza — solving riddles is a fun tradition! 🎉 You found all 7 lucky lanterns!'}];
+function factCard(o){openModal(`<div style='color:var(--gold);letter-spacing:2px;font-size:18px'>${o.icon} ${o.title}</div><div class='fcn'>${o.cn}</div><div class='fpy'>${o.py}</div><p style='margin:2px 0 6px'>${o.en}</p><div class='fmsg'>💬 ${o.msg}</div><button class='gbtn' id='fcOk' style='font-size:16px;padding:6px 20px'>CONTINUE</button><div style='font-size:13px;opacity:.65'>Press E or Enter to continue</div>`);
+ modal.querySelector('#fcOk').onclick=closeModal;}
+
+/* --- Lucky Lantern Garden: 7 special lanterns to collect --- */
+const GL_POS=[[-30,-44],[-32,-57],[-45,-58],[-49,-47],[-45,-37],[-36,-36.5],[-35,-46]];
+const GLAN=GL_POS.map((p,i)=>{const col=GC[i],g=new THREE.Group();
+ const b=new THREE.Mesh(new THREE.SphereGeometry(.5,18,14),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:1.4,roughness:.5}));b.scale.y=.85;
+ g.add(b,box(.4,.12,.4,M.gold,0,.5,0),box(.4,.12,.4,M.gold,0,-.5,0));
+ const tas=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.5,5),new THREE.MeshBasicMaterial({color:0xffd24a}));tas.position.y=-.8;g.add(tas);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:col,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending}));s.scale.set(3.4,3.4,1);g.add(s);
+ g.position.set(p[0],1.5,p[1]);scene.add(g);return{g,x:p[0],z:p[1],col,taken:false};});
+function collectLantern(l){l.taken=true;l.g.visible=false;lanN++;sfx.chime();
+ for(let k=0;k<40;k++)emit(l.x,1.5,l.z,R(-3,3),R(0,4),R(-3,3),l.col,1.5,4);
+ const f=LF[lanN-1];factCard({icon:'🏮',title:`LUCKY LANTERN ${lanN} OF 7`,cn:f.cn,py:f.py,en:f.en,msg:f.msg});
+ if(lanN===7){for(let i=0;i<6;i++)setTimeout(()=>launch(R(-60,-20),R(-70,-35)),i*300);}
+ setQuest();}
+
+/* --- Lucky Red Envelope Challenge: one golden envelope hidden on the festival street --- */
+const GE={x:-7.2,z:-20,taken:false,g:new THREE.Group()};
+{const gm=new THREE.MeshStandardMaterial({color:0xffc81e,metalness:.8,roughness:.25,emissive:0x8a5a00,emissiveIntensity:.9}),rm=new THREE.MeshStandardMaterial({color:0xd0101c,emissive:0x660000});
+ const ft=new THREE.MeshBasicMaterial({map:canvasTex(64,64,g=>{g.fillStyle='#b01018';g.font='bold 48px "Noto Serif SC","Songti SC","Microsoft YaHei",serif';g.textAlign='center';g.textBaseline='middle';g.fillText('福',32,34);}),transparent:true});
+ GE.g.add(box(.8,1.1,.14,gm,0,0,0),box(.8,.34,.16,rm,0,.38,0),box(.2,.2,.18,M.gold,0,.2,0),plane(.5,.5,ft,0,-.2,.08,0),plane(.5,.5,ft,0,-.2,-.08,Math.PI));
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffd060,transparent:true,opacity:.7,depthWrite:false,blending:THREE.AdditiveBlending}));s.scale.set(3,3,1);GE.g.add(s);
+ GE.g.position.set(GE.x,1.1,GE.z);scene.add(GE.g);}
+function collectGold(){GE.taken=true;GE.g.visible=false;goldEnv=1;sfx.chime();
+ for(let k=0;k<60;k++)emit(GE.x,1.2,GE.z,R(-3,3),R(0,4),R(-3,3),PICK([0xffd24a,0xff3b3b,0xfff0a0]),1.6,4);
+ factCard({icon:'🧧',title:'GOLDEN LUCKY ENVELOPE FOUND!',cn:'红包',py:'Hóng Bāo',en:'Red envelopes are given as good wishes for the new year.',msg:'Family and friends give red envelopes, often to children, with a little money inside. The real gift is the good luck and happiness they wish you!'});
+ setQuest();}
+
+/* --- Spring Festival Quiz Gate --- */
+const QZ=[
+ {q:'Chinese New Year is also called…',o:['Spring Festival · 春节 (Chūn Jié)','Mid-Autumn Festival · 中秋节','Summer Holiday · 暑假'],h:'It celebrates the start of spring! 春 means spring.'},
+ {q:'What do families enjoy together during Chinese New Year?',o:['A reunion dinner · 年夜饭 (Nián Yè Fàn)','A swimming race','A quiet nap alone'],h:'It is all about gathering the whole family around one table!'},
+ {q:'What are red envelopes called in Chinese?',o:['红包 (Hóng Bāo)','灯笼 (Dēng Long)','饺子 (Jiǎo Zi)'],h:'红 means red, and 包 means packet!'},
+ {q:'Why are red envelopes given at New Year?',o:['As good wishes for the new year','To say goodbye','To pay for homework'],h:'They share luck and happiness with the people we care about.'}];
+function actGate(){
+ if(gateOpen){toast('The Spring Festival Gate is open — welcome to the Reunion Courtyard! 欢迎!',3500);return;}
+ const Q=PICK(QZ),o=Q.o.map((t,i)=>({t,ok:i===0}));for(let i=o.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[o[i],o[j]]=[o[j],o[i]];}
+ qcur={o,hint:Q.h};
+ openModal(`<div style='color:var(--gold);letter-spacing:2px;font-size:19px'>🚪 SPRING FESTIVAL QUIZ GATE · 春节之门</div><p style='margin:8px 0 10px'>${Q.q}</p>`+o.map((x,i)=>`<button class='gbtn qb' data-i='${i}'>${i+1}. ${x.t}</button>`).join('')+`<div id='qmsg' class='fmsg' style='text-align:center'>Answer correctly to unlock the gate. You can try as many times as you like! 😊</div><div style='font-size:14px;opacity:.7'>Press 1 / 2 / 3 or click · Esc to leave</div>`);
+ modal.querySelectorAll('.qb').forEach(b=>b.onclick=()=>qAnswer(+b.dataset.i));}
+function qAnswer(i){if(state!=='ui'||!qcur)return;const x=qcur.o[i];if(!x)return;
+ if(x.ok){qcur=null;gateOpen=true;sfx.chime();sfx.gong();
+  for(let k=0;k<70;k++)emit(24.2,R(.5,4),-47+R(-2,2),R(0,3),R(0,3),R(-2,2),PICK([0xffd24a,0xff3b3b,0xffffff]),1.6,2);
+  for(let i2=0;i2<8;i2++)setTimeout(()=>launch(R(10,50),R(-65,-30)),i2*250);
+  factCard({icon:'🎉',title:'CORRECT! THE GATE IS OPENING',cn:'春节',py:'Chūn Jié',en:'Chinese New Year is also called Spring Festival.',msg:'Well done! The gate says 春节 — Spring Festival. Walk through to explore the Reunion Courtyard!'});setQuest();}
+ else{sfx.blip();const b=modal.querySelectorAll('.qb')[i];if(b){b.disabled=true;b.style.opacity=.45;}
+  const m=modal.querySelector('#qmsg');if(m)m.textContent='Not quite — but great try! 🌟 Hint: '+qcur.hint+' Try again!';}}
+
+/* --- Reunion Courtyard: the reunion dinner table and a wishing tree --- */
+function actDinner(){dinnerDone=1;sfx.chime();
+ factCard({icon:'🥢',title:'THE REUNION DINNER',cn:'年夜饭',py:'Nián Yè Fàn',en:'Families have a reunion dinner during Chinese New Year.',msg:`On New Year's Eve, family members travel home to eat together. Dumplings (饺子 jiǎozi) and fish (鱼 yú) are popular. "Yú" sounds like "surplus", a wish for plenty every year!`});setQuest();}
+function actRibbon(){sfx.chime();for(let i=0;i<30;i++)emit(46,2.4,-40,R(-2,2),R(0,3),R(-2,2),PICK([0xff3b3b,0xffd24a]),1.4,3);toast('🎋 许愿 You hung a wish ribbon: '+PICK(WISH),4500);}
+inter.push({x:22.8,z:-47,r:4.2,get label(){return gateOpen?'Spring Festival Gate is open — step through! (春节门)':'Open the Spring Festival Gate — answer the quiz (春节门)';},fn:actGate},
+ {x:38.5,z:-47.5,r:6.5,label:'Join the Reunion Dinner (年夜饭)',fn:actDinner},
+ {x:46,z:-40,r:4.5,label:'Hang a Wish Ribbon (许愿)',fn:actRibbon});
+
+function bonusHTML(){const r=(ok,t)=>`<div class="${ok?'ok':''}" style="font-size:16px">${ok?'✔':'○'} ${t}</div>`;
+ return `<div style="margin-top:6px;color:var(--gold);font-size:15px;letter-spacing:1px">BONUS ADVENTURES</div>`+r(lanN>=7,`Collect the lucky lanterns in the Garden (${lanN}/7)`)+r(goldEnv,'Find the Golden Lucky Envelope')+r(gateOpen,'Open the Spring Festival Gate (quiz)')+r(dinnerDone,'Join the Reunion Dinner (年夜饭)')+(goldEnv?'':'<div style="font-size:13px;opacity:.7">Hint: a golden glow hides near the blossom trees on the street.</div>');}
+
+function tinkieUpdate(dt){
+ GLAN.forEach((l,i)=>{if(l.taken)return;l.g.position.y=1.5+Math.sin(T*2+i)*.15;l.g.rotation.y+=dt*.8;const d=Math.hypot(player.x-l.x,player.z-l.z);
+  if(d<14&&Math.random()<.15)emit(l.x+R(-.4,.4),1.4+R(-.3,.5),l.z+R(-.4,.4),0,R(.3,.9),0,l.col,1.2,-.2);
+  if(state==='play'&&d<1.9)collectLantern(l);});
+ if(!GE.taken){GE.g.position.y=1.1+Math.sin(T*2.2)*.14;GE.g.rotation.y+=dt*1.4;const d=Math.hypot(player.x-GE.x,player.z-GE.z);
+  if(d<22&&Math.random()<.35)emit(GE.x+R(-.5,.5),GE.g.position.y+R(-.5,.5),GE.z+R(-.5,.5),0,R(.3,1),0,0xffe27a,1.3,-.15);
+  if(state==='play'&&d<2.2)collectGold();}
+ if(gateOpen&&gateAmt<1){gateAmt=Math.min(1,gateAmt+dt*.7);if(Math.random()<.8)emit(24.2+R(-.5,.5),R(.5,4),-47+R(-2,2),R(0,2),R(0,2),R(-1,1),0xffd24a,1.2,1);}
+ const e=gateAmt*gateAmt*(3-2*gateAmt);doors.forEach((p,i)=>{p.rotation.y=-(i?1:-1)*e*1.5;});
+ lockG.visible=gateAmt<.3;lockS.visible=!gateOpen;lockS.material.opacity=.45+Math.sin(T*4)*.25;
+ if(!gateOpen&&Math.hypot(player.x-24,player.z+47)<25&&Math.random()<.08)emit(24+R(-.4,.4),R(.5,3.5),-47+R(-1.8,1.8),R(-.2,.2),R(.2,.6),0,0xffd24a,1.3,-.1);
+ susan.rotation.y+=dt*.25;}
+function tinkieReset(){lanN=0;goldEnv=0;gateOpen=false;gateAmt=0;dinnerDone=0;qcur=null;GLAN.forEach(l=>{l.taken=false;l.g.visible=true;});GE.taken=false;GE.g.visible=true;lockG.visible=true;doors.forEach(p=>{p.rotation.y=0;});}
+
+/* --- MY CHANGES screen (press M) --- */
+function openChanges(){chPrev=state;if(state==='play'){state='changes';unlock();}chOpen=true;show('changes',true);}
+function closeChanges(){if(!chOpen)return;chOpen=false;show('changes',false);if(chPrev==='play'&&state==='changes'){state='play';lock();}}
+function toggleChanges(){if(chOpen){closeChanges();return;}if(state==='play'||state==='pause'||state==='title')openChanges();}
+$('chBtn').onclick=toggleChanges;$('chBtn2').onclick=toggleChanges;$('chClose').onclick=closeChanges;
+
+/* ---------- Player + input ---------- */
+const player=new THREE.Vector3(0,1.7,50);let yaw=0,pitch=0,vx=0,vz=0,bob=0,drag=false;const keys={};
+function inB(x,z){return(Math.abs(x)<7.6&&z>-33&&z<54)||(Math.abs(x)<24&&z<=-33&&z>-62)||(Math.abs(x)<5.4&&z<=-62&&z>-112)||inGarden(x,z)||inCourt(x,z);}
+function ok(x,z){if(!inB(x,z))return false;for(const c of circ){if(Math.hypot(x-c[0],z-c[1])<c[2]+.35)return false;}return true;}
+function lock(){try{const p=renderer.domElement.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+function unlock(){try{if(document.pointerLockElement)document.exitPointerLock();}catch(e){}}
+addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+ if(e.code==='KeyM'){if(!e.repeat)toggleChanges();return;}
+ if(chOpen){if(e.code==='Escape')closeChanges();return;}
+ if(e.code==='KeyN')toggleMute();
+ if(state==='play'){if(e.code==='KeyE')interact();if(e.code==='KeyF')actFireworks();if(e.code==='KeyP'||e.code==='Escape')pause();}
+ else if(state==='pause'&&e.code==='KeyP')resume();});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('mousemove',e=>{if(state==='play'&&(document.pointerLockElement||drag)){yaw-=e.movementX*SENS;pitch=clamp(pitch-e.movementY*SENS,-1.3,1.3);}});
+renderer.domElement.addEventListener('mousedown',()=>{if(state!=='play')return;if(document.pointerLockElement)interact();else{drag=true;lock();}});
+addEventListener('mouseup',()=>drag=false);
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&state==='play')pause();});
+function interact(){if(cur)cur.fn();}
+function show(id,on){$(id).classList.toggle('show',on);}
+function pause(){if(state!=='play')return;state='pause';unlock();show('pause',true);}
+function resume(){if(state!=='pause')return;show('pause',false);state='play';lock();}
+function reset(){player.set(0,1.7,50);yaw=pitch=vx=vz=0;done={};got=0;gcount=0;heldT=0;held.visible=false;rc=0;lionT=0;modal.style.display='none';skyLans.forEach(l=>scene.remove(l.m));skyLans.length=0;gset.clear();shown.clear();winPending=0;cineT=0;lightT=0;cdFire=0;goldN=0;gongHit=0;golds.forEach(o=>{o.taken=false;o.g.visible=true;});rleft=3;rhit=0;rfly=null;rclear=0;sparkT=0;spark.visible=false;rings.forEach(r=>scene.remove(r.m));rings.length=0;dragonBoost=lanternBoost=0;envs.forEach(e=>{e.taken=false;e.g.visible=true;});tinkieReset();setQuest();
+ ['title','pause','end'].forEach(i=>show(i,false));$('hud').style.display='block';state='play';lock();}
+function complete(){state='end';unlock();$('hud').style.display='none';$('endStats').textContent=`Activities completed: ${Object.keys(done).length} of 13 · Red envelopes: 3 of 3 · Golden ingots: ${goldN}/5 · Lucky lanterns: ${lanN}/7 · Completion ${pct()}%`;show('end',true);}
+$('startBtn').onclick=()=>{initAudio();if(AC&&AC.resume)AC.resume();reset();};
+$('resumeBtn').onclick=resume;$('restartBtn').onclick=()=>{initAudio();reset();};$('againBtn').onclick=()=>{initAudio();reset();};$('mute').onclick=toggleMute;
+
+function movePlayer(dt){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),n=Math.hypot(f,s)||1,sp=(keys.ShiftLeft||keys.ShiftRight)?8.5:5.2;
+ const tx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)/n*sp,tz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)/n*sp,k=Math.min(1,dt*10);vx+=(tx-vx)*k;vz+=(tz-vz)*k;
+ const nx=player.x+vx*dt,nz=player.z+vz*dt;if(ok(nx,player.z))player.x=nx;if(ok(player.x,nz))player.z=nz;
+ const spd=Math.hypot(vx,vz);bob+=spd*dt*1.9;camera.position.set(player.x,1.7+Math.sin(bob)*.04*Math.min(1,spd/5),player.z);camera.rotation.set(pitch,yaw,0);
+ let best=null,bd=1e9;for(const it of inter){const d=Math.hypot(player.x-it.x,player.z-it.z);if(d<it.r&&d<bd){bd=d;best=it;}}
+ cur=best;const p=$('prompt');p.style.display=best?'block':'none';if(best)p.textContent='Press E — '+best.label;}
+
+/* ---------- Per-frame world animation ---------- */
+let T=0,autoT=1;
+function world(dt){
+ dragonBoost=Math.max(0,dragonBoost-dt);dragonPose(T,dragonBoost);
+ const db=dragonBoost>0;dm.emissiveIntensity=db?1.6+Math.sin(T*10)*.4:.5+Math.sin(T*2)*.1;dragonLight.intensity=db?3:1.2;
+ if(db&&Math.random()<.6)emit(headW.x+R(-.5,.5),headW.y,headW.z+R(-.5,.5),R(-2,2),R(1,4),R(-2,2),0xffd24a,1.4,1.5);
+ lanternBoost=Math.max(0,lanternBoost-dt);const lb=lanternBoost>0;mlMat.emissiveIntensity=lb?3+Math.sin(T*8)*.5:1.2;mlLight.intensity=lb?4:1.4;
+ if(lb)for(let i=0;i<2;i++)emit(ML.x+R(-.4,.4),3.4,ML.z+R(-.4,.4),R(-.6,.6),R(1,2.2),R(-.6,.6),0xffd24a,2.4,-.3);
+ btn.material.emissiveIntensity=.7+Math.sin(T*4)*.3;
+ envs.forEach((e,i)=>{if(e.taken)return;e.g.position.y=.9+Math.sin(T*2+i)*.12;e.g.rotation.y+=dt;
+  const d=Math.hypot(player.x-e.x,player.z-e.z);if(d<16&&Math.random()<.12)emit(e.x+R(-.3,.3),e.g.position.y,e.z+R(-.3,.3),0,R(.5,1.2),0,0xffd24a,1.2,-.2);
+  if(state==='play'&&d<2.1){e.taken=true;e.g.visible=false;got++;sfx.chime();for(let k=0;k<40;k++)emit(e.x,1,e.z,R(-3,3),R(0,4),R(-3,3),0xffd24a,1.5,4);
+   toast(`🧧 Red envelope found! (${got}/3)`,3000);setQuest();}});
+ autoT-=dt;if(autoT<=0){autoT=R(2,3.5);launch(player.x+R(-40,40),player.z-R(45,90));}
+ for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];r.y+=34*dt;emit(r.x,r.y,r.z,R(-.5,.5),-3,R(-.5,.5),0xffd27a,.5,2);if(r.y>=r.ty){burst(r.x,r.y,r.z,r.hex);rockets.splice(i,1);}}
+ flash.intensity*=.9;updP(dt);npcUpdate(dt);peopleAnim();actUpdate(dt);moreUpdate(dt);upgradeUpdate(dt);tinkieUpdate(dt);
+ moonL.position.set(player.x-25,55,player.z-35);moonL.target.position.copy(player);}
+
+const clock=new THREE.Clock();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(state==='pause'){renderer.render(scene,camera);return;}
+ T+=dt;if(state==='play')movePlayer(dt);else if(state==='title'||state==='loading'){camera.position.set(0,1.7,50);camera.rotation.set(.05,Math.sin(T*.2)*.3,0);}
+ world(dt);renderer.render(scene,camera);}
+setQuest();state='title';show('loading',false);show('title',true);frame();
+})();
+</script></body></html>
