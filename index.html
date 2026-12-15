@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ACIS Educational Games</title>
 <meta name="claude:search" content="ACIS Educational Games, learning games made by students for students: a bright, kid-friendly games portal in the style of ABCya, with Chinese New Year games made by ACIS students. Pick a grade from Kindergarten to high school and play a game right on the page. Big colourful grade buttons, rounded game tiles and a red and gold festival header. Each game shows its score out of 5 stars, and players rate Gameplay, Presentation and Replay value with one reason. A pop-up explains how to review.">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -336,7 +335,7 @@ function route(){
   if(modal.classList.contains('open'))closeGame();
   render();
 }
-var API='https://acis-reviews.ermanno-starita.workers.dev/reviews',APIMODE=false;
+var API=(location.hostname.indexOf('acis-educational-games')===0?'':'https://acis-educational-games.ermanno-starita.workers.dev')+'/reviews',APIMODE=false;
 var RV={},UID=null,DB=null,USR=null,OWNER=false,CURG=null,PK={gp:0,pr:0,rp:0},RSTATE="load",NAMES={};
 var CR=[{k:"gp",n:"Gameplay"},{k:"pr",n:"Presentation"},{k:"rp",n:"Replay"}];
 var rp=document.getElementById('rp'),rf=document.getElementById('rf'),rt=document.getElementById('rt'),rst=document.getElementById('rst'),rl=document.getElementById('rl'),inv=document.getElementById('inv');
@@ -359,7 +358,7 @@ function paintPanel(){
   document.getElementById('brev').textContent='★ Reviews'+(a.length?' ('+a.length+')':'');
   var v=mean(a,ov);document.getElementById('ravg').textContent=stars(v)+' '+v.toFixed(1);
   document.getElementById('rcat').textContent=a.length?CR.map(function(c){return c.n+' '+mean(a,function(r){return r[c.k]}).toFixed(1)}).join(' · '):'';
-  var msg={load:'Loading reviews…',off:'Sign in to Claude to read and write reviews. You can still play every game.',err:'Reviews could not load right now. Please try again later.',ro:'You can read the reviews here. Sign in to Claude to write one.'}[RSTATE];
+  var msg={load:'Loading reviews…',off:'Reviews could not load right now. You can still play every game.',err:'Reviews could not load right now. Please try again later.',ro:'You can read the reviews here. Sign in to Claude to write one.'}[RSTATE];
   document.getElementById('rmsg').textContent=msg||(a.length?'':'No reviews yet. Be the first!');
   rf.hidden=RSTATE!=='ok';
   rl.innerHTML=a.map(function(r){return '<li><span class="st">'+stars(ov(r))+'</span> <b class="nm" data-u="'+esc(r.u)+'"></b> <small>'+(r.d?esc(new Date(r.d).toLocaleDateString()):'')+'</small><div class="sub3">'+CR.map(function(c){return c.n+' '+stars(r[c.k])}).join(' · ')+'</div><div>'+esc(r.t)+'</div>'+((!APIMODE&&(OWNER||r.u===UID))?'<button class="btn" type="button" data-del="'+esc(r.u)+'" data-id="'+esc(r.id)+'">Remove</button>':'')+'</li>'}).join('');
@@ -412,8 +411,9 @@ rl.addEventListener('click',async function(e){
 });
 (async function(){
   var t=setTimeout(function(){if(RSTATE==='load'){RSTATE='err';paintPanel()}},10000);
+  try{var pr=await fetch(API,{cache:'no-store'});if(pr.ok){await pr.json();clearTimeout(t);APIMODE=true;startApi();return}}catch(e){}
   try{DB=await claude.use('db');USR=await claude.use('user')}catch(e){DB=null}
-  if(!DB){clearTimeout(t);APIMODE=true;startApi();return}
+  if(!DB){clearTimeout(t);RSTATE='off';paintPanel();return}
   try{UID=USR?await USR.id():null}catch(e){UID=null}
   try{OWNER=USR?((await USR.isOwner())||false):false}catch(e){OWNER=false}
   DB.collection('reviews').onSnapshot(function(snap){
