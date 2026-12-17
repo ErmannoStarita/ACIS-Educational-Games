@@ -342,7 +342,7 @@ window.HOUSES_MAP={"ambiguous":["Isaac","Isaac T.","Pordee","Andy"],
    "makers": [
     {
      "name": "Pordee",
-     "house": "?"
+     "house": "Aqua"
     }
    ]
   },
@@ -630,7 +630,7 @@ window.HOUSES_MAP={"ambiguous":["Isaac","Isaac T.","Pordee","Andy"],
    "makers": [
     {
      "name": "Diehl",
-     "house": "?"
+     "house": "Grove"
     }
    ]
   },
@@ -648,7 +648,7 @@ window.HOUSES_MAP={"ambiguous":["Isaac","Isaac T.","Pordee","Andy"],
    "makers": [
     {
      "name": "Pordee",
-     "house": "?"
+     "house": "Aqua"
     }
    ]
   },
@@ -1503,6 +1503,17 @@ window.HOUSES_MAP={"ambiguous":["Isaac","Isaac T.","Pordee","Andy"],
      "house": "Grove"
     }
    ]
-  }
+  },
+  "300": {"by": "Jujee, Hee-el and Sarah", "makers": [{"name": "Jujee", "house": "Aqua"}, {"name": "Hee-el", "house": "Iron"}, {"name": "Sarah", "house": "Flames"}]},
+  "301": {"by": "Jujee, Hee-el and Sarah", "makers": [{"name": "Jujee", "house": "Aqua"}, {"name": "Hee-el", "house": "Iron"}, {"name": "Sarah", "house": "Flames"}]},
+  "303": {"by": "Kaofang", "makers": [{"name": "Kaofang", "house": "Aqua"}]},
+  "304": {"by": "Meena", "makers": [{"name": "Meena", "house": "Grove"}]},
+  "308": {"by": "Haolan", "makers": [{"name": "Haolan", "house": "Flames"}]},
+  "312": {"by": "New (Marisa) Navanugraha", "makers": [{"name": "New (Marisa) Navanugraha", "house": "Flames"}]},
+  "318": {"by": "Yutong (Edith) Xiao", "makers": [{"name": "Yutong (Edith) Xiao", "house": "Terra"}]},
+  "322": {"by": "Akira (Porfa) Poophipat", "makers": [{"name": "Akira (Porfa) Poophipat", "house": "Terra"}]},
+  "327": {"by": "Teng Yue (Tiger) Ma", "makers": [{"name": "Teng Yue (Tiger) Ma", "house": "Grove"}]},
+  "332": {"by": "Yae (Yuri) Kap", "makers": [{"name": "Yae (Yuri) Kap", "house": "Aqua"}]},
+  "334": {"by": "Zexin (Zane) Xiao", "makers": [{"name": "Zexin (Zane) Xiao", "house": "Aqua"}]}
  }
 };
