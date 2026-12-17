@@ -439,11 +439,11 @@ window.HOUSES_MAP={
    ]
   },
   "56": {
-   "by": "Noyim",
+   "by": "Nooyim",
    "makers": [
     {
-     "name": "Noyim",
-     "house": "?"
+     "name": "Nooyim",
+     "house": "Grove"
     }
    ]
   },
