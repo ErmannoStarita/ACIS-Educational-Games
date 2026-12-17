@@ -96,6 +96,18 @@ footer{text-align:center;color:#3a5a70;font-size:14px;padding:0 16px 40px;font-w
 .invb .go{margin-top:14px;font-size:18px;min-height:48px;padding:10px 22px;background:var(--red);color:#fff}
 .hdbtn{background:var(--gold);color:var(--ink);border:0;border-radius:999px;padding:8px 14px;font:800 15px Nunito,sans-serif;cursor:pointer;min-height:44px;box-shadow:0 3px 0 #a5141c}
 .hdbtn:focus-visible,.invb .go:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.find{flex:1 1 100%;display:flex;align-items:center}
+.findbox{display:flex;align-items:center;gap:4px;width:100%;background:#fff;color:var(--ink);border-radius:999px;min-height:52px;padding:4px 6px 4px 14px;box-shadow:0 3px 0 #a5141c}
+.findbox:focus-within{outline:3px solid var(--gold);outline-offset:2px}
+.findico{font-size:18px;line-height:1}
+.findbox input{flex:1;min-width:0;border:0;background:transparent;font:800 16px Nunito,sans-serif;color:var(--ink);padding:10px 0;min-height:44px}
+.findbox input:focus{outline:none}
+.findbox input::-webkit-search-cancel-button,.findbox input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+#qclear{border:0;background:transparent;color:#5a3a12;font:800 26px/1 Nunito,sans-serif;min-width:44px;min-height:44px;border-radius:999px;cursor:pointer}
+#qclear[hidden]{display:none}
+#qclear:focus-visible{outline:3px solid var(--ink);outline-offset:1px}
+.qstatus{max-width:1240px;margin:0 auto;padding:10px 16px 0;text-align:center;font-weight:800;color:#073a55}
+.qstatus:empty{display:none;padding:0}
 .houses{max-width:1180px;margin:8px auto 0;padding:0 16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .houses button{border:0;border-radius:999px;padding:8px 12px 7px;font:800 14px/1.1 Nunito,sans-serif;cursor:pointer;min-height:44px;box-shadow:0 3px 0 rgba(0,0,0,.16);opacity:.88}
 .houses button small{display:block;font-weight:700;font-size:11px;opacity:.95}
@@ -131,6 +143,13 @@ footer{text-align:center;color:#3a5a70;font-size:14px;padding:0 16px 40px;font-w
   <button class="hdbtn" id="bhome" type="button">⌂ Homepage</button>
   <button class="hdbtn" id="bhouse" type="button">🏆 House Points</button>
   <button class="hdbtn" id="binv" type="button">★ How to review</button>
+  <form class="find" id="find" role="search">
+    <label class="findbox">
+      <span class="findico" aria-hidden="true">🔍</span>
+      <input id="q" type="search" name="q" placeholder="Search games" autocomplete="off" enterkeyhint="search" aria-label="Search games by title, maker, subject, event, grade or house">
+      <button type="button" id="qclear" hidden aria-label="Clear search">×</button>
+    </label>
+  </form>
 </div></div>
 <div class="hero">
   <h1>Learning Games Made by Students, for Students</h1>
@@ -140,6 +159,7 @@ footer{text-align:center;color:#3a5a70;font-size:14px;padding:0 16px 40px;font-w
 <div class="houses" id="houses" role="group" aria-label="Choose a house"></div>
 <div class="mode" role="group" aria-label="Browse by"><button data-m="grade">Browse by grade</button><button data-m="subject">Browse by subject</button></div>
 <nav id="nav" aria-label="Choose a grade or subject"></nav>
+<p id="qstatus" class="qstatus" aria-live="polite"></p>
 <main id="main"></main>
 <footer>Made by ACIS students · Click ✕ Close to leave a game · Games for older grades work best with a mouse and keyboard</footer>
 
@@ -387,6 +407,11 @@ function makersOf(g){var map=window.HOUSES_MAP,e=map&&map.games&&map.games[g.n];
 function houseBy(name){for(var i=0;i<HOUSES.length;i++)if(HOUSES[i].k===name)return HOUSES[i];return null}
 function inHouse(g,name){if(name==="all")return true;return makersOf(g).some(function(m){return m.house===name})}
 function inBrowse(g){if(ev!=="all"&&g.ev!==ev)return false;if(mode==="subject"){if(cur==="subjects")return true;return g.sub.indexOf(cur.replace(/^s-/,""))>=0}if(cur==="all")return true;return g.g===cur}
+var q="";
+function fold(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[‐‑‒–—―]/g,"-").replace(/['’ʻʼ]/g,"").toLowerCase()}
+function hay(g){if(g._hay)return g._hay;var parts=[g.title,g.by,g.cls||""];makersOf(g).forEach(function(m){if(m&&m.name)parts.push(m.name);if(m&&m.house&&m.house!=="?")parts.push(m.house)});(g.sub||[]).forEach(function(k){var s=null;SUBS.forEach(function(x){if(x.k===k)s=x});if(s)parts.push(s.n,s.s,s.s.replace(" Language and Culture"," Language").replace("English Language Arts","Language Arts").replace("Social and Emotional Learning","Feelings and friends").replace("Physical Education","Moving"))});var evn=null;EVENTS.forEach(function(x){if(x.k===g.ev)evn=x});if(evn)parts.push(evn.n,evn.s);var lv=null;LEVELS.forEach(function(x){if(x.k===g.g)lv=x});if(lv)parts.push(lv.n,lv.s);g._hay=fold(parts.join(" "));return g._hay}
+function matchQ(g){var query=fold(q).trim();if(!query)return true;var h=hay(g);return query.split(/\s+/).every(function(w){return h.indexOf(w)>=0})}
+function setQuery(v){q=v;var inp=document.getElementById("q"),clr=document.getElementById("qclear");if(inp&&inp.value!==v)inp.value=v;if(clr)clr.hidden=!v}
 function badgeHtml(name){var h=houseBy(name);if(!h)return "";return '<span class="hb '+h.k.toLowerCase()+'" title="'+esc(h.k)+' House" aria-label="'+esc(h.k)+' House">'+h.emoji+' '+esc(h.k)+'</span>'}
 function badgesFor(g){var seen={},html="";makersOf(g).forEach(function(m){if(!m||!m.house||m.house==="?"||seen[m.house])return;seen[m.house]=1;html+=badgeHtml(m.house)});return html?'<span class="badges">'+html+'</span>':''}
 function drawEvents(){
@@ -406,32 +431,37 @@ nav.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)
 function drawHouses(){
   var el=document.getElementById('houses');
   var opts=[{k:"all",label:"All houses",bg:"#1d2a3a",fg:"#fff"}].concat(HOUSES.map(function(h){return {k:h.k,label:h.emoji+" "+h.k,bg:h.bg,fg:h.fg}}));
-  el.innerHTML=opts.map(function(o){var c=GAMES.filter(function(g){return inBrowse(g)&&inHouse(g,o.k)}).length;
+  el.innerHTML=opts.map(function(o){var c=GAMES.filter(function(g){return inBrowse(g)&&inHouse(g,o.k)&&matchQ(g)}).length;
     return '<button type="button" data-h="'+o.k+'" style="background:'+o.bg+';color:'+o.fg+'" aria-pressed="'+(o.k===house)+'" class="'+(o.k===house?'on':'')+'">'+o.label+'<small>'+c+(c===1?' game':' games')+'</small></button>'}).join('');
 }
 document.getElementById('houses').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.h===house)return;house=b.dataset.h;var dest=H(cur);if(location.hash==='#'+dest)render();else location.hash=dest});
 function tile(g){return '<button class="tile" data-n="'+g.n+'" aria-label="Play '+esc(g.title)+'"><img loading="lazy" src="covers/'+g.n+'.jpg?v=5" alt=""><span class="t">'+esc(g.title)+'</span><span class="s">'+(mode==="subject"?'<i>'+LN[g.g]+'</i> · ':'')+'by '+esc(g.by)+badgesFor(g)+'</span><span class="rv" data-rv="'+g.n+'"></span></button>'}
 function render(){
   drawEvents();drawNav();drawHouses();
-  var POOL=GAMES.filter(function(g){return (ev==="all"||g.ev===ev)&&inHouse(g,house)});
+  var searching=!!fold(q).trim();
+  var POOL=GAMES.filter(function(g){return (ev==="all"||g.ev===ev)&&inHouse(g,house)&&matchQ(g)});
+  var status=document.getElementById("qstatus");
   if(!POOL.length){nav.style.display='none';document.querySelector('.mode').style.display='none';
-    if(ev!=="all"&&!GAMES.some(function(g){return g.ev===ev})){var E=EVENTS.filter(function(x){return x.k===ev})[0];
-      main.innerHTML='<div class="evsoon"><b>'+esc(E.n)+' games are coming soon!</b>ACIS students will make learning games for '+esc(E.n)+'. Check back after the event.</div>'}
-    else main.innerHTML='<div class="evsoon"><b>No games yet</b>No games match these filters.</div>';
+    if(searching){main.innerHTML='<div class="evsoon"><b>No games found</b>Try another word, or clear the search.</div>';if(status)status.textContent="No games found"}
+    else if(ev!=="all"&&!GAMES.some(function(g){return g.ev===ev})){var E=EVENTS.filter(function(x){return x.k===ev})[0];
+      main.innerHTML='<div class="evsoon"><b>'+esc(E.n)+' games are coming soon!</b>ACIS students will make learning games for '+esc(E.n)+'. Check back after the event.</div>';if(status)status.textContent=""}
+    else{main.innerHTML='<div class="evsoon"><b>No games yet</b>No games match these filters.</div>';if(status)status.textContent=""}
     paintTiles();return}
   nav.style.display='';document.querySelector('.mode').style.display='';
   [].forEach.call(nav.children,function(b){b.classList.toggle('on',b.dataset.k===cur)});
   var items=mode==="subject"?SUBS:LEVELS,key=mode==="subject"?cur.replace(/^s-/,""):cur;
   var show=(cur==="all"||cur==="subjects")?items:items.filter(function(l){return l.k===key});
   var order=LEVELS.map(function(l){return l.k});
+  var shown=GAMES.filter(function(g){return inBrowse(g)&&inHouse(g,house)&&matchQ(g)}).length;
   var html=show.map(function(l){
     var list=POOL.filter(function(g){return mode==="subject"?g.sub.indexOf(l.k)>=0:g.g===l.k});
-    if(!list.length&&house!=="all")return "";
+    if(!list.length&&(house!=="all"||searching))return "";
     if(mode==="subject")list.sort(function(a,b){return order.indexOf(a.g)-order.indexOf(b.g)});
-    var soon=list.length<4?'<div class="soon"><b>More games coming!</b><span>ACIS students will add more '+l.s+' games.</span></div>':'';
+    var soon=!searching&&list.length<4?'<div class="soon"><b>More games coming!</b><span>ACIS students will add more '+l.s+' games.</span></div>':'';
     return '<section><div class="sh"><b style="background:'+l.c+'">'+l.n+'</b>'+(l.s!==l.n?'<span>'+l.s+'</span>':'')+'</div><div class="grid">'+list.map(tile).join('')+soon+'</div></section>';
   }).join('');
-  if(!html){main.innerHTML='<div class="evsoon"><b>No games yet</b>No games match these filters.</div>';paintTiles();return}
+  if(status)status.textContent=searching?(shown?shown+(shown===1?" game":" games"):"No games found"):"";
+  if(!html){main.innerHTML='<div class="evsoon"><b>'+(searching?'No games found':'No games yet')+'</b>'+(searching?'Try another word, or clear the search.':'No games match these filters.')+'</div>';paintTiles();return}
   main.innerHTML=html;
   paintTiles();
 }
@@ -454,7 +484,7 @@ function closeGame(){
 }
 document.getElementById('bclose').addEventListener('click',closeGame);
 document.getElementById('bfull').addEventListener('click',function(){try{var p=frame.requestFullscreen&&frame.requestFullscreen();if(p&&p.catch)p.catch(function(){})}catch(e){}});
-document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;if(hpts&&!hpts.hidden){closeHpts();return}if(!inv.hidden){closeInv();return}if(!modal.classList.contains('open'))return;if(!rp.hidden){closeRev();document.getElementById('brev').focus();return}if(!document.pointerLockElement&&!document.fullscreenElement)closeGame()});
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;var qi=document.getElementById('q');if(qi&&document.activeElement===qi){if(q){setQuery("");render()}else qi.blur();return}if(hpts&&!hpts.hidden){closeHpts();return}if(!inv.hidden){closeInv();return}if(modal.classList.contains('open')){if(!rp.hidden){closeRev();document.getElementById('brev').focus();return}if(!document.pointerLockElement&&!document.fullscreenElement)closeGame();return}if(q){setQuery("");render()}});
 function route(){
   var raw=location.hash.slice(1),m=raw.match(/^play-(\d{2,4})$/);
   if(m){GAMES.forEach(function(g){if(g.n===m[1]){if(ev!=="all")ev=g.ev;if(mode!=="subject")cur=g.g;render();openGame(g)}});return}
@@ -609,7 +639,10 @@ function startApi(){
   try{var sv=localStorage.getItem('acisName');if(sv)document.getElementById('rn').value=sv}catch(e){}
   loadApi();setInterval(function(){if(!document.hidden)loadApi()},60000);
 }
-function goHome(){if(modal.classList.contains('open'))closeGame();if(location.hash==='#all'||location.hash===''){route()}else{location.hash='all'}try{window.scrollTo(0,0)}catch(e){}}
+function goHome(){setQuery("");if(modal.classList.contains('open'))closeGame();if(location.hash==='#all'||location.hash===''){route()}else{location.hash='all'}try{window.scrollTo(0,0)}catch(e){}}
+document.getElementById('find').addEventListener('submit',function(e){e.preventDefault();var t=document.querySelector('.tile');if(t)t.focus()});
+document.getElementById('q').addEventListener('input',function(){q=this.value;document.getElementById('qclear').hidden=!q;render()});
+document.getElementById('qclear').addEventListener('click',function(){setQuery("");render();document.getElementById('q').focus()});
 document.getElementById('bhome').addEventListener('click',goHome);
 document.getElementById('bhome2').addEventListener('click',goHome);
 window.addEventListener('hashchange',route);
