@@ -15,7 +15,13 @@ Change files here and push to GitHub. Cloudflare rebuilds the Worker from this r
 
 ## Reviews
 Anyone can review a game: a name, 1 to 5 stars for gameplay, presentation and replay value, and one reason.
-Links and rude words are blocked, and one computer can post at most 10 reviews every 10 minutes.
+Links and rude words are blocked. There is no limit on how many reviews a student writes.
 
-To remove a review: Cloudflare > Storage & databases > D1 > acis-reviews > Console, then run
-`DELETE FROM reviews WHERE id = 12;` with the review's number.
+## Teacher page
+Open https://acis-educational-games.ermanno-starita.workers.dev/teacher and type the teacher password.
+It lists every review with its time, name, game and stars. Tick the fake ones and click **Delete selected**.
+
+The password is a Cloudflare secret, never stored in this repository:
+Cloudflare > Workers & Pages > acis-educational-games > Settings > Variables and Secrets > Add,
+type **Secret**, name `TEACHER_PASSWORD`, then your password, and Deploy.
+After 8 wrong passwords in 15 minutes the page waits 15 minutes.
