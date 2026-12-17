@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mr. Ermanno's Creations</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--sky:#3fb6ee;--ink:#1d2a3a;--red:#d8262f;--gold:#ffc83d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:linear-gradient(#3fb6ee 0,#8fd8f8 420px,#e9f8ff 860px);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;min-height:100vh}
+a{color:inherit}
+.top{background:var(--red);color:#fff;box-shadow:0 4px 0 #a5141c}
+.topin{max-width:1240px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{font:800 clamp(22px,4vw,34px)/1.05 'Baloo 2',sans-serif;color:#fff;text-decoration:none;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.hdbtn{background:var(--gold);color:var(--ink);border:0;border-radius:999px;padding:8px 14px;font:800 15px Nunito,sans-serif;cursor:pointer;min-height:44px;box-shadow:0 3px 0 #a5141c;text-decoration:none;display:inline-flex;align-items:center}
+.hdbtn:focus-visible,.chip:focus-visible,.act:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 16px 48px}
+.hero h1{font:800 clamp(30px,5vw,48px)/1.05 'Baloo 2',sans-serif;color:#fff;margin:0;text-shadow:0 3px 0 #1b86b8}
+.hero p{color:#073a55;font-weight:700;margin:8px 0 0;max-width:720px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px}
+.chip{border:0;border-radius:999px;padding:8px 14px;min-height:44px;font:800 15px Nunito,sans-serif;color:#fff;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.16);opacity:.82}
+.chip.on{opacity:1;outline:3px solid #fff;box-shadow:0 0 0 5px rgba(0,0,0,.16)}
+.count{font-weight:800;color:#073a55;margin:8px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px}
+.card{background:#fff;border-radius:20px;padding:8px 8px 14px;box-shadow:0 5px 0 rgba(0,40,70,.15);display:flex;flex-direction:column;gap:8px}
+.card img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;background:#cfeefc;display:block}
+.card h2{font:800 18px/1.2 'Baloo 2',sans-serif;margin:0;padding:0 4px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 4px}
+.pill{font:800 12px Nunito,sans-serif;color:#fff;border-radius:999px;padding:3px 8px}
+.year{font-weight:800;color:#4a5a6a;font-size:13px}
+.card p{margin:0;padding:0 4px;color:#3a4a5a;font-size:15px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;padding:0 4px;margin-top:auto}
+.act{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:999px;font:800 15px Nunito,sans-serif;text-decoration:none;background:var(--red);color:#fff;box-shadow:0 3px 0 #a5141c}
+.act.pdf{background:#2f7de1;box-shadow:0 3px 0 #1a4f96}
+.act.ext{background:var(--gold);color:var(--ink);box-shadow:0 3px 0 #c99712}
+.empty{background:#fff;border-radius:20px;padding:24px;text-align:center;font-weight:800}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top"><div class="topin">
+  <a class="logo" href="index.html">ACIS Educational Games</a>
+  <a class="hdbtn" href="index.html">← Student games</a>
+</div></div>
+<div class="wrap">
+  <div class="hero">
+    <h1 id="title">Mr. Ermanno's Creations</h1>
+    <p id="sub">Loading…</p>
+  </div>
+  <div class="chips" id="chips" role="group" aria-label="Choose a category"></div>
+  <p class="count" id="count" aria-live="polite"></p>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+(function(){
+var CATS=[
+  {k:"all",n:"All",c:"#1d2a3a"},
+  {k:"Games & Apps",n:"Games & Apps",c:"#d8262f"},
+  {k:"3D Models",n:"3D Models",c:"#2f7de1"},
+  {k:"Posters & Graphics",n:"Posters & Graphics",c:"#ff8a1f"},
+  {k:"Presentations",n:"Presentations",c:"#8a4fd8"}
+];
+var cat="all", items=[];
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function href(p){if(!p)return "";if(/^https?:/i.test(p))return p;return p.replace(/^\//,"")}
+function isPlay(p){return !!p && !/^https?:/i.test(p) && /\.html?$/i.test(p)}
+function chipColor(name){for(var i=0;i<CATS.length;i++)if(CATS[i].k===name)return CATS[i].c;return "#33435a"}
+function drawChips(){
+  document.getElementById("chips").innerHTML=CATS.map(function(c){
+    var on=c.k===cat;
+    return '<button type="button" class="chip'+(on?' on':'')+'" data-k="'+esc(c.k)+'" style="background:'+c.c+'" aria-pressed="'+on+'">'+esc(c.n)+'</button>';
+  }).join("");
+}
+function card(it){
+  var acts="";
+  if(isPlay(it.open)) acts+='<a class="act" href="'+esc(href(it.open))+'">Play</a>';
+  if(it.viewPdf) acts+='<a class="act pdf" href="'+esc(href(it.viewPdf))+'" target="_blank" rel="noopener">View slides</a>';
+  if(it.open && !isPlay(it.open)) acts+='<a class="act ext" href="'+esc(href(it.open))+'" target="_blank" rel="noopener">Open</a>';
+  return '<article class="card"><img src="'+esc(href(it.thumbnail))+'" alt=""><div class="meta"><span class="pill" style="background:'+chipColor(it.category)+'">'+esc(it.category)+'</span><span class="year">'+esc(it.year)+'</span></div><h2>'+esc(it.title)+'</h2><p>'+esc(it.description)+'</p>'+(acts?'<div class="acts">'+acts+'</div>':'')+'</article>';
+}
+function render(){
+  drawChips();
+  var list=items.filter(function(it){return cat==="all"||it.category===cat});
+  list.sort(function(a,b){return (a.rank||0)-(b.rank||0)});
+  var n=list.length;
+  document.getElementById("count").textContent=n+(n===1?" creation":" creations");
+  document.getElementById("grid").innerHTML=list.length?list.map(card).join(""):'<div class="empty">No creations in this category yet.</div>';
+}
+document.getElementById("chips").addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(!b)return;
+  cat=b.getAttribute("data-k"); render();
+});
+fetch("creations/creations.json",{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(data){
+  document.getElementById("title").textContent=data.pageTitle||"Mr. Ermanno's Creations";
+  document.title=data.pageTitle||document.title;
+  document.getElementById("sub").textContent=data.subtitle||"";
+  items=(data.items||[]).slice();
+  render();
+}).catch(function(){
+  document.getElementById("sub").textContent="These creations could not load right now.";
+  document.getElementById("grid").innerHTML='<div class="empty">These creations could not load right now.</div>';
+});
+})();
+</script>
+</body>
+</html>
