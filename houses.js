@@ -1,6 +1,6 @@
 /* House of each game maker, keyed by game number. "?" = not confirmed yet.
    Only the display names already shown on the site. Update this file when a house is confirmed. */
-window.HOUSES_MAP={
+window.HOUSES_MAP={"ambiguous":["Isaac","Isaac T.","Pordee","Andy"],
  "houses": {
   "Grove": {
    "emoji": "🌿",
@@ -83,7 +83,7 @@ window.HOUSES_MAP={
    "makers": [
     {
      "name": "Andy",
-     "house": "?"
+     "house": "Terra"
     }
    ]
   },
@@ -416,7 +416,7 @@ window.HOUSES_MAP={
    "makers": [
     {
      "name": "Isaac T.",
-     "house": "?"
+     "house": "Flames"
     }
    ]
   },
@@ -470,7 +470,7 @@ window.HOUSES_MAP={
    "makers": [
     {
      "name": "Isaac",
-     "house": "?"
+     "house": "Grove"
     }
    ]
   },
@@ -488,7 +488,7 @@ window.HOUSES_MAP={
    "makers": [
     {
      "name": "Tar",
-     "house": "?"
+     "house": "Grove"
     }
    ]
   },
@@ -551,7 +551,7 @@ window.HOUSES_MAP={
    "makers": [
     {
      "name": "Pordee",
-     "house": "?"
+     "house": "Aqua"
     }
    ]
   },
