@@ -47,6 +47,31 @@ h2{font:400 clamp(30px,6vw,56px)/1 var(--display);margin:0;color:var(--gold);tex
 #boost i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--jade),var(--gold))}
 #boostl{font-size:15px;font-weight:700;color:var(--jade)}
 #big{position:absolute;left:0;right:0;top:24%;text-align:center;font:400 clamp(34px,9vw,96px)/1 var(--display);color:var(--gold);text-shadow:4px 4px 0 var(--red);padding:0 16px}
+/* Subtitle box styling for friendly guide Pandoey */
+#guideSub{
+  position:absolute;
+  left:50%;
+  bottom:calc(var(--b) + 22px);
+  transform:translateX(-50%);
+  max-width:min(90vw,540px);
+  background:rgba(18,8,31,.88);
+  border:2px solid var(--gold);
+  box-shadow:0 4px 18px rgba(0,0,0,.75);
+  border-radius:10px;
+  padding:10px 18px;
+  text-align:center;
+  font-size:21px;
+  line-height:1.3;
+  color:var(--paper);
+  z-index:10;
+}
+#guideSub b{
+  color:var(--jade);
+  display:block;
+  font-size:15px;
+  letter-spacing:1px;
+  text-transform:uppercase;
+}
 #tools{position:absolute;left:50%;top:var(--t);transform:translateX(-50%);display:flex;gap:6px}
 #tools button{font-size:16px;padding:4px 10px}
 #touch{display:none}
@@ -73,6 +98,7 @@ tr.me{color:var(--gold);font-weight:700}
   <canvas id="map" width="300" height="300" aria-label="Minimap"></canvas>
   <div id="dash"><div id="speed"><span id="kmh">0</span><small>km/h</small></div><div id="boost"><i id="boostbar"></i></div><div id="boostl">BOOST</div></div>
   <div id="big" aria-live="polite"></div>
+  <div id="guideSub" aria-live="polite" hidden><b id="guideName">Pandoey</b><span id="guideText"></span></div>
   <div id="tools"><button id="bPause">Pause</button><button id="bCam">Camera</button><button id="bRadio">Radio</button></div>
   <div id="touch">
     <div class="pad" id="padL"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div>
@@ -508,6 +534,182 @@ rivalCars=RIVALS.map(r=>upload(carMesh(r.col).d,12));
   dragonBufs=[upload(h.d,12),upload(s.d,12)];
 }
 
+/* ---------- friendly guide character: Pandoey the Panda ---------- */
+// Declare mesh buffers for Pandoey's body, limbs, and waving arm
+let pandaBodyBuf;
+let pandaLegLBuf;
+let pandaLegRBuf;
+let pandaArmLBuf;
+let pandaArmRBuf;
+{
+  // Build Pandoey's torso, head, ears, eyes, nose, and tail from simple 3D shapes
+  const pb = Mesh();
+  const furWhite = hex(0xfaf8f2);
+  const furBlack = hex(0x1b1822);
+  const nosePink = hex(0xff7aa8);
+  const collarGold = hex(0xffc247);
+  lathe(0, 0.35, 0, [[0.1, 0], [0.48, 0.2], [0.54, 0.55], [0.46, 0.9], [0.22, 1.08]], 10, furWhite, 0.25, pb);
+  boxm(0, 0.95, 0, 0.86, 0.28, 0.82, furBlack, 0.15, pb);
+  boxm(0, 1.25, 0, 0.72, 0.12, 0.72, collarGold, 0.7, pb);
+  lathe(0, 1.32, 0.04, [[0.12, 0], [0.46, 0.16], [0.5, 0.44], [0.42, 0.72], [0.12, 0.86]], 10, furWhite, 0.3, pb);
+  boxm(-0.36, 2.08, 0, 0.24, 0.24, 0.14, furBlack, 0.15, pb);
+  boxm(0.36, 2.08, 0, 0.24, 0.24, 0.14, furBlack, 0.15, pb);
+  boxm(-0.19, 1.74, 0.44, 0.18, 0.22, 0.1, furBlack, 0.1, pb);
+  boxm(0.19, 1.74, 0.44, 0.18, 0.22, 0.1, furBlack, 0.1, pb);
+  boxm(-0.18, 1.76, 0.49, 0.07, 0.08, 0.04, [1, 1, 1], 0.9, pb);
+  boxm(0.18, 1.76, 0.49, 0.07, 0.08, 0.04, [1, 1, 1], 0.9, pb);
+  boxm(0, 1.56, 0.49, 0.24, 0.18, 0.14, furWhite, 0.3, pb);
+  boxm(0, 1.61, 0.56, 0.11, 0.08, 0.06, nosePink, 0.5, pb);
+  boxm(0, 0.45, -0.5, 0.22, 0.22, 0.2, furBlack, 0.15, pb);
+  pandaBodyBuf = upload(pb.d, 12);
+
+  // Build Pandoey's left leg pivoted at the hip
+  const plL = Mesh();
+  boxm(0, -0.36, 0, 0.24, 0.38, 0.26, furBlack, 0.15, plL);
+  pandaLegLBuf = upload(plL.d, 12);
+
+  // Build Pandoey's right leg pivoted at the hip
+  const plR = Mesh();
+  boxm(0, -0.36, 0, 0.24, 0.38, 0.26, furBlack, 0.15, plR);
+  pandaLegRBuf = upload(plR.d, 12);
+
+  // Build Pandoey's left arm pivoted at the shoulder
+  const paL = Mesh();
+  boxm(0, -0.44, 0, 0.2, 0.48, 0.2, furBlack, 0.15, paL);
+  pandaArmLBuf = upload(paL.d, 12);
+
+  // Build Pandoey's right waving arm pivoted at the shoulder
+  const paR = Mesh();
+  boxm(0, 0, 0, 0.2, 0.5, 0.2, furBlack, 0.15, paR);
+  boxm(0, 0.48, 0, 0.22, 0.12, 0.22, furWhite, 0.4, paR);
+  pandaArmRBuf = upload(paR.d, 12);
+}
+
+// State object and helpful driving tips for Pandoey
+const GUIDE = {
+  name: 'Pandoey',
+  x: 0,
+  z: 0,
+  h: 0,
+  walkPhase: 0,
+  waveT: 0,
+  msgT: 0,
+  tipIndex: 0,
+  wrongCool: 0,
+  wrongTrack: 0
+};
+
+// List of helpful driving tips when the player makes a driving mistake
+const GUIDE_TIPS = [
+  'Tip: Tap Space while turning to drift smoothly and refill your boost meter!',
+  'Tip: Ease off the gas slightly before sharp corners so you stay off the walls.',
+  'Tip: Save Shift boost for long straightaways after you exit a turn.',
+  'Tip: Follow the glowing jade arrow above your car to spot the next checkpoint!',
+  'Tip: Press T anytime if you get stuck to reset your car back onto the road.'
+];
+
+// Display a subtitle line from Pandoey and trigger a friendly wave
+function guideSay(text, duration) {
+  const box = $('guideSub');
+  const label = $('guideName');
+  const span = $('guideText');
+  if (!box || !label || !span) return;
+  label.textContent = GUIDE.name;
+  span.textContent = text;
+  box.hidden = false;
+  GUIDE.msgT = duration;
+  GUIDE.waveT = Math.max(GUIDE.waveT, 2.6);
+}
+
+// Trigger a helpful tip when the player makes a wrong turn or hits a wall
+function guideWrongMove() {
+  if (GUIDE.wrongCool > 0) return;
+  const tip = GUIDE_TIPS[GUIDE.tipIndex % GUIDE_TIPS.length];
+  GUIDE.tipIndex++;
+  GUIDE.wrongCool = 5.5;
+  guideSay(tip, 4.5);
+  AU.beep(660, 0.12);
+}
+
+// Position Pandoey beside the player and start the welcome speech
+function initGuide() {
+  const rx = -Math.cos(P.h);
+  const rz = Math.sin(P.h);
+  GUIDE.x = P.x - rx * 2.6;
+  GUIDE.z = P.z - rz * 2.6;
+  GUIDE.h = P.h;
+  GUIDE.walkPhase = 0;
+  GUIDE.waveT = 5.0;
+  GUIDE.wrongCool = 2.0;
+  GUIDE.wrongTrack = 0;
+  guideSay('Welcome to Lantern Rush! I am Pandoey. Drift corners with Space to charge boost!', 5.5);
+}
+
+// Update Pandoey walking beside the player, waving, and checking for mistakes
+function updateGuide(dt) {
+  if (GUIDE.wrongCool > 0) GUIDE.wrongCool -= dt;
+  if (GUIDE.waveT > 0) GUIDE.waveT -= dt;
+  if (GUIDE.msgT > 0) {
+    GUIDE.msgT -= dt;
+    if (GUIDE.msgT <= 0) {
+      const box = $('guideSub');
+      if (box) box.hidden = true;
+    }
+  }
+  const rx = -Math.cos(P.h);
+  const rz = Math.sin(P.h);
+  const fx = Math.sin(P.h);
+  const fz = Math.cos(P.h);
+  const targetX = P.x - rx * 2.5 + fx * 0.6;
+  const targetZ = P.z - rz * 2.5 + fz * 0.6;
+  const dx = targetX - GUIDE.x;
+  const dz = targetZ - GUIDE.z;
+  const dist = Math.hypot(dx, dz);
+  const followRate = 1 - Math.exp(-7.5 * dt);
+  GUIDE.x += dx * followRate;
+  GUIDE.z += dz * followRate;
+  if (dist > 0.05) {
+    const moveYaw = Math.atan2(dx, dz);
+    GUIDE.h += angDiff(moveYaw, GUIDE.h) * Math.min(1, dt * 8);
+  } else {
+    GUIDE.h += angDiff(P.h, GUIDE.h) * Math.min(1, dt * 6);
+  }
+  const speed = Math.hypot(P.vx, P.vz);
+  const walkSpeed = Math.max(speed * 0.55, dist * 4);
+  if (walkSpeed > 0.25) {
+    GUIDE.walkPhase += walkSpeed * dt * 2.2;
+  }
+  if (G.mode === 'play' && G.kind === 'race') {
+    const c = CPS[P.cp];
+    const toCpX = c.x - P.x;
+    const toCpZ = c.z - P.z;
+    const cpDist = Math.hypot(toCpX, toCpZ) || 1;
+    const dotDir = (fx * toCpX + fz * toCpZ) / cpDist;
+    if (speed > 10 && dotDir < -0.55) {
+      GUIDE.wrongTrack += dt;
+      if (GUIDE.wrongTrack > 1.35) {
+        GUIDE.wrongTrack = 0;
+        guideWrongMove();
+      }
+    } else {
+      GUIDE.wrongTrack = Math.max(0, GUIDE.wrongTrack - dt);
+    }
+  }
+}
+
+// Render Pandoey with walking legs, bobbing body, and waving right arm
+function drawGuide() {
+  const swing = Math.sin(GUIDE.walkPhase) * 0.55;
+  const bob = Math.abs(Math.cos(GUIDE.walkPhase)) * 0.1;
+  const waveAngle = GUIDE.waveT > 0 ? 0.55 + Math.sin(time * 11) * 0.45 : -0.25 - swing * 0.6;
+  const base = trs(GUIDE.x, bob, GUIDE.z, GUIDE.h);
+  drawMesh(pandaBodyBuf, base);
+  drawMesh(pandaLegLBuf, mul(base, trs(-0.22, 0.38, 0, 0, 0, swing)));
+  drawMesh(pandaLegRBuf, mul(base, trs(0.22, 0.38, 0, 0, 0, -swing)));
+  drawMesh(pandaArmLBuf, mul(base, trs(-0.56, 1.15, 0, 0, -0.18, -swing * 0.7)));
+  drawMesh(pandaArmRBuf, mul(base, trs(0.56, 1.15, 0, 0, waveAngle, 0)));
+}
+
 /* ---------- race path ---------- */
 const path=[];
 (function(){
@@ -557,6 +759,8 @@ function resetRace(kind){
     G.rivals.forEach((r,i)=>{r.s=60+i*LAP/3});G.mode='play';big('CRUISE TIME',1.8);
   }else{G.mode='count';G.count=3.6}
   show(null);$('hud').hidden=false;
+  // Spawn friendly guide Pandoey next to the player with welcome speech
+  initGuide();
 }
 function placeRival(r){const p=samplePath(r.s),rx=-Math.cos(p.h),rz=Math.sin(p.h);r.x=p.x+rx*r.off;r.z=p.z+rz*r.off;r.h=p.h}
 function big(t,d){$('big').textContent=t;G.msgT=d}
@@ -650,7 +854,7 @@ function collideWorld(){
       else{const o=[[x-b.x0,-1,0],[b.x1-x,1,0],[z-b.z0,0,-1],[b.z1-z,0,1]].sort((a,c)=>a[0]-c[0])[0];hit(o[1],o[2],o[0]+R)}
     }
   }
-  if(hard>7){G.shake=Math.min(.35,hard*.012);P.vx*=.9;P.vz*=.9;if(AU.ctx)AU.hit(AU.ctx.currentTime,.12,.18,300)}
+  if(hard>7){G.shake=Math.min(.35,hard*.012);P.vx*=.9;P.vz*=.9;if(AU.ctx)AU.hit(AU.ctx.currentTime,.12,.18,300);if(G.mode==='play')guideWrongMove();}
 }
 function drive(dt){
   const ctrl=G.mode==='play';
@@ -724,6 +928,8 @@ function update(dt){
   }else G.t+=dt;
   const steps=Math.ceil(dt/(1/120));for(let i=0;i<steps;i++)drive(dt/steps);
   updateRivals(dt);
+  // Update Pandoey walking and waving beside the player
+  updateGuide(dt);
   if(G.mode==='play'&&G.kind==='race'){
     const c=CPS[P.cp];
     if(Math.hypot(P.x-c.x,P.z-c.z)<10.5){P.cp++;AU.beep(1175,.12);
@@ -812,6 +1018,8 @@ function render(dt){
     if(G.kind==='race'&&(G.mode==='play'||G.mode==='count')){const c=CPS[P.cp];drawMesh(ringBuf,trs(c.x,.1,c.z,time*.8));
       const fx=Math.sin(P.h),fz=Math.cos(P.h);drawMesh(arrowBuf,trs(P.x+(G.camMode===2?fx*9:0),G.camMode===2?3.4:3.5,P.z+(G.camMode===2?fz*9:0),Math.atan2(c.x-P.x,c.z-P.z),0,-.6,.85))}
     for(const e of G.envelopes)if(!e.got)drawMesh(envBuf,trs(e.x,1.5+Math.sin(time*3+e.x)*.25,e.z,time*2));
+    // Draw friendly panda guide Pandoey walking next to the player
+    drawGuide();
   }else{G.rivals.length=0;for(let i=0;i<3;i++){const s=time*9+14+i*9,p=samplePath(s),o=[-3,3,-1][i];drawCar(rivalCars[i],p.x-Math.cos(p.h)*o,p.z+Math.sin(p.h)*o,p.h,0,time*20,0)}}
   // paper dragon dancing above the pagoda
   const px=(roadAt(2)+roadAt(3))/2,pz=px;
@@ -847,7 +1055,7 @@ function frame(now){
 }
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();setTimeout(()=>location.reload(),600)});
 choose();requestAnimationFrame(frame);
-window.__lr={G,P,CPS,samplePath,nearestS,LAP,K};
+window.__lr={G,P,CPS,samplePath,nearestS,LAP,K,GUIDE,guideWrongMove};
 })();
 </script>
 

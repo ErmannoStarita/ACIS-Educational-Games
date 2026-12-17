@@ -1,161 +1,445 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <title>Azure Dragon Festival</title>
+<meta name="claude:search" content="A 3D night-time village game where you walk through a festival, find eight glowing lanterns and wake the blue Azure Dragon (Qinglong) coiled in the central plaza. Keyboard controls with W to run and S to step back. Ends with the dragon flying over fireworks. Similar to a small exploration or lantern festival game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--card:#fff;--fg:#14233f;--btn:#1f6fd1}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#17264a;--fg:#eaf1ff;--btn:#3a8cff}}
-:root[data-theme="dark"]{--card:#17264a;--fg:#eaf1ff;--btn:#3a8cff}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-html,body{height:100%;margin:0;overflow:hidden;background:#0d1a3a;font-family:system-ui,-apple-system,sans-serif;user-select:none;-webkit-user-select:none}
-canvas{position:fixed;inset:0;display:block;touch-action:none}
-#hud{position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:4px;background:rgba(8,16,40,.7);color:#fff;padding:8px 12px;border-radius:10px;font-size:14px}
-#hint,#msg,#talk{position:fixed;left:50%;transform:translateX(-50%);background:rgba(8,16,40,.78);color:#fff;padding:8px 14px;border-radius:16px;font-size:15px;text-align:center;max-width:90vw}
-#hint{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
-#talk{bottom:calc(60px + env(safe-area-inset-bottom,0px));max-width:min(560px,90vw);background:rgba(120,30,30,.88);line-height:1.4}
-#msg{top:calc(14px + env(safe-area-inset-top,0px));background:rgba(31,111,209,.92)}
-#hint:empty,#msg:empty,#talk:empty{display:none}
-#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4);padding:16px}
-.card{background:var(--card);color:var(--fg);padding:22px 26px;border-radius:16px;max-width:440px;line-height:1.5}
-.card h1{margin:0 0 8px;font-size:26px}.card p{margin:6px 0}
-#play{margin-top:10px;background:var(--btn);color:#fff;border:0;border-radius:10px;padding:10px 26px;font-size:18px;cursor:pointer}
-#pad{display:none;position:fixed;left:14px;bottom:calc(70px + env(safe-area-inset-bottom,0px));grid-template:repeat(2,52px)/repeat(3,52px);gap:4px}
-#pad button,#eb{background:rgba(8,16,40,.65);color:#fff;border:0;border-radius:12px;font-size:20px;touch-action:none}
-#eb{display:none;position:fixed;right:18px;bottom:calc(80px + env(safe-area-inset-bottom,0px));width:72px;height:72px;border-radius:50%;font-size:26px;font-weight:bold}
-#pad{display:grid}#eb{display:block}
-.menu{display:flex;flex-direction:column;gap:10px;margin-top:14px}.menu button,.bk{background:var(--btn);color:#fff;border:0;border-radius:10px;padding:11px 26px;font-size:18px;cursor:pointer}.bk{margin-top:10px}
-#mainCard,#pauseCard{text-align:center;min-width:270px}#sub{margin:0;opacity:.85}#start label{display:block;margin:14px 0}#start input[type=range]{width:100%}
-#mb{display:none;position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top,0px));background:rgba(8,16,40,.7);color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:15px;cursor:pointer}
-</style></head><body>
-<div id="hud"><b>🏮 Lanterns: <span id="ln">0</span>/8</b><span>📖 Stories: <b id="sy">0</b>/6</span><span>Festival: <b id="fs">waiting</b></span><span>Keys: <b id="kp">–</b></span></div>
-<div id="msg"></div><div id="talk"></div><div id="hint"></div>
-<div id="pad"><button data-k="KeyW" style="grid-area:1/2">W</button><button data-k="KeyA" style="grid-area:2/1">A</button><button data-k="KeyS" style="grid-area:2/2">S</button><button data-k="KeyD" style="grid-area:2/3">D</button></div>
-<button id="eb">E</button><button id="mb">☰ Menu</button>
-<div id="start"><div class="card" id="mainCard"><h1>🐉 Azure Dragon Festival</h1><p id="sub">Honor the Azure Dragon of the East</p><div class="menu"><button id="play">Begin Festival</button><button data-go="howCard">How to Play</button><button data-go="setCard">Settings</button></div></div><div class="card" id="pauseCard" style="display:none"><h1>⏸ Paused</h1><div class="menu"><button id="bRes">Resume</button><button data-go="howCard">How to Play</button><button data-go="setCard">Settings</button><button id="bMain">Restart / Main Menu</button></div></div><div class="card" id="howCard" style="display:none"><h1>How to Play</h1>
-<p>In this valley village, the people honor the Azure Dragon of the East, guardian of spring and rain. Tonight is the festival, but the shrine has no light yet.</p>
-<p>1. Follow the blue light beams to find <b>8 azure lanterns</b>.<br>2. Chat with the villagers to learn their tradition.<br>3. Bring the lanterns to the central shrine and wake the dragon!</p>
-<p><b>Move:</b> WASD · <b>Look:</b> drag mouse or finger / arrow keys · <b>Forward:</b> W (runs) · <b>Back:</b> S · <b>Talk / offer:</b> E · <b>Menu:</b> Esc or P</p>
-<button class="bk" data-back>Back</button></div><div class="card" id="setCard" style="display:none"><h1>Settings</h1><label>Look sensitivity<input type="range" id="sens" min="2" max="10" value="5"></label><label><input type="checkbox" id="fxOn" checked> Fireworks</label><label><input type="checkbox" id="hintOn" checked> Show hints</label><button class="bk" data-back>Back</button></div></div>
+:root{color-scheme:dark light;--panel:rgba(238,244,255,.94);--ink:#0d1b3a;--soft:#3a4d78;--azure:#2f7fd6;--azure-ink:#fff;--hud:rgba(10,19,48,.72);--hud-ink:#eaf2ff;--gold:#f2b84b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--panel:rgba(10,19,48,.92);--ink:#eaf2ff;--soft:#9db4e6;--azure:#4fa0ff;--azure-ink:#06142e}}
+:root[data-theme="dark"]{--panel:rgba(10,19,48,.92);--ink:#eaf2ff;--soft:#9db4e6;--azure:#4fa0ff;--azure-ink:#06142e}
+html,body{height:100%;margin:0;overflow:hidden;background:#0a1330;font-family:"Noto Serif",Georgia,serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{white-space:pre-line;position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));background:var(--hud);color:var(--hud-ink);padding:8px 14px;border-radius:10px;font-size:15px}
+#toast{position:fixed;left:50%;bottom:calc(36px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--hud);color:var(--gold);padding:10px 18px;border-radius:12px;font-size:17px;opacity:0;transition:opacity .4s;pointer-events:none;text-align:center;max-width:88vw}
+#toast.on{opacity:1}
+#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,10,28,.55);padding:16px;overflow:auto}
+#menu.off{display:none}
+.panel{background:var(--panel);color:var(--ink);border-radius:18px;padding:26px 30px;max-width:460px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+h1{font-family:"Ma Shan Zheng","Noto Serif",serif;font-weight:400;font-size:64px;line-height:1;margin:0;color:var(--azure)}
+.sub{font-size:22px;margin:4px 0 14px}
+.panel p{line-height:1.6;margin:0 0 14px;max-width:60ch}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 18px;font-size:15px}
+.keys b{color:var(--azure)}
+.keys span{color:var(--soft)}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+#talk{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--hud);color:var(--hud-ink);padding:12px 18px;border-radius:14px;max-width:min(520px,90vw);line-height:1.5;font-size:16px;opacity:0;pointer-events:none;transition:opacity .25s;text-align:center}
+#talk.on{opacity:1;pointer-events:auto;cursor:pointer}
+#talk b{color:var(--gold)}
+#talk small{display:block;opacity:.65;margin-top:4px;font-size:13px}
+button{font:inherit;font-size:16px;padding:10px 20px;border-radius:10px;border:2px solid var(--azure);cursor:pointer;background:var(--azure);color:var(--azure-ink)}
+button.alt{background:transparent;color:var(--ink)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">Lanterns 0 of 8</div>
+<div id="toast"></div>
+<div id="talk"></div>
+<div id="menu">
+ <div class="panel">
+  <h1>青龍</h1>
+  <div class="sub">Azure Dragon Festival</div>
+  <p id="story">Our village keeps one tradition above all others: on festival night we light eight lanterns for the Azure Dragon. Light the eight lanterns, light eight candles at the dragon’s base, find the three azure scales, and then wake it.</p>
+  <div class="keys">
+   <b>W</b><span>Run forward</span>
+   <b>S</b><span>Step backwards</span>
+   <b>Up arrow</b><span>Walk forward</span>
+   <b>A / D, Left / Right</b><span>Turn</span>
+   <b>Drag mouse</b><span>Look around</span>
+   <b>E</b><span>Talk, buy at shops, light candles at the dragon</span>
+   <b>Esc</b><span>Open this menu</span>
+  </div>
+  <div class="btns"><button id="go">Begin festival</button><button id="rs" class="alt">Start over</button></div>
+ </div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-addEventListener("error",e=>{const m=document.getElementById("msg");if(m)m.textContent="⚠ "+e.message+" (line "+e.lineno+")"});
-const T=THREE,$=id=>document.getElementById(id),R=(a,b)=>a+Math.random()*(b-a),TAU=Math.PI*2;
-const scene=new T.Scene();scene.background=new T.Color(0x0d1a3a);scene.fog=new T.Fog(0x14244a,40,150);
-const cam=new T.PerspectiveCamera(70,innerWidth/innerHeight,.1,300);cam.rotation.order="YXZ";scene.add(cam);
-const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(innerWidth,innerHeight);document.body.appendChild(ren.domElement);
-scene.add(new T.HemisphereLight(0x8fa8ff,0x2a3a50,.95));const moonL=new T.DirectionalLight(0xaec6ff,.55);moonL.position.set(-30,50,-40);scene.add(moonL);
-const mats={},M=c=>mats[c]||(mats[c]=new T.MeshLambertMaterial({color:c})),MB=c=>new T.MeshBasicMaterial({color:c});
-function mesh(g,c,x,y,z,p,s,m){const o=new T.Mesh(g,m||M(c));o.position.set(x,y,z);if(s)o.scale.set(...s);(p||scene).add(o);return o}
-const SP=new T.SphereGeometry(1,14,10),BX=new T.BoxGeometry(1,1,1),CY=new T.CylinderGeometry(1,1,1,12),CG={};
-const sph=(r,c,x,y,z,p,s=[1,1,1],m)=>mesh(SP,c,x,y,z,p,s.map(v=>v*r),m);
-const box=(w,h,d,c,x,y,z,p,m)=>mesh(BX,c,x,y,z,p,[w,h,d],m);
-const cyl=(r,h,c,x,y,z,p,m)=>mesh(CY,c,x,y,z,p,[r,h,r],m);
-const cone=(r,h,c,x,y,z,p,n)=>mesh(CG[n]||(CG[n]=new T.ConeGeometry(1,1,n)),c,x,y,z,p,[r,h,r]);
-function tag(t,x,y,z,k=1){const c=document.createElement("canvas");c.width=420;c.height=96;const g=c.getContext("2d");g.fillStyle="rgba(8,16,40,.6)";g.fillRect(0,0,420,96);g.font="bold 40px system-ui,sans-serif";g.fillStyle="#fff";g.textAlign="center";g.textBaseline="middle";g.fillText(t,210,50);
-const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));s.scale.set(3.4*k,.78*k,1);s.position.set(x,y,z);scene.add(s)}
+(function(){
+var $=function(i){return document.getElementById(i)};
+var hud=$('hud'),toast=$('toast'),menu=$('menu'),go=$('go');
+var ren;
+try{ren=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});}catch(e){
+  $('story').textContent="This browser couldn’t start 3D graphics. Try a recent version of Chrome, Edge, Firefox or Safari.";go.style.display='none';return;}
+ren.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+var scene=new THREE.Scene();scene.background=new THREE.Color(0x0f1d44);scene.fog=new THREE.FogExp2(0x0f1d44,0.017);
+var cam=new THREE.PerspectiveCamera(70,1,0.1,250);
+function rs(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();}
+addEventListener('resize',rs);rs();
+ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.3;
+function cvs(w,h){var c=document.createElement('canvas');c.width=w;c.height=h;return c;}
+function grassTex(){var c=cvs(256,256),x=c.getContext('2d'),cl=['#25382f','#17241f','#2c3d33','#1a2b26'];x.fillStyle='#1d2c2a';x.fillRect(0,0,256,256);
+ for(var i=0;i<3500;i++){x.fillStyle=cl[i%4];x.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*2,2+Math.random()*3);}
+ var t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(40,40);return t;}
+function moonTex(){var c=cvs(256,128),x=c.getContext('2d');x.fillStyle='#e9eefc';x.fillRect(0,0,256,128);
+ for(var i=0;i<30;i++){var cx=Math.random()*256,cy=20+Math.random()*88,r=3+Math.random()*(i<8?16:7);x.fillStyle='rgba(150,165,200,'+(i<8?.35:.45)+')';x.beginPath();x.arc(cx,cy,r,0,6.283);x.fill();x.strokeStyle='rgba(255,255,255,.5)';x.beginPath();x.arc(cx-1,cy-1,r,0,6.283);x.stroke();}
+ return new THREE.CanvasTexture(c);}
+function glowTex(){var c=cvs(128,128),x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(210,225,255,.9)');g.addColorStop(.25,'rgba(170,200,255,.35)');g.addColorStop(1,'rgba(120,160,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);}
+function skyTex(){var c=cvs(4,256),x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#050a22');g.addColorStop(.35,'#0a1536');g.addColorStop(.5,'#0f1d44');g.addColorStop(1,'#0f1d44');x.fillStyle=g;x.fillRect(0,0,4,256);return new THREE.CanvasTexture(c);}
 
-// sky, ground, plaza
-const sm=new T.Mesh(SP,new T.MeshBasicMaterial({color:0xfff6d8,fog:false}));sm.position.set(-60,80,-150);sm.scale.setScalar(10);scene.add(sm);
-const sa=[];for(let i=0;i<400;i++){const a=R(0,TAU),b=R(.15,1.4);sa.push(Math.cos(a)*Math.cos(b)*200,Math.sin(b)*200,Math.sin(a)*Math.cos(b)*200)}
-const sg=new T.BufferGeometry();sg.setAttribute("position",new T.Float32BufferAttribute(sa,3));scene.add(new T.Points(sg,new T.PointsMaterial({color:0xffffff,size:1.6,fog:false,sizeAttenuation:false})));
-const gr=mesh(new T.PlaneGeometry(400,400),0x3a6444,0,0,0);gr.rotation.x=-Math.PI/2;
-function disc(r,c,y){const m=mesh(new T.CircleGeometry(r,48),c,0,y,0);m.rotation.x=-Math.PI/2}
-box(5,.04,32,0x9c8f74,0,.02,24);disc(10,0xb9b2a0,.03);disc(6.5,0x8f8a7c,.04);disc(3,0x6b6a62,.05);
-for(let i=0;i<12;i++){const h=R(40,60),a=i/12*TAU+R(0,.3);cone(35,h,0x2a3a66,Math.sin(a)*115,h/2-2,Math.cos(a)*115,scene,4)}
-const tr=new T.InstancedMesh(new T.ConeGeometry(1,1,6),new T.MeshLambertMaterial(),180),d=new T.Object3D(),col=new T.Color();
-for(let i=0;i<180;i++){const a=R(0,TAU),r=R(62,95),h=R(7,12);d.position.set(Math.sin(a)*r,h/2,Math.cos(a)*r);d.scale.set(3,h,3);d.updateMatrix();tr.setMatrixAt(i,d.matrix);tr.setColorAt(i,col.setHSL(R(.3,.4),.45,R(.15,.25)))}
-scene.add(tr);
+scene.add(new THREE.HemisphereLight(0x6a8cff,0x1a2a1a,0.75));
+var moonL=new THREE.DirectionalLight(0xbfd2ff,1.0);moonL.position.set(-30,38,-95);scene.add(moonL);
+moonL.castShadow=true;moonL.shadow.mapSize.set(2048,2048);var sc2=moonL.shadow.camera;sc2.left=-50;sc2.right=50;sc2.top=50;sc2.bottom=-50;sc2.near=10;sc2.far=220;moonL.shadow.bias=-.0005;moonL.shadow.normalBias=.03;
+var dLight=new THREE.PointLight(0x5ab0ff,1,45);dLight.position.set(0,4,0);scene.add(dLight);
 
-// village
-const cir=[];
-for(let i=0;i<10;i++){const a=.6+i*(TAU-1.2)/9,x=Math.sin(a)*30,z=Math.cos(a)*30,g=new T.Group();g.position.set(x,0,z);g.rotation.y=Math.atan2(-x,-z);scene.add(g);
-box(6,3.2,5,0xe8dcc0,0,1.6,0,g);const r=cone(4.7,2.6,i%2?0x8c2d2a:0x1f6f78,0,4.5,0,g,4);r.rotation.y=Math.PI/4;
-box(1.1,2.1,.15,0xa02a2a,0,1.05,2.55,g);for(const s of[-2,2])box(1,1,.1,0,s,1.9,2.55,g,MB(0xffd36b));
-for(const s of[-.9,.9])sph(.28,0,s,2.6,2.7,g,[1,1.2,1],MB(0xff3b30));cir.push({x,z,r:4.3})}
-for(const s of[-1,1])cyl(.35,6,0xb02a2a,s*3.4,3,38);box(9.5,.5,.9,0x1b1b1b,0,6.2,38);box(8,.4,.5,0xb02a2a,0,5.3,38);tag("🏮 Azure Dragon Village",0,8.4,38,2);
-for(let i=0;i<12;i++){const a=i/12*TAU,x=Math.sin(a)*12,z=Math.cos(a)*12;cyl(.1,4,0x5a3a22,x,2,z);sph(.45,0,x,4.4,z,scene,[1,1.3,1],MB(0xff4a3d))}
+/* ground and plaza */
+var ground=new THREE.Mesh(new THREE.PlaneGeometry(240,240),new THREE.MeshStandardMaterial({color:0xffffff,map:grassTex(),roughness:1}));
+ground.rotation.x=-Math.PI/2;scene.add(ground);
+var plaza=new THREE.Mesh(new THREE.CircleGeometry(7,48),new THREE.MeshStandardMaterial({color:0x2d4064,roughness:.9}));
+plaza.rotation.x=-Math.PI/2;plaza.position.y=.02;scene.add(plaza);
+var ring=new THREE.Mesh(new THREE.RingGeometry(6.4,7,48),new THREE.MeshBasicMaterial({color:0x4fa0ff}));
+ring.rotation.x=-Math.PI/2;ring.position.y=.03;scene.add(ring);
 
-// shrine
-const AZ=0x2a8cff;cyl(2.4,.8,0x7d7a72,0,.4,0);
-[1.3,1.05,.8,.55].forEach((r,i)=>{const t=new T.Mesh(new T.TorusGeometry(r,.32,8,20),M(AZ));t.rotation.x=Math.PI/2;t.position.y=1.2+i*.55;scene.add(t)});
-sph(.6,AZ,0,3.55,.1,scene,[1,.9,1.2]);for(const s of[-1,1]){const h=cone(.12,.8,0xffc94d,s*.28,4.1,-.15,scene,6);h.rotation.x=-.7;sph(.09,0,s*.25,3.7,.75,scene,[1,1,1],MB(0xffffff))}
-const pearl=sph(.3,0,0,5.2,0,scene,[1,1,1],MB(0xffe27a));const sl=new T.PointLight(0x3aa0ff,1.3,28);sl.position.set(0,3,0);scene.add(sl);
-tag("🐉 Azure Dragon Shrine",0,7,0,1.6);cir.push({x:0,z:0,r:2.6});
+/* sky */
+var moon=new THREE.Mesh(new THREE.SphereGeometry(7.5,32,24),new THREE.MeshBasicMaterial({map:moonTex(),fog:false}));
+moon.position.set(-30,38,-95);moon.rotation.y=2;scene.add(moon);
+var halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,fog:false}));halo.scale.set(62,62,1);halo.position.copy(moon.position);scene.add(halo);
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(180,24,16),new THREE.MeshBasicMaterial({map:skyTex(),side:THREE.BackSide,fog:false,depthWrite:false})));
+var sp=new Float32Array(1200);for(var i=0;i<400;i++){var a=Math.random()*6.283,e=.15+Math.random()*1.2,r=120;
+ sp[i*3]=Math.cos(a)*Math.cos(e)*r;sp[i*3+1]=Math.sin(e)*r;sp[i*3+2]=Math.sin(a)*Math.cos(e)*r;}
+var sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(sp,3));
+scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:1.1,fog:false})));
 
-// azure lanterns to collect
-const LN=[];for(let i=0;i<8;i++){const a=i/8*TAU+R(-.2,.2),rr=i%2?42:16,x=Math.sin(a)*rr,z=Math.cos(a)*rr,g=new T.Group();g.position.set(x,1.6,z);scene.add(g);
-sph(.5,0,0,0,0,g,[1,1.25,1],MB(0x59c8ff));cyl(.3,.12,0xffc94d,0,.7,0,g);cyl(.3,.12,0xffc94d,0,-.7,0,g);
-const beam=mesh(new T.CylinderGeometry(.15,.15,14,8,1,true),0,0,6,0,g,undefined,new T.MeshBasicMaterial({color:0x59c8ff,transparent:true,opacity:.25,depthWrite:false}));
-LN.push({g,beam,x,z,got:false,ph:R(0,6)})}
+/* houses, trees */
+var obst=[{x:0,z:0,r:3.2}],houses=[];
+function bx(w,h,d,m,x,y,z,par){var o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);(par||scene).add(o);return o;}
+var woodM=new THREE.MeshStandardMaterial({color:0x5a3d2b,roughness:.9}),redM=new THREE.MeshStandardMaterial({color:0xa8322a,roughness:.7}),
+ goM=new THREE.MeshBasicMaterial({color:0xe8b64a}),blueM=new THREE.MeshStandardMaterial({color:0x2f7fd6,emissive:0x0b3d9a,emissiveIntensity:.35}),
+ stoneM=new THREE.MeshStandardMaterial({color:0x3b4a66,roughness:1}),lamM=new THREE.MeshStandardMaterial({color:0xe0362c,emissive:0xff5a2a,emissiveIntensity:1}),
+ clothM=new THREE.MeshStandardMaterial({color:0x2f7fd6,emissive:0x0b3d9a,emissiveIntensity:.5,side:THREE.DoubleSide});
+var wallM=new THREE.MeshStandardMaterial({color:0x4a3a32,roughness:.9}),roofM=new THREE.MeshStandardMaterial({color:0x8a2d24,roughness:.8}),
+    winM=new THREE.MeshBasicMaterial({color:0xffc060});
+for(var h=0;h<10;h++){
+ var ang=h/10*6.283+.3,hx=Math.cos(ang)*29,hz=Math.sin(ang)*29;
+ var g=new THREE.Group();g.position.set(hx,0,hz);
+ var w=new THREE.Mesh(new THREE.BoxGeometry(5,3,5),wallM);w.position.y=1.5;g.add(w);
+ var rf=new THREE.Mesh(new THREE.ConeGeometry(4.6,2.2,4),roofM);rf.position.y=4.1;rf.rotation.y=Math.PI/4;g.add(rf);
+ [-1.4,1.4].forEach(function(wx){bx(1.2,1.2,.12,woodM,wx,1.8,2.5,g);bx(.9,.9,.1,winM,wx,1.8,2.56,g);});
+ bx(1,2,.12,redM,0,1,2.52,g);bx(.12,.12,.06,goM,.3,1,2.6,g);
+ bx(5.6,.3,5.6,roofM,0,3.05,0,g);bx(.7,1.6,.7,wallM,1.6,4.6,-1,g);
+ [-2.5,2.5].forEach(function(px){bx(.2,3,.2,redM,px,1.5,3,g);});bx(5.4,.2,.3,redM,0,3,3,g);
+ var hl=new THREE.Mesh(new THREE.SphereGeometry(.28,10,8),lamM);hl.scale.y=1.25;hl.position.set(0,2.5,3);g.add(hl);
+ g.lookAt(0,0,0);scene.add(g);obst.push({x:hx,z:hz,r:3.9});houses.push(g);
+}
+var treeM=new THREE.MeshStandardMaterial({color:0x14351f,roughness:1});
+for(var t=0;t<40;t++){var ta=Math.random()*6.283,tr=41+Math.random()*18;
+ var tx=Math.cos(ta)*tr,tz=Math.sin(ta)*tr,sc=.8+Math.random()*.7;
+ var tk=new THREE.Mesh(new THREE.CylinderGeometry(.3,.4,2,6),woodM);tk.position.set(tx,1,tz);scene.add(tk);
+ [[2.4,5,3.5],[1.7,4,6]].forEach(function(c){var tm=new THREE.Mesh(new THREE.ConeGeometry(c[0]*sc,c[1],7),treeM);tm.position.set(tx,c[2]*sc,tz);scene.add(tm);});}
 
-// villagers
-const LORE=[["Elder Mei","Long ago a drought struck our valley. The Azure Dragon of the East called the rain, and the rice grew green again."],["Baker Lin","The dragon guards the spring. Every festival we bake blue rice cakes in its honor."],["Little Bo","Grandma says a wish tied to a lantern flies up on the dragon’s tail!"],["Drummer Wei","Three drum beats wake the dragon: one for the sky, one for the river, one for us."],["Weaver Hua","We stitch azure ribbons above every door to welcome the dragon’s blessing."],["Fisher Jun","On festival morning the river runs blue. That is the dragon bathing."]];
-const VC=[0xc0392b,0xe6b800,0x1f8a8a,0x8e44ad,0xd35400,0x2e86c1],V=LORE.map((l,i)=>{const g=new T.Group();cyl(.4,1.2,VC[i],0,.6,0,g);sph(.32,0xf0c9a0,0,1.5,0,g);
-if(i%2==0)cone(.5,.35,0xe0b84a,0,1.9,0,g,8);else sph(.34,0x222222,0,1.58,-.04,g,[1,.8,1]);
-const a=i/6*TAU,hx=Math.sin(a)*8,hz=Math.cos(a)*8;g.position.set(hx,0,hz);scene.add(g);return{g,n:l[0],s:l[1],hx,hz,x:hx,z:hz,tx:hx,tz:hz,wait:R(0,3),told:false}});
+/* decor */
+var flags=[],koi=[],shops=[];
+for(h=0;h<10;h++){var pa=h/10*6.283+.3,pm=bx(20,.04,1.8,stoneM,Math.cos(pa)*17,.03,Math.sin(pa)*17);pm.rotation.y=-pa;}
+var bms=[0xff5a4a,0xffd36a,0x6ab4ff].map(function(c){return new THREE.MeshBasicMaterial({color:c});}),bg=new THREE.SphereGeometry(.13,8,6);
+for(h=0;h<10;h++){var a0=h/10*6.283+.3,a1=(h+1)/10*6.283+.3,pts=[];
+ for(var j=0;j<=8;j++){var aa=a0+(a1-a0)*j/8,yy=4.5-1.1*Math.sin(Math.PI*j/8),q=new THREE.Vector3(Math.cos(aa)*26.6,yy,Math.sin(aa)*26.6);pts.push(q);
+  if(j>0&&j<8){var bl=new THREE.Mesh(bg,bms[j%3]);bl.position.copy(q);scene.add(bl);}}
+ scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x222233})));}
+[[3.4,3.6,.4,.2],[2.9,3.1,.4,.6]].forEach(function(c){var st=new THREE.Mesh(new THREE.CylinderGeometry(c[0],c[1],c[2],32),stoneM);st.position.y=c[3];scene.add(st);});
+for(i=0;i<8;i++){var qa=i/8*6.283+.2,qx=Math.cos(qa)*6.4,qz=Math.sin(qa)*6.4;
+ var ps=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,3,6),woodM);ps.position.set(qx,1.5,qz);scene.add(ps);
+ var pl=new THREE.Mesh(new THREE.SphereGeometry(.3,10,8),lamM);pl.scale.y=1.25;pl.position.set(qx,3.2,qz);scene.add(pl);}
+for(i=0;i<6;i++){var ba=i/6*6.283+.5,bx0=Math.cos(ba)*8.4,bz0=Math.sin(ba)*8.4;
+ var pole=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,6,6),woodM);pole.position.set(bx0,3,bz0);scene.add(pole);
+ var bgp=new THREE.Group();bgp.position.set(bx0,4.6,bz0);
+ var bn=new THREE.Mesh(new THREE.PlaneGeometry(1.3,2.8),clothM);bn.position.x=.7;bgp.add(bn);
+ var em=new THREE.Mesh(new THREE.CircleGeometry(.35,16),goM);em.position.set(.7,.5,.02);bgp.add(em);scene.add(bgp);flags.push(bgp);}
+[-3.4,3.4].forEach(function(x){var gp=new THREE.Mesh(new THREE.CylinderGeometry(.3,.35,6,10),redM);gp.position.set(x,3,24);scene.add(gp);obst.push({x:x,z:24,r:.5});});
+bx(8.2,.5,.6,redM,0,5.5,24);bx(3.2,1,.3,blueM,0,6.2,24);bx(10,.3,1.8,goM,0,7,24);bx(9,.25,1.4,goM,0,7.3,24);
+[-2,2].forEach(function(x){var gl=new THREE.Mesh(new THREE.SphereGeometry(.3,10,8),lamM);gl.scale.y=1.25;gl.position.set(x,4.6,24);scene.add(gl);});
+[.9,2.3,4,5.6].forEach(function(a,j){var s=new THREE.Group();s.position.set(Math.cos(a)*13,0,Math.sin(a)*13);
+ bx(2.6,1,1.2,woodM,0,.5,0,s);
+ [-1.2,1.2].forEach(function(x){[-.55,.55].forEach(function(z){bx(.12,2.5,.12,woodM,x,1.25,z,s);});});
+ var aw=bx(3.2,.1,2,j%2?blueM:redM,0,2.6,0,s);aw.rotation.x=.2;
+ for(var q=0;q<5;q++){var gd=new THREE.Mesh(new THREE.SphereGeometry(.16,8,6),q%2?lamM:goM);gd.position.set(-.9+q*.45,1.15,.1);s.add(gd);}
+ s.lookAt(0,0,0);scene.add(s);obst.push({x:s.position.x,z:s.position.z,r:1.8});shops.push({s:s,j:j});});
+var pond=new THREE.Mesh(new THREE.CircleGeometry(3.6,32),new THREE.MeshStandardMaterial({color:0x1a4a8a,emissive:0x0a2a5a,roughness:.1,metalness:.3}));
+pond.rotation.x=-Math.PI/2;pond.position.set(-21.3,.04,-5.6);scene.add(pond);obst.push({x:-21.3,z:-5.6,r:3.6});
+for(i=0;i<14;i++){var ra=i/14*6.283,rk=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+Math.random()*.25),stoneM);rk.position.set(-21.3+Math.cos(ra)*3.8,.2,-5.6+Math.sin(ra)*3.8);scene.add(rk);}
+function mkKoi(c1,c2){var g=new THREE.Group(),bm=new THREE.MeshStandardMaterial({color:c1,roughness:.35}),pm=new THREE.MeshStandardMaterial({color:c2,roughness:.5}),ek=new THREE.MeshBasicMaterial({color:0x050505}),
+ fm=new THREE.MeshStandardMaterial({color:c1,roughness:.6,transparent:true,opacity:.8,side:THREE.DoubleSide});
+ var bd=new THREE.Mesh(new THREE.SphereGeometry(.14,14,10),bm);bd.scale.set(1,.8,3);g.add(bd);
+ var hd=new THREE.Mesh(new THREE.SphereGeometry(.1,12,10),bm);hd.scale.set(1,.8,1.2);hd.position.z=.38;g.add(hd);
+ [[.18,.1],[-.04,.12],[-.24,.08]].forEach(function(t,k){var pt=new THREE.Mesh(new THREE.SphereGeometry(t[1],8,6),pm);pt.scale.set(1.1,.35,1.7);pt.position.set((k-1)*.02,.095,t[0]);g.add(pt);});
+ [-1,1].forEach(function(sd){var ey=new THREE.Mesh(new THREE.SphereGeometry(.02,6,6),ek);ey.position.set(sd*.075,.04,.45);g.add(ey);
+  var bb=new THREE.Mesh(new THREE.CylinderGeometry(.006,.004,.1,4),pm);bb.position.set(sd*.04,-.03,.5);bb.rotation.x=1.3;g.add(bb);});
+ var df=new THREE.Mesh(new THREE.ConeGeometry(.06,.24,4),fm);df.scale.x=.25;df.position.set(0,.16,-.05);df.rotation.x=-.3;g.add(df);
+ var pecs=[-1,1].map(function(sd){var pv=new THREE.Group();pv.position.set(sd*.12,-.03,.2);var pf=new THREE.Mesh(new THREE.ConeGeometry(.06,.2,4),fm);pf.scale.x=.3;pf.position.set(sd*.04,0,-.08);pf.rotation.set(1.5,0,sd*-.8);pv.add(pf);g.add(pv);return pv;});
+ var tail=new THREE.Group();tail.position.z=-.4;[.3,-.3].forEach(function(a){var tf=new THREE.Mesh(new THREE.ConeGeometry(.1,.34,4),fm);tf.scale.x=.2;tf.position.set(0,a*.12,-.14);tf.rotation.x=-Math.PI/2+a;tail.add(tf);});g.add(tail);
+ g.userData.tail=tail;g.userData.pecs=pecs;g.scale.setScalar(1.5);return g;}
+var KC=[[0xff7a2a,0xfff0e0],[0xffe6c0,0xe8402a],[0xf0f0f0,0xd02a1a],[0xe8401a,0x1a1a1a],[0xffa040,0xffffff],[0xffffff,0x202020]],rip=[];
+for(i=0;i<12;i++){var kf=mkKoi(KC[i%6][0],KC[i%6][1]);kf.scale.setScalar(1.3+(i%4)*.25);scene.add(kf);koi.push(kf);
+ var rm=new THREE.Mesh(new THREE.RingGeometry(.9,1,24),new THREE.MeshBasicMaterial({color:0xcfe6ff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));rm.rotation.x=-Math.PI/2;rm.position.y=.06;scene.add(rm);rip.push(rm);}
+var padM=new THREE.MeshStandardMaterial({color:0x2f7a3f,roughness:.8,side:THREE.DoubleSide});
+for(i=0;i<8;i++){var la2=i*2.4,lr2=1+((i*37)%20)/10,pad=new THREE.Mesh(new THREE.CircleGeometry(.3+.05*(i%3),10),padM);pad.rotation.x=-Math.PI/2;pad.position.set(-21.3+Math.cos(la2)*lr2,.055,-5.6+Math.sin(la2)*lr2);scene.add(pad);
+ if(i%3===0){var lo=new THREE.Mesh(new THREE.SphereGeometry(.1,8,6),new THREE.MeshStandardMaterial({color:0xff8ab8,emissive:0x802050,emissiveIntensity:.4}));lo.scale.y=.7;lo.position.set(pad.position.x,.1,pad.position.z);scene.add(lo);}}
+var BP={x:6.7,z:-21},fls=[],pondW=new THREE.MeshStandardMaterial({color:0x1a4a8a,emissive:0x0a2a5a,roughness:.1,metalness:.3}),lotM=new THREE.MeshStandardMaterial({color:0xff8ab8,emissive:0x802050,emissiveIntensity:.4});
+function mkPond(x,z,r,np){var w=new THREE.Mesh(new THREE.CircleGeometry(r,40),pondW);w.rotation.x=-Math.PI/2;w.position.set(x,.04,z);scene.add(w);obst.push({x:x,z:z,r:r});
+ var nr=Math.round(r*5);for(var k=0;k<nr;k++){var ra=k/nr*6.283,rk=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+Math.random()*.3),stoneM);rk.position.set(x+Math.cos(ra)*(r+.2),.2,z+Math.sin(ra)*(r+.2));rk.rotation.set(Math.random()*3,Math.random()*3,0);scene.add(rk);}
+ for(k=0;k<np;k++){var la=k*2.4+x,lr=(.4+((k*37)%10)/10*.55)*(r-.4),pd=new THREE.Mesh(new THREE.CircleGeometry(.3+.06*(k%3),10),padM);pd.rotation.x=-Math.PI/2;pd.position.set(x+Math.cos(la)*lr,.055,z+Math.sin(la)*lr);scene.add(pd);
+  if(k%3===0){var lt=new THREE.Mesh(new THREE.SphereGeometry(.1,8,6),lotM);lt.scale.y=.7;lt.position.set(pd.position.x,.1,pd.position.z);scene.add(lt);}}
+ for(k=0;k<Math.max(2,Math.round(r));k++){var fa=k*2.1+z,fr=(.3+((k*53)%10)/10*.5)*(r-.6),fb=new THREE.Mesh(new THREE.CylinderGeometry(.14,.18,.12,8),lamM);fb.position.set(x+Math.cos(fa)*fr,.1,z+Math.sin(fa)*fr);scene.add(fb);fls.push(fb);}}
+mkPond(BP.x,BP.z,5.2,14);mkPond(15.5,10.9,2.6,6);mkPond(-15.2,11.4,2.4,5);mkPond(15,-11.7,2.4,5);
+for(i=0;i<40;i++){var ca=Math.random()*6.283,cr=8+Math.random()*28,rc=new THREE.Mesh(new THREE.DodecahedronGeometry(.2+Math.random()*.3),stoneM);rc.position.set(Math.cos(ca)*cr,.12,Math.sin(ca)*cr);rc.rotation.set(Math.random()*3,Math.random()*3,0);scene.add(rc);}
+var FF=140,ffb=new Float32Array(FF*3),ffp=new Float32Array(FF*3);
+for(i=0;i<FF;i++){var fa=Math.random()*6.283,fr=Math.random()*38;ffb[i*3]=Math.cos(fa)*fr;ffb[i*3+1]=.6+Math.random()*3;ffb[i*3+2]=Math.sin(fa)*fr;}
+var ffg=new THREE.BufferGeometry();ffg.setAttribute('position',new THREE.BufferAttribute(ffp,3));
+var ffs=new THREE.Points(ffg,new THREE.PointsMaterial({color:0xcfff8a,size:.28,transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending}));ffs.frustumCulled=false;scene.add(ffs);
 
-// dragon
-const DR=new T.Group();DR.visible=false;DR.scale.setScalar(.001);scene.add(DR);const SEG=[];
-for(let i=0;i<36;i++){const g=new T.Group(),r=1.15*(1-i/52);sph(r,AZ,0,0,0,g);if(i%2==0)cone(r*.45,r*1.1,0xffc94d,0,r*.95,0,g,6);if(i%3==0)sph(r*.6,0x9ad3ff,0,-r*.5,0,g,[1,.6,1]);DR.add(g);SEG.push(g)}
-const HD=new T.Group();sph(.9,AZ,0,0,0,HD,[1.1,.9,1.5]);sph(.55,0x5fb0ff,0,-.2,1.2,HD,[1,.7,1]);
-for(const s of[-1,1]){const h=cone(.14,1.2,0xffc94d,s*.45,.75,-.5,HD,6);h.rotation.x=-.9;sph(.14,0,s*.5,.3,.95,HD,[1,1,1],MB(0xffffff));sph(.07,0,s*.5,.3,1.07,HD,[1,1,1],MB(0x111111));const w=box(.05,.05,2.2,0xffd35c,s*.7,-.15,-.8,HD);w.rotation.y=-s*.5}
-HD.add(new T.PointLight(0x4aa8ff,1.5,35));DR.add(HD);
-const P=(u,o)=>{o.set(26*Math.cos(u)+6*Math.cos(3*u),13+5*Math.sin(2*u),26*Math.sin(u)+6*Math.sin(3*u));return o},tv=new T.Vector3();
+/* villagers */
+var vil=[],cur=null,lastT='',talkEl=$('talk'),skinM=new THREE.MeshStandardMaterial({color:0xe3b48a,roughness:.8}),hatM=new THREE.MeshStandardMaterial({color:0x3a2a1a,roughness:.9}),
+ hairM=new THREE.MeshStandardMaterial({color:0x15151c}),beltM=new THREE.MeshStandardMaterial({color:0xe8b64a,roughness:.6}),mkM=new THREE.MeshBasicMaterial({color:0xffd36a}),eyeM=new THREE.MeshBasicMaterial({color:0x111111});
+var FEST=['The Azure Dragon is awake! Happy festival!','Look up! The dragon is flying over the village!','Thank you for lighting the lanterns. The dragon has waited all year.'];
+function mkV(robe,hat){var g=new THREE.Group();
+ var rM=new THREE.MeshStandardMaterial({color:robe,roughness:.8}),b=new THREE.Mesh(new THREE.CylinderGeometry(.28,.45,1.15,10),rM);b.position.y=.6;g.add(b);
+ var hd=new THREE.Mesh(new THREE.SphereGeometry(.24,12,10),skinM);hd.position.y=1.45;g.add(hd);
+ [[.34,.05,.85],[.45,.04,.06],[.2,.05,1.14]].forEach(function(t){var tr=new THREE.Mesh(new THREE.TorusGeometry(t[0],t[1],6,14),beltM);tr.rotation.x=Math.PI/2;tr.position.y=t[2];g.add(tr);});
+ var nz=new THREE.Mesh(new THREE.SphereGeometry(.035,6,6),skinM);nz.position.set(0,1.43,.24);g.add(nz);
+ [-.09,.09].forEach(function(x){var bw=new THREE.Mesh(new THREE.BoxGeometry(.08,.015,.02),hairM);bw.position.set(x,1.54,.225);g.add(bw);});
+ g.userData.arms=[-1,1].map(function(sd){var pv=new THREE.Group();pv.position.set(sd*.33,1.05,0);
+  var ar=new THREE.Mesh(new THREE.CylinderGeometry(.07,.06,.6,6),rM);ar.position.y=-.28;pv.add(ar);
+  var hn=new THREE.Mesh(new THREE.SphereGeometry(.07,6,6),skinM);hn.position.y=-.6;pv.add(hn);pv.rotation.z=sd*.12;g.add(pv);return pv;});
+ [-.14,.14].forEach(function(x){var so=new THREE.Mesh(new THREE.BoxGeometry(.16,.09,.26),hatM);so.position.set(x,.045,.06);g.add(so);});
+ [-.09,.09].forEach(function(x){var ey=new THREE.Mesh(new THREE.SphereGeometry(.035,6,6),eyeM);ey.position.set(x,1.48,.22);g.add(ey);});
+ var hr=hat?new THREE.Mesh(new THREE.ConeGeometry(.45,.3,12),hatM):new THREE.Mesh(new THREE.SphereGeometry(.26,12,8,0,6.283,0,1.4),hairM);hr.position.y=hat?1.78:1.48;g.add(hr);
+ if(hat){var br2=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.03,14),hatM);br2.position.y=1.65;g.add(br2);}
+ else{var bn2=new THREE.Mesh(new THREE.SphereGeometry(.1,8,6),hairM);bn2.position.set(0,1.76,-.05);g.add(bn2);var bk=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),hairM);bk.position.set(0,1.45,-.06);g.add(bk);}
+ var mk=new THREE.Mesh(new THREE.OctahedronGeometry(.13),mkM);mk.position.y=2.15;g.add(mk);g.userData.b=b;g.userData.mk=mk;g.rotation.order='YXZ';
+ var it=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),new THREE.MeshBasicMaterial({color:0xffffff}));it.position.set(.34,.95,.22);it.visible=false;g.add(it);g.userData.it=it;
+ scene.add(g);return g;}
+function pickT(v){v.lim=14;v.shop=null;if(shops.length&&Math.random()<.4){var sh=shops[Math.floor(Math.random()*shops.length)];if(sh.fx!==undefined){v.shop=sh;v.tx=sh.fx;v.tz=sh.fz;return;}}for(var n=0;n<20;n++){var a=Math.random()*6.283,r=8.5+Math.random()*15,x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(Math.hypot(x+21.3,z+5.6)<5)continue;var ok=true;for(var k=1;k<obst.length;k++){var o=obst[k];if(Math.hypot(x-o.x,z-o.z)<o.r+1){ok=false;break;}}
+ if(ok){v.tx=x;v.tz=z;return;}}v.tx=0;v.tz=9;}
+var VD=[
+ ['Grandma Lin',0x7a5a9a,0,['Welcome, traveler! Tonight we light eight lanterns for the Azure Dragon.','My grandmother said the dragon sleeps in the plaza until every lantern glows.','Some lanterns hang close to the plaza. Others are farther out, toward the houses.']],
+ ['Wei the Lantern Maker',0xb84a3a,1,['I made all eight lanterns myself. Follow their glow and the light beams into the sky.','Red paper, gold caps and a little patience. That’s the whole secret.']],
+ ['Little Mei',0x4aa08a,0,['Do you think the dragon is real? I think it blinks when nobody’s looking.','I’m allowed to stay up late tonight. It’s festival night!']],
+ ['Old Chen',0x3a6a8a,1,['The koi love festival night. Look for them in the pond to the west.','I come every year. The dragon’s glow gets brighter with each lantern.']],
+ ['Bao the Cook',0xd6a23a,0,['The stalls are open all night, but the dumplings are for the dragon first.','Try running with W. You’ll warm up on a chilly night like this.']],
+ ['Jun the Gatekeeper',0x8a2a2a,1,['The red gate behind the plaza is the way into the village.','I keep the gate open on festival night. Everyone is welcome.']],
+ ['Auntie Hua',0x9a4a6a,0,['Oh, you found me! I like watching the lanterns from my doorway.','Mind the pond, dear. It’s deeper than it looks.']],
+ ['Master Ke',0x5a6a3a,1,['I painted the banners around the plaza. Blue for the dragon, gold for luck.','A lantern is hiding somewhere nearby. Look for the glowing beams.']],
+ ['Xiao Long',0x3a4a8a,0,['My name means “little dragon.” That’s why I never miss the festival.','I wish I could ride the dragon when it wakes up.']]];
+function sign(txt,col){var c=document.createElement('canvas');c.width=256;c.height=64;var x=c.getContext('2d');x.fillStyle=col;x.fillRect(0,0,256,64);
+ x.fillStyle='#ffe9a8';x.font='bold 28px Georgia,serif';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,128,34);
+ return new THREE.Mesh(new THREE.PlaneGeometry(2.2,.55),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));}
+var SD=[['Candle Shop','a candle',2,'c',1,'#7a2a22',0xffeecc,0x9a4a6a,0],['Dumpling Stall','a dumpling',1,'b',0,'#2a4a7a',0xf0d9a8,0xd6a23a,1],
+ ['Big Candles','two candles',3,'c',2,'#6a2a5a',0xffeecc,0x5a6a3a,1],['Tea Stall','a cup of tea',1,'b',0,'#1f5a4a',0x6fae6a,0x3a6a8a,0]];
+shops.forEach(function(sh){var d=SD[sh.j],s=sh.s;s.updateMatrixWorld(true);sh.name=d[0];sh.item=d[1];sh.price=d[2];sh.kind=d[3];sh.n=d[4];sh.icol=d[6];
+ var kv=mkV(d[7],d[8]);kv.position.copy(s.localToWorld(new THREE.Vector3(0,0,-.9)));kv.quaternion.copy(s.quaternion);sh.keeper=kv;
+ var f=s.localToWorld(new THREE.Vector3(0,0,2.3));sh.fx=f.x;sh.fz=f.z;var sg=sign(d[0],d[5]);sg.position.set(0,2.1,1.03);s.add(sg);});
+shops.forEach(function(sh){var wl=new THREE.PointLight(0xffb060,.8,9);wl.position.set(sh.s.position.x,2.3,sh.s.position.z);scene.add(wl);});
+[0,2,4,6].forEach(function(n){var qa=n/8*6.283+.2,wl=new THREE.PointLight(0xff9a50,.7,10);wl.position.set(Math.cos(qa)*6.4,3.4,Math.sin(qa)*6.4);scene.add(wl);});
+VD.forEach(function(d,i){var g=mkV(d[1],d[2]),sz=(d[0]==='Little Mei'||d[0]==='Xiao Long')?.78:1,v={g:g,name:d[0],lines:d[3],li:0,wait:Math.random()*3,lim:14,wave:0,hop:0,bow:0};
+ g.scale.setScalar(sz);if(i<6){g.position.set(Math.cos(i*1.05)*12,0,Math.sin(i*1.05)*12);pickT(v);}
+ else{var hg=houses[[1,4,7][i-6]];hg.updateMatrixWorld(true);v.house=hg;v.a=hg.localToWorld(new THREE.Vector3(0,0,2.4));v.b=hg.localToWorld(new THREE.Vector3(.9,0,3.7));v.t=0;g.visible=false;g.position.copy(v.a);}
+ vil.push(v);});
+function showT(h){if(h!==lastT){lastT=h;talkEl.innerHTML=h;}talkEl.classList.add('on');}
+function hideT(){lastT='';talkEl.classList.remove('on');}
+function nearest(){var best=null,bd=3.2;vil.forEach(function(v){if(v.house&&v.t<.9)return;var d=Math.hypot(p.x-v.g.position.x,p.z-v.g.position.z);if(d<bd){bd=d;best=v;}});return best;}
+function talk(){if(!cur){var a=near2();if(!a)return;if(a.type!=='v'){a.go();return;}cur=a.v;a.v.wave=1.6;a.v.hop=.5;a.v.bow=1.1;burst(a.v.g.position.x,2.3,a.v.g.position.z,0xffd36a,16);}var n=cur;if(n.hop<=0)n.hop=.4;var st=stg(),hh=HINTS[n.name],tx=festival?FEST[vil.indexOf(n)%3]:(hh&&hh[st]&&n.li%2===0?(n.li++,hh[st]):n.lines[n.li++%n.lines.length]);
+ showT('<b>'+n.name+'</b><br>'+tx+'<small>Press E to hear more</small>');}
+var coins=12,candles=0,placed=0,boostT=0,cands=[],waxM=new THREE.MeshStandardMaterial({color:0xfff1d6,roughness:.7}),flameM=new THREE.MeshBasicMaterial({color:0xffb347}),
+ glowM=new THREE.MeshBasicMaterial({color:0xffc66a,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+var glowR=new THREE.Mesh(new THREE.RingGeometry(2.3,3.1,48),glowM);glowR.rotation.x=-Math.PI/2;glowR.position.y=.83;scene.add(glowR);
+function clearCandles(){cands.forEach(function(c){scene.remove(c.g);});cands.length=0;placed=0;glowM.opacity=0;}
+function place(){if(candles<1){say('You have no candles. Buy some at a candle shop.',2600);return;}
+ if(placed>=24){say('The whole pedestal already glows for the dragon.');return;}
+ var a=placed/24*6.283,g=new THREE.Group();g.position.set(Math.cos(a)*2.75,.8,Math.sin(a)*2.75);
+ var w=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.4,8),waxM);w.position.y=.2;g.add(w);
+ var f=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),flameM);f.scale.y=1.6;f.position.y=.5;g.add(f);scene.add(g);
+ cands.push({g:g,f:f,ph:Math.random()*6});candles--;placed++;glowM.opacity=Math.min(.55,placed/24*.55);
+ burst(g.position.x,1.2,g.position.z,0xffb347,18);setHud();
+ say(placed===8&&lit>=8?'Eight candles burn for the dragon. Now find the three azure scales!':placed>=24?'The whole pedestal glows for the dragon!':'A candle burns for the dragon ('+placed+' of 24)');}
+function buy(s){if(coins<s.price){say('Not enough coins. Each lantern you light earns 2 coins.',2600);return;}
+ coins-=s.price;if(s.kind==='c'){candles+=s.n;say('You bought '+s.item+'. Take it to the dragon.');}else{boostT=30;say('Delicious! You move faster for 30 seconds.');}
+ s.bounce=.8;setHud();}
+function vBuy(v){var s=v.shop,it=v.g.userData.it;it.material.color.setHex(s.icol);it.visible=true;s.bounce=.8;burst(s.s.position.x,1.6,s.s.position.z,0xffd36a,10);}
+function near2(){var n=nearest(),bd=n?Math.hypot(p.x-n.g.position.x,p.z-n.g.position.z):9,r=n?{type:'v',v:n,label:'Press E to talk to <b>'+n.name+'</b>'}:null;
+ shops.forEach(function(s){var d=Math.hypot(p.x-s.fx,p.z-s.fz);if(d<2.2&&d<bd){bd=d;r={type:'s',label:'Press E to buy '+s.item+' for '+s.price+' coins at <b>'+s.name+'</b>',go:function(){buy(s);}};}});
+ if(!r&&Math.hypot(p.x,p.z)<6.5)r=(stg()===3&&!festival)?{type:'c',label:'Press E to wake the Azure Dragon',go:wake}:{type:'c',label:candles>0?'Press E to light a candle for the dragon':'The dragon waits for candles. Buy them at a candle shop.',go:place};
+ return r;}
+function updShops(dt){shops.forEach(function(s){var u=s.keeper.userData;if(s.bounce>0){s.bounce-=dt;u.b.position.y=.6+Math.abs(Math.sin(time*14))*.1;}else u.b.position.y=.6;
+  u.mk.rotation.y+=dt*2;u.mk.position.y=2.15+Math.sin(time*2)*.08;if(u.arms)u.arms[1].rotation.z=s.bounce>0?2.4+Math.sin(time*14)*.3:.12;});
+ cands.forEach(function(c){c.f.scale.set(1,1.4+Math.sin(time*13+c.ph)*.3,1);});
+ scs.forEach(function(c,i){c.g.visible=!c.got&&stg()>=2;if(c.g.visible){c.g.rotation.y=time*1.5;c.g.position.y=1.3+Math.sin(time*2+i)*.2;if(running&&Math.hypot(p.x-c.x,p.z-c.z)<1.8)getScale(c);}});}
+var scales=0,scs=[],HINTS={
+ 'Grandma Lin':['First, light all eight lanterns. The dragon sleeps until you do.','Now the dragon asks for eight candles. Light each one beside its base with E.','Three azure scales fell from the dragon. Old Chen, Jun and Wei each know where one lies.','You have everything. Stand beside the dragon and press E to wake it.'],
+ 'Wei the Lantern Maker':[null,null,'A scale glints on the right side of the village, past the little pond there.',null],
+ 'Old Chen':[null,null,'I saw a blue glow behind the dragon, in front of the big koi pond.',null],
+ 'Jun the Gatekeeper':[null,null,'Something blue shimmers beyond the red gate, off to the left.',null],
+ 'Bao the Cook':[null,'Eight candles! The candle shops sell them, and they glow best at night.',null,null],
+ 'Little Mei':[null,null,null,'The dragon is ready! Please go and wake it!']};
+[[4.7,-14.7],[-9,25.5],[20.5,13]].forEach(function(q){var g=new THREE.Group();g.position.set(q[0],1.3,q[1]);
+ var m=new THREE.Mesh(new THREE.OctahedronGeometry(.4),new THREE.MeshStandardMaterial({color:0x4fb3ff,emissive:0x2a7fe0,emissiveIntensity:1.2,roughness:.2}));m.scale.set(.7,1.4,.7);g.add(m);
+ g.add(new THREE.Mesh(new THREE.SphereGeometry(.8,12,10),new THREE.MeshBasicMaterial({color:0x6ab4ff,transparent:true,opacity:.25,depthWrite:false,blending:THREE.AdditiveBlending})));
+ var bs=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,8,8),new THREE.MeshBasicMaterial({color:0x6ab4ff,transparent:true,opacity:.2,depthWrite:false}));bs.position.y=3.5;g.add(bs);
+ g.visible=false;scene.add(g);scs.push({g:g,x:q[0],z:q[1],got:false});});
+function stg(){return lit<8?0:placed<8?1:scales<3?2:3;}
+function getScale(c){c.got=true;c.g.visible=false;scales++;coins+=3;burst(c.x,1.5,c.z,0x6ab4ff,40);setHud();
+ say(['The first azure scale hums in your hands (+3 coins).','The second scale glows brighter (+3 coins).','The third scale! Return to the dragon and press E to wake it.'][scales-1],4200);}
+function wake(){festival=true;setHud();say('The Azure Dragon wakes! Happy festival!',5200);burst(0,5,0,0x4fa0ff,120);burst(0,7,0,0xffd36a,120);}
+talkEl.onclick=talk;
+function updVil(dt){
+ if(cur&&Math.hypot(p.x-cur.g.position.x,p.z-cur.g.position.z)>4.5){cur.wave=1.4;cur=null;}
+ for(var i=0;i<vil.length;i++){var v=vil[i],g=v.g,u=g.userData,mv=false;
+  if(v.house){var near=Math.hypot(p.x-v.house.position.x,p.z-v.house.position.z)<14;
+   v.t=Math.max(0,Math.min(1,v.t+(near?dt:-dt)*.7));g.visible=v.t>.02;g.position.lerpVectors(v.a,v.b,v.t);mv=v.t>.02&&v.t<.98;
+   if(v!==cur)g.rotation.y=Math.atan2(-v.house.position.x,-v.house.position.z);}
+  else if(v!==cur){
+   v.lim-=dt;var dx=v.tx-g.position.x,dz=v.tz-g.position.z,d=Math.hypot(dx,dz);
+   if(v.wait>0)v.wait-=dt;
+   else if(d<(v.shop?.7:.4)||v.lim<0){if(v.shop&&d<.9)vBuy(v);v.wait=2+Math.random()*4;pickT(v);}
+   else{g.position.x+=dx/d*1.3*dt;g.position.z+=dz/d*1.3*dt;g.rotation.y=Math.atan2(dx,dz);mv=true;}
+   for(var k=0;k<obst.length;k++){var o=obst[k],ox=g.position.x-o.x,oz=g.position.z-o.z,od=Math.hypot(ox,oz);
+    if(od<o.r+.3&&od>0){g.position.x=o.x+ox/od*(o.r+.3);g.position.z=o.z+oz/od*(o.r+.3);}}}
+  if(v===cur)g.rotation.y=Math.atan2(p.x-g.position.x,p.z-g.position.z);
+  u.b.position.y=.6+(mv?Math.abs(Math.sin(time*8))*.06:0);
+  var talking=v===cur;v.wave-=v.wave>0?dt:0;v.hop-=v.hop>0?dt:0;v.bow-=v.bow>0?dt:0;
+  g.position.y=v.hop>0?Math.sin((1-v.hop/.5)*Math.PI)*.3:0;
+  g.rotation.x=v.bow>0?Math.sin((1-v.bow/1.1)*Math.PI)*.4:0;g.rotation.z=talking?Math.sin(time*3+i)*.05:0;
+  if(u.arms){var sw=mv?Math.sin(time*8+i)*.6:0,A=u.arms[0],B=u.arms[1];A.rotation.x=sw;B.rotation.x=-sw;A.rotation.z=-.12;B.rotation.z=.12;
+   if(v.wave>0){B.rotation.x=0;B.rotation.z=2.5+Math.sin(time*14)*.35;}
+   else if(talking){A.rotation.x=-.5+Math.sin(time*5+i)*.35;A.rotation.z=-.5;B.rotation.x=-.4+Math.sin(time*4.3+i)*.3;B.rotation.z=.5;}}
+  u.mk.rotation.y+=dt*(talking?6:2);u.mk.scale.setScalar(talking?1.7:1);u.mk.position.y=2.15+Math.sin(time*2+i)*.08;}
+ if(!cur){var a=near2();if(a)showT(a.label);else hideT();}
+}
 
-// fireworks
-const FN=1400,fp=new Float32Array(FN*3).fill(-200),fc=new Float32Array(FN*3),fv=new Float32Array(FN*3),fl=new Float32Array(FN),fg=new T.BufferGeometry();
-fg.setAttribute("position",new T.BufferAttribute(fp,3));fg.setAttribute("color",new T.BufferAttribute(fc,3));
-const fw=new T.Points(fg,new T.PointsMaterial({size:1,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));fw.frustumCulled=false;scene.add(fw);
-let fi=0;function burst(x,y,z){if(!fxOn)return;const c=new T.Color().setHSL(Math.random(),1,.6);for(let i=0;i<70;i++){const k=fi++%FN,a=R(0,TAU),b=R(-1.4,1.4),s=R(6,14);fp.set([x,y,z],k*3);fv.set([Math.cos(a)*Math.cos(b)*s,Math.sin(b)*s,Math.sin(a)*Math.cos(b)*s],k*3);fc.set([c.r,c.g,c.b],k*3);fl[k]=R(1.2,2)}}
+/* dragon */
+var N=28,dragon=new THREE.Group(),segs=[];scene.add(dragon);
+var dm=new THREE.MeshStandardMaterial({color:0x2f8cff,emissive:0x0b3d9a,emissiveIntensity:.3,roughness:.45});
+var gold=new THREE.MeshBasicMaterial({color:0xffd36a});
+for(i=0;i<N;i++){var s=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),dm);var sc=i===0?.7:.5*(1-i/N*.65);s.userData.sc=sc;s.scale.setScalar(sc);dragon.add(s);segs.push(s);}
+[-1,1].forEach(function(sd){
+ var hn=new THREE.Mesh(new THREE.ConeGeometry(.18,1,8),gold);hn.position.set(sd*.45,.85,-.2);hn.rotation.z=-sd*.35;segs[0].add(hn);
+ var ey=new THREE.Mesh(new THREE.SphereGeometry(.17,8,8),gold);ey.position.set(sd*.5,.25,.82);segs[0].add(ey);});
+var snout=new THREE.Mesh(new THREE.SphereGeometry(.55,12,10),dm);snout.position.set(0,-.2,.95);segs[0].add(snout);
+var finM=new THREE.MeshStandardMaterial({color:0xbfe6ff,emissive:0x4a90d0,emissiveIntensity:.6,roughness:.5}),blk=new THREE.MeshBasicMaterial({color:0x080808});
+var jaw=new THREE.Mesh(new THREE.SphereGeometry(.45,12,10),dm);jaw.scale.set(1,.55,1.3);jaw.position.set(0,-.55,.85);segs[0].add(jaw);
+[-1,1].forEach(function(sd){
+ var pu=new THREE.Mesh(new THREE.SphereGeometry(.08,6,6),blk);pu.position.set(sd*.52,.27,.97);segs[0].add(pu);
+ var nr=new THREE.Mesh(new THREE.SphereGeometry(.07,6,6),blk);nr.position.set(sd*.18,-.05,1.45);segs[0].add(nr);
+ for(var w=0;w<2;w++){var wh=new THREE.Mesh(new THREE.CylinderGeometry(.02,.008,2.6,5),gold);wh.position.set(sd*(.9+w*.4),-.35-w*.3,1.3);wh.rotation.set(1.2,0,sd*(-.9-w*.2));segs[0].add(wh);}
+ var br=new THREE.Mesh(new THREE.ConeGeometry(.1,.55,6),gold);br.position.set(sd*.65,1.2,-.5);br.rotation.z=-sd*.9;segs[0].add(br);});
+for(var m2=0;m2<5;m2++){var mn=new THREE.Mesh(new THREE.ConeGeometry(.22,.9,6),finM);mn.position.set(0,.6-m2*.1,-.7-m2*.45);mn.rotation.x=-.6;segs[0].add(mn);}
+for(i=1;i<N;i++){var spn=new THREE.Mesh(new THREE.ConeGeometry(.14,.7,5),finM);spn.position.y=1;segs[i].add(spn);}
+[8,18].forEach(function(ix){[-1,1].forEach(function(sd){var lg=new THREE.Mesh(new THREE.CylinderGeometry(.11,.07,1.3,6),dm);lg.position.set(sd*.75,-.85,0);lg.rotation.z=sd*.35;segs[ix].add(lg);
+ for(var c=-1;c<=1;c++){var cl=new THREE.Mesh(new THREE.ConeGeometry(.05,.3,5),gold);cl.position.set(sd*1.0+c*.08,-1.55,c*.1);cl.rotation.x=Math.PI;segs[ix].add(cl);}});});
+[-1,0,1].forEach(function(f){var tf=new THREE.Mesh(new THREE.ConeGeometry(.35,2.4,4),finM);tf.position.set(f*.6,.2,-1.9);tf.rotation.x=-Math.PI/2;tf.rotation.y=f*.5;segs[N-1].add(tf);});
+var pearl=new THREE.Mesh(new THREE.SphereGeometry(.45,16,12),new THREE.MeshBasicMaterial({color:0xfff4c2}));pearl.position.set(0,.3,3.6);segs[0].add(pearl);
+var pg=new THREE.Mesh(new THREE.SphereGeometry(.95,14,10),new THREE.MeshBasicMaterial({color:0xffd36a,transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending}));pg.position.copy(pearl.position);segs[0].add(pg);
 
-// input & state
-let yaw=0,pitch=0,px=0,pz=48,started=false,fest=false,got=0,stories=0,msgT=0,talkT=0,bt=0,ft=0,fireT=0;const keys={};
-const hit=(x,z)=>cir.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.4);
-const KC={87:"KeyW",65:"KeyA",83:"KeyS",68:"KeyD",69:"KeyE",37:"ArrowLeft",38:"ArrowUp",39:"ArrowRight",40:"ArrowDown",16:"ShiftLeft"},KM={w:"KeyW",a:"KeyA",s:"KeyS",d:"KeyD",e:"KeyE"},kc=e=>KC[e.keyCode]||KM[(e.key||"").toLowerCase()]||e.code;
-addEventListener("keydown",e=>{const c=kc(e);if(c=="Escape"||c=="KeyP"){if(started&&!e.repeat)paused?closeMenu():openPause();return}if(paused||!started)return;if(/^(Key[WASDE]|Arrow|Shift|Space)/.test(c))e.preventDefault();keys[c]=1;if(c=="KeyE"&&!e.repeat)act()},true);
-addEventListener("keyup",e=>{keys[kc(e)]=0},true);addEventListener("pointerdown",()=>window.focus(),true);addEventListener("blur",()=>{for(const k in keys)keys[k]=0});
-let lx=0,ly=0;const cv=ren.domElement;cv.addEventListener("pointerdown",e=>{lx=e.clientX;ly=e.clientY;window.focus()});
-cv.addEventListener("pointermove",e=>{if(e.buttons){yaw-=(e.clientX-lx)*sens;pitch=Math.max(-1.2,Math.min(1.2,pitch-(e.clientY-ly)*sens));lx=e.clientX;ly=e.clientY}});
-document.querySelectorAll("#pad button").forEach(b=>{const k=b.dataset.k;b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=1});for(const ev of["pointerup","pointerleave","pointercancel"])b.addEventListener(ev,()=>keys[k]=0)});
-$("eb").addEventListener("pointerdown",e=>{e.preventDefault();act()});
-let paused=false,sens=.005,fxOn=true;const cards=["mainCard","pauseCard","howCard","setCard"];
-function showCard(id){$("start").style.display="flex";cards.forEach(c=>$(c).style.display=c==id?"block":"none")}
-function closeMenu(){$("start").style.display="none";paused=false;window.focus();ren.domElement.tabIndex=0;ren.domElement.focus()}
-function openPause(){if(!started)return;paused=true;for(const k in keys)keys[k]=0;showCard("pauseCard")}
-$("play").onclick=()=>{started=true;$("mb").style.display="block";closeMenu()};
-$("bRes").onclick=closeMenu;$("bMain").onclick=()=>location.reload();$("mb").onclick=openPause;
-document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>showCard(b.dataset.go));
-document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>showCard(started?"pauseCard":"mainCard"));
-$("sens").oninput=e=>sens=e.target.value*.001;$("fxOn").onchange=e=>fxOn=e.target.checked;$("hintOn").onchange=e=>$("hint").style.display=e.target.checked?"":"none";
-addEventListener("resize",()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
-const say=t=>{$("msg").textContent=t;msgT=3};
-const nearV=()=>{let b=null,m=3.6;for(const v of V){const d=Math.hypot(px-v.x,pz-v.z);if(d<m){m=d;b=v}}return b};
-function startFest(){fest=true;DR.visible=true;ft=0;$("fs").textContent="🐉 Celebrating!";LN.forEach(l=>{l.g.visible=true;l.beam.visible=false});for(let i=0;i<6;i++)burst(R(-15,15),R(20,32),R(-15,15));say("The Azure Dragon awakens! Happy festival! 🎆")}
-function act(){if(!started||paused)return;const v=nearV();
-if(v){$("talk").textContent="🗣 "+v.n+": "+v.s;talkT=8;if(!v.told){v.told=true;stories++;$("sy").textContent=stories}return}
-if(Math.hypot(px,pz)<7){if(fest){burst(R(-12,12),R(16,28),R(-12,12));say("Make a wish! 🎆")}else if(got<8)say("The shrine needs 8 azure lanterns ("+got+"/8). Follow the blue light beams!");else startFest();return}
-say("Find azure lanterns, chat with villagers, or visit the shrine.")}
+function coil(i,t){var u=N-1-i;var a=u*.42+t*.12,r=2.4-u*.03;return new THREE.Vector3(Math.cos(a)*r,.9+u*.22+Math.sin(t*1.5+i*.4)*.12,Math.sin(a)*r);}
+function fly(s){return new THREE.Vector3(Math.cos(s*.45)*17,10+Math.sin(s*1.2)*2.2,Math.sin(s*.45)*17);}
+var tmpA=new THREE.Vector3(),tmpB=new THREE.Vector3();
+function updDragon(t,k){
+ var e=k*k*(3-2*k);
+ for(var i=0;i<N;i++){
+  tmpA.copy(coil(i,t));tmpB.copy(fly(t-i*.13));segs[i].position.lerpVectors(tmpA,tmpB,e);
+  segs[i].scale.setScalar(segs[i].userData.sc*(1+.5*e));
+ }
+ tmpA.copy(coil(-.5,t));tmpB.copy(fly(t+.12));tmpA.lerp(tmpB,e);segs[0].lookAt(tmpA);
+ for(var q=1;q<N;q++)segs[q].lookAt(segs[q-1].position);
+ if(e>0)dLight.position.copy(segs[0].position);else dLight.position.set(0,4,0);
+}
 
-const clock=new T.Clock();
-(function loop(){requestAnimationFrame(loop);const dt0=clock.getDelta(),dt=paused?0:Math.min(dt0,.05),t=clock.elapsedTime;
-if(started){yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*1.8*dt;
-const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),v=(keys.ShiftLeft||f>0?10:6)*dt;
-const mx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*v,mz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
-if(!hit(px+mx,pz))px+=mx;if(!hit(px,pz+mz))pz+=mz;const r=Math.hypot(px,pz);if(r>60){px*=60/r;pz*=60/r}if(f||s)bt+=dt*9}
-cam.position.set(px,1.7+Math.sin(bt)*.05,pz);cam.rotation.set(pitch,yaw,0);
-LN.forEach((l,i)=>{if(!fest){if(l.got)return;l.g.position.y=1.6+Math.sin(t*2+l.ph)*.25;l.g.rotation.y=t;
-if(started&&Math.hypot(px-l.x,pz-l.z)<1.8){l.got=true;l.g.visible=false;got++;$("ln").textContent=got;say(got<8?"Azure lantern found! "+got+"/8":"All 8 lanterns found! Bring them to the shrine.")}}
-else{const a=t*.6+i*.785;l.g.position.set(Math.sin(a)*4.5,5.5+Math.sin(t*2+i)*.4,Math.cos(a)*4.5)}});
-pearl.position.y=5.2+Math.sin(t*2)*.15;
-for(const v of V){let dancing=fest;if(v.wait>0)v.wait-=dt;else{const ex=v.tx-v.x,ez=v.tz-v.z,d=Math.hypot(ex,ez);if(d>.3&&!fest){v.x+=ex/d*1.2*dt;v.z+=ez/d*1.2*dt;v.g.rotation.y=Math.atan2(ex,ez)}else if(!fest){v.wait=R(1.5,4);v.tx=v.hx+R(-3,3);v.tz=v.hz+R(-3,3)}}
-v.g.position.set(v.x,dancing?Math.abs(Math.sin(t*5+v.hx))*.5:0,v.z);if(dancing)v.g.rotation.y+=dt*2}
-if(fest){ft+=dt;DR.scale.setScalar(Math.min(1,ft/3));const u=ft*.5;for(let i=0;i<36;i++)P(u-(i+1)*.075,SEG[i].position);P(u,HD.position);P(u+.05,tv);HD.lookAt(tv.x*DR.scale.x,tv.y*DR.scale.x,tv.z*DR.scale.x);
-fireT-=dt;if(fireT<=0){const a=R(0,TAU),r=R(15,45);burst(Math.sin(a)*r,R(22,40),Math.cos(a)*r);fireT=R(.4,.9)}}
-for(let k=0;k<FN;k++){if(fl[k]>0){fl[k]-=dt;fv[k*3+1]-=6*dt;fp[k*3]+=fv[k*3]*dt;fp[k*3+1]+=fv[k*3+1]*dt;fp[k*3+2]+=fv[k*3+2]*dt;if(fl[k]<=0)fp[k*3+1]=-200}}
-fg.attributes.position.needsUpdate=true;fg.attributes.color.needsUpdate=true;
-if(msgT>0){msgT-=dt;if(msgT<=0)$("msg").textContent=""}if(talkT>0){talkT-=dt;if(talkT<=0)$("talk").textContent=""}
-let h="";if(started){const v=nearV();h=v?"Press E to talk to "+v.n:Math.hypot(px,pz)<7?(fest?"Press E to launch fireworks":got>=8?"Press E to offer the lanterns":"Press E at the shrine"):fest?"Enjoy the dragon dance! Chat with dancing villagers":got<8?"Follow the blue beams to find lanterns ("+got+"/8)":"Bring the lanterns to the central shrine"}
-if($("hint").textContent!==h)$("hint").textContent=h;
-$("kp").textContent=Object.keys(keys).filter(k=>keys[k]).join(" ")||"–";
-ren.render(scene,cam)})();
-</script></body></html>
+/* lanterns */
+var lanterns=[],lm=new THREE.MeshStandardMaterial({color:0xe0362c,emissive:0xff5a2a,emissiveIntensity:1.1}),
+ gm=new THREE.MeshBasicMaterial({color:0xff9a40,transparent:true,opacity:.28,depthWrite:false}),
+ bm=new THREE.MeshBasicMaterial({color:0xffb060,transparent:true,opacity:.16,depthWrite:false});
+for(i=0;i<8;i++){
+ var la=i/8*6.283+.4+(i%2)*.2,lr=10+(i%3)*5.5,gx=Math.cos(la)*lr,gz=Math.sin(la)*lr;
+ var lg=new THREE.Group();lg.position.set(gx,1.6,gz);
+ var bd=new THREE.Mesh(new THREE.SphereGeometry(.35,14,12),lm);bd.scale.y=1.25;lg.add(bd);
+ var cp=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.1,10),gold);cp.position.y=.48;lg.add(cp);
+ lg.add(new THREE.Mesh(new THREE.SphereGeometry(.75,12,10),gm));
+ var bs=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,10,8),bm);bs.position.y=5;lg.add(bs);
+ scene.add(lg);lanterns.push({g:lg,x:gx,z:gz,got:false});
+}
+
+/* fireworks */
+var FN=700,fp=new Float32Array(FN*3).fill(-999),fc=new Float32Array(FN*3),fv=new Float32Array(FN*3),fl=new Float32Array(FN);
+var fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(fp,3));fg.setAttribute('color',new THREE.BufferAttribute(fc,3));
+var fpts=new THREE.Points(fg,new THREE.PointsMaterial({size:.7,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+fpts.frustumCulled=false;scene.add(fpts);
+function burst(x,y,z,hex,n){var c=new THREE.Color(hex),m=0;
+ for(var i=0;i<FN&&m<n;i++){if(fl[i]>0)continue;
+  var th=Math.random()*6.283,ph=Math.acos(2*Math.random()-1),sd=4+Math.random()*5;
+  fv[i*3]=Math.sin(ph)*Math.cos(th)*sd;fv[i*3+1]=Math.cos(ph)*sd;fv[i*3+2]=Math.sin(ph)*Math.sin(th)*sd;
+  fp[i*3]=x;fp[i*3+1]=y;fp[i*3+2]=z;fc[i*3]=c.r;fc[i*3+1]=c.g;fc[i*3+2]=c.b;fl[i]=1.4+Math.random()*.6;m++;}}
+function updFire(dt){for(var i=0;i<FN;i++){if(fl[i]<=0)continue;fl[i]-=dt;
+ if(fl[i]<=0){fp[i*3+1]=-999;continue;}
+ fv[i*3+1]-=4*dt;for(var k=0;k<3;k++){fv[i*3+k]*=.985;fp[i*3+k]+=fv[i*3+k]*dt;}}
+ fg.attributes.position.needsUpdate=true;fg.attributes.color.needsUpdate=true;}
+
+/* player and input */
+var p={x:0,z:14,yaw:0},keys={},started=false,running=false,lit=0,festival=false,k=0,time=0,fireT=0,toastT=0,drag=false;
+function say(msg,ms){toast.textContent=msg;toast.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){toast.classList.remove('on');},ms||2200);}
+function setHud(){var s=stg();hud.textContent=(festival?'The Azure Dragon is awake':s===0?'Quest: light the eight lanterns ('+lit+' of 8)':s===1?'Quest: light eight candles for the dragon ('+placed+' of 8)':s===2?'Quest: find the three azure scales ('+scales+' of 3)':'Quest: stand by the dragon and press E to wake it')+'\nCoins '+coins+'   Candles in bag '+candles+'   Lit for the dragon '+placed;}
+function showMenu(on){menu.classList.toggle('off',!on);running=!on;go.textContent=started?'Resume':'Begin festival';}
+function reset(){p.x=0;p.z=14;p.yaw=0;lit=0;festival=false;k=0;fl.fill(0);fp.fill(-999);
+ lanterns.forEach(function(l){l.got=false;l.g.visible=true;});dm.emissiveIntensity=.3;coins=12;candles=0;boostT=0;clearCandles();scales=0;scs.forEach(function(c){c.got=false;});setHud();}
+go.onclick=function(){started=true;showMenu(false);setHud();};
+$('rs').onclick=function(){reset();started=true;showMenu(false);};
+addEventListener('keydown',function(e){
+ if(e.code==='Escape'){if(started)showMenu(running);return;}
+ if(e.code==='KeyE'&&running&&!e.repeat){talk();return;}
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS'].indexOf(e.code)>-1&&running)e.preventDefault();
+ keys[e.code]=true;});
+addEventListener('keyup',function(e){keys[e.code]=false;});
+addEventListener('blur',function(){keys={};});
+var cv=$('c');
+cv.addEventListener('pointerdown',function(e){drag=true;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointerup',function(){drag=false;});
+cv.addEventListener('pointermove',function(e){if(drag&&running)p.yaw-=e.movementX*.004;});
+
+function collect(l){
+ l.got=true;l.g.visible=false;lit++;coins+=2;dm.emissiveIntensity=.3+lit*.1;dLight.intensity=1+lit*.4;
+ burst(l.x,2,l.z,0xffb060,40);setHud();
+ if(lit===8){say(placed>=8?'All eight lanterns are lit! Now find the three azure scales.':'All eight lanterns are lit! The dragon wants eight candles next.',5200);}
+ else say('Lantern '+lit+' of 8 lit, +2 coins');
+}
+
+var last=performance.now(),shadowsOn=false;
+function frame(now){
+ requestAnimationFrame(frame);
+ var dt=Math.min((now-last)/1000,.05);last=now;time+=dt;
+ if(!shadowsOn){shadowsOn=true;scene.traverse(function(o){if(o.isMesh&&o!==ground&&o.material&&!o.material.isMeshBasicMaterial){o.castShadow=true;o.receiveShadow=true;}});ground.receiveShadow=true;}
+ if(running){
+  var f=0;if(keys.KeyW)f=9;else if(keys.ArrowUp)f=4.2;if(keys.KeyS||keys.ArrowDown)f-=3.2;if(boostT>0){f*=1.35;boostT-=dt;}
+  var tn=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);p.yaw+=tn*1.9*dt;
+  p.x+=-Math.sin(p.yaw)*f*dt;p.z+=-Math.cos(p.yaw)*f*dt;
+  var d=Math.hypot(p.x,p.z);if(d>36){p.x*=36/d;p.z*=36/d;}
+  for(var i=0;i<obst.length;i++){var o=obst[i],dx=p.x-o.x,dz=p.z-o.z,dd=Math.hypot(dx,dz),m=o.r+.5;
+   if(dd<m&&dd>0){p.x=o.x+dx/dd*m;p.z=o.z+dz/dd*m;}}
+  lanterns.forEach(function(l){if(!l.got&&Math.hypot(p.x-l.x,p.z-l.z)<1.8)collect(l);});
+  cam.userData.bob=(cam.userData.bob||0)+(f!==0?Math.abs(f)*dt*1.6:0);
+ }
+ cam.position.set(p.x,1.7+Math.sin(cam.userData.bob||0)*.05,p.z);cam.rotation.set(0,p.yaw,0);
+ lanterns.forEach(function(l,i){if(!l.got)l.g.position.y=1.6+Math.sin(time*1.6+i)*.25;});
+ flags.forEach(function(f,i){f.rotation.y=Math.sin(time*1.4+i)*.3;});
+ fls.forEach(function(f,i){f.position.y=.1+Math.sin(time*1.5+i)*.02;f.rotation.y=time*.2+i;});
+ updVil(dt);updShops(dt);
+ koi.forEach(function(f,i){var dr=i%2?1:-1,ka=time*(.3+.04*(i%4))*dr+i*1.1,kr=1+(i%6)*.55+(i>5?.3:0),kx=Math.cos(ka)*kr,kz=Math.sin(ka)*kr*.85;f.position.set(BP.x+kx,.09,BP.z+kz);f.rotation.y=Math.atan2(-Math.sin(ka)*dr*kr,Math.cos(ka)*dr*kr*.85)+Math.sin(time*3+i)*.12;
+ var u=f.userData;u.tail.rotation.y=Math.sin(time*7+i)*.5;u.pecs[0].rotation.z=Math.sin(time*4+i)*.35;u.pecs[1].rotation.z=-Math.sin(time*4+i)*.35;
+ var rg=rip[i],ph=(time*.5+i*.17)%1;rg.position.x=f.position.x;rg.position.z=f.position.z;rg.scale.setScalar(.3+ph*1.4);rg.material.opacity=.35*(1-ph);});
+ for(var fi=0;fi<FF;fi++){ffp[fi*3]=ffb[fi*3]+Math.sin(time*.5+fi)*.9;ffp[fi*3+1]=ffb[fi*3+1]+Math.sin(time*.9+fi*1.7)*.4;ffp[fi*3+2]=ffb[fi*3+2]+Math.cos(time*.45+fi)*.9;}
+ ffg.attributes.position.needsUpdate=true;
+ if(festival&&k<1)k=Math.min(1,k+dt/4);
+ if(!festival&&k>0)k=0;
+ updDragon(time,k);
+ if(festival&&k>.6){fireT-=dt;if(fireT<=0){fireT=Math.max(.25,.7-placed*.02);var a=Math.random()*6.283,r=10+Math.random()*16,cols=[0x4fa0ff,0xffd36a,0xff6a5a,0x8fe0ff,0xffffff];
+  burst(Math.cos(a)*r,14+Math.random()*8,Math.sin(a)*r,cols[Math.floor(Math.random()*cols.length)],80);}}
+ updFire(dt);
+ ren.render(scene,cam);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

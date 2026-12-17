@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>New Year, New Balance — SEL 3D Game</title>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif;background:#111}
+  #game{position:fixed;inset:0}
+  #hud{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:min(900px,92vw);z-index:5;text-align:center;color:white;pointer-events:none}
+  #question{background:rgba(76,13,22,.92);border:2px solid #f6c65b;border-radius:14px;padding:12px 18px;font-size:clamp(16px,2.5vw,23px);font-weight:bold;box-shadow:0 4px 18px #0008}
+  #progress{margin-top:7px;font-size:14px;text-shadow:0 2px 4px #000}
+  #message{margin-top:8px;font-weight:bold;font-size:18px;text-shadow:0 2px 5px #000;min-height:24px}
+  #start,#end{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(60,5,18,.95),rgba(14,37,48,.94));color:#fff;text-align:center;padding:24px}
+  .panel{max-width:650px;border:2px solid #f6c65b;border-radius:22px;padding:clamp(24px,5vw,48px);background:rgba(91,15,28,.82);box-shadow:0 18px 60px #0008}
+  h1{font-size:clamp(34px,7vw,62px);margin:0 0 14px;color:#ffd36c}
+  p{font-size:clamp(16px,2.5vw,20px);line-height:1.5}
+  button{border:0;border-radius:14px;background:#ffd36c;color:#53101c;font-size:20px;font-weight:bold;padding:14px 32px;cursor:pointer;box-shadow:0 5px 0 #b87526}
+  button:active{transform:translateY(3px);box-shadow:0 2px 0 #b87526}
+  #end{display:none}
+  #controls{position:fixed;bottom:18px;left:18px;z-index:6;display:grid;grid-template-columns:58px 58px 58px;grid-template-rows:58px 58px;gap:7px;opacity:.88}
+  #controls button{padding:0;font-size:25px;background:rgba(255,211,108,.9);touch-action:none}
+  #up{grid-column:2;grid-row:1}#left{grid-column:1;grid-row:2}#down{grid-column:2;grid-row:2}#right{grid-column:3;grid-row:2}
+  #hint{position:fixed;right:18px;bottom:22px;z-index:5;color:white;background:#30101bd9;padding:10px 13px;border-radius:10px;font-size:13px;max-width:220px}
+  @media(max-width:600px){#hint{right:10px;bottom:150px;font-size:11px;max-width:145px}#controls{left:10px;bottom:10px;transform:scale(.88);transform-origin:bottom left}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud" style="display:none"><div id="question"></div><div id="progress"></div><div id="message"></div></div>
+<div id="controls" style="display:none">
+  <button id="up" aria-label="Forward">▲</button><button id="left" aria-label="Turn left">◀</button>
+  <button id="down" aria-label="Backward">▼</button><button id="right" aria-label="Turn right">▶</button>
+</div>
+<div id="hint" style="display:none">Move with WASD / arrow keys. Walk close to the sign with the best response.</div>
+<div id="start"><div class="panel"><h1>新年快乐!<br>New Year, New Balance</h1><p>A Chinese New Year SEL adventure for Grades 9–12.<br>Explore the festive courtyard and choose healthy ways to handle holiday stress, family expectations and your own wellbeing.</p><p><b>How to play:</b> Walk close to the sign that shows the most helpful response. You have 5 rounds.</p><button id="play">Play</button></div></div>
+<div id="end"><div class="panel"><h1>恭喜! Well done!</h1><p id="result"></p><p>Remember: you can respect others and still take care of yourself. A balanced holiday does not have to be perfect.</p><button id="again">Play again</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+const questions = [
+ {q:"Your relatives keep asking about your grades. What is a healthy response?",a:["Snap at them so they stop","Calmly say you would rather discuss something else","Pretend their comments do not affect you"],correct:1},
+ {q:"You have schoolwork, family plans and friends to see. What can help?",a:["Make a realistic plan with breaks","Say yes to every request","Stay up all night to finish everything"],correct:0},
+ {q:"A holiday gathering feels overwhelming. What could you do?",a:["Force yourself to stay the whole time","Take a short quiet break and tell someone you trust","Leave without telling anyone"],correct:1},
+ {q:"You compare your holiday to perfect posts online. What is helpful?",a:["Remember posts show only selected moments","Try to make your holiday look better","Decide your holiday is a failure"],correct:0},
+ {q:"Your family expects you to join every activity, but you need rest. What can you say?",a:["I do not care about family","I need some rest; can I join the next activity?","Agree, then feel resentful"],correct:1}
+];
+let scene,camera,renderer,clock,signs=[],round=0,score=0,active=false,answered=false;
+const keys={}; let yaw=0, moveForward=0, moveSide=0;
+const el=id=>document.getElementById(id);
+function makeTextTexture(text, correct=false){
+ const c=document.createElement('canvas');c.width=768;c.height=300;const x=c.getContext('2d');
+ x.fillStyle=correct?'#174c3a':'#5a1722';x.fillRect(0,0,c.width,c.height);
+ x.strokeStyle='#f6c65b';x.lineWidth=15;x.strokeRect(9,9,c.width-18,c.height-18);
+ x.fillStyle='#fff5d9';x.textAlign='center';x.textBaseline='middle';
+ let words=text.split(' '), lines=[], line='';
+ x.font='bold 42px Arial';
+ for(const w of words){let t=line?line+' '+w:w;if(x.measureText(t).width>660){lines.push(line);line=w}else line=t}
+ if(line)lines.push(line);
+ const lineH=54,start=150-(lines.length-1)*lineH/2;
+ lines.forEach((l,i)=>x.fillText(l,384,start+i*lineH));
+ return new THREE.CanvasTexture(c);
+}
+function box(w,h,d,color,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color}));m.position.set(x,y,z);scene.add(m);return m}
+function cylinder(rt,rb,h,color,x,y,z){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,16),new THREE.MeshStandardMaterial({color}));m.position.set(x,y,z);scene.add(m);return m}
+function sphere(r,color,x,y,z){const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),new THREE.MeshStandardMaterial({color}));m.position.set(x,y,z);scene.add(m);return m}
+function lantern(x,y,z){
+ const red=new THREE.MeshStandardMaterial({color:0xd51e2b,roughness:.6});
+ const body=new THREE.Mesh(new THREE.SphereGeometry(.48,18,14),red);body.scale.set(.82,1.12,.82);body.position.set(x,y,z);scene.add(body);
+ cylinder(.09,.09,.16,0xf5c34e,x,y+.55,z);cylinder(.06,.06,.28,0xf5c34e,x,y-.58,z);
+ const tassel=new THREE.Mesh(new THREE.CylinderGeometry(.025,.012,.38,8),new THREE.MeshStandardMaterial({color:0xf5c34e}));tassel.position.set(x,y-.82,z);scene.add(tassel);
+}
+function buildWorld(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x8cc9df);scene.fog=new THREE.Fog(0x8cc9df,24,75);
+ camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);camera.position.set(0,1.7,10);camera.rotation.order='YXZ';
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;el('game').appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xffe8c7,0x58734b,1.5));const sun=new THREE.DirectionalLight(0xfff0cf,1.5);sun.position.set(-8,14,8);scene.add(sun);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:0xd9b77d}));ground.rotation.x=-Math.PI/2;ground.position.y=0;scene.add(ground);
+ // courtyard path
+ box(5,.04,34,0xb88755,0,.025,0);
+ // simple festive houses
+ for(let i=-1;i<=1;i+=2){
+   box(5,3,4,0xb94435,i*10,1.5,-9);
+   const roof=new THREE.Mesh(new THREE.ConeGeometry(3.8,1.8,4),new THREE.MeshStandardMaterial({color:0x3b2630}));roof.position.set(i*10,4,-9);roof.rotation.y=Math.PI/4;scene.add(roof);
+   box(1.1,1.8,.12,0x4c211e,i*10,1,-6.92);
+   for(let j=0;j<2;j++)box(.8,.9,.1,0xf5c34e,i*10+(j?1.4:-1.4),2,-6.9);
+ }
+ for(let z=-15;z<=12;z+=6){lantern(-4,4,z);lantern(4,4,z)}
+ // decorative trees
+ for(const x of [-15,15]){cylinder(.25,.35,2,0x75452b,x,1,-4);sphere(1.5,0x3c8b51,x,2.5,-4);sphere(1.1,0x4b9b58,x+.7,3,-4)}
+ // gate at far end
+ box(10,.35,.45,0x8c252a,0,5,-20);for(let x=-4;x<=4;x+=8)box(.45,5,.45,0x8c252a,x,2.5,-20);
+}
+function clearSigns(){signs.forEach(s=>scene.remove(s.group));signs=[]}
+function addSign(text,x,z,index){
+ const group=new THREE.Group();group.position.set(x,0,z);
+ const post=new THREE.Mesh(new THREE.BoxGeometry(.16,1.8,.16),new THREE.MeshStandardMaterial({color:0x704126}));post.position.y=.9;group.add(post);
+ const board=new THREE.Mesh(new THREE.BoxGeometry(3.5,1.55,.18),new THREE.MeshStandardMaterial({map:makeTextTexture(text),roughness:.8}));board.position.y=2.05;group.add(board);
+ scene.add(group);signs.push({group,index,x,z});
+}
+function showRound(){
+ clearSigns();answered=false;el('message').textContent='';
+ const q=questions[round];el('question').textContent=q.q;el('progress').textContent=`Round ${round+1} of 5  •  Score ${score}`;
+ const positions=[[-5,-5],[0,-5],[5,-5]];
+ q.a.forEach((a,i)=>addSign(a,positions[i][0],positions[i][1],i));
+ camera.position.set(0,1.7,10);yaw=0;camera.rotation.y=yaw;
+}
+function startGame(){round=0;score=0;active=true;el('start').style.display='none';el('end').style.display='none';el('hud').style.display='block';el('controls').style.display='grid';el('hint').style.display='block';showRound()}
+function finish(){active=false;el('hud').style.display='none';el('controls').style.display='none';el('hint').style.display='none';el('result').textContent=`You earned ${score} out of 5 points. ${score===5?'Excellent choices!':score>=3?'Good work! Keep practising these skills.':'Every choice is a chance to learn. Try again and notice which strategies support your wellbeing.'}`;el('end').style.display='flex'}
+function checkNear(){
+ if(answered)return;
+ for(const s of signs){const dx=camera.position.x-s.x,dz=camera.position.z-s.z;if(Math.hypot(dx,dz)<2.6){answered=true;
+   const good=s.index===questions[round].correct;if(good)score++;
+   el('message').textContent=good?'✓ Helpful choice!':'Not the strongest choice. Think about what supports wellbeing.';
+   el('progress').textContent=`Round ${round+1} of 5  •  Score ${score}`;
+   setTimeout(()=>{round++;if(round<5)showRound();else finish()},1500);break;
+ }}
+}
+function animate(){
+ requestAnimationFrame(animate);if(!renderer)return;
+ if(active){
+   const forward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+   const side=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+   const turn=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0);
+   yaw-=turn*.035;camera.rotation.y=yaw;
+   const speed=.12;camera.position.x+=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed;
+   camera.position.z+=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed;
+   camera.position.x=Math.max(-18,Math.min(18,camera.position.x));camera.position.z=Math.max(-23,Math.min(14,camera.position.z));
+   checkNear();
+ }
+ renderer.render(scene,camera);
+}
+function holdButton(id,code){const b=el(id);const on=e=>{e.preventDefault();keys[code]=true},off=e=>{e.preventDefault();keys[code]=false};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)}
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+holdButton('up','KeyW');holdButton('down','KeyS');holdButton('left','ArrowLeft');holdButton('right','ArrowRight');
+el('play').onclick=startGame;el('again').onclick=startGame;
+addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+buildWorld();animate();
+})();
+</script>
+</body>
+</html>

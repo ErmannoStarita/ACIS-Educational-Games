@@ -1,0 +1,220 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>CNY Legends: Defeat Nian!</title>
+<meta name="claude:search" content="A third-person 3D boss-fight game in a night-time Ming dynasty Shanghai courtyard. Pick from eight festival weapons such as drums, firecrackers and red banners to chase off the silly beast Nian, and answer questions about the legend to recharge. Resembles a small action boss-battle with quiz powerups.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#1b0f0f;--fg:#fff4e0;--acc:#e03a2f;--gold:#f2b84b;--panel:rgba(30,12,12,.85);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#1b0f0f}}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:Georgia,serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none}
+.p{background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:8px 12px;position:absolute;font-size:14px}
+#boss{top:12px;left:50%;transform:translateX(-50%);width:min(420px,60vw);text-align:center}
+.bar{height:12px;background:#000;border-radius:6px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--acc);width:100%}
+#cour{top:12px;left:12px;width:160px}#cour i{background:#4cc36a}
+#weak{top:12px;right:12px;text-align:right}
+#bar{bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px}
+.w{width:68px;font-size:11px;text-align:center;padding:4px;border:1px solid #6a4a30;border-radius:8px;background:#2a1212}
+.w.sel{border-color:var(--gold);background:#5a1d17}.w b{font-size:20px;display:block}
+#msg{top:22%;left:50%;transform:translateX(-50%);display:none;font-size:20px;color:var(--gold);text-align:center}
+#help{bottom:84px;left:12px;font-size:12px;opacity:.85}
+#dlg{bottom:90px;left:50%;transform:translateX(-50%);width:min(620px,92vw);display:none;pointer-events:auto}
+#dlg h4{margin:0 0 4px;color:var(--gold)}#dlg button{display:block;width:100%;text-align:left;margin-top:6px;padding:8px;background:#4a1b17;color:var(--fg);border:1px solid var(--gold);border-radius:8px;font:inherit;cursor:pointer}
+#dlg button:hover{background:var(--acc)}
+#scr{position:fixed;inset:0;background:radial-gradient(circle,#6b1612,#1b0f0f);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:5}
+#scr h1{font-size:clamp(28px,6vw,54px);margin:0;color:var(--gold)}#scr p{max-width:600px;line-height:1.5}
+#scr button{padding:12px 34px;font:inherit;font-size:20px;background:var(--acc);color:#fff;border:2px solid var(--gold);border-radius:30px;cursor:pointer}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div class="p" id="boss"></div><div class="p" id="cour"></div><div class="p" id="weak"></div><div class="p" id="msg"></div>
+<div class="p" id="help">WASD move · Shift run · Space jump · Mouse look · Click/F use weapon · 1-8 pick weapon · Q ask the Elder (refill)</div>
+<div class="p" id="bar"></div><div class="p" id="dlg"></div></div>
+<div id="scr"><div style="font-size:60px">🏮🦁</div><h1>Defeat Nian!</h1>
+<p>Lin faces the silly beast Nian in the Shanghai courtyard on New Year’s Eve. The legend says Nian fears <b>red</b>, <b>loud noise</b> and <b>bright light</b>. Pick the right festival tool, chase Nian off, and answer the Elder’s questions about the legend to recharge your weapons. No guns, no scary stuff: Nian just sulks and runs home!</p>
+<p>Click the game first to lock the mouse (or drag to look). Press F to attack if clicking is blocked.</p><button id="go">Start the battle</button></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.outputColorSpace=THREE.SRGBColorSpace;
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(65,1,.1,300);
+S.background=new THREE.Color(0x141a3a);S.fog=new THREE.FogExp2(0x141a3a,.014);
+function rs(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',rs);rs();
+const moon=new THREE.DirectionalLight(0x9fb4ff,1.3);moon.position.set(-20,40,20);moon.castShadow=true;moon.shadow.mapSize.set(2048,2048);
+Object.assign(moon.shadow.camera,{left:-40,right:40,top:40,bottom:-40,far:120});S.add(moon,new THREE.HemisphereLight(0x8090c0,0x302018,.6));
+// === TEXTURES ===
+function tex(draw,rep,w=256){const c=document.createElement('canvas');c.width=c.height=w;const x=c.getContext('2d');draw(x,w);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.colorSpace=THREE.SRGBColorSpace;return t}
+const stoneT=tex((x,w)=>{x.fillStyle='#8a867c';x.fillRect(0,0,w,w);for(let i=0;i<4;i++)for(let j=0;j<4;j++){x.fillStyle=`hsl(40,6%,${42+Math.random()*14}%)`;x.fillRect(j*64+3,i*64+3,58,58)}},20);
+const woodT=tex((x,w)=>{x.fillStyle='#a3231b';x.fillRect(0,0,w,w);for(let i=0;i<120;i++){x.strokeStyle=`rgba(60,0,0,${Math.random()*.3})`;x.beginPath();x.moveTo(Math.random()*w,0);x.lineTo(Math.random()*w,w);x.stroke()}},2);
+const tileT=tex((x,w)=>{x.fillStyle='#2f3a3a';x.fillRect(0,0,w,w);for(let i=0;i<8;i++)for(let j=0;j<16;j++){x.fillStyle=`hsl(180,8%,${18+Math.random()*10}%)`;x.fillRect(j*16+1,i*32+1,14,30)}},3);
+const mat=(c,r=.7,e)=>new THREE.MeshStandardMaterial({color:c,roughness:r,emissive:e||0,emissiveIntensity:e?1:0});
+const stoneM=new THREE.MeshStandardMaterial({map:stoneT,roughness:.9}),woodM=new THREE.MeshStandardMaterial({map:woodT,roughness:.35}),tileM=new THREE.MeshStandardMaterial({map:tileT,roughness:.3,metalness:.2});
+// === ARENA ===
+const fl=new THREE.Mesh(new THREE.CircleGeometry(34,48),stoneM);fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;S.add(fl);
+const gnd=new THREE.Mesh(new THREE.PlaneGeometry(400,400),mat(0x2a3a28,1));gnd.rotation.x=-Math.PI/2;gnd.position.y=-.05;S.add(gnd);
+const lanG=new THREE.SphereGeometry(.5,12,10);lanG.scale(1,.85,1);const lanM=new THREE.MeshStandardMaterial({color:0xd0201a,emissive:0xff3a10,emissiveIntensity:1.8});
+const lans=new THREE.InstancedMesh(lanG,lanM,16),m4=new THREE.Matrix4();
+for(let i=0;i<16;i++){const a=i/16*6.283,x=Math.cos(a)*35,z=Math.sin(a)*35;
+ const p=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,7),woodM);p.position.set(x,3.5,z);p.castShadow=true;S.add(p);
+ m4.makeTranslation(x*.97,6.6,z*.97);lans.setMatrixAt(i,m4);
+ if(i%4==0){const l=new THREE.PointLight(0xff7a40,60,30);l.position.set(x*.9,6,z*.9);S.add(l)}}
+S.add(lans);
+for(const s of[-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(12,6,6),mat(0xeee2c8,.9));b.position.set(s*18,3,-44);b.castShadow=true;S.add(b);
+ const r=new THREE.Mesh(new THREE.ConeGeometry(10,4,4),tileM);r.rotation.y=Math.PI/4;r.scale.set(1.1,1,.6);r.position.set(s*18,8,-44);S.add(r)}
+// === HERO (third person) ===
+const hero={x:0,z:14,y:0,vy:0,face:Math.PI,cy:0,cp:.45};
+const hg=new THREE.Group();
+const robe=new THREE.Mesh(new THREE.CylinderGeometry(.35,.5,1.1,12),mat(0x2f5fa8,.8)),head=new THREE.Mesh(new THREE.SphereGeometry(.26,14,12),mat(0xe3b894,.6)),
+ hat=new THREE.Mesh(new THREE.CylinderGeometry(.27,.3,.12,14),mat(0x222222)),bp=new THREE.Mesh(new THREE.BoxGeometry(.5,.6,.25),mat(0xb03030));
+robe.position.y=.85;head.position.y=1.65;hat.position.y=1.9;bp.position.set(0,1,-.35);
+const arm=new THREE.Group();arm.position.set(.45,1.25,0);const armM=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.7),mat(0x2f5fa8));armM.position.y=-.3;
+const prop=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.1),mat(0xaa8040));prop.rotation.x=Math.PI/2;prop.position.set(0,-.6,.5);arm.add(armM,prop);
+hg.add(robe,head,hat,bp,arm);hg.traverse(o=>o.castShadow=true);S.add(hg);
+// === NIAN (cheeky, silly, not scary) ===
+const nian=new THREE.Group(),nb=new THREE.Group();nian.add(nb);
+const fur=new THREE.MeshStandardMaterial({color:0xd8741c,roughness:.9,emissive:0xff0000,emissiveIntensity:0});
+const body=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),fur);body.scale.set(2.2,1.7,2.8);body.position.y=2.2;
+const nh=new THREE.Mesh(new THREE.SphereGeometry(1.3,20,16),fur);nh.position.set(0,3,2.7);
+const mane=new THREE.Mesh(new THREE.TorusGeometry(1.5,.5,10,20),mat(0xa01818,.9));mane.position.set(0,3,2.3);
+const eyeM=mat(0xffffff,.3),pupM=mat(0x111111,.3);
+for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.35,12,10),eyeM),p=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),pupM),h=new THREE.Mesh(new THREE.ConeGeometry(.25,.9,8),mat(0xf0e0b0,.5)),leg=new THREE.Mesh(new THREE.CylinderGeometry(.4,.5,1.6),fur);
+ e.position.set(s*.55,3.4,3.7);p.position.set(s*.55,3.4,4);h.position.set(s*.7,4.3,2.6);h.rotation.z=-s*.3;leg.position.set(s*1.3,.8,s>0?1.8:-1.8);nb.add(e,p,h,leg);const leg2=leg.clone();leg2.position.z*=-1;nb.add(leg2)}
+const mouth=new THREE.Mesh(new THREE.BoxGeometry(1,.15,.1),pupM);mouth.position.set(0,2.5,4.15);
+nb.add(body,nh,mane,mouth);nian.traverse(o=>o.castShadow=true);S.add(nian);
+const MAXHP=1000;const N={x:0,z:-12,hp:MAXHP,weak:'red',wt:12,stun:0,state:'chase',st:0,cd:2,atk:'',q:[],rn:[],rc:3,rage:false,rd:{75:0,50:0,25:0},dead:false,r:3.2,scale:1.5};
+// === WEAPONS (no guns) ===
+const W=[
+{n:'Red Banner',ic:'🚩',t:'red',kind:'melee',dmg:9,cd:.5,rng:5.5,ammo:Infinity},
+{n:'Red Ribbon Whip',ic:'🎀',t:'red',kind:'whip',dmg:7,cd:.45,rng:11,ammo:14},
+{n:'Firecracker',ic:'🧨',t:'noise',kind:'proj',dmg:11,cd:.6,spd:20,rad:.3,col:0xff4020,ammo:10},
+{n:'Festival Drum',ic:'🥁',t:'noise',kind:'ring',dmg:14,cd:1.4,rng:11,col:0xffc040,ammo:6},
+{n:'Bronze Gong',ic:'🔔',t:'noise',kind:'ring',dmg:24,cd:3,rng:20,col:0xe8c060,ammo:4},
+{n:'Lantern Flash',ic:'🏮',t:'light',kind:'proj',dmg:10,cd:.5,spd:26,rad:.45,col:0xfff0a0,ammo:9},
+{n:'Sky Lantern',ic:'🎐',t:'light',kind:'home',dmg:19,cd:1.2,spd:9,rad:.8,col:0xffb050,ammo:5},
+{n:'Bamboo Staff',ic:'🎋',t:'none',kind:'melee',dmg:5,cd:.35,rng:4.8,ammo:Infinity}];
+const maxAmmo=W.map(w=>w.ammo===Infinity?Infinity:Math.ceil(w.ammo*1.5));W.forEach((w,i)=>w.ammo=maxAmmo[i]);let cur=0,cdT=0,power=0,swing=0;
+const TI={red:'🔴 RED',noise:'🔊 LOUD NOISE',light:'💡 BRIGHT LIGHT'};
+// === QUESTIONS: how to defeat Nian ===
+const Q=[
+['What colour does Nian fear in the legend?','Red','Green','Grey','Villagers hung red paper on doors, and Nian ran away.'],
+['Why do families set off firecrackers at New Year?','Loud noise scares Nian','To heat the house','To call the fish','In old times burning bamboo cracked loudly, and Nian hated the noise.'],
+['What did old bamboo crackers do when burned?','Crack with a loud bang','Make a sweet smell','Grow flowers','Burning bamboo pops and cracks very loudly!'],
+['Why do families light lanterns and keep bright lights on?','Nian is afraid of bright light','Lanterns are cold','To dry the rice','Bright light is one of the three things Nian fears.'],
+['In the legend, when did Nian come out?','New Year’s Eve','Midsummer','Spring harvest','It is why New Year’s Eve is so important.'],
+['Which THREE things is Nian afraid of?','Red, loud noise, bright light','Water, wind, snow','Tea, rice, silk','Think of couplets, crackers and lanterns.'],
+['What do red paper couplets on doors help to do?','Keep Nian away and bring good luck','Show the time','Hold the roof up','Couplets are red, and red scares Nian.'],
+['Which tool makes a LOUD noise?','Festival drum','Silk scarf','Paper fan','Think of what is beaten at festivals.'],
+['Which item gives BRIGHT light?','Paper lantern','Clay teapot','Straw hat','It glows at night and hangs on poles.'],
+['Which item is RED?','Red ribbon','Blue bowl','White rice','Look at the colour of the lucky ribbons.'],
+['What can you NOT do with a Bamboo Staff in this game?','Make a loud bang','Poke Nian gently','Block a stomp','A staff is quiet. It is not a noise-maker.'],
+['What do families often share on New Year’s Eve?','A reunion dinner','A race','A boat trip','Families gather and eat together.'],
+['Which animal dances in streets at New Year?','Lion','Panda','Pigeon','The lion dance is a noisy, colourful tradition.']];
+let usedQ=[];
+function ask(kind){busy=true;document.exitPointerLock?.();let i;do{i=Math.floor(Math.random()*Q.length)}while(usedQ.includes(i)&&usedQ.length<Q.length);usedQ.push(i);if(usedQ.length>=Q.length)usedQ=[];
+ const q=Q[i],opts=[q[1],q[2],q[3]].map((t,k)=>[t,k===0]).sort(()=>Math.random()-.5),d=$('dlg');d.style.display='block';
+ d.innerHTML=`<h4>${kind==='round'?'Nian wants a riddle round!':'The Elder asks…'}</h4><div>${q[0]}</div>`+opts.map((o,k)=>`<button data-k="${k}">${k+1}. ${o[0]}</button>`).join('');
+ qfn=k=>{if(!opts[k])return;qfn=null;d.style.display='none';busy=false;
+  if(opts[k][1]){power=10;W.forEach((w,j)=>w.ammo=maxAmmo[j]);qcool=6;if(kind==='round')hit(90,'none');flash('✅ Correct! Weapons refilled + power boost!');beep(660)}
+  else{flash('Hint: '+q[4]);N.hp=Math.min(MAXHP,N.hp+(kind==='round'?40:0));beep(180)}};
+ d.querySelectorAll('button').forEach(b=>b.onclick=()=>qfn&&qfn(+b.dataset.k));try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(q[0]))}catch(e){}}
+let qfn=null,busy=false,playing=false,qcool=0,courage=100,over=false;
+// === AUDIO ===
+let ac;function beep(f,d=.15,ty='triangle'){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+let mt=0;function flash(t){$('msg').textContent=t;$('msg').style.display='block';clearTimeout(mt);mt=setTimeout(()=>$('msg').style.display='none',2200)}
+// === COMBAT ===
+const fx=[],pr=[],ep=[];
+function ring(x,z,rad,col,t=.5){const m=new THREE.Mesh(new THREE.RingGeometry(.9,1,40),new THREE.MeshBasicMaterial({color:col,transparent:true,side:2}));m.rotation.x=-Math.PI/2;m.position.set(x,.2,z);S.add(m);fx.push({m,t,T:t,rad})}
+function hit(base,type){const mult=(type===N.weak?2:1)*(power>0?1.5:1);const d=Math.round(base*mult);N.hp=Math.max(0,N.hp-d);fur.emissiveIntensity=1.2;
+ if(type===N.weak)flash(`Super effective! ${d} damage (${TI[type]})`);if(type==='light'&&Math.random()<.5)N.stun=2;beep(300+Math.random()*200,.1,'square');
+ for(const k of[75,50,25])if(N.hp<=MAXHP*k/100&&!N.rd[k]&&N.hp>0){N.rd[k]=1;setTimeout(()=>ask('round'),700)}
+ if(N.hp<=0&&!N.dead)win()}
+function use(){if(busy||!playing||cdT>0||over)return;const w=W[cur];if(w.ammo<=0){flash('Out of ammo! Press Q to ask the Elder.');return}
+ cdT=w.cd;if(w.ammo!==Infinity)w.ammo--;if(N.state==='wind'&&N.atk==='roar'&&w.kind==='ring'&&w.t==='noise'){N.state='chase';N.stun=2.5;N.cd=3;nian.position.y=0;flash('🔊 Sound clash! The roar is cancelled and Nian is dizzy!')}swing=.25;hero.face=Math.atan2(N.x-hero.x,N.z-hero.z);prop.material.color.set(w.kind==='melee'?0xaa8040:w.col||0xd02020);
+ const dist=Math.hypot(N.x-hero.x,N.z-hero.z)-N.r*N.scale/1.5;
+ if(w.kind==='melee'||w.kind==='whip'){beep(w.kind==='whip'?500:260,.1);if(dist<w.rng)hit(w.dmg,w.t);else flash('Too far! Get closer.')}
+ else if(w.kind==='ring'){beep(w.t==='noise'?120:200,.6,'sawtooth');ring(hero.x,hero.z,w.rng,w.col,.6);if(dist<w.rng)hit(w.dmg,w.t)}
+ else{const m=new THREE.Mesh(new THREE.SphereGeometry(w.rad,10,8),new THREE.MeshBasicMaterial({color:w.col}));m.position.set(hero.x,1.5,hero.z);
+  const l=new THREE.PointLight(w.col,8,8);m.add(l);S.add(m);const dx=N.x-hero.x,dz=N.z-hero.z,L=Math.hypot(dx,dz)||1;pr.push({m,vx:dx/L*w.spd,vz:dz/L*w.spd,w,life:4});beep(700,.08)}}
+function win(){N.dead=true;over=true;$('dlg').style.display='block';busy=true;document.exitPointerLock?.();
+ $('dlg').innerHTML=`<h4>Nian</h4><div>Waaah! Red, noise AND light? The old stories are too strong! I give up… see you next year! (Nian shrinks, grumbles and trots off into the mountains.)<br><br><b>Victory!</b> You used what the legend teaches: Nian fears red, loud noise and bright light, which is why families hang red couplets, light lanterns and set off crackers at Chinese New Year.</div><button onclick="location.reload()">Play again</button>`;
+ try{speechSynthesis.speak(new SpeechSynthesisUtterance('Waaah! I give up. See you next year!'))}catch(e){}}
+function hurt(n,m){courage=Math.max(0,courage-n);flash(m);beep(100,.3,'sawtooth');if(courage<=0){courage=100;N.hp=Math.min(MAXHP,N.hp+80);hero.x=0;hero.z=18;flash('The Elder cheers you up! Courage restored.')}}
+function doAtk(){const a=N.atk,hd=()=>Math.hypot(hero.x-N.x,hero.z-N.z);N.cd=(1.1+Math.random()*.8)*(N.rage?.55:1);N.state='chase';
+ if(a==='stomp'){ring(N.x,N.z,9,0xcc3322,.5);beep(90,.4,'sawtooth');if(hd()<9&&hero.y<.8)hurt(18,'Stomp!');if(N.rage)N.q=[{t:.4,R:13,d:12}]}
+ else if(a==='sweep'){ring(N.x,N.z,13,0xcc7722,.5);beep(110,.4,'sawtooth');if(hd()<13&&hero.y<.8)hurt(20,'Tail sweep!')}
+ else if(a==='quake')N.q=[{t:0,R:6,d:12},{t:.45,R:10,d:12},{t:.9,R:14,d:12}];
+ else if(a==='charge'){N.state='dash';N.st=.6;N.hitD=0}
+ else if(a==='rush'){N.state='rushing';N.st=.7;N.hitD=0;beep(900,.3,'sawtooth')}
+ else if(a==='spin'){N.state='spin';N.st=2.2;N.hs=0}
+ else if(a==='leap'){N.state='leap';N.st=.6;N.lx=(hero.x-N.x)/.6;N.lz=(hero.z-N.z)/.6}
+ else if(a==='rain'){for(let k=0;k<7;k++){const x=hero.x+(Math.random()-.5)*16,z=hero.z+(Math.random()-.5)*16;ring(x,z,3.2,0xff4400,.9);N.rn.push({t:.9,x,z})}}
+ else if(a==='rocks'){for(let k=-1;k<=1;k++){const m=new THREE.Mesh(new THREE.SphereGeometry(.6,10,8),mat(0x6a4a2a,1));m.position.set(N.x,1.2,N.z);S.add(m);const g=Math.atan2(hero.x-N.x,hero.z-N.z)+k*.28;ep.push({m,vx:Math.sin(g)*15,vz:Math.cos(g)*15,life:3})}beep(150,.2,'square')}
+ else if(a==='roar'){ring(N.x,N.z,24,0xffaa00,.8);beep(70,.9,'sawtooth');hurt(22,'ROAR! Next time hit it with a Drum or Gong!')}}
+// === INPUT ===
+const keys={};let locked=false,drag=false;
+addEventListener('keydown',e=>{keys[e.code]=1;if(!playing)return;if(busy&&/Digit[1-3]/.test(e.code)&&qfn)qfn(+e.code.slice(5)-1);
+ else if(!busy){if(/Digit[1-8]/.test(e.code)){cur=+e.code.slice(5)-1}if(e.code==='KeyF')use();if(e.code==='KeyQ'){if(qcool>0)flash('The Elder is resting… '+Math.ceil(qcool)+'s');else ask('ammo')}}});
+addEventListener('keyup',e=>keys[e.code]=0);
+$('c').addEventListener('click',()=>{if(!playing||busy)return;if(!locked)$('c').requestPointerLock?.();else use()});
+document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===$('c'));
+addEventListener('mousedown',()=>drag=true);addEventListener('mouseup',()=>drag=false);
+addEventListener('mousemove',e=>{if(!playing||busy||!(locked||drag))return;hero.cy-=e.movementX*.0028;hero.cp=Math.max(.1,Math.min(1.1,hero.cp+e.movementY*.002))});
+// === HUD ===
+function hud(){$('boss').innerHTML=`<b>Nian the Silly Beast</b><div class="bar"><i style="width:${N.hp/MAXHP*100}%"></i></div>${Math.ceil(N.hp)}/${MAXHP} ${N.stun>0?'😵 dizzy!':''}${N.rage?' 🔥 FURIOUS':''}`;
+ $('cour').innerHTML=`Courage<div class="bar"><i style="width:${courage}%"></i></div>`;
+ $('weak').innerHTML=`Nian is scared of<br><b style="color:var(--gold)">${TI[N.weak]}</b> (×2)${power>0?'<br>⚡ Power boost':''}`;
+ $('bar').innerHTML=W.map((w,i)=>`<div class="w ${i===cur?'sel':''}" style="${w.t===N.weak?'box-shadow:0 0 8px var(--gold)':''}"><b>${w.ic}</b>${i+1}. ${w.n}<br>${w.ammo===Infinity?'∞':w.ammo}</div>`).join('')}
+// === LOOP ===
+const clk=new THREE.Clock();let hudT=0;
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clk.getDelta(),.05);
+ if(playing&&!busy){cdT-=dt;qcool-=dt;power-=dt;swing-=dt;courage=Math.min(100,courage+dt*1.5);
+  const sp=(keys.ShiftLeft?9:6)*dt;const fx_=(keys.KeyW?1:0)-(keys.KeyS?1:0),sx=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+  if(fx_||sx){const dx=-Math.sin(hero.cy)*fx_+Math.cos(hero.cy)*sx,dz=-Math.cos(hero.cy)*fx_-Math.sin(hero.cy)*sx,L=Math.hypot(dx,dz);
+   hero.x+=dx/L*sp;hero.z+=dz/L*sp;hero.face=Math.atan2(dx,dz)}
+  const hr=Math.hypot(hero.x,hero.z);if(hr>32){hero.x*=32/hr;hero.z*=32/hr}
+  if(keys.Space&&hero.y<=0)hero.vy=7;hero.vy-=20*dt;hero.y=Math.max(0,hero.y+hero.vy*dt);
+  if(keys.KeyF&&cdT<=0)use();
+  // Nian AI
+  if(!N.dead){N.wt-=dt;if(N.wt<=0){N.wt=12;N.weak=['red','noise','light'][Math.floor(Math.random()*3)];flash('Nian is now scared of '+TI[N.weak]+'!')}
+   N.scale=.9+N.hp/MAXHP*.7;nian.scale.setScalar(N.scale);fur.emissiveIntensity=Math.max(0,fur.emissiveIntensity-dt*3);
+   const dx=hero.x-N.x,dz=hero.z-N.z,d=Math.hypot(dx,dz);nian.rotation.y=Math.atan2(dx,dz);nb.position.y=Math.abs(Math.sin(performance.now()/260))*.25;
+   if(!N.rage&&N.hp<MAXHP*.4){N.rage=true;flash('Nian is FURIOUS! Faster and stronger!');fur.color.set(0xe05010)}
+   for(const o of N.q){o.t-=dt;if(o.t<=0&&!o.done){o.done=1;ring(N.x,N.z,o.R,0xcc3322,.4);beep(80,.3,'sawtooth');if(Math.hypot(hero.x-N.x,hero.z-N.z)<o.R&&hero.y<.8)hurt(o.d,'Quake wave!')}}N.q=N.q.filter(o=>!o.done);
+   for(const o of N.rn){o.t-=dt;if(o.t<=0){o.done=1;ring(o.x,o.z,3.2,0xffaa00,.3);beep(200,.15,'square');if(Math.hypot(hero.x-o.x,hero.z-o.z)<3.2&&hero.y<.8)hurt(13,'Firework burst!')}}N.rn=N.rn.filter(o=>!o.done);
+   if(N.stun>0){N.stun-=dt;nb.rotation.z=Math.sin(performance.now()/80)*.1;nian.position.y=0}else{nb.rotation.z=0;const sp=N.rage?2.2:1.4;
+    if(N.state==='chase'){if(d>N.r*N.scale*.9+1){N.x+=dx/d*sp*dt;N.z+=dz/d*sp*dt}N.cd-=dt;
+     N.rc-=dt;if(N.cd<=0||N.rc<=0){const rush=N.rc<=0;const close=d<N.r*N.scale+6,o=close?['stomp','sweep','quake','spin','spin','stomp']:['rocks','roar','leap','rain'];N.atk=rush?'rush':o[Math.floor(Math.random()*o.length)];if(rush)N.rc=5;
+      N.state='wind';N.st={stomp:.9,sweep:1.1,quake:1,charge:.9,rocks:.8,roar:1.5,spin:.8,leap:.9,rain:.7,rush:.6}[N.atk]*(N.rage?.5:.62);
+      ring(N.x,N.z,{stomp:9,sweep:13,quake:14,charge:6,rocks:4,roar:24,spin:7,leap:10,rain:8,rush:5}[N.atk],0xff2200,N.st);
+      flash({stomp:'Nian lifts a foot… JUMP!',sweep:'Tail sweep coming! JUMP!',quake:'Rumble quake! Keep jumping!',charge:'Nian is charging! Sidestep!',rocks:'Mud balls incoming! Dodge!',roar:'Nian inhales… a HUGE ROAR! Hit it with a Drum or Gong!',spin:'Whirlwind spin! Keep your distance, then strike when it stops!',leap:'Nian crouches to LEAP! Move away from your spot!',rain:'Firework rain! Stay out of the circles!',rush:'⚡ Nian is about to RUSH at lightning speed! Dodge sideways!'}[N.atk])}}
+    else if(N.state==='wind'){N.st-=dt;nian.position.y=Math.sin(N.st*20)*.1+.3;if(N.atk==='charge'||N.atk==='rush'){N.dx=dx/d;N.dz=dz/d}if(N.st<=0){nian.position.y=0;doAtk()}}
+    else if(N.state==='dash'){N.st-=dt;N.x+=N.dx*32*dt;N.z+=N.dz*32*dt;
+     if(!N.hitD&&Math.hypot(hero.x-N.x,hero.z-N.z)<N.r*N.scale+1&&hero.y<1){N.hitD=1;hurt(24,'Charged! Sidestep next time.')}
+     if(N.st<=0){N.state='chase';N.stun=N.hitD?.8:2;if(!N.hitD)flash('Nian missed and is dizzy! Attack now!');N.cd=1.2}}
+    else if(N.state==='spin'){N.st-=dt;nb.rotation.y+=dt*16;const v=N.rage?4:3;N.x+=dx/d*v*dt;N.z+=dz/d*v*dt;N.hs-=dt;
+     if(N.hs<=0&&d<N.r*N.scale+1.8&&hero.y<.8){N.hs=.55;hurt(10,'Whirlwind!')}
+     if(N.st<=0){nb.rotation.y=0;N.state='chase';N.stun=1.2;N.cd=1.2;flash('Nian is dizzy from spinning! Attack!')}}
+    else if(N.state==='rushing'){N.st-=dt;N.x+=N.dx*70*dt;N.z+=N.dz*70*dt;
+     if(!N.hitD&&Math.hypot(hero.x-N.x,hero.z-N.z)<N.r*N.scale+1&&hero.y<1){N.hitD=1;hurt(26,'RUSH hit! Sidestep next time.')}
+     if(N.st<=0){N.state='chase';N.stun=N.hitD?1:2.5;if(!N.hitD)flash('Nian overshot and is dizzy! Attack now!');N.cd=1.5}}
+    else if(N.state==='leap'){N.st-=dt;N.x+=N.lx*dt;N.z+=N.lz*dt;nian.position.y=Math.sin(Math.PI*Math.max(0,N.st/.6))*7;
+     if(N.st<=0){nian.position.y=0;ring(N.x,N.z,10,0xcc3322,.5);beep(70,.5,'sawtooth');if(Math.hypot(hero.x-N.x,hero.z-N.z)<10&&hero.y<.8)hurt(22,'Slam!');N.state='chase';N.cd=1.2}}
+   }const nr=Math.hypot(N.x,N.z);if(nr>33){N.x*=33/nr;N.z*=33/nr}
+   nian.position.x=N.x;nian.position.z=N.z}}
+ // fx + projectiles run always (when not busy)
+ if(!busy){for(let i=pr.length-1;i>=0;i--){const p=pr[i];if(p.w.kind==='home'){const dx=N.x-p.m.position.x,dz=N.z-p.m.position.z,L=Math.hypot(dx,dz)||1;p.vx+=(dx/L*p.w.spd-p.vx)*dt*2;p.vz+=(dz/L*p.w.spd-p.vz)*dt*2;p.m.position.y=2+Math.sin(performance.now()/300)*.4}
+  p.m.position.x+=p.vx*dt;p.m.position.z+=p.vz*dt;p.life-=dt;
+  if(Math.hypot(N.x-p.m.position.x,N.z-p.m.position.z)<N.r*N.scale*.9&&!N.dead){ring(p.m.position.x,p.m.position.z,3,p.w.col,.3);hit(p.w.dmg,p.w.t);p.life=0}
+  if(p.life<=0){S.remove(p.m);pr.splice(i,1)}}
+ for(let i=ep.length-1;i>=0;i--){const e=ep[i];e.m.position.x+=e.vx*dt;e.m.position.z+=e.vz*dt;e.life-=dt;
+  if(Math.hypot(hero.x-e.m.position.x,hero.z-e.m.position.z)<1.1&&hero.y<1.6){hurt(14,'Mud ball!');e.life=0}
+  if(e.life<=0){S.remove(e.m);ep.splice(i,1)}}
+ for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t-=dt;const k=1-f.t/f.T;f.m.scale.setScalar(1+k*f.rad);f.m.material.opacity=1-k;if(f.t<=0){S.remove(f.m);fx.splice(i,1)}}}
+ // hero visuals
+ hg.position.set(hero.x,hero.y,hero.z);hg.rotation.y=hero.face;arm.rotation.x=swing>0?-1.6+swing*8:-.2+Math.sin(performance.now()/300)*.05;
+ // camera
+ const d=8,cx=hero.x+Math.sin(hero.cy)*Math.cos(hero.cp)*d,cz=hero.z+Math.cos(hero.cy)*Math.cos(hero.cp)*d,cy=hero.y+2+Math.sin(hero.cp)*d;
+ cam.position.lerp(new THREE.Vector3(cx,cy,cz),.25);cam.lookAt(hero.x,hero.y+1.6,hero.z);
+ hudT-=dt;if(hudT<=0){hud();hudT=.1}R.render(S,cam)}
+hud();frame();
+$('go').onclick=()=>{$('scr').style.display='none';playing=true;$('c').requestPointerLock?.();flash('Pick a weapon with 1-8. Nian fears red, noise and light!');try{ac=new AudioContext()}catch(e){}};
+</script></body></html>

@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Chinese New Year</title>
+<style>
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#1a0a2e;font-family:"Trebuchet MS",Arial,sans-serif;color:#fff}
+canvas{display:block}
+#hud{position:fixed;top:0;left:0;right:0;padding:10px;text-align:center;pointer-events:none;display:none}
+#q{display:inline-block;max-width:760px;background:rgba(140,10,10,.88);border:3px solid #ffd23f;border-radius:14px;padding:10px 18px;font-size:clamp(14px,2.6vw,22px);font-weight:bold;box-shadow:0 4px 14px #0008}
+#q .zh{font-size:.9em;color:#ffe9a8;font-weight:normal}
+#info{margin-top:6px;font-size:clamp(14px,2.4vw,18px);color:#ffd23f;text-shadow:0 1px 3px #000;font-weight:bold}
+#info span{background:rgba(0,0,0,.45);border-radius:20px;padding:3px 12px;margin:0 3px;display:inline-block}
+#mapbox{position:fixed;top:112px;right:10px;display:none;pointer-events:none}
+#map{width:112px;height:131px;border-radius:10px;display:block}
+#compass{position:fixed;top:112px;left:10px;width:72px;text-align:center;display:none;pointer-events:none;background:rgba(0,0,0,.55);border:2px solid #ffd23f;border-radius:12px;padding:4px 0;font-size:12px;color:#ffd23f;font-weight:bold}
+#arr{font-size:34px;line-height:38px;color:#ffd23f;text-shadow:0 0 8px #ff9a00}
+#prompt{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);display:none;text-align:center;background:rgba(0,0,0,.72);border:2px solid #ffd23f;border-radius:14px;padding:10px 18px;font-weight:bold;font-size:clamp(14px,2.6vw,20px);pointer-events:none;max-width:90%}
+#pbar{height:12px;background:#4a1010;border-radius:8px;margin-top:8px;overflow:hidden}
+#pf{height:100%;width:0;background:#ffd23f}
+#msg{position:fixed;top:36%;left:50%;transform:translateX(-50%);max-width:90%;text-align:center;font-size:clamp(18px,4vw,34px);font-weight:bold;padding:12px 22px;border-radius:14px;display:none;pointer-events:none;text-shadow:0 2px 4px #000}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;overflow-y:auto;text-align:center;padding:20px;background:radial-gradient(circle,#b01212 0%,#5a0808 70%,#2a0404 100%)}
+.in{margin:auto;width:100%;max-width:640px}
+.ov h1{font-size:clamp(34px,9vw,80px);margin:0 0 6px;color:#ffd23f;text-shadow:0 4px 0 #7a0a0a,0 0 24px #ff9a00}
+.ov h2{color:#ffd23f;margin:0 0 10px;font-size:clamp(26px,6vw,40px)}
+.ov p{font-size:clamp(14px,2.4vw,19px);line-height:1.5;margin:6px 0}
+.big{font-size:22px;font-weight:bold;color:#7a0a0a;background:#ffd23f;border:0;border-radius:40px;padding:13px 40px;margin:10px 6px 0;cursor:pointer;box-shadow:0 5px 0 #b8860b;font-family:inherit}
+.big.alt{background:#fff1c9;font-size:18px;padding:11px 28px}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #b8860b}
+.chip{display:inline-block;margin:4px;padding:10px 18px;border-radius:14px;border:3px solid #ffd23f;background:rgba(0,0,0,.3);color:#fff;font-weight:bold;font-size:16px;cursor:pointer;font-family:inherit}
+.chip.on{background:#ffd23f;color:#7a0a0a}
+.chip small{display:block;font-weight:normal;font-size:12px}
+#best{color:#ffd23f;font-weight:bold}
+.how{text-align:left;background:rgba(0,0,0,.28);border:2px solid #ffd23f;border-radius:14px;padding:10px 16px;margin:10px 0;font-size:clamp(14px,2.3vw,17px);line-height:1.5}
+.how b.h{color:#ffd23f}
+.ex{display:flex;justify-content:center;gap:10px;margin:8px 0}
+.ex div{width:52px;text-align:center;font-weight:bold}
+.lt{display:block;width:40px;height:40px;border-radius:50%;margin:0 auto 3px}
+.lt.on{background:#ffcc33;box-shadow:0 0 14px #ff9a00}
+.lt.off{background:#3a0c0c;border:2px solid #7a2020}
+.wt{background:#d4a017;color:#7a0a0a;border-radius:6px;display:block}
+#end,#how,#facts,#levels{display:none}
+#lmap{position:relative;width:100%;aspect-ratio:640/420;background:rgba(0,0,0,.25);border:3px solid #ffd23f;border-radius:16px;margin:10px 0;overflow:hidden}
+#lmap svg{position:absolute;inset:0;width:100%;height:100%}
+.lv{position:absolute;transform:translateX(-50%);width:29%;background:none;border:0;color:#fff;cursor:pointer;font-family:inherit;font-size:clamp(10px,2.3vw,14px);line-height:1.3;padding:0}
+.lv .lt2{display:block;background:rgba(0,0,0,.55);border-radius:8px;padding:4px 6px;margin-top:10px}
+.lan{display:flex;align-items:center;justify-content:center;width:clamp(44px,9vw,62px);height:clamp(52px,10.5vw,74px);margin:0 auto 4px;border-radius:50%/46%;background:radial-gradient(circle at 35% 30%,#ff5a4a,#c0141c 55%,#7a0a0a);box-shadow:0 0 18px #ff6a00,inset 0 -6px 10px #0005;border-top:6px solid #d4a017;border-bottom:6px solid #d4a017;font-size:clamp(20px,4.5vw,30px);font-weight:bold;color:#ffd23f;position:relative;text-shadow:0 2px 0 #7a0a0a;transform-origin:top center;animation:sway 3s ease-in-out infinite;transition:filter .2s}
+.lan::after{content:'';position:absolute;bottom:-20px;left:50%;width:3px;height:14px;background:#ffd23f;margin-left:-1.5px}
+.lv:hover .lan,.lv:active .lan{filter:brightness(1.3)}
+@keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+#confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#confetti span{position:absolute;top:-40px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(115vh) rotate(540deg)}}
+#end .in{position:relative}
+#env{position:relative;width:210px;height:250px;margin:100px auto 8px;cursor:pointer;perspective:800px}
+.ev-back{position:absolute;inset:0;background:#8f0c12;border-radius:14px;border:3px solid #ffd23f}
+.ev-card{position:absolute;left:14px;right:14px;top:30px;bottom:14px;background:#fff1c9;border-radius:10px;color:#7a0a0a;font-weight:bold;padding-top:10px;z-index:2;transition:transform 1s .35s ease-out;display:flex;flex-direction:column;align-items:center}
+.evbig{font-size:34px;line-height:1.2}
+#starRow{font-size:15px;line-height:1.3;word-break:break-all;padding:0 6px}
+.ev-front{position:absolute;left:0;right:0;bottom:0;height:68%;background:#c0141c;border-radius:0 0 14px 14px;border:3px solid #ffd23f;z-index:3;display:flex;align-items:center;justify-content:center;font-size:64px;color:#ffd23f;text-shadow:0 2px 0 #7a0a0a}
+.ev-flap{position:absolute;left:0;right:0;top:0;height:46%;background:#e0252d;clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top center;transition:transform .7s;z-index:4}
+#env.open .ev-flap{transform:rotateX(180deg);z-index:1}
+#env.open .ev-card{transform:translateY(-105px)}
+.how .zh2{color:#ffe9a8}
+#factList .how{font-size:clamp(13px,2.1vw,16px)}
+#pad{display:none}
+#pad button{position:fixed;width:74px;height:74px;font-size:34px;border-radius:18px;border:3px solid #ffd23f;background:rgba(140,10,10,.75);color:#ffd23f;touch-action:none}
+#pad button:active{background:rgba(255,160,0,.85)}
+@media(max-height:500px){#mapbox,#compass{top:84px}}
+</style>
+</head>
+<body>
+<div id="hud"><div id="q"></div><div id="info"></div></div>
+<div id="compass"><div id="arr">▲</div>Answer<br>signs</div>
+<div id="mapbox"><canvas id="map" width="112" height="131"></canvas></div>
+<div id="msg"></div>
+<div id="prompt"><div id="pt"></div><div id="pbar"><div id="pf"></div></div></div>
+<div id="pad">
+  <button id="bF" style="left:92px;bottom:106px">▲</button>
+  <button id="bB" style="left:92px;bottom:20px">▼</button>
+  <button id="bL" style="right:178px;bottom:62px">◀</button>
+  <button id="bR" style="right:20px;bottom:62px">▶</button>
+  <button id="bE" style="right:99px;bottom:150px;font-size:28px;font-weight:bold">E</button>
+</div>
+
+<div class="ov" id="start"><div class="in">
+  <h1>Chinese New Year</h1>
+  <p>🏮 Read the lanterns. Collect the right answers!</p>
+  <button class="big" id="go">Start</button>
+  <button class="big alt" id="howBtn">How to Play</button>
+  <button class="big alt" id="chkBtn">Check my facts / 检查知识点</button>
+</div></div>
+
+<div class="ov" id="levels"><div class="in" style="max-width:700px">
+  <h2>Level Map / 关卡地图</h2>
+  <p>Choose a red lantern to start! 选择一盏红灯笼开始！</p>
+  <div id="lmap">
+    <svg viewBox="0 0 640 420" preserveAspectRatio="none"><path d="M30 358 C150 406 170 234 300 209 S500 111 610 148" fill="none" stroke="#ffd23f" stroke-width="9" stroke-dasharray="3 17" stroke-linecap="round" opacity=".85"/></svg>
+    <button class="lv" id="lv0" style="left:18.3%;top:62%"><span class="lan">1</span><span class="lt2"><b>Level 1 · Easy 简单</b><br>⏱ Unlimited 不限时<br>🌅 Sunset Village<br><i id="lb0"></i></span></button>
+    <button class="lv" id="lv1" style="left:46.9%;top:28%"><span class="lan">2</span><span class="lt2"><b>Level 2 · Medium 中等</b><br>⏱ 30 seconds 30 秒<br>🏮 Lantern Night<br><i id="lb1"></i></span></button>
+    <button class="lv" id="lv2" style="left:81%;top:12%"><span class="lan">3</span><span class="lt2"><b>Level 3 · Hard 困难</b><br>⏱ 10 seconds 10 秒<br>❄️ Snowy Midnight<br><i id="lb2"></i></span></button>
+  </div>
+  <button class="big alt" id="backL">Back / 返回</button>
+</div></div>
+
+<div class="ov" id="how"><div class="in">
+  <h2>How to Play</h2>
+  <div class="how"><b class="h">1. Your mission.</b> Read the question at the top of the screen. Work out the answer from the lanterns, then <b>walk up to the sign</b> with the right answer and <b>collect it</b>.</div>
+  <div class="how"><b class="h">2. Reading binary.</b> Computers only use 0 and 1.<br>
+    🏮 <b>Lit lantern = 1</b> &nbsp; ⚫ <b>Dark lantern = 0</b><br>
+    Each lantern has a <b>place value</b> on a gold card under it. From right to left they double: 1, 2, 4, 8, 16, 32. Add up the values of the <b>lit</b> lanterns only.
+    <div class="ex">
+      <div><span class="lt on"></span><span class="wt">8</span></div>
+      <div><span class="lt off"></span><span class="wt">4</span></div>
+      <div><span class="lt on"></span><span class="wt">2</span></div>
+      <div><span class="lt on"></span><span class="wt">1</span></div>
+    </div>
+    <p style="text-align:center;margin:2px 0"><b>1011</b> = 8 + 0 + 2 + 1 = <b>11</b></p></div>
+  <div class="how"><b class="h">3. Binary facts.</b> Each of the 10 rounds tests one true fact about binary numbers. Sometimes you see lanterns, sometimes a number board. After you choose, read the explanation.</div>
+  <div class="how"><b class="h">4. Moving.</b> <b>W / ↑</b> forward · <b>S / ↓</b> back · <b>A / D</b> step sideways · <b>← / →</b> turn. <b>Hold the right mouse button and drag</b> to look around. On a phone or tablet, use the big arrow buttons.</div>
+  <div class="how"><b class="h">5. Choosing.</b> Walk close to a sign, then <b>hold E for 2 seconds</b> to collect it (a bar fills up; let go to cancel). On a touch screen, hold the big <b>E</b> button. You get <b>one try</b> per round, and the answer is explained afterwards. Each right answer = <b>+1 point</b>.</div>
+  <div class="how"><b class="h">6. Lost?</b> The <b>mini-map</b> (top right) shows you as a yellow arrow and the signs as gold squares. The <b>compass arrow</b> (top left) points to the answer signs.</div>
+  <div class="how"><b class="h">7. Score &amp; levels.</b> Your score is always shown at the top. Your <b>best score</b> for each level is saved on this device. Pick a red lantern on the <b>Level Map</b>: Level 1 (Easy) has unlimited time, Level 2 (Medium) gives you 30 seconds per question, and Level 3 (Hard) only 10 seconds. The facts come in a new random order every game.</div>
+  <button class="big" id="back">Got it!</button>
+</div></div>
+
+<div class="ov" id="facts"><div class="in" style="max-width:820px">
+  <h2>Check my facts / 检查知识点</h2>
+  <p>All 10 binary facts used in the game, with the correct answer for each. 游戏中的 10 个二进制知识点及正确答案。In the game they appear in a random order. 游戏中出现的顺序是随机的。</p>
+  <div id="factList"></div>
+  <button class="big" id="backF">Back / 返回</button>
+</div></div>
+
+<div class="ov" id="end"><div id="confetti"></div><div class="in">
+  <h1>Gong Xi Fa Cai! 🧧</h1>
+  <div id="env"><div class="ev-back"></div>
+    <div class="ev-card"><div class="evbig">⭐ × <span id="evN"></span></div><div id="starRow"></div></div>
+    <div class="ev-front">福</div><div class="ev-flap"></div></div>
+  <p id="envHint">Tap the red envelope! 点击红包！</p>
+  <p style="font-size:28px">Stars earned 获得星星: <b id="sc"></b></p>
+  <p id="newrec" style="color:#ffd23f;font-weight:bold"></p>
+  <p id="bestEnd"></p>
+  <p id="endmsg"></p>
+  <button class="big" id="again">Play Again</button>
+  <button class="big alt" id="menu">Main Menu</button>
+  <button class="big alt" id="toMap">Level Map / 关卡地图</button>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T = THREE;
+const $ = id => document.getElementById(id);
+const scene = new T.Scene();
+scene.background = new T.Color(0x2a1a55);
+scene.fog = new T.Fog(0x3a1f5e, 25, 95);
+const cam = new T.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 200);
+cam.rotation.order = 'YXZ';
+const ren = new T.WebGLRenderer({antialias:true});
+ren.setSize(innerWidth, innerHeight);
+ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(ren.domElement);
+
+const amb = new T.AmbientLight(0xffd7b0, 0.75); scene.add(amb);
+const sun = new T.DirectionalLight(0xffe0c0, 0.5); sun.position.set(-10, 20, 10); scene.add(sun);
+[[-4.5, 3, 4], [4.5, 3, -4]].forEach(p => { const l = new T.PointLight(0xff8a30, 0.8, 22); l.position.set(...p); scene.add(l); });
+
+const M = (c, basic) => basic ? new T.MeshBasicMaterial({color:c}) : new T.MeshLambertMaterial({color:c});
+function mesh(g, c, x, y, z, basic) { const m = new T.Mesh(g, M(c, basic)); m.position.set(x, y, z); return m; }
+
+// ---- Ground, path, moon, stars
+const ground = mesh(new T.PlaneGeometry(200, 200), 0x4a3a30, 0, 0, 0); ground.rotation.x = -Math.PI/2; scene.add(ground);
+const path = mesh(new T.PlaneGeometry(8, 60), 0x8b1a1a, 0, 0.02, -5); path.rotation.x = -Math.PI/2; scene.add(path);
+const moon = mesh(new T.SphereGeometry(5, 16, 12), 0xfff3c0, -30, 38, -70, true); moon.material.fog = false; scene.add(moon);
+const sp = []; for (let i = 0; i < 300; i++) { const a = Math.random()*6.28, e = 0.15 + Math.random()*1.2, r = 90; sp.push(Math.cos(a)*Math.cos(e)*r, Math.sin(e)*r, Math.sin(a)*Math.cos(e)*r); }
+const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(sp, 3));
+const starsPts = new T.Points(sg, new T.PointsMaterial({color:0xffffff, size:0.8, fog:false})); scene.add(starsPts);
+
+// ---- Lantern builder
+function lantern(lit, s) {
+  const g = new T.Group();
+  const body = new T.Mesh(new T.SphereGeometry(0.8, 16, 12), M(lit ? 0xffcc33 : 0x3a0c0c, true));
+  body.scale.set(1, 0.85, 1); g.add(body);
+  if (lit) { const ring = new T.Mesh(new T.SphereGeometry(0.88, 16, 12), new T.MeshBasicMaterial({color:0xff5a00, transparent:true, opacity:0.35})); ring.scale.set(1,0.85,1); g.add(ring); }
+  g.add(mesh(new T.CylinderGeometry(0.35, 0.35, 0.15, 12), 0xd4a017, 0, 0.72, 0));
+  g.add(mesh(new T.CylinderGeometry(0.35, 0.35, 0.15, 12), 0xd4a017, 0, -0.72, 0));
+  g.add(mesh(new T.CylinderGeometry(0.04, 0.04, 0.7, 6), 0xc0141c, 0, -1.1, 0));
+  g.scale.setScalar(s || 1); return g;
+}
+
+// ---- Houses & lantern poles
+const roofs = [];
+[[-17,-8],[17,-8],[-17,4],[17,4],[-16,-20],[16,-20],[-17,16],[17,16]].forEach(([x, z]) => {
+  const s = x < 0 ? 1 : -1, h = new T.Group(); h.position.set(x, 0, z);
+  h.add(mesh(new T.BoxGeometry(5, 4, 5), 0xa51d1d, 0, 2, 0));
+  const roof = mesh(new T.CylinderGeometry(0, 4.4, 2.2, 4), 0x2e3b2a, 0, 5.1, 0); roof.rotation.y = Math.PI/4; h.add(roof); roofs.push(roof);
+  const door = mesh(new T.PlaneGeometry(1.4, 2.4), 0xd4a017, s*2.52, 1.2, 0); door.rotation.y = s*Math.PI/2; h.add(door);
+  [-1.6, 1.6].forEach(dz => { const l = lantern(true, 0.6); l.position.set(s*2.8, 3, dz); h.add(l); });
+  scene.add(h);
+});
+[-4.5, 4.5].forEach(x => [10, 2, -6].forEach(z => {
+  scene.add(mesh(new T.CylinderGeometry(0.1, 0.12, 3, 8), 0x5a2a10, x, 1.5, z));
+  const l = lantern(true, 0.7); l.position.set(x, 3.4, z); scene.add(l);
+}));
+
+// ---- Canvas texture helper
+function tex(text, bg, fg, w, h, font) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, w, h);
+  x.fillStyle = fg; x.font = font; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w/2, h/2 + 4);
+  return new T.CanvasTexture(c);
+}
+
+// ---- Spinning golden star (child of the camera, shown after a correct answer)
+scene.add(cam);
+const sh = new T.Shape();
+for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.45 : 1, a = Math.PI/2 + i*Math.PI/5; i ? sh.lineTo(Math.cos(a)*r, Math.sin(a)*r) : sh.moveTo(Math.cos(a)*r, Math.sin(a)*r); }
+sh.closePath();
+const starGeo = new T.ExtrudeGeometry(sh, {depth:0.3, bevelEnabled:true, bevelThickness:0.08, bevelSize:0.06, bevelSegments:2}); starGeo.center();
+const star = new T.Mesh(starGeo, new T.MeshPhongMaterial({color:0xffcc00, emissive:0x8a5a00, shininess:90, specular:0xffffff}));
+star.position.set(0, -1.1, -3.2); star.visible = false; cam.add(star);
+let starT = 0; const STAR_TIME = 5.5;
+function showStar() { starT = STAR_TIME; star.visible = true; }
+
+// ---- Level themes: slightly different 3D scene per level
+const THEMES = [
+ {sky:0xf4a261, fog:0xf4a261, fogN:30, fogF:110, ground:0x8a7556, path:0xa32020, roof:0x3d6b3d, amb:0xfff0d0, ambI:1.0, stars:false, moonC:0xffe08a, moonPos:[-40,24,-80], extra:'fall', pc:0xff9fb8, ps:0.45, speed:0.8},
+ {sky:0x2a1a55, fog:0x3a1f5e, fogN:25, fogF:95, ground:0x4a3a30, path:0x8b1a1a, roof:0x2e3b2a, amb:0xffd7b0, ambI:0.75, stars:true, moonC:0xfff3c0, moonPos:[-30,38,-70], extra:'sky'},
+ {sky:0x070d28, fog:0x0d1638, fogN:20, fogF:80, ground:0xdfe8f2, path:0x7a1a1a, roof:0x24357a, amb:0xaabbff, ambI:0.65, stars:true, moonC:0xe8f0ff, moonPos:[-30,38,-70], extra:'fall', pc:0xffffff, ps:0.4, speed:2.2}
+];
+const extras = new T.Group(); scene.add(extras);
+let fallPts = null, skyL = [];
+function applyTheme(i) {
+  const th = THEMES[i];
+  scene.background.setHex(th.sky); scene.fog.color.setHex(th.fog); scene.fog.near = th.fogN; scene.fog.far = th.fogF;
+  ground.material.color.setHex(th.ground); path.material.color.setHex(th.path);
+  roofs.forEach(r => r.material.color.setHex(th.roof));
+  amb.color.setHex(th.amb); amb.intensity = th.ambI;
+  starsPts.visible = th.stars; moon.material.color.setHex(th.moonC); moon.position.set(...th.moonPos);
+  clear(extras); fallPts = null; skyL = [];
+  if (th.extra === 'fall') {
+    const n = 450, arr = new Float32Array(n*3);
+    for (let k = 0; k < n; k++) { arr[k*3] = (Math.random()-.5)*60; arr[k*3+1] = Math.random()*22; arr[k*3+2] = -40 + Math.random()*65; }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(arr, 3));
+    fallPts = new T.Points(g, new T.PointsMaterial({color:th.pc, size:th.ps})); fallPts.userData.speed = th.speed; extras.add(fallPts);
+  } else if (th.extra === 'sky') {
+    for (let k = 0; k < 10; k++) { const l = lantern(true, 0.9); l.position.set((Math.random()-.5)*60, 6 + Math.random()*25, -15 - Math.random()*40); l.userData.rise = 0.8 + Math.random()*0.8; extras.add(l); skyL.push(l); }
+  }
+}
+
+// ---- Levels & high scores (localStorage, wrapped in try/catch)
+const FACTS = [
+ {q:"Binary numbers are made of only two digits. Which two?", zh:"二进制数只由两个数字组成，是哪两个？",
+  bits:"1001", a:"0 and 1", w:["1 and 2","0 to 9","1 and 10"],
+  exp:"Binary uses only 0 and 1 (lit lantern = 1, dark lantern = 0).", zhExp:"二进制只使用 0 和 1（亮灯笼 = 1，暗灯笼 = 0）。"},
+ {q:"One lantern, lit or dark, stores one binary digit. What is one binary digit called?", zh:"一盏灯笼（亮或灭）存放一个二进制数字，它叫什么？",
+  bits:"1", a:"bit", w:["byte","pixel","kilobyte"],
+  exp:"One binary digit is called a bit (short for binary digit).", zhExp:"一个二进制数字叫做“位”（bit，是 binary digit 的缩写）。"},
+ {q:"Eight lanterns in a row are 8 bits. What do 8 bits make?", zh:"8 盏灯笼排成一排就是 8 个位。8 个位组成什么？",
+  bits:"01000001", a:"1 byte", w:["1 bit","1 pixel","1 kilobyte"],
+  exp:"8 bits = 1 byte.", zhExp:"8 个位 = 1 个字节（byte）。"},
+ {q:"Why do computers use binary? Their circuits have two states, like a lantern that is…", zh:"计算机为什么使用二进制？电路只有两种状态，就像灯笼……",
+  bits:"10", a:"On or off", w:["Ten levels","A to Z","Hot or cold"],
+  exp:"Electronic circuits can be on or off, which matches 1 and 0.", zhExp:"电子电路只有“开”和“关”两种状态，正好对应 1 和 0。"},
+ {q:"Place values double each step to the left: 1, 2, 4, … What is the missing place value?", zh:"位权从右往左每一位翻倍：1、2、4……缺少的位权是多少？",
+  bits:"1111", labels:["?","4","2","1"], a:"8", w:["6","10","16"],
+  exp:"1, 2, 4, 8, 16… Each place is double the one on its right.", zhExp:"1、2、4、8、16……每一位的位权都是右边一位的 2 倍。"},
+ {q:"Lit = 1, dark = 0. Which decimal number do the lanterns show?", zh:"亮 = 1，灭 = 0。灯笼表示的十进制数是多少？",
+  bits:"1101", labels:["8","4","2","1"], a:"13", w:["11","9","15"],
+  exp:"1101 = 8 + 4 + 0 + 1 = 13.", zhExp:"1101 = 8 + 4 + 0 + 1 = 13。"},
+ {q:"Which binary number equals 10?", zh:"哪个二进制数等于 10？",
+  num:"10", a:"1010", w:["0101","1001","1100"],
+  exp:"1010 = 8 + 0 + 2 + 0 = 10.", zhExp:"1010 = 8 + 0 + 2 + 0 = 10。"},
+ {q:"All 4 lanterns are lit (1111): the biggest 4-bit number. What is it in decimal?", zh:"4 盏灯笼全亮（1111），这是 4 位能表示的最大数。它是十进制的多少？",
+  bits:"1111", labels:["8","4","2","1"], a:"15", w:["16","14","8"],
+  exp:"1111 = 8 + 4 + 2 + 1 = 15. With 4 bits you can count from 0 to 15 (16 values).", zhExp:"1111 = 8 + 4 + 2 + 1 = 15。4 位可以表示 0 到 15，共 16 个值。"},
+ {q:"The number 101 (which is 5) becomes 1010 when a dark lantern is added on the right. What happens to the value?", zh:"数 101（即 5）在右边加一盏灭的灯笼后变成 1010。数值发生了什么变化？",
+  bits:"1010", labels:["8","4","2","1"], a:"It doubles", w:["It halves","It adds 1","No change"],
+  exp:"Adding a 0 on the right doubles the value: 101 = 5, 1010 = 10.", zhExp:"在右边添加一个 0，数值翻倍：101 = 5，1010 = 10。"},
+ {q:"In a modern computer, text, picture pixels and audio are all broken down into what, to be stored and processed?", zh:"在现代计算机里，文字编码、图像像素、音频等等，都被拆解成什么来存储与处理？",
+  bits:"01001000", a:"Binary code", w:["Decimal digits","Plain letters","Colour names"],
+  exp:"Text encoding, image pixels, audio and more are all broken down into binary code (0s and 1s) for storage and processing.", zhExp:"现代计算机里，文字编码、图像像素、音频等等，归根结底都拆解成二进制代码来存储与处理。"}
+];
+[["Think about a lantern: it can only be lit or dark, just two choices.","想想灯笼：只有亮或灭，只有两种选择。"],
+ ["It is short for “binary digit”.","它是 “binary digit”（二进制数字）的缩写。"],
+ ["It is a bigger group than a bit. Count the lanterns in the row.","它比“位”更大一组，数一数这一排有几盏灯笼。"],
+ ["A lantern has two states, just like a light switch.","灯笼有两种状态，就像电灯开关。"],
+ ["Read the labels from the right: 1, 2, 4… each one is double the last.","从右往左看：1、2、4……每一个都是前一个的 2 倍。"],
+ ["Only add the labels of the lit lanterns. Skip the dark one.","只把亮着的灯笼下面的数加起来，暗的灯笼不算。"],
+ ["Use the place values 8, 4, 2, 1. Which of them add up to 10?","用位权 8、4、2、1：哪几个相加等于 10？"],
+ ["Add all four place values together: 8 + 4 + 2 + 1.","把四个位权全部加起来：8 + 4 + 2 + 1。"],
+ ["Compare 101 and 1010: every lantern moved one place to the left, and each place is worth double.","比较 101 和 1010：每盏灯笼都向左移了一位，而左边一位的位权是右边的 2 倍。"],
+ ["Lit and dark lanterns are 1s and 0s. What can a computer build from just 0s and 1s?","亮和灭的灯笼就是 1 和 0。计算机只用 0 和 1 能表示出什么？"]
+].forEach((h, i) => { FACTS[i].hint = h[0]; FACTS[i].zhHint = h[1]; });
+const PRAISE = [["Wonderful! Lucky lanterns for you!","太棒了！灯笼为你亮起来！"],["Brilliant! Happy New Year!","真聪明！新年快乐！"],["You are a binary star!","你是二进制小明星！"],["Great thinking! Wishing you good fortune!","想得真棒！祝你好运连连！"],["Awesome! Gong Xi Fa Cai!","太厉害了！恭喜发财！"]];
+const LEVELS = [
+  {name:'Easy',   time:0,  theme:0},
+  {name:'Medium', time:30, theme:1},
+  {name:'Hard',   time:10, theme:2}
+];
+const cfg = {nopt:3, xs:[-7,0,7]};
+let lvl = 0, order = [], timeLeft = 0;
+const bestKey = l => 'cnyBinaryBest_L' + (l + 1);
+function getBest(l) { try { return parseInt(localStorage.getItem(bestKey(l))) || 0; } catch (e) { return 0; } }
+function setBest(l, v) { try { localStorage.setItem(bestKey(l), String(v)); } catch (e) {} }
+function refreshLevelMap() { LEVELS.forEach((L, i) => { $('lb' + i).textContent = `🏆 Best ${getBest(i)} / ${FACTS.length}`; }); }
+applyTheme(1);
+$('factList').innerHTML = FACTS.map((f, i) => `<div class="how"><b class="h">Fact ${i+1} / 知识点 ${i+1}</b><br>${f.q}<br><span class="zh2">${f.zh}</span><br>` +
+  (f.bits ? `Lanterns: ${f.bits.split('').map(c => c === '1' ? '🏮' : '⚫').join(' ')}${f.labels ? ' (labels: ' + f.labels.join(' ') + ')' : ''}<br>` : `Number board shows: ${f.num}<br>`) +
+  `✅ <b>Correct answer / 正确答案: ${f.a}</b><br>${f.exp}<br><span class="zh2">${f.zhExp}</span><br>💡 Hint on a wrong answer 答错时的提示: ${f.hint} <span class="zh2">${f.zhHint}</span><br><small>❌ Wrong choices: ${f.w.join(' · ')}</small></div>`).join('');
+$('chkBtn').onclick = () => { $('start').style.display = 'none'; $('facts').style.display = 'flex'; $('facts').scrollTop = 0; };
+$('backF').onclick = () => { $('facts').style.display = 'none'; $('start').style.display = 'flex'; };
+$('howBtn').onclick = () => { $('start').style.display = 'none'; $('how').style.display = 'flex'; };
+$('back').onclick = () => { $('how').style.display = 'none'; $('start').style.display = 'flex'; };
+$('menu').onclick = () => { $('end').style.display = 'none'; $('start').style.display = 'flex'; };
+$('toMap').onclick = () => { refreshLevelMap(); $('end').style.display = 'none'; $('levels').style.display = 'flex'; };
+$('backL').onclick = () => { $('levels').style.display = 'none'; $('start').style.display = 'flex'; };
+
+// ---- Game state
+let TOTAL = 10, round = 0, score = 0, locked = true, playing = false;
+let signs = [], display = new T.Group(); scene.add(display);
+let yaw = 0, pitch = 0, holdT = 0, drag = false; const HOLD = 2;
+cam.position.set(0, 1.7, 12);
+const Z_SIGN = -14;
+
+const shuffle = a => { for (let i = a.length-1; i > 0; i--) { const j = Math.random()*(i+1)|0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const bin = (v, n) => v.toString(2).padStart(n, '0');
+const rev = s => s.split('').reverse().join('');
+
+function makeRound(i) {
+  const f = FACTS[order[i]];
+  return {correct:f.a, opts:shuffle([f.a, ...f.w.slice(0, cfg.nopt - 1)]), exp:f.exp, zh:f.zhExp};
+}
+
+function clear(g) { while (g.children.length) g.remove(g.children[0]); }
+function updateInfo() {
+  $('info').innerHTML = `<span>Level ${lvl+1} · ${LEVELS[lvl].name}</span><span>Round ${Math.min(round+1, TOTAL)}/${TOTAL}</span><span>⭐ Score: ${score}</span><span>🏆 Best: ${Math.max(getBest(lvl), score)}</span><span id="tm"></span>`;
+}
+
+function buildRound() {
+  const r = makeRound(round); window.cur = r;
+  clear(display); signs.forEach(s => scene.remove(s.g)); signs = [];
+  const f = FACTS[order[round]];
+  $('q').innerHTML = `Round ${round+1}: ${f.q}<br><span class="zh">第 ${round+1} 轮：${f.zh}</span>`;
+  updateInfo();
+  if (!f.num) {
+    const n = f.bits.length, sp = n >= 8 ? 1.8 : n > 5 ? 2.2 : 2.4, sc = n >= 8 ? 1.0 : 1.2, x0 = -(n-1) * sp / 2;
+    display.add(mesh(new T.BoxGeometry(n*sp + 1, 0.3, 0.3), 0x6b1010, 0, 6.2, -6));
+    for (let k = 0; k < n; k++) {
+      const x = x0 + k*sp, l = lantern(f.bits[k] === '1', sc); l.position.set(x, 4.6, -6); l.userData.ph = k; display.add(l);
+      display.add(mesh(new T.CylinderGeometry(0.03, 0.03, 1.6, 6), 0x222222, x, 5.4, -6));
+      if (f.labels) {
+        const w = new T.Mesh(new T.PlaneGeometry(1.3, 0.9), new T.MeshBasicMaterial({map:tex(f.labels[k], '#d4a017', '#7a0a0a', 128, 90, 'bold 64px Arial')}));
+        w.position.set(x, 2.7, -6); display.add(w);
+      }
+    }
+    display.add(mesh(new T.CylinderGeometry(0.15, 0.15, 6.2, 8), 0x6b1010, x0 - 1.7, 3.1, -6));
+    display.add(mesh(new T.CylinderGeometry(0.15, 0.15, 6.2, 8), 0x6b1010, -x0 + 1.7, 3.1, -6));
+  } else {
+    const t = new T.Mesh(new T.PlaneGeometry(6, 3), new T.MeshBasicMaterial({map:tex(f.num, '#8b0000', '#ffd23f', 512, 256, 'bold 150px Arial')}));
+    t.position.set(0, 4.5, -6); display.add(t);
+    display.add(mesh(new T.BoxGeometry(6.4, 3.4, 0.2), 0xd4a017, 0, 4.5, -6.12));
+    [-3, 3].forEach(x => display.add(mesh(new T.CylinderGeometry(0.15, 0.15, 6, 8), 0x6b1010, x, 3, -6)));
+  }
+  r.opts.forEach((o, i) => {
+    const g = new T.Group(); g.position.set(cfg.xs[i], 0, Z_SIGN);
+    g.add(mesh(new T.BoxGeometry(4.5, 2.3, 0.15), 0xd4a017, 0, 2.6, -0.05));
+    const fs = Math.min(130, Math.floor(480 / (o.length * 0.62)));
+    const face = new T.Mesh(new T.PlaneGeometry(4.1, 1.9), new T.MeshBasicMaterial({map:tex(o, '#9b1111', '#fff6d0', 512, 240, `bold ${fs}px Arial`)}));
+    face.position.set(0, 2.6, 0.04); g.add(face);
+    [-1.9, 1.9].forEach(x => g.add(mesh(new T.CylinderGeometry(0.1, 0.1, 3.6, 8), 0x5a2a10, x, 1.8, 0)));
+    scene.add(g); signs.push({g, o, face});
+  });
+  cam.position.set(0, 1.7, 12); yaw = 0; pitch = 0; holdT = 0; starT = 0; star.visible = false;
+  timeLeft = LEVELS[lvl].time;
+  locked = false;
+}
+
+function toast(txt, good) {
+  const m = $('msg'); m.innerHTML = txt; m.style.display = 'block';
+  m.style.background = good ? 'rgba(20,120,40,.92)' : 'rgba(176,104,12,.94)';
+  m.style.border = '3px solid #ffd23f';
+}
+
+function choose(s) {
+  locked = true;
+  const r = cur, ok = s.o === r.correct;
+  if (ok) score++;
+  signs.forEach(x => { if (x.o === r.correct) x.face.material.color.setHex(0x66ff66); });
+  const f = FACTS[order[round]], sm = 'style="font-size:.62em;font-weight:normal"';
+  if (ok) { const m = PRAISE[Math.random()*PRAISE.length|0]; showStar(); toast(`🌟 ${m[0]}<br>${m[1]}<br><span ${sm}>${r.exp}<br>${r.zh}</span>`, true); }
+  else toast(`💪 Nice try! 加油！<br><span ${sm}>💡 Hint: ${f.hint}<br>提示：${f.zhHint}<br>✅ ${r.exp}<br>${r.zh}</span>`, false);
+  updateInfo();
+  advance(ok ? 6000 : 7500);
+}
+function advance(ms) {
+  setTimeout(() => {
+    $('msg').style.display = 'none'; round++;
+    if (round >= TOTAL) finish(); else buildRound();
+  }, ms);
+}
+function timeUp() {
+  locked = true; holdT = 0;
+  const r = cur, f = FACTS[order[round]], sm = 'style="font-size:.62em;font-weight:normal"';
+  signs.forEach(x => { if (x.o === r.correct) x.face.material.color.setHex(0x66ff66); });
+  toast(`⏰ Time is up for this one! 时间到啦！<br><span ${sm}>💡 Hint: ${f.hint}<br>提示：${f.zhHint}<br>✅ ${r.exp}<br>${r.zh}</span>`, false);
+  updateInfo();
+  advance(7500);
+}
+
+function finish() {
+  playing = false; starT = 0; star.visible = false;
+  ['hud', 'pad', 'mapbox', 'compass'].forEach(id => $(id).style.display = 'none');
+  const old = getBest(lvl), isNew = score > old;
+  if (isNew) setBest(lvl, score);
+  $('sc').textContent = `${score} / ${TOTAL}`;
+  $('newrec').textContent = isNew ? '🎉 New high score!' : '';
+  $('bestEnd').textContent = `🏆 Best score (Level ${lvl+1} · ${LEVELS[lvl].name}): ${Math.max(old, score)} / ${TOTAL}`;
+  const pct = score / TOTAL;
+  $('endmsg').textContent = pct === 1 ? 'Perfect! You are a binary master! 🏮' : pct >= 0.6 ? 'Great job! Keep practising binary!' : 'Good try! Remember the place values: 32 · 16 · 8 · 4 · 2 · 1';
+  $('starRow').textContent = '⭐'.repeat(score) + '☆'.repeat(TOTAL - score);
+  $('evN').textContent = score;
+  $('env').classList.remove('open'); $('envHint').style.display = 'block'; $('confetti').innerHTML = '';
+  clearTimeout(envT); envT = setTimeout(openEnv, 2500);
+  $('end').style.display = 'flex';
+}
+let envT;
+function openEnv() {
+  const env = $('env'); if (env.classList.contains('open')) return;
+  env.classList.add('open'); $('envHint').style.display = 'none';
+  const c = $('confetti'); c.innerHTML = '';
+  for (let i = 0; i < 45; i++) {
+    const d = document.createElement('span'); d.textContent = ['🧧','✨','🎊','⭐','🏮'][i % 5];
+    d.style.left = Math.random()*100 + '%'; d.style.animationDelay = Math.random()*1.5 + 's';
+    d.style.animationDuration = (2.5 + Math.random()*2) + 's'; d.style.fontSize = (16 + Math.random()*18) + 'px'; c.appendChild(d);
+  }
+}
+$('env').onclick = openEnv;
+
+function startGame(l) {
+  clearTimeout(envT);
+  if (typeof l === 'number') lvl = l;
+  applyTheme(LEVELS[lvl].theme);
+  order = shuffle([...FACTS.keys()]);
+  TOTAL = FACTS.length; round = 0; score = 0; playing = true;
+  $('start').style.display = 'none'; $('end').style.display = 'none'; $('levels').style.display = 'none';
+  ['hud', 'pad', 'mapbox', 'compass'].forEach(id => $(id).style.display = 'block');
+  buildRound();
+}
+$('go').onclick = () => { refreshLevelMap(); $('start').style.display = 'none'; $('levels').style.display = 'flex'; };
+$('again').onclick = () => startGame(lvl);
+[0, 1, 2].forEach(i => { $('lv' + i).onclick = () => startGame(i); });
+
+// ---- Controls
+const k = {f:0, b:0, l:0, r:0, sl:0, sr:0, e:0};
+const map = {KeyW:'f', ArrowUp:'f', KeyS:'b', ArrowDown:'b', ArrowLeft:'l', ArrowRight:'r', KeyA:'sl', KeyD:'sr', KeyE:'e'};
+addEventListener('keydown', e => { if (map[e.code]) { k[map[e.code]] = 1; e.preventDefault(); } });
+addEventListener('keyup', e => { if (map[e.code]) k[map[e.code]] = 0; });
+[['bF','f'],['bB','b'],['bL','l'],['bR','r'],['bE','e']].forEach(([id, key]) => {
+  const b = $(id), on = e => { e.preventDefault(); k[key] = 1; }, off = e => { e.preventDefault(); k[key] = 0; };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off);
+  b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+});
+$('pad').addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('resize', () => { cam.aspect = innerWidth/innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth, innerHeight); });
+
+// ---- Mouse look: hold right button and drag
+ren.domElement.addEventListener('mousedown', e => { if (e.button === 2) { drag = true; e.preventDefault(); } });
+addEventListener('mouseup', e => { if (e.button === 2) drag = false; });
+addEventListener('blur', () => { drag = false; k.e = 0; });
+addEventListener('mousemove', e => {
+  if (drag && playing) { yaw -= e.movementX * 0.004; pitch = Math.max(-1, Math.min(1, pitch - e.movementY * 0.004)); }
+});
+addEventListener('contextmenu', e => e.preventDefault());
+
+// ---- Hold-E prompt
+function updatePrompt(near) {
+  const p = $('prompt');
+  if (!near) { p.style.display = 'none'; return; }
+  p.style.display = 'block';
+  $('pt').textContent = k.e ? `Collecting "${near.o}"…` : `Hold E (or the E button) for 2 s to collect "${near.o}"`;
+  $('pf').style.width = Math.min(100, holdT / HOLD * 100) + '%';
+}
+
+// ---- Mini-map & compass
+const mc = $('map').getContext('2d'), MW = 112, MH = 131;
+const mx = x => (x + 15) / 30 * MW, mz = z => (z + 19) / 35 * MH;
+function drawMap() {
+  mc.clearRect(0, 0, MW, MH);
+  mc.fillStyle = 'rgba(20,8,30,.75)'; mc.fillRect(0, 0, MW, MH);
+  mc.fillStyle = '#8b1a1a'; mc.fillRect(mx(-4), 0, mx(4) - mx(-4), MH);
+  mc.fillStyle = '#d4a017'; mc.fillRect(mx(-3), mz(-6) - 2, mx(3) - mx(-3), 4);
+  signs.forEach(s => { mc.fillStyle = '#ffd23f'; mc.fillRect(mx(s.g.position.x) - 6, mz(Z_SIGN) - 3, 12, 6); });
+  mc.save(); mc.translate(mx(cam.position.x), mz(cam.position.z)); mc.rotate(-yaw);
+  mc.fillStyle = '#fff'; mc.strokeStyle = '#c0141c'; mc.lineWidth = 2;
+  mc.beginPath(); mc.moveTo(0, -8); mc.lineTo(6, 6); mc.lineTo(0, 3); mc.lineTo(-6, 6); mc.closePath(); mc.fill(); mc.stroke();
+  mc.restore();
+  mc.strokeStyle = '#ffd23f'; mc.lineWidth = 2; mc.strokeRect(1, 1, MW - 2, MH - 2);
+  mc.fillStyle = '#ffd23f'; mc.font = 'bold 11px Arial'; mc.fillText('N', MW/2 - 4, 12);
+  const dx = 0 - cam.position.x, dz = Z_SIGN - cam.position.z;
+  const fwd = dx * -Math.sin(yaw) + dz * -Math.cos(yaw), right = dx * Math.cos(yaw) + dz * -Math.sin(yaw);
+  $('arr').style.transform = `rotate(${Math.atan2(right, fwd)}rad)`;
+}
+
+// ---- Loop
+const clock = new T.Clock();
+(function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  if (playing && !locked && LEVELS[lvl].time) { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; timeUp(); } }
+  if (playing && !locked) {
+    yaw += (k.l - k.r) * 1.9 * dt;
+    const f = k.f - k.b, s = k.sr - k.sl, sp = 7 * dt;
+    cam.position.x += (-Math.sin(yaw) * f + Math.cos(yaw) * s) * sp;
+    cam.position.z += (-Math.cos(yaw) * f - Math.sin(yaw) * s) * sp;
+    cam.position.x = Math.max(-13, Math.min(13, cam.position.x));
+    cam.position.z = Math.max(-17, Math.min(14, cam.position.z));
+    let near = null;
+    for (const s2 of signs) {
+      if (Math.hypot(cam.position.x - s2.g.position.x, cam.position.z - s2.g.position.z) < 2.3) { near = s2; break; }
+    }
+    if (near && k.e) { holdT += dt; if (holdT >= HOLD) { holdT = 0; choose(near); near = null; } } else holdT = 0;
+    updatePrompt(near);
+  }
+  if (!(playing && !locked)) { holdT = 0; $('prompt').style.display = 'none'; }
+  if (playing) {
+    drawMap();
+    const tm = $('tm');
+    if (tm) {
+      if (!LEVELS[lvl].time) tm.textContent = '⏱ ∞';
+      else { tm.textContent = '⏱ ' + Math.ceil(timeLeft) + 's'; tm.style.background = timeLeft <= 5 ? 'rgba(200,30,30,.9)' : ''; }
+    }
+  }
+  if (fallPts) {
+    const a = fallPts.geometry.attributes.position.array, sp2 = fallPts.userData.speed;
+    for (let i = 0; i < a.length; i += 3) { a[i+1] -= sp2 * dt; a[i] += Math.sin(t + i) * 0.4 * dt; if (a[i+1] < 0) a[i+1] = 22; }
+    fallPts.geometry.attributes.position.needsUpdate = true;
+  }
+  skyL.forEach(l => { l.position.y += l.userData.rise * dt; l.position.x += Math.sin(t * 0.5 + l.userData.rise * 5) * 0.3 * dt; if (l.position.y > 34) l.position.y = 5; });
+  if (starT > 0) {
+    starT -= dt; const el = STAR_TIME - starT;
+    star.rotation.y += dt * 4; star.rotation.z = Math.sin(t * 3) * 0.15;
+    star.scale.setScalar(0.6 * Math.min(1, el * 3, Math.max(0, starT / 0.5)) + 0.001);
+    star.position.y = -1.1 + Math.sin(t * 4) * 0.08;
+    if (starT <= 0) star.visible = false;
+  }
+  cam.rotation.y = yaw; cam.rotation.x = pitch;
+  display.children.forEach(c => { if (c.userData.ph !== undefined) c.rotation.z = Math.sin(t*1.5 + c.userData.ph) * 0.06; });
+  ren.render(scene, cam);
+})();
+</script>
+</body>
+</html>

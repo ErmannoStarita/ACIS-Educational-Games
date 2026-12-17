@@ -1,0 +1,3601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chinese Ultimates — CNY Legends Open World</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+
+  :root {
+    --red-imperial: #9e1b1b;
+    --red-bright: #d93829;
+    --gold-silk: #eab308;
+    --gold-light: #fef08a;
+    --jade-deep: #065f46;
+    --jade-soft: #10b981;
+    --ink-dark: rgba(16, 12, 10, 0.86);
+    --parchment: #f5ebd6;
+    --parchment-dark: #e2d1b3;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0d0907;
+    font-family: 'Inter', sans-serif;
+    color: #f8fafc;
+  }
+
+  canvas#gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Screen overlays for weather & body temperature */
+  #tempOverlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    transition: box-shadow 0.6s ease, background 0.6s ease;
+  }
+
+  /* Crosshair */
+  #crosshair {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: 10px;
+    height: 10px;
+    transform: translate(-50%, -50%);
+    border: 2px solid rgba(255, 244, 214, 0.85);
+    border-radius: 50%;
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
+    pointer-events: none;
+    z-index: 10;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  #crosshair.active {
+    transform: translate(-50%, -50%) scale(1.65);
+    border-color: #facc15;
+    background: rgba(250, 204, 21, 0.25);
+  }
+
+  /* Interaction Prompt */
+  #interactPrompt {
+    position: fixed;
+    top: 56%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink-dark);
+    border: 1px solid rgba(234, 179, 8, 0.65);
+    color: #fef3c7;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+    pointer-events: none;
+    z-index: 12;
+    display: none;
+    align-items: center;
+    gap: 8px;
+  }
+  .key-badge {
+    background: linear-gradient(135deg, #b91c1c, #7f1d1d);
+    border: 1px solid #facc15;
+    color: #fef08a;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 12px;
+  }
+
+  /* Top-Left Survival & Stats HUD */
+  #hudTopLeft {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .hud-card {
+    background: var(--ink-dark);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(234, 179, 8, 0.38);
+    border-radius: 14px;
+    padding: 10px 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  .hero-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .grade-pill {
+    background: linear-gradient(135deg, #991b1b, #dc2626);
+    border: 1px solid #facc15;
+    color: #fef9c3;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .bars-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 118px);
+    gap: 6px 12px;
+    margin-top: 8px;
+  }
+  .bar-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+    color: #e2e8f0;
+  }
+  .bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+  }
+  .bar-track {
+    width: 100%;
+    height: 6px;
+    background: rgba(255,255,255,0.14);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.25s ease, background 0.25s ease;
+  }
+  .resource-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.12);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .res-pill {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(255,255,255,0.07);
+    padding: 3px 8px;
+    border-radius: 8px;
+  }
+
+  /* Top-Right Watch, Shichen & Minimap */
+  #hudTopRight {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .watch-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: linear-gradient(145deg, rgba(20, 24, 34, 0.92), rgba(10, 12, 18, 0.94));
+    border: 2px solid #eab308;
+    border-radius: 16px;
+    padding: 8px 14px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.55);
+  }
+  .watch-digital {
+    font-family: monospace;
+    font-size: 20px;
+    font-weight: 700;
+    color: #38bdf8;
+    text-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+  }
+  .watch-meta {
+    font-size: 11px;
+    color: #cbd5e1;
+    line-height: 1.35;
+  }
+  .shichen-box {
+    border-left: 1px solid rgba(234, 179, 8, 0.35);
+    padding-left: 10px;
+    text-align: right;
+  }
+  .shichen-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #facc15;
+  }
+  .shichen-sub {
+    font-size: 10px;
+    color: #fde68a;
+  }
+
+  #minimapWrap {
+    position: relative;
+    width: 152px;
+    height: 152px;
+    border-radius: 50%;
+    border: 3px solid #eab308;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.65), inset 0 0 12px rgba(0,0,0,0.6);
+    overflow: hidden;
+    background: #1c1917;
+  }
+  #minimapCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #locationBanner {
+    background: var(--ink-dark);
+    border: 1px solid rgba(234, 179, 8, 0.45);
+    border-radius: 12px;
+    padding: 6px 12px;
+    text-align: right;
+    max-width: 270px;
+  }
+  #hubNameText {
+    font-family: 'Cinzel', serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: #fde047;
+  }
+  #missionObjectiveText {
+    font-size: 11px;
+    color: #e2e8f0;
+    margin-top: 2px;
+  }
+
+  /* Bottom Controls Bar & Dragon Energy */
+  #hudBottom {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+  #dragonEnergyWrap {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    background: var(--ink-dark);
+    border: 1px solid #38bdf8;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #bae6fd;
+  }
+  .controls-strip {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(15, 11, 9, 0.78);
+    border: 1px solid rgba(234, 179, 8, 0.3);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 11px;
+    color: #e2e8f0;
+  }
+  .controls-strip span b {
+    color: #facc15;
+  }
+
+  /* Toast Notification & Banner */
+  #toastContainer {
+    position: fixed;
+    top: 18%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .toast-msg {
+    background: linear-gradient(135deg, rgba(127, 29, 29, 0.94), rgba(24, 16, 12, 0.95));
+    border: 1px solid #facc15;
+    color: #fef9c3;
+    padding: 10px 20px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.6);
+    animation: fadeSlide 0.3s ease;
+    text-align: center;
+    max-width: 520px;
+  }
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* FPS Counter */
+  #fpsCounter {
+    position: fixed;
+    bottom: 14px;
+    left: 16px;
+    background: rgba(0,0,0,0.75);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: #4ade80;
+    font-family: monospace;
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  /* Modals & Panels */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 6, 5, 0.78);
+    backdrop-filter: blur(6px);
+    z-index: 50;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-backdrop.open {
+    display: flex;
+  }
+  .scroll-panel {
+    background: linear-gradient(180deg, #271712 0%, #170e0b 100%);
+    border: 2px solid #eab308;
+    border-radius: 20px;
+    width: min(860px, 95vw);
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 24px 28px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.85), inset 0 0 30px rgba(234, 179, 8, 0.08);
+    color: #fef3c7;
+  }
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(234, 179, 8, 0.35);
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+  .panel-title {
+    font-family: 'Cinzel', serif;
+    font-size: 22px;
+    font-weight: 800;
+    color: #facc15;
+  }
+
+  /* Buttons */
+  .btn {
+    background: linear-gradient(135deg, #b91c1c, #7f1d1d);
+    border: 1px solid #facc15;
+    color: #fef9c3;
+    padding: 9px 18px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    transition: transform 0.12s ease, filter 0.15s ease;
+  }
+  .btn:hover {
+    filter: brightness(1.16);
+    transform: translateY(-1px);
+  }
+  .btn:active {
+    transform: translateY(0);
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, #d97706, #b45309);
+    color: #fffbeb;
+  }
+  .btn-jade {
+    background: linear-gradient(135deg, #059669, #065f46);
+    border-color: #6ee7b7;
+  }
+  .btn-dark {
+    background: rgba(255,255,255,0.1);
+    border-color: rgba(255,255,255,0.28);
+  }
+
+  /* Dialogue & Cutscene Box */
+  #dialogueOverlay {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(to top, rgba(10, 7, 5, 0.92) 0%, rgba(10, 7, 5, 0.35) 55%, rgba(10, 7, 5, 0.55) 100%);
+    z-index: 45;
+    display: none;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 24px;
+  }
+  #dialogueOverlay.open {
+    display: flex;
+  }
+  .dialogue-box {
+    width: min(860px, 95vw);
+    background: linear-gradient(180deg, rgba(34, 20, 15, 0.96), rgba(18, 11, 8, 0.98));
+    border: 2px solid #eab308;
+    border-radius: 18px;
+    padding: 20px 24px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.85);
+  }
+  .speaker-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .speaker-name {
+    font-family: 'Cinzel', serif;
+    font-size: 18px;
+    font-weight: 800;
+    color: #facc15;
+  }
+  .speaker-role {
+    font-size: 12px;
+    background: rgba(234, 179, 8, 0.16);
+    border: 1px solid rgba(234, 179, 8, 0.4);
+    padding: 3px 10px;
+    border-radius: 999px;
+    color: #fde68a;
+  }
+  #dialogueText {
+    font-size: 15px;
+    line-height: 1.6;
+    color: #f8fafc;
+    min-height: 54px;
+    margin-bottom: 14px;
+  }
+  #dialogueChoices {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .choice-btn {
+    text-align: left;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(234, 179, 8, 0.45);
+    color: #fef3c7;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .choice-btn:hover {
+    background: rgba(220, 38, 38, 0.35);
+    border-color: #facc15;
+  }
+  .dialogue-hints {
+    margin-top: 10px;
+    font-size: 11px;
+    color: #94a3b8;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* Title Screen */
+  #titleScreen {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(127, 29, 29, 0.72) 0%, rgba(12, 8, 6, 0.96) 100%);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .title-card {
+    max-width: 760px;
+    width: 100%;
+    background: linear-gradient(180deg, rgba(32, 16, 12, 0.95), rgba(16, 9, 7, 0.98));
+    border: 2px solid #eab308;
+    border-radius: 24px;
+    padding: 32px;
+    text-align: center;
+    box-shadow: 0 30px 70px rgba(0,0,0,0.9);
+  }
+  .game-title {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(28px, 5vw, 46px);
+    font-weight: 800;
+    background: linear-gradient(to bottom, #fef08a, #eab308, #d97706);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 1px;
+  }
+  .subtitle {
+    color: #fca5a5;
+    font-weight: 600;
+    font-size: 14px;
+    margin-top: 6px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+  .story-intro {
+    margin: 18px 0;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(234, 179, 8, 0.25);
+    border-radius: 14px;
+    padding: 16px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #f1f5f9;
+    text-align: left;
+  }
+
+  /* Grid Cards inside Backpack / Shop / Journal / Map */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 12px;
+  }
+  .item-card {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(234, 179, 8, 0.3);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .id-card {
+    background: linear-gradient(135deg, #eff6ff, #dbeafe);
+    color: #1e293b;
+    border: 2px solid #2563eb;
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #worldMapCanvas {
+    width: 100%;
+    height: 440px;
+    border-radius: 14px;
+    border: 2px solid #b45309;
+    background: #e8d5b5;
+    display: block;
+    cursor: pointer;
+  }
+</style>
+
+<!-- Import Map for Three.js 0.160.0 -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+<div id="tempOverlay"></div>
+<div id="crosshair"></div>
+<div id="interactPrompt"><span class="key-badge">E</span> <span id="interactLabel">Interact</span></div>
+<div id="toastContainer"></div>
+<div id="fpsCounter">FPS: 60 | Quality: High</div>
+
+<!-- HUD Top Left -->
+<div id="hudTopLeft">
+  <div class="hud-card">
+    <div class="hero-badge">
+      <strong style="font-size:14px;color:#fef08a;">The Ultimate</strong>
+      <span class="grade-pill" id="hudGrade">Grade 7 (Age 12)</span>
+      <span id="hudOutfitBadge" style="font-size:11px;color:#93c5fd;">School Uniform</span>
+    </div>
+    <div class="bars-grid">
+      <div class="bar-item">
+        <div class="bar-label"><span>Health</span><span id="valHealth">100%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="barHealth" style="width:100%;background:#ef4444;"></div></div>
+      </div>
+      <div class="bar-item">
+        <div class="bar-label"><span>Energy</span><span id="valEnergy">100%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="barEnergy" style="width:100%;background:#eab308;"></div></div>
+      </div>
+      <div class="bar-item">
+        <div class="bar-label"><span>Fullness</span><span id="valHunger">85%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="barHunger" style="width:85%;background:#f97316;"></div></div>
+      </div>
+      <div class="bar-item">
+        <div class="bar-label"><span>Hydration</span><span id="valThirst">85%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="barThirst" style="width:85%;background:#38bdf8;"></div></div>
+      </div>
+    </div>
+    <div class="resource-row">
+      <div class="res-pill" title="Body Temperature">🌡️ <span id="hudBodyTemp">Comfortable (37°C)</span></div>
+      <div class="res-pill" title="Ancient Copper Coins">🪙 <span id="hudCoins">45 wen</span></div>
+      <div class="res-pill" title="Zodiac Companions">🐾 <span id="hudZodiacCount">0/12</span></div>
+      <div class="res-pill" title="Good Fortune">🏮 <span id="hudFortune">10</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- HUD Top Right -->
+<div id="hudTopRight">
+  <div class="watch-box">
+    <div>
+      <div class="watch-digital" id="watchTime">14:30</div>
+      <div class="watch-meta" id="watchMeta">Day 1 • Year 1559 • 12°C ☀️</div>
+    </div>
+    <div class="shichen-box">
+      <div class="shichen-title" id="shichenName">🐐 Hour of Goat</div>
+      <div class="shichen-sub" id="weatherLabel">Clear Afternoon</div>
+    </div>
+  </div>
+  <div id="minimapWrap">
+    <canvas id="minimapCanvas" width="160" height="160"></canvas>
+  </div>
+  <div id="locationBanner">
+    <div id="hubNameText">Shanghai — Ming Dynasty (1559)</div>
+    <div id="missionObjectiveText">Mission 1: Explore Yu Garden & learn the Legend of Nian</div>
+  </div>
+</div>
+
+<!-- HUD Bottom -->
+<div id="hudBottom">
+  <div id="dragonEnergyWrap">
+    🐉 Old River Dragon Flight Energy:
+    <div class="bar-track" style="width:160px;height:9px;"><div class="bar-fill" id="barDragonEnergy" style="width:100%;background:#38bdf8;"></div></div>
+    <span id="dragonEnergyText">100%</span>
+  </div>
+  <div class="controls-strip">
+    <span><b>WASD</b> Move/Fly</span>
+    <span><b>Shift</b> Sprint/Boost</span>
+    <span><b>Space/Ctrl</b> Jump/Altitude</span>
+    <span><b>E</b> Interact/Door/Shop</span>
+    <span><b>F</b> Vehicle/Dragon</span>
+    <span><b>R</b> Call Dragon</span>
+    <span><b>I</b> Backpack</span>
+    <span><b>H</b> Health</span>
+    <span><b>M</b> Map</span>
+    <span><b>J</b> Journal</span>
+    <span><b>Esc</b> Pause</span>
+  </div>
+</div>
+
+<!-- Title Screen -->
+<div id="titleScreen">
+  <div class="title-card">
+    <div class="subtitle">Unit 5: CNY Legends Open-World Educational Adventure</div>
+    <h1 class="game-title">CHINESE ULTIMATES</h1>
+    <div class="story-intro">
+      <p style="margin-bottom:8px;">
+        <strong>Chinese New Year's Eve, Today's World:</strong> You are <strong>The Ultimate</strong>, a time-traveling Grade 7 student at a lantern festival. In your own time, the coming Chinese New Year on <strong>6 February 2027</strong> begins the <strong>Year of the Goat</strong>.
+      </p>
+      <p style="margin-bottom:8px;">
+        When you light an ancient crimson lantern, swirling golden light carries you back into legendary ancient China! With only your school uniform, backpack, evolving school ID card, and digital wristwatch, you must travel across six historical eras, master <strong>Multiplication, English Vocabulary, and Fractions</strong>, gather the <strong>12 Zodiac Companions</strong>, awaken the <strong>Old River Dragon</strong>, and defeat the cheeky monster <strong>Nian</strong> on the Great Wall using only wisdom, kindness, and folklore—before graduating back home!
+      </p>
+      <p style="font-size:12px;color:#fde68a;">
+        ✨ Includes 6 open-world historical hubs, enterable 3D interiors, day/night shichen clock, weather & body temperature survival, 6 ancient inventions + your custom <strong>Red & Gold Retrofuturistic Flying Car</strong>!
+      </p>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:16px;">
+      <button class="btn btn-gold" id="btnStartGame" style="font-size:16px;padding:13px 32px;">🏮 Light the Red Lantern & Start Adventure</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cutscene / Dialogue / Quiz Overlay -->
+<div id="dialogueOverlay">
+  <div class="dialogue-box">
+    <div class="speaker-row">
+      <div class="speaker-name" id="dlgSpeaker">Villager</div>
+      <div class="speaker-role" id="dlgRole">Shanghai • Ming Dynasty</div>
+    </div>
+    <div id="dialogueText">Welcome traveler!</div>
+    <div id="dialogueChoices"></div>
+    <div class="dialogue-hints">
+      <span>Click an option or press <b>1–4</b> • Press <b>Enter</b> to advance</span>
+      <span id="dlgProgress"></span>
+    </div>
+  </div>
+</div>
+
+<!-- Backpack & Wardrobe Modal (I) -->
+<div class="modal-backdrop" id="modalBackpack">
+  <div class="scroll-panel">
+    <div class="panel-header">
+      <div class="panel-title">🎒 Time-Traveler's Backpack & Wardrobe</div>
+      <button class="btn btn-dark" onclick="window.closeAllModals()">Close [I / Esc]</button>
+    </div>
+    <div class="id-card" id="schoolIdCard">
+      <div>
+        <div style="font-size:11px;font-weight:700;color:#1d4ed8;text-transform:uppercase;">Modern World Student Identification</div>
+        <div style="font-size:18px;font-weight:800;" id="idHeroName">The Ultimate</div>
+        <div style="font-size:13px;font-weight:600;" id="idGradeLine">Grade 7 • Age 12 • Time-Traveler</div>
+        <div style="font-size:11px;color:#475569;margin-top:4px;">Remember: CNY on 6 Feb 2027 begins the Year of the Goat!</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:28px;">🪪</div>
+        <div style="font-size:11px;font-weight:700;color:#059669;" id="idMissionCount">Missions: 0 / 6</div>
+      </div>
+    </div>
+
+    <h3 style="color:#fde047;margin-bottom:8px;font-size:15px;">👘 Equipped Outfit (Warmth & Rain Protection)</h3>
+    <div class="grid-2" id="wardrobeGrid" style="margin-bottom:18px;"></div>
+
+    <h3 style="color:#fde047;margin-bottom:8px;font-size:15px;">🥟 Food, Tea & Herbal Medicine</h3>
+    <div class="grid-2" id="inventoryGrid"></div>
+  </div>
+</div>
+
+<!-- Health & Survival Screen (H) -->
+<div class="modal-backdrop" id="modalHealth">
+  <div class="scroll-panel">
+    <div class="panel-header">
+      <div class="panel-title">❤️ Health, Body Temperature & Survival Guide</div>
+      <button class="btn btn-dark" onclick="window.closeAllModals()">Close [H / Esc]</button>
+    </div>
+    <div id="healthDetailsContent" style="line-height:1.65;font-size:14px;"></div>
+  </div>
+</div>
+
+<!-- Ancient Scroll Map Modal (M) -->
+<div class="modal-backdrop" id="modalMap">
+  <div class="scroll-panel">
+    <div class="panel-header">
+      <div class="panel-title">🗺️ Painted Scroll Map of Ancient China</div>
+      <button class="btn btn-dark" onclick="window.closeAllModals()">Close [M / Esc]</button>
+    </div>
+    <p style="font-size:12px;color:#fde68a;margin-bottom:10px;">
+      Click any discovered hub or landmark on the scroll map to hire a post-horse carriage / river boat fast-travel (costs 5 wen, or free with Dragon Pearl!).
+    </p>
+    <canvas id="worldMapCanvas" width="800" height="440"></canvas>
+    <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:12px;color:#cbd5e1;">
+      <span>🔴 Hubs & Missions • 🌊 Yangtze & Yellow Rivers • 💧 Grand Canal • 🐉 Dragon Gate</span>
+      <span id="mapCursorCoords">Explore the open world to clear the mist!</span>
+    </div>
+  </div>
+</div>
+
+<!-- Clue Journal & Zodiac Modal (J) -->
+<div class="modal-backdrop" id="modalJournal">
+  <div class="scroll-panel">
+    <div class="panel-header">
+      <div class="panel-title">📜 Folktale Clue Journal & 12 Zodiac Companions</div>
+      <button class="btn btn-dark" onclick="window.closeAllModals()">Close [J / Esc]</button>
+    </div>
+    <h3 style="color:#fde047;margin-bottom:8px;font-size:15px;">🐾 Discovered Zodiac Companions</h3>
+    <div class="grid-2" id="zodiacJournalGrid" style="margin-bottom:18px;"></div>
+    <h3 style="color:#fde047;margin-bottom:8px;font-size:15px;">🔎 Clues, Tricksters Unmasked & Historical Facts</h3>
+    <div id="cluesList" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+
+<!-- Pause Menu (Esc) -->
+<div class="modal-backdrop" id="modalPause">
+  <div class="scroll-panel" style="max-width:480px;text-align:center;">
+    <div class="panel-header">
+      <div class="panel-title">⏸️ Game Paused</div>
+      <button class="btn btn-dark" onclick="window.resumeGame()">Resume</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;margin-top:10px;">
+      <button class="btn btn-gold" onclick="window.resumeGame()">▶️ Resume Adventure</button>
+      <div class="item-card" style="flex-direction:row;align-items:center;">
+        <span>Graphics Quality (GTX 1650 Optimized):</span>
+        <select id="selectGraphics" class="btn btn-dark" onchange="window.setGraphicsQuality(this.value)">
+          <option value="high" selected>High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+      <div class="item-card" style="flex-direction:row;align-items:center;">
+        <span>Show FPS Counter:</span>
+        <button class="btn btn-dark" id="btnToggleFps" onclick="window.toggleFps()">ON</button>
+      </div>
+      <div class="item-card" style="flex-direction:row;align-items:center;">
+        <span>Pentatonic Music & SFX Audio:</span>
+        <button class="btn btn-dark" id="btnToggleMute" onclick="window.toggleMute()">Unmuted 🔊</button>
+      </div>
+      <button class="btn" onclick="location.reload()">🔄 Restart Journey</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { Water } from 'three/addons/objects/Water.js';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+
+/**
+ * ============================================================================
+ * 1. CURRICULUM QUESTION BANK (Multiplication, English Vocabulary, Fractions)
+ *    Tailored for kids aged 10-15 (Grades 7-12 progression)
+ * ============================================================================
+ */
+const QUESTION_BANK = [
+  // Multiplication
+  { topic: "Multiplication", q: "A Shanghai lantern maker hangs 8 rows of 7 red silk lanterns along Yu Garden. How many lanterns is that in total?", options: ["56 lanterns", "54 lanterns", "63 lanterns", "49 lanterns"], correct: 0, explain: "8 × 7 = 56 red lanterns lighting up the Ming dynasty courtyard!" },
+  { topic: "Multiplication", q: "Each Silk Road camel in Chang'an carries 12 bolts of fine brocade. If 9 camels arrive at the West Market, how many bolts of silk are there?", options: ["98 bolts", "108 bolts", "112 bolts", "96 bolts"], correct: 1, explain: "12 × 9 = 108 bolts of Sichuan brocade!" },
+  { topic: "Multiplication", q: "In the Forbidden City kitchen, 15 cooks each fold 14 New Year dumplings. How many dumplings do they make altogether?", options: ["190 dumplings", "210 dumplings", "225 dumplings", "205 dumplings"], correct: 1, explain: "15 × 14 = 15 × (10 + 4) = 150 + 60 = 210 dumplings!" },
+  { topic: "Multiplication", q: "A beacon tower guard on the Great Wall stacks 16 bundles of firewood, each containing 12 logs. How many logs are ready for the signal fire?", options: ["182 logs", "192 logs", "176 logs", "204 logs"], correct: 1, explain: "16 × 12 = 192 logs!" },
+  { topic: "Multiplication", q: "On the Li River in Guilin, 6 bamboo rafts each carry 4 trained cormorant birds. How many cormorants are fishing together?", options: ["24 birds", "28 birds", "20 birds", "32 birds"], correct: 0, explain: "6 × 4 = 24 cormorant birds!" },
+
+  // English Vocabulary
+  { topic: "English Vocabulary", q: "In ancient Chengdu, artisans wove 'brocade' silk. What does the English word 'brocade' mean?", options: ["A rich fabric woven with raised patterns, often with gold or silver thread", "A rough wooden boat paddle", "A type of mountain bamboo soup", "A clay roof tile"], correct: 0, explain: "'Brocade' is richly decorative woven fabric—Chengdu was nicknamed the Brocade City!" },
+  { topic: "English Vocabulary", q: "The Old River Dragon is described as 'benevolent' and wise. What does 'benevolent' mean?", options: ["Well-meaning, kind, and generous", "Loud and aggressive", "Invisible and shy", "Forgetful and sleepy"], correct: 0, explain: "'Benevolent' means kind and wanting to help others, just like folklore water dragons bringing rain to farmers!" },
+  { topic: "English Vocabulary", q: "A trickster in the market tries to 'deceive' travelers with false directions. What is the best synonym for 'deceive'?", options: ["Mislead", "Assist", "Celebrate", "Illuminate"], correct: 0, explain: "'Deceive' means to trick or mislead someone into believing something false." },
+  { topic: "English Vocabulary", q: "The Great Wall winds across steep mountain 'ridges'. What is a 'ridge'?", options: ["A long, narrow elevated crest or hilltop", "A deep underground cave", "A flat sandy beach", "A wooden bridge over a pond"], correct: 0, explain: "A 'ridge' is the high, narrow crest along the top of mountains where watchtowers stand." },
+  { topic: "English Vocabulary", q: "Xuanzang set out on an arduous 'pilgrimage' from Chang'an in 629 CE. What does 'arduous' mean?", options: ["Involving great effort, tiring, and difficult", "Short and effortless", "Funny and silly", "Cold and wet"], correct: 0, explain: "'Arduous' means requiring tremendous effort and endurance." },
+
+  // Fractions
+  { topic: "Fractions", q: "A giant panda in Chengdu eats 3/4 of a 20 kg bundle of fresh bamboo shoots in the morning. How many kilograms of bamboo did it eat?", options: ["15 kg", "12 kg", "16 kg", "10 kg"], correct: 0, explain: "3/4 of 20 = (20 ÷ 4) × 3 = 5 × 3 = 15 kg!" },
+  { topic: "Fractions", q: "You walk 2/5 of the stone path to the Dragon Gate waterfall, and then ride a river boat for another 1/5 of the distance. What fraction of the journey have you completed?", options: ["3/5", "3/10", "2/25", "4/5"], correct: 0, explain: "2/5 + 1/5 = 3/5 of the journey!" },
+  { topic: "Fractions", q: "At a Guilin New Year feast, a family shares 2/3 of a platter of 18 steamed dumplings. How many dumplings were eaten?", options: ["12 dumplings", "9 dumplings", "14 dumplings", "6 dumplings"], correct: 0, explain: "2/3 of 18 = (18 ÷ 3) × 2 = 6 × 2 = 12 dumplings!" },
+  { topic: "Fractions", q: "Which fraction is equivalent to 3/4 of a string of ancient copper coins?", options: ["9/12", "6/10", "4/6", "8/12"], correct: 0, explain: "Multiply numerator and denominator by 3: (3×3)/(4×3) = 9/12!" },
+  { topic: "Fractions", q: "A Silk Road merchant sells 1/2 of his tea bricks in the morning and 1/4 in the afternoon. What fraction of his tea bricks is left?", options: ["1/4", "1/2", "3/4", "2/6"], correct: 0, explain: "1 - (1/2 + 1/4) = 1 - 3/4 = 1/4 left!" }
+];
+
+function getRandomQuestions(count = 1) {
+  const pool = [...QUESTION_BANK];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count);
+}
+
+/**
+ * ============================================================================
+ * 2. WEB AUDIO API PROCEDURAL SOUND & PENTATONIC MUSIC ENGINE
+ * ============================================================================
+ */
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.musicTimer = null;
+    // Chinese Pentatonic Scale (C4, D4, E4, G4, A4, C5, D5, E5)
+    this.notes = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+      this.startPentatonicAmbience();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  setMute(m) {
+    this.muted = m;
+  }
+
+  playTone(freq, duration = 0.5, type = 'triangle', volume = 0.08, delay = 0) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  // Soft Guzheng / Bamboo Flute ambient melody
+  startPentatonicAmbience() {
+    if (this.musicTimer) clearInterval(this.musicTimer);
+    let step = 0;
+    this.musicTimer = setInterval(() => {
+      if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+      if (Math.random() < 0.72) {
+        const idx = (step * 3 + Math.floor(Math.random() * 4)) % this.notes.length;
+        const freq = this.notes[idx];
+        // Plucked guzheng harmonic
+        this.playTone(freq, 1.4, 'triangle', 0.035, 0);
+        if (Math.random() < 0.35) {
+          this.playTone(freq * 0.5, 1.8, 'sine', 0.025, 0.25);
+        }
+      }
+      step++;
+    }, 1100);
+  }
+
+  playGong() {
+    if (this.muted || !this.ctx) return;
+    this.playTone(130.81, 2.4, 'sine', 0.16, 0);
+    this.playTone(196.00, 2.0, 'triangle', 0.09, 0.05);
+    this.playTone(261.63, 1.5, 'sine', 0.06, 0.1);
+  }
+
+  playCoin() {
+    this.playTone(987.77, 0.15, 'sine', 0.08, 0);
+    this.playTone(1318.51, 0.3, 'sine', 0.08, 0.08);
+  }
+
+  playTricksterUnmask() {
+    this.playTone(392.00, 0.15, 'sawtooth', 0.06, 0);
+    this.playTone(311.13, 0.15, 'sawtooth', 0.06, 0.14);
+    this.playTone(261.63, 0.35, 'sawtooth', 0.07, 0.28);
+  }
+
+  playFestivalFirecrackers() {
+    for (let i = 0; i < 8; i++) {
+      const f = this.notes[i % this.notes.length];
+      this.playTone(f, 0.35, 'triangle', 0.09, i * 0.12);
+    }
+    this.playGong();
+  }
+}
+
+const sound = new SoundEngine();
+
+/**
+ * ============================================================================
+ * 3. PROCEDURAL PBR TEXTURES & NORMAL MAPS (Canvas API)
+ * ============================================================================
+ */
+function createProceduralTexture(type, width = 256, height = 256) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+
+  if (type === 'stone') {
+    ctx.fillStyle = '#6b7280';
+    ctx.fillRect(0, 0, width, height);
+    const rows = 8, cols = 4;
+    const bh = height / rows, bw = width / cols;
+    for (let r = 0; r < rows; r++) {
+      const offset = (r % 2) * (bw * 0.5);
+      for (let c = -1; c <= cols; c++) {
+        const shade = 95 + Math.floor(Math.random() * 35);
+        ctx.fillStyle = `rgb(${shade},${shade + 2},${shade + 5})`;
+        ctx.fillRect(c * bw + offset + 2, r * bh + 2, bw - 4, bh - 4);
+      }
+    }
+  } else if (type === 'rammedEarth') {
+    ctx.fillStyle = '#a88963';
+    ctx.fillRect(0, 0, width, height);
+    for (let y = 0; y < height; y += 6) {
+      const v = 140 + Math.floor(Math.random() * 35);
+      ctx.fillStyle = `rgba(${v + 20}, ${v}, ${v - 30}, 0.45)`;
+      ctx.fillRect(0, y, width, 4);
+    }
+  } else if (type === 'redLacquer') {
+    ctx.fillStyle = '#8b1616';
+    ctx.fillRect(0, 0, width, height);
+    for (let i = 0; i < 140; i++) {
+      ctx.fillStyle = `rgba(180, 35, 25, ${Math.random() * 0.16})`;
+      ctx.fillRect(Math.random() * width, 0, 2, height);
+    }
+  } else if (type === 'roofTile') {
+    ctx.fillStyle = '#27272a';
+    ctx.fillRect(0, 0, width, height);
+    const cols = 12;
+    const cw = width / cols;
+    for (let c = 0; c < cols; c++) {
+      const grad = ctx.createLinearGradient(c * cw, 0, (c + 1) * cw, 0);
+      grad.addColorStop(0, '#18181b');
+      grad.addColorStop(0.5, '#52525b');
+      grad.addColorStop(1, '#18181b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(c * cw, 0, cw, height);
+    }
+  } else if (type === 'goldRoofTile') {
+    const cols = 12;
+    const cw = width / cols;
+    for (let c = 0; c < cols; c++) {
+      const grad = ctx.createLinearGradient(c * cw, 0, (c + 1) * cw, 0);
+      grad.addColorStop(0, '#92400e');
+      grad.addColorStop(0.5, '#facc15');
+      grad.addColorStop(1, '#92400e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(c * cw, 0, cw, height);
+    }
+  } else if (type === 'wood') {
+    ctx.fillStyle = '#5c3a21';
+    ctx.fillRect(0, 0, width, height);
+    for (let x = 0; x < width; x += 3) {
+      const shade = 75 + Math.floor(Math.sin(x * 0.15) * 18 + Math.random() * 15);
+      ctx.fillStyle = `rgb(${shade + 25}, ${shade}, ${Math.max(15, shade - 25)})`;
+      ctx.fillRect(x, 0, 2, height);
+    }
+  } else if (type === 'lantern') {
+    const grad = ctx.createRadialGradient(width / 2, height / 2, 10, width / 2, height / 2, width * 0.6);
+    grad.addColorStop(0, '#fef08a');
+    grad.addColorStop(0.45, '#ef4444');
+    grad.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 4;
+    for (let y = 24; y < height; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+  } else if (type === 'ground') {
+    ctx.fillStyle = '#4d6b3c';
+    ctx.fillRect(0, 0, width, height);
+    for (let i = 0; i < 1500; i++) {
+      const x = Math.random() * width;
+      const y = Math.random() * height;
+      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(92, 128, 64, 0.35)' : 'rgba(65, 85, 48, 0.35)';
+      ctx.fillRect(x, y, 4, 4);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Generate matching bump/normal height texture
+function createBumpTexture(type) {
+  const tex = createProceduralTexture(type, 128, 128);
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
+}
+
+const TEXTURES = {
+  stone: createProceduralTexture('stone'),
+  stoneBump: createBumpTexture('stone'),
+  rammedEarth: createProceduralTexture('rammedEarth'),
+  redLacquer: createProceduralTexture('redLacquer'),
+  roofTile: createProceduralTexture('roofTile'),
+  goldRoofTile: createProceduralTexture('goldRoofTile'),
+  wood: createProceduralTexture('wood'),
+  woodBump: createBumpTexture('wood'),
+  lantern: createProceduralTexture('lantern'),
+  ground: createProceduralTexture('ground')
+};
+
+const MATERIALS = {
+  stone: new THREE.MeshStandardMaterial({ map: TEXTURES.stone, bumpMap: TEXTURES.stoneBump, bumpScale: 0.08, roughness: 0.85, metalness: 0.05 }),
+  rammedEarth: new THREE.MeshStandardMaterial({ map: TEXTURES.rammedEarth, bumpMap: TEXTURES.rammedEarth, bumpScale: 0.1, roughness: 0.92, metalness: 0.02 }),
+  redLacquer: new THREE.MeshStandardMaterial({ map: TEXTURES.redLacquer, roughness: 0.28, metalness: 0.15 }),
+  roofTile: new THREE.MeshStandardMaterial({ map: TEXTURES.roofTile, roughness: 0.35, metalness: 0.25 }),
+  goldRoofTile: new THREE.MeshStandardMaterial({ map: TEXTURES.goldRoofTile, roughness: 0.22, metalness: 0.65 }),
+  wood: new THREE.MeshStandardMaterial({ map: TEXTURES.wood, bumpMap: TEXTURES.woodBump, bumpScale: 0.05, roughness: 0.72, metalness: 0.05 }),
+  paperWindow: new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 0.25, roughness: 0.9 }),
+  lanternGlow: new THREE.MeshStandardMaterial({ map: TEXTURES.lantern, emissive: 0xff4500, emissiveIntensity: 1.4, roughness: 0.4 }),
+  jade: new THREE.MeshPhysicalMaterial({ color: 0x10b981, roughness: 0.15, metalness: 0.05, transmission: 0.35, thickness: 0.8 }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.22, metalness: 0.88 }),
+  bronze: new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.38, metalness: 0.78 }),
+  snow: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8, metalness: 0.02 }),
+  bamboo: new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.45, metalness: 0.05 })
+};
+
+/**
+ * ============================================================================
+ * 4. WORLD GEOGRAPHY, 6 HISTORICAL HUBS, ZODIAC, VEHICLES & SHICHEN CLOCK
+ * ============================================================================
+ */
+const SHICHEN_HOURS = [
+  { name: "Rat", icon: "🐀", range: "23:00–01:00" },
+  { name: "Ox", icon: "🐂", range: "01:00–03:00" },
+  { name: "Tiger", icon: "🐅", range: "03:00–05:00" },
+  { name: "Rabbit", icon: "🐇", range: "05:00–07:00" },
+  { name: "Dragon", icon: "🐉", range: "07:00–09:00" },
+  { name: "Snake", icon: "🐍", range: "09:00–11:00" },
+  { name: "Horse", icon: "🐎", range: "11:00–13:00" },
+  { name: "Goat", icon: "🐐", range: "13:00–15:00" },
+  { name: "Monkey", icon: "🐒", range: "15:00–17:00" },
+  { name: "Rooster", icon: "🐓", range: "17:00–19:00" },
+  { name: "Dog", icon: "🐕", range: "19:00–21:00" },
+  { name: "Pig", icon: "🐖", range: "21:00–23:00" }
+];
+
+function getShichen(hour) {
+  const idx = Math.floor(((hour + 1) % 24) / 2);
+  return SHICHEN_HOURS[idx];
+}
+
+// 6 Historical Hubs + Dragon Gate Waterfall across the 8km x 8km Ancient China World
+const HUBS = [
+  {
+    id: 'shanghai',
+    name: 'Shanghai — Ming Dynasty (1559)',
+    shortName: 'Shanghai (1559)',
+    grade: 7,
+    age: 12,
+    year: 1559,
+    x: 1650,
+    z: 350,
+    baseTemp: 11,
+    fogDensity: 0.0014,
+    startHour: 14.5,
+    weather: 'Clear Sunny Afternoon',
+    folktale: 'The Legend of Nian',
+    vehicleName: 'Floating Lantern Boat',
+    vehicleDesc: 'Glides smoothly over ponds, rivers, and the Grand Canal.',
+    zodiacPair: ['Rat', 'Ox'],
+    timeTravelLine: "In my time, there are gleaming skyscrapers across this Huangpu River!",
+    fact: "Yu Garden was first built in 1559 in the Ming dynasty, and Shanghai built its defensive city wall in 1553."
+  },
+  {
+    id: 'chengdu',
+    name: 'Chengdu — Ancient Sichuan ("Brocade City")',
+    shortName: 'Chengdu (Sichuan)',
+    grade: 8,
+    age: 13,
+    year: 980,
+    x: -1750,
+    z: 450,
+    baseTemp: 9,
+    fogDensity: 0.0032,
+    startHour: 8.5,
+    weather: 'Soft Bamboo Mist',
+    folktale: 'Ma Liang and the Magic Paintbrush',
+    vehicleName: 'Bamboo Hover-Sledge',
+    vehicleDesc: 'Floats gracefully over mountain bamboo paths.',
+    zodiacPair: ['Tiger', 'Rabbit'],
+    timeTravelLine: "In my time, Chengdu is world-famous for giant panda conservation research bases!",
+    fact: "Chengdu was nicknamed 'the Brocade City' for its silk weaving. Red pandas are a distinct species from giant pandas!"
+  },
+  {
+    id: 'guilin',
+    name: 'Guilin — Li River Karst Peaks',
+    shortName: 'Guilin (Li River)',
+    grade: 9,
+    age: 14,
+    year: 1120,
+    x: -450,
+    z: 1850,
+    baseTemp: 16,
+    fogDensity: 0.0030,
+    startHour: 7.5,
+    weather: 'Misty River Morning',
+    folktale: 'The Great Race of the Zodiac',
+    vehicleName: 'Flying Lotus Raft',
+    vehicleDesc: 'Rises gently between the towering limestone karst peaks.',
+    zodiacPair: ['Dragon', 'Snake'],
+    timeTravelLine: "In my time, this exact Li River karst scenery is printed on the 20-yuan banknote!",
+    fact: "Karst peaks form from dissolved limestone over millions of years, and fishermen have fished with trained cormorants here for centuries."
+  },
+  {
+    id: 'changan',
+    name: "Chang'an (Xi'an) — Tang Dynasty (629 CE)",
+    shortName: "Chang'an (629 CE)",
+    grade: 10,
+    age: 15,
+    year: 629,
+    x: -350,
+    z: -550,
+    baseTemp: 4,
+    fogDensity: 0.0016,
+    startHour: 16.5,
+    weather: 'Dry Golden Afternoon',
+    folktale: 'Journey to the West',
+    vehicleName: 'Clockwork Bronze Wing-Bicycle',
+    vehicleDesc: 'Clockwork bronze bicycle with paper wings that hops over courtyards.',
+    zodiacPair: ['Horse', 'Goat'],
+    timeTravelLine: "In my time, farmers discovered thousands of life-sized clay soldiers near here in 1974—the Terracotta Army!",
+    fact: "In 629 CE, monk Xuanzang left Chang'an—the eastern end of the Silk Road—to travel west to India for Buddhist scriptures."
+  },
+  {
+    id: 'beijing',
+    name: 'Beijing — Forbidden City, Ming Dynasty (1420)',
+    shortName: 'Beijing (1420)',
+    grade: 11,
+    age: 16,
+    year: 1420,
+    x: 650,
+    z: -1650,
+    baseTemp: -3,
+    fogDensity: 0.0018,
+    startHour: 11.0,
+    weather: 'Crisp Winter Light Snow',
+    folktale: 'The Kitchen God',
+    vehicleName: 'Jade Sky-Carriage',
+    vehicleDesc: 'Pulled by two luminous cloud-horses above the winter snow.',
+    zodiacPair: ['Monkey', 'Rooster'],
+    timeTravelLine: "In my time, this imperial palace is the Palace Museum and anyone can visit!",
+    fact: "The Forbidden City was built from 1406 to 1420 and served as the imperial palace for 24 Ming and Qing emperors."
+  },
+  {
+    id: 'greatwall',
+    name: 'The Great Wall — Qin Dynasty Ridges',
+    shortName: 'Great Wall (Qin)',
+    grade: 12,
+    age: 17,
+    year: -214,
+    x: 680,
+    z: -2450,
+    baseTemp: -7,
+    fogDensity: 0.0020,
+    startHour: 17.8,
+    weather: 'Cold Sunset Turning to Starry Night',
+    folktale: 'Lady Meng Jiang & Final Challenge vs Nian',
+    vehicleName: 'Silk Kite Glider',
+    vehicleDesc: 'Soars smoothly from beacon tower to beacon tower along the mountain ridge.',
+    zodiacPair: ['Dog', 'Pig'],
+    timeTravelLine: "In my time, all sections of the Great Wall measure over 21,000 km—and it's a myth that you can see it from space with the naked eye!",
+    fact: "Qin Shi Huang unified older northern walls into a long defensive wall; the brick walls visited today were rebuilt much later in the Ming dynasty."
+  }
+];
+
+// Special Landmark: Dragon Gate Waterfall on the Yellow River (between Chang'an and Beijing)
+const DRAGON_GATE = {
+  id: 'dragongate',
+  name: 'Dragon Gate Waterfall (Yellow River)',
+  x: 150,
+  z: -1150
+};
+
+// Custom Player Vehicle: Red & Gold Retrofuturistic Flying Car
+const CUSTOM_VEHICLE = {
+  id: 'chrono_cruiser',
+  name: 'Red & Gold Chrono-Cruiser',
+  desc: 'Your signature retrofuturistic red-and-gold hovering coupe with brass fins & lantern headlights!',
+  x: 1615,
+  z: 335
+};
+
+const ZODIAC_DATA = [
+  { name: 'Rat', icon: '🐀', order: 1, hub: 'shanghai', trait: 'Quick-witted, resourceful, and charming', hour: '23:00–01:00', fact: '1st in the Zodiac! According to legend, the Rat rode on the Ox’s back across the river and leaped ahead at the finish line.' },
+  { name: 'Ox', icon: '🐂', order: 2, hub: 'shanghai', trait: 'Diligent, dependable, and strong', hour: '01:00–03:00', fact: '2nd in the Zodiac! The Ox kindly carried the Rat across the river during the Great Race.' },
+  { name: 'Tiger', icon: '🐅', order: 3, hub: 'chengdu', trait: 'Brave, confident, and protective', hour: '03:00–05:00', fact: '3rd in the Zodiac! The Tiger swam fiercely against strong river currents to finish third.' },
+  { name: 'Rabbit', icon: '🐇', order: 4, hub: 'chengdu', trait: 'Gentle, clever, and vigilant', hour: '05:00–07:00', fact: '4th in the Zodiac! The Rabbit hopped across stepping stones and a floating log to cross the river.' },
+  { name: 'Dragon', icon: '🐉', order: 5, hub: 'guilin', trait: 'Noble, generous, and imaginative', hour: '07:00–09:00', fact: '5th in the Zodiac! Even though the Dragon could fly straight to the finish, it paused to bring rain to a thirsty village!' },
+  { name: 'Snake', icon: '🐍', order: 6, hub: 'guilin', trait: 'Wise, calm, and intuitive', hour: '09:00–11:00', fact: '6th in the Zodiac! The gentle Snake coiled quietly around the Horse’s hoof until the finish line.' },
+  { name: 'Horse', icon: '🐎', order: 7, hub: 'changan', trait: 'Energetic, warm-hearted, and free-spirited', hour: '11:00–13:00', fact: '7th in the Zodiac! Celebrated along the Silk Road for speed and endurance.' },
+  { name: 'Goat', icon: '🐐', order: 8, hub: 'changan', trait: 'Peaceful, creative, and sympathetic', hour: '13:00–15:00', fact: '8th in the Zodiac! And in your own future timeline, Chinese New Year on 6 February 2027 begins the Year of the Goat!' },
+  { name: 'Monkey', icon: '🐒', order: 9, hub: 'beijing', trait: 'Playful, curious, and inventive', hour: '15:00–17:00', fact: '9th in the Zodiac! The Monkey teamed up with the Rooster and Goat on a wooden raft.' },
+  { name: 'Rooster', icon: '🐓', order: 10, hub: 'beijing', trait: 'Observant, punctual, and courageous', hour: '17:00–19:00', fact: '10th in the Zodiac! The Rooster spotted the raft and crowed to guide its friends across.' },
+  { name: 'Dog', icon: '🐕', order: 11, hub: 'greatwall', trait: 'Loyal, honest, and kind', hour: '19:00–21:00', fact: '11th in the Zodiac! The Dog finished eleventh because it stopped to splash and play in the clear river water.' },
+  { name: 'Pig', icon: '🐖', order: 12, hub: 'greatwall', trait: 'Compassionate, generous, and cheerful', hour: '21:00–23:00', fact: '12th in the Zodiac! The Pig stopped for a tasty snack and a short nap before happily finishing twelfth.' }
+];
+
+const SHOP_ITEMS = [
+  { id: 'bun', name: 'Warm Steamed Bun (Baozi)', type: 'food', price: 2, hunger: 22, thirst: 0, energy: 8, health: 4, temp: 2, desc: 'Healthy warm snack steamed in bamboo baskets.' },
+  { id: 'noodles', name: 'Longevity Noodle Bowl', type: 'food', price: 5, hunger: 45, thirst: 12, energy: 18, health: 10, temp: 5, desc: 'Traditional New Year noodles symbolizing a long, healthy life!' },
+  { id: 'tea', name: 'Hot Jasmine & Ginger Tea', type: 'drink', price: 3, hunger: 2, thirst: 35, energy: 12, health: 6, temp: 7, desc: 'Warms your body in cold northern winters and restores hydration.' },
+  { id: 'springwater', name: 'Cool Mountain Spring Water', type: 'drink', price: 2, hunger: 0, thirst: 42, energy: 8, health: 4, temp: -5, desc: 'Refreshing pure water—great if you get too warm!' },
+  { id: 'candy', name: 'Fried Sugar Fritters (Junk Food)', type: 'food', price: 3, hunger: 18, thirst: -12, energy: 10, health: -6, temp: 1, desc: 'Tasty street treat, but too much sugar lowers health and makes you thirsty.' },
+  { id: 'herbs', name: 'Herbal Recovery Tonic', type: 'medicine', price: 12, hunger: 5, thirst: 15, energy: 25, health: 40, temp: 3, desc: 'Brewed by an ancient herbalist doctor to cure chills and fatigue.' },
+  { id: 'raincoat', name: 'Woven Bamboo Straw Raincoat', type: 'outfit', price: 18, warmth: 6, rainProof: true, desc: 'Keeps you dry in rain showers and when riding the rain-bringing Dragon!' },
+  { id: 'cottonCoat', name: 'Padded Silk-Cotton Winter Jacket', type: 'outfit', price: 30, warmth: 16, rainProof: false, desc: 'Essential warmth for Chang’an and snowy Beijing.' },
+  { id: 'furCloak', name: 'Northern Scholar Fur-Lined Cloak', type: 'outfit', price: 55, warmth: 26, rainProof: true, desc: 'Maximum cold & wind protection for the freezing Great Wall ridges!' }
+];
+
+/**
+ * ============================================================================
+ * 5. GLOBAL GAME STATE
+ * ============================================================================
+ */
+const state = {
+  started: false,
+  paused: false,
+  dialogueOpen: false,
+  modalOpen: null,
+  graphicsQuality: 'high',
+  showFps: true,
+
+  // Hero growth & survival
+  heroName: 'The Ultimate',
+  grade: 7,
+  age: 12,
+  missionsCompleted: 0, // 0..6
+  currentHubIndex: 0,
+  coins: 45,
+  fortune: 10,
+
+  // Survival meters
+  health: 100,
+  energy: 100,
+  hunger: 85,
+  thirst: 85,
+  bodyTemp: 37.0, // 35.0 freezing .. 37.0 comfortable .. 39.0 overheating
+  wetness: 0,
+
+  // Wardrobe & Inventory
+  equippedOutfit: 'uniform',
+  ownedOutfits: ['uniform'],
+  inventory: {
+    bun: 2,
+    tea: 2,
+    springwater: 1
+  },
+
+  // Time & Weather
+  gameMinutes: 14 * 60 + 30, // 14:30
+  day: 1,
+  year: 1559,
+  outsideTemp: 12,
+  weatherType: 'clear', // clear, mist, rain, snow
+  rainIntensity: 0,
+  snowIntensity: 0,
+
+  // Progression collections
+  zodiacFound: [], // array of names
+  clues: [
+    "Time-Traveler Fact: In your own time, Chinese New Year on 6 February 2027 begins the Year of the Goat!",
+    "Shanghai Clue (1559): Explore Yu Garden and speak to the Tea Master and Lantern Maker about the monster Nian."
+  ],
+  discoveredLocations: ['shanghai'],
+  unlockedVehicles: ['chrono_cruiser'], // Custom Red & Gold flying car unlocked right near start!
+  activeVehicle: null,
+
+  // Dragon Gate & Old River Dragon folklore rules
+  dragonUnlocked: false,
+  ridingDragon: false,
+  dragonEnergy: 100,
+  dragonPearlCharged: true,
+  dragonGreetedPolitely: false,
+
+  // Nian Final Challenge state
+  nianDefeated: false,
+  graduated: false
+};
+
+/**
+ * ============================================================================
+ * 6. THREE.JS SCENE, RENDERER, POST-PROCESSING & SKY SETUP
+ * ============================================================================
+ */
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const fog = new THREE.FogExp2(0xcbd5e1, 0.0014);
+scene.fog = fog;
+
+const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.2, 3500);
+camera.position.set(1650, 2.2, 375);
+
+// Sky & PMREM Environment
+const sky = new Sky();
+sky.scale.setScalar(10000);
+scene.add(sky);
+const sunVec = new THREE.Vector3();
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+
+// Directional Sun/Moon Light (only shadow caster for 4GB GPU smoothness)
+const sunLight = new THREE.DirectionalLight(0xfff4e0, 2.4);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 1;
+sunLight.shadow.camera.far = 320;
+const dShadow = 95;
+sunLight.shadow.camera.left = -dShadow;
+sunLight.shadow.camera.right = dShadow;
+sunLight.shadow.camera.top = dShadow;
+sunLight.shadow.camera.bottom = -dShadow;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+scene.add(sunLight.target);
+
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f2e21, 0.75);
+scene.add(hemiLight);
+
+// Post-processing (EffectComposer, RenderPass, UnrealBloomPass, SMAAPass, OutputPass)
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.42, 0.55, 0.82);
+composer.addPass(bloomPass);
+
+const smaaPass = new SMAAPass(window.innerWidth * renderer.getPixelRatio(), window.innerHeight * renderer.getPixelRatio());
+composer.addPass(smaaPass);
+
+const outputPass = new OutputPass();
+composer.addPass(outputPass);
+
+function updateSkyAndLighting(hour) {
+  // Sun elevation based on 24h clock
+  const theta = ((hour - 6) / 24) * Math.PI * 2;
+  const elevation = Math.sin(theta);
+  const azimuth = Math.cos(theta);
+
+  const phi = THREE.MathUtils.degToRad(90 - Math.max(-15, elevation * 75));
+  const azRad = THREE.MathUtils.degToRad(135 + azimuth * 65);
+  sunVec.setFromSphericalCoords(1, phi, azRad);
+  sky.material.uniforms['sunPosition'].value.copy(sunVec);
+
+  const isNight = hour < 6 || hour >= 19.2;
+  const isSunset = (hour >= 17.2 && hour < 19.2) || (hour >= 5.5 && hour < 7.2);
+
+  if (isNight) {
+    sunLight.color.setHex(0x64748b);
+    sunLight.intensity = 0.45;
+    hemiLight.color.setHex(0x1e293b);
+    hemiLight.groundColor.setHex(0x0f172a);
+    hemiLight.intensity = 0.45;
+    fog.color.setHex(0x0b1120);
+    bloomPass.strength = 0.75; // Glow lanterns brightly at night
+  } else if (isSunset) {
+    sunLight.color.setHex(0xf97316);
+    sunLight.intensity = 2.1;
+    hemiLight.color.setHex(0xfdba74);
+    hemiLight.groundColor.setHex(0x431407);
+    hemiLight.intensity = 0.7;
+    fog.color.setHex(0xfed7aa);
+    bloomPass.strength = 0.5;
+  } else {
+    sunLight.color.setHex(0xfffbeb);
+    sunLight.intensity = 2.45;
+    hemiLight.color.setHex(0xe0f2fe);
+    hemiLight.groundColor.setHex(0x4d3b2b);
+    hemiLight.intensity = 0.85;
+    fog.color.setHex(state.weatherType === 'mist' ? 0xd1fae5 : 0xdbeafe);
+    bloomPass.strength = 0.32;
+  }
+
+  // Keep shadow camera centered around hero
+  sunLight.position.copy(camera.position).addScaledVector(sunVec, 110);
+  sunLight.target.position.copy(camera.position);
+}
+
+/**
+ * ============================================================================
+ * 7. PROCEDURAL TERRAIN HEIGHTMAP, RIVERS & CHUNK STREAMING
+ * ============================================================================
+ */
+function pseudoNoise2D(x, z) {
+  const s = Math.sin(x * 0.0018) * Math.cos(z * 0.0018);
+  const s2 = Math.sin((x + z) * 0.0045) * 0.45;
+  const s3 = Math.cos((x - z) * 0.011) * 0.15;
+  return s + s2 + s3;
+}
+
+function getTerrainHeight(x, z) {
+  // Flatten around the 6 hubs & Dragon Gate so architecture sits cleanly
+  for (const h of HUBS) {
+    const dist = Math.hypot(x - h.x, z - h.z);
+    if (dist < 145) {
+      if (h.id === 'greatwall') return 26; // High mountain ridge for Great Wall!
+      if (h.id === 'guilin') return 1.2;
+      return 0.5;
+    }
+    if (dist < 240) {
+      const t = (dist - 145) / 95;
+      const base = h.id === 'greatwall' ? 26 : 0.5;
+      return THREE.MathUtils.lerp(base, computeNaturalHeight(x, z), t);
+    }
+  }
+  const dgDist = Math.hypot(x - DRAGON_GATE.x, z - DRAGON_GATE.z);
+  if (dgDist < 120) return 1.0;
+
+  return computeNaturalHeight(x, z);
+}
+
+function computeNaturalHeight(x, z) {
+  let h = pseudoNoise2D(x, z) * 14;
+  // Northern mountains near Great Wall
+  if (z < -1950) {
+    h += Math.min(48, (-1950 - z) * 0.055) + Math.abs(Math.sin(x * 0.008)) * 14;
+  }
+  // Western mountains near Chengdu
+  if (x < -1450) {
+    h += Math.min(34, (-1450 - x) * 0.045);
+  }
+  // Guilin karst limestone pinnacles
+  if (z > 1350 && x > -1000 && x < 200) {
+    const karst = Math.pow(Math.max(0, Math.sin(x * 0.022) * Math.cos(z * 0.022)), 3);
+    h += karst * 68;
+  }
+  // Carve Yangtze River (east-west around z = 320) & Yellow River (z = -1150)
+  const yangtzeDist = Math.abs(z - (310 + Math.sin(x * 0.002) * 90));
+  const yellowDist = Math.abs(z - (-1150 + Math.cos(x * 0.002) * 80));
+  if (yangtzeDist < 36 || yellowDist < 34) {
+    return -2.2;
+  }
+  return Math.max(0.2, h);
+}
+
+// Reflective Water Plane (Three.js Water add-on)
+const waterGeometry = new THREE.PlaneGeometry(9000, 9000);
+const waterNormals = createBumpTexture('stone');
+waterNormals.repeat.set(80, 80);
+const water = new Water(waterGeometry, {
+  textureWidth: 512,
+  textureHeight: 512,
+  waterNormals: waterNormals,
+  sunDirection: new THREE.Vector3(0.5, 0.8, 0.3),
+  sunColor: 0xffffff,
+  waterColor: 0x0e7490,
+  distortionScale: 2.6,
+  fog: true
+});
+water.rotation.x = -Math.PI / 2;
+water.position.y = -0.35;
+scene.add(water);
+
+// Chunk-based Terrain Streaming System (256m x 256m chunks)
+const CHUNK_SIZE = 256;
+const loadedChunks = new Map();
+const terrainMat = new THREE.MeshStandardMaterial({
+  map: TEXTURES.ground,
+  roughness: 0.9,
+  metalness: 0.02,
+  vertexColors: true
+});
+TEXTURES.ground.repeat.set(16, 16);
+
+function updateTerrainChunks(px, pz) {
+  const cx = Math.floor(px / CHUNK_SIZE);
+  const cz = Math.floor(pz / CHUNK_SIZE);
+  const radius = state.graphicsQuality === 'low' ? 2 : 3;
+  const needed = new Set();
+
+  for (let dx = -radius; dx <= radius; dx++) {
+    for (let dz = -radius; dz <= radius; dz++) {
+      const key = `${cx + dx},${cz + dz}`;
+      needed.add(key);
+      if (!loadedChunks.has(key)) {
+        const mesh = buildChunkMesh(cx + dx, cz + dz);
+        scene.add(mesh);
+        loadedChunks.set(key, mesh);
+      }
+    }
+  }
+
+  for (const [key, mesh] of loadedChunks.entries()) {
+    if (!needed.has(key)) {
+      scene.remove(mesh);
+      mesh.geometry.dispose();
+      loadedChunks.delete(key);
+    }
+  }
+}
+
+function buildChunkMesh(cx, cz) {
+  const segs = state.graphicsQuality === 'low' ? 16 : 24;
+  const geo = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE, segs, segs);
+  geo.rotateX(-Math.PI / 2);
+
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const worldOffsetX = cx * CHUNK_SIZE + CHUNK_SIZE / 2;
+  const worldOffsetZ = cz * CHUNK_SIZE + CHUNK_SIZE / 2;
+
+  for (let i = 0; i < pos.count; i++) {
+    const wx = pos.getX(i) + worldOffsetX;
+    const wz = pos.getZ(i) + worldOffsetZ;
+    const wy = getTerrainHeight(wx, wz);
+    pos.setY(i, wy);
+
+    // Biome vertex tinting (snow in north/peaks, warm earth in Chang'an, lush green in south)
+    if (wy > 22 || wz < -1500) {
+      colors[i * 3] = 0.92; colors[i * 3 + 1] = 0.95; colors[i * 3 + 2] = 0.98;
+    } else if (wz < -300 && wz > -1000) {
+      colors[i * 3] = 0.82; colors[i * 3 + 1] = 0.72; colors[i * 3 + 2] = 0.55;
+    } else {
+      colors[i * 3] = 0.55; colors[i * 3 + 1] = 0.78; colors[i * 3 + 2] = 0.48;
+    }
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, terrainMat);
+  mesh.position.set(worldOffsetX, 0, worldOffsetZ);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
+ * ============================================================================
+ * 8. ARCHITECTURAL BUILDERS, COLLIDERS, INTERACTABLES & LIVING WORLD ENTITIES
+ * ============================================================================
+ */
+const colliders = []; // { minX, maxX, minZ, maxZ }
+const interactables = []; // { x, y, z, radius, label, type, data, mesh }
+const animatedPeople = [];
+const zodiacMeshes = [];
+const vehicleMeshes = {};
+const lanternBulbs = [];
+
+function addBoxCollider(cx, cz, w, d) {
+  colliders.push({
+    minX: cx - w / 2 - 0.6,
+    maxX: cx + w / 2 + 0.6,
+    minZ: cz - d / 2 - 0.6,
+    maxZ: cz + d / 2 + 0.6
+  });
+}
+
+// Build authentic Chinese Pavilion / Hall with curved upturned roof eaves
+function createChineseBuilding({ x, y, z, w = 12, h = 5.5, d = 10, goldRoof = false, label = "Traditional Hall", interiorType = null }) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+
+  // Stone platform base
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w + 1.8, 0.8, d + 1.8), MATERIALS.stone);
+  base.position.y = 0.4;
+  base.castShadow = true;
+  base.receiveShadow = true;
+  group.add(base);
+
+  // Walls with paper lattice windows
+  const wallMat = goldRoof ? MATERIALS.redLacquer : MATERIALS.wood;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+  body.position.y = 0.8 + h / 2;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  group.add(body);
+
+  // Warm paper windows
+  const winGeo = new THREE.PlaneGeometry(w * 0.65, h * 0.45);
+  const winFront = new THREE.Mesh(winGeo, MATERIALS.paperWindow);
+  winFront.position.set(0, 0.8 + h * 0.55, d / 2 + 0.03);
+  group.add(winFront);
+
+  // Door frame
+  const door = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.2, 0.2), MATERIALS.redLacquer);
+  door.position.set(0, 2.4, d / 2 + 0.05);
+  group.add(door);
+
+  // Tiered upturned roof
+  const roofMat = goldRoof ? MATERIALS.goldRoofTile : MATERIALS.roofTile;
+  const roof1 = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.82, 3.2, 4), roofMat);
+  roof1.position.y = 0.8 + h + 1.5;
+  roof1.rotation.y = Math.PI / 4;
+  roof1.castShadow = true;
+  group.add(roof1);
+
+  // Hanging red lanterns at eaves
+  for (const sx of [-w / 2, w / 2]) {
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), MATERIALS.lanternGlow);
+    lantern.position.set(sx, 0.8 + h - 0.3, d / 2 + 0.4);
+    group.add(lantern);
+    lanternBulbs.push(lantern);
+  }
+
+  scene.add(group);
+  addBoxCollider(x, z, w, d);
+
+  if (interiorType) {
+    interactables.push({
+      x, y: y + 1.5, z: z + d / 2 + 1.6,
+      radius: 3.4,
+      label: `Enter ${label}`,
+      type: 'building',
+      data: { label, interiorType }
+    });
+  }
+  return group;
+}
+
+// Create friendly articulated 3D NPC
+function createNPC({ name, role, x, y, z, robeColor = 0x2563eb, isTrickster = false, dialogueFn }) {
+  const npc = new THREE.Group();
+  npc.position.set(x, y, z);
+
+  const robeMat = new THREE.MeshStandardMaterial({ color: robeColor, roughness: 0.7 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e1b18, roughness: 0.8 });
+
+  // Torso robe
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, 1.35, 12), robeMat);
+  torso.position.y = 0.9;
+  torso.castShadow = true;
+  npc.add(torso);
+
+  // Head
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), skinMat);
+  head.position.y = 1.78;
+  head.castShadow = true;
+  npc.add(head);
+
+  // Traditional topknot / hat
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.14, 12), hairMat);
+  hat.position.y = 1.98;
+  npc.add(hat);
+
+  // Arms
+  const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.65, 8), robeMat);
+  leftArm.position.set(-0.42, 1.25, 0);
+  leftArm.rotation.z = 0.25;
+  npc.add(leftArm);
+
+  const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.65, 8), robeMat);
+  rightArm.position.set(0.42, 1.25, 0);
+  rightArm.rotation.z = -0.25;
+  npc.add(rightArm);
+
+  scene.add(npc);
+  animatedPeople.push({ mesh: npc, rightArm, baseX: x, baseZ: z, phase: Math.random() * Math.PI * 2 });
+
+  interactables.push({
+    x, y: y + 1.2, z,
+    radius: 3.2,
+    label: `Talk to ${name} (${role})`,
+    type: 'npc',
+    data: { name, role, isTrickster, dialogueFn, mesh: npc }
+  });
+  return npc;
+}
+
+// Create friendly 3D Zodiac Companion Animal
+function createZodiacAnimal(zInfo, x, y, z) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+
+  const colors = {
+    Rat: 0x94a3b8, Ox: 0x78350f, Tiger: 0xf97316, Rabbit: 0xf8fafc,
+    Dragon: 0x10b981, Snake: 0x22c55e, Horse: 0x92400e, Goat: 0xfef3c7,
+    Monkey: 0xb45309, Rooster: 0xdc2626, Dog: 0xd97706, Pig: 0xfda4af
+  };
+  const mat = new THREE.MeshStandardMaterial({ color: colors[zInfo.name] || 0xfacc15, roughness: 0.55 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.45, 8, 12), mat);
+  body.rotation.x = Math.PI / 2;
+  body.position.y = 0.45;
+  body.castShadow = true;
+  group.add(body);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), mat);
+  head.position.set(0, 0.68, 0.36);
+  group.add(head);
+
+  // Cute ears / horns
+  const earGeo = new THREE.ConeGeometry(0.07, 0.2, 8);
+  const earL = new THREE.Mesh(earGeo, MATERIALS.gold);
+  earL.position.set(-0.12, 0.9, 0.34);
+  const earR = new THREE.Mesh(earGeo, MATERIALS.gold);
+  earR.position.set(0.12, 0.9, 0.34);
+  group.add(earL, earR);
+
+  // Glowing golden aura ring so players can spot hidden companions
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.45, 0.58, 24),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  group.add(ring);
+
+  scene.add(group);
+  zodiacMeshes.push({ info: zInfo, mesh: group, collected: false });
+
+  interactables.push({
+    x, y: y + 0.6, z,
+    radius: 3.0,
+    label: `Befriend Zodiac ${zInfo.name} ${zInfo.icon}`,
+    type: 'zodiac',
+    data: zInfo
+  });
+}
+
+// Build Vehicles (including Player's Custom Red & Gold Retrofuturistic Flying Car!)
+function createVehicleMesh(id, name, x, y, z, isCustomCar = false) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+
+  if (isCustomCar) {
+    // Sleek Red & Gold Retrofuturistic Hover-Coupe ("Red & Gold Chrono-Cruiser")
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.75, 4.4), MATERIALS.redLacquer);
+    chassis.position.y = 0.75;
+    chassis.castShadow = true;
+    group.add(chassis);
+
+    // Gold trim fins & grille
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.22, 4.55), MATERIALS.gold);
+    trim.position.y = 0.68;
+    group.add(trim);
+
+    // Bubble glass canopy
+    const canopy = new THREE.Mesh(
+      new THREE.SphereGeometry(1.15, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+      MATERIALS.jade
+    );
+    canopy.scale.set(0.95, 0.75, 1.45);
+    canopy.position.set(0, 1.1, -0.1);
+    group.add(canopy);
+
+    // Retrofuturistic Gold Hover-Turbines
+    for (const sx of [-1.25, 1.25]) {
+      for (const sz of [-1.4, 1.4]) {
+        const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.35, 14), MATERIALS.gold);
+        pod.position.set(sx, 0.45, sz);
+        group.add(pod);
+      }
+    }
+
+    // Lantern-style glowing headlights
+    for (const sx of [-0.8, 0.8]) {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), MATERIALS.lanternGlow);
+      lamp.position.set(sx, 0.8, 2.22);
+      group.add(lamp);
+    }
+  } else {
+    // Ancient Wooden/Jade Craft
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.6, 3.8), MATERIALS.wood);
+    hull.position.y = 0.6;
+    hull.castShadow = true;
+    group.add(hull);
+    const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.6, 1.1, 4), MATERIALS.goldRoofTile);
+    canopy.position.y = 2.1;
+    canopy.rotation.y = Math.PI / 4;
+    group.add(canopy);
+    for (const sx of [-0.9, 0.9]) {
+      for (const sz of [-1.5, 1.5]) {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.4), MATERIALS.redLacquer);
+        pillar.position.set(sx, 1.3, sz);
+        group.add(pillar);
+      }
+    }
+  }
+
+  scene.add(group);
+  vehicleMeshes[id] = group;
+  interactables.push({
+    x, y: y + 1.0, z,
+    radius: 3.8,
+    label: `Board ${name} [F]`,
+    type: 'vehicle',
+    data: { id, name }
+  });
+}
+
+// Create Campfire & Red Envelopes
+function createCampfire(x, y, z) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+
+  const logs = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 0.25, 8), MATERIALS.wood);
+  logs.position.y = 0.12;
+  group.add(logs);
+
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 10), MATERIALS.lanternGlow);
+  flame.position.y = 0.65;
+  group.add(flame);
+
+  scene.add(group);
+  interactables.push({
+    x, y: y + 0.8, z,
+    radius: 3.2,
+    label: "Warm Up, Cook & Chat with Zodiac Companions",
+    type: 'campfire',
+    data: {}
+  });
+}
+
+function createRedEnvelope(x, y, z, amount = 15) {
+  const env = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.5, 0.08), MATERIALS.lanternGlow);
+  env.position.set(x, y + 0.7, z);
+  scene.add(env);
+  interactables.push({
+    x, y: y + 0.7, z,
+    radius: 2.6,
+    label: `Collect Lucky Red Envelope (+${amount} wen)`,
+    type: 'envelope',
+    data: { amount, mesh: env }
+  });
+}
+
+/**
+ * ============================================================================
+ * 9. POPULATE THE 6 HISTORICAL HUBS, DRAGON GATE & INSTANCED FOLIAGE
+ * ============================================================================
+ */
+function populateOpenWorld() {
+  // Instanced Bamboo & Trees across China (GPU-friendly InstancedMesh)
+  const treeCount = 700;
+  const trunkGeo = new THREE.CylinderGeometry(0.18, 0.26, 4.5, 7);
+  const foliageGeo = new THREE.ConeGeometry(1.8, 4.2, 7);
+  const trunkInst = new THREE.InstancedMesh(trunkGeo, MATERIALS.wood, treeCount);
+  const foliageInst = new THREE.InstancedMesh(foliageGeo, MATERIALS.bamboo, treeCount);
+  const dummy = new THREE.Object3D();
+
+  let placed = 0;
+  for (let i = 0; i < treeCount * 2 && placed < treeCount; i++) {
+    const hub = HUBS[placed % HUBS.length];
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 38 + Math.random() * 240;
+    const tx = hub.x + Math.cos(angle) * dist;
+    const tz = hub.z + Math.sin(angle) * dist;
+    const ty = getTerrainHeight(tx, tz);
+    if (ty < 0.1) continue;
+
+    const scale = 0.8 + Math.random() * 0.9;
+    dummy.position.set(tx, ty + 2.2 * scale, tz);
+    dummy.scale.set(scale, scale, scale);
+    dummy.updateMatrix();
+    trunkInst.setMatrixAt(placed, dummy.matrix);
+
+    dummy.position.set(tx, ty + 5.2 * scale, tz);
+    dummy.updateMatrix();
+    foliageInst.setMatrixAt(placed, dummy.matrix);
+    placed++;
+  }
+  scene.add(trunkInst, foliageInst);
+
+  // --------------------------------------------------------------------------
+  // HUB 1: SHANGHAI (1559 Ming Dynasty — Yu Garden & Old City Wall)
+  // --------------------------------------------------------------------------
+  const sh = HUBS[0];
+  createChineseBuilding({ x: sh.x - 16, y: 0.5, z: sh.z - 12, w: 12, d: 10, label: "Yu Garden Teahouse", interiorType: 'teahouse' });
+  createChineseBuilding({ x: sh.x + 18, y: 0.5, z: sh.z - 10, w: 10, d: 9, label: "Master Shen's Lantern Shop", interiorType: 'shop' });
+  createChineseBuilding({ x: sh.x - 18, y: 0.5, z: sh.z + 18, w: 11, d: 9, label: "Old Shanghai Inn", interiorType: 'inn' });
+
+  // Zigzag Bridge over Yu Garden Koi Pond
+  const pond = new THREE.Mesh(new THREE.CircleGeometry(11, 24), MATERIALS.jade);
+  pond.rotation.x = -Math.PI / 2;
+  pond.position.set(sh.x + 2, 0.55, sh.z + 12);
+  scene.add(pond);
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(16, 0.35, 2.2), MATERIALS.redLacquer);
+  bridge.position.set(sh.x + 2, 0.8, sh.z + 12);
+  scene.add(bridge);
+
+  // Custom Red & Gold Retrofuturistic Flying Car parked right near Shanghai Gate!
+  createVehicleMesh(CUSTOM_VEHICLE.id, CUSTOM_VEHICLE.name, CUSTOM_VEHICLE.x, 0.5, CUSTOM_VEHICLE.z, true);
+  createVehicleMesh('shanghai_boat', 'Floating Lantern Boat', sh.x + 26, 0.5, sh.z + 16, false);
+
+  createCampfire(sh.x - 4, 0.5, sh.z + 24);
+  createRedEnvelope(sh.x + 12, 0.5, sh.z + 18, 20);
+
+  // Shanghai NPCs (Mission 1: The Legend of Nian)
+  createNPC({
+    name: "Tea Master Lin",
+    role: "Helper • Yu Garden",
+    x: sh.x - 10, y: 0.5, z: sh.z - 4,
+    robeColor: 0x065f46,
+    dialogueFn: () => startShanghaiMissionDialogue()
+  });
+  createNPC({
+    name: "Sly Merchant Zhou",
+    role: "Trickster",
+    x: sh.x + 10, y: 0.5, z: sh.z + 3,
+    robeColor: 0x7c2d12,
+    isTrickster: true,
+    dialogueFn: () => startTricksterDialogue("Sly Merchant Zhou", "Nian is afraid of quiet darkness and blue water! Put out all your lanterns!", "Actually, ancient folklore says Nian fears loud noises (bamboo firecrackers), bright firelight, and the color RED!")
+  });
+
+  // --------------------------------------------------------------------------
+  // HUB 2: CHENGDU (Ancient Sichuan — Brocade City & Bamboo Mountains)
+  // --------------------------------------------------------------------------
+  const cd = HUBS[1];
+  createChineseBuilding({ x: cd.x - 14, y: 0.5, z: cd.z - 12, w: 13, d: 10, label: "Sichuan Brocade Loom Workshop", interiorType: 'workshop' });
+  createChineseBuilding({ x: cd.x + 15, y: 0.5, z: cd.z - 10, w: 10, d: 9, label: "Bamboo Craftsman & Herbalist", interiorType: 'shop' });
+  createChineseBuilding({ x: cd.x, y: 0.5, z: cd.z + 20, w: 11, d: 9, label: "Brocade City Inn", interiorType: 'inn' });
+  createVehicleMesh('chengdu_sledge', 'Bamboo Hover-Sledge', cd.x + 20, 0.5, cd.z + 12, false);
+  createCampfire(cd.x - 12, 0.5, cd.z + 14);
+  createRedEnvelope(cd.x + 8, 0.5, cd.z - 18, 25);
+
+  // Giant Panda & Red Panda visual sculptures in Chengdu bamboo grove
+  const pandaBody = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 14), MATERIALS.snow);
+  pandaBody.position.set(cd.x - 22, 1.3, cd.z + 4);
+  const pandaHead = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 14), MATERIALS.snow);
+  pandaHead.position.set(cd.x - 22, 2.2, cd.z + 4.5);
+  scene.add(pandaBody, pandaHead);
+
+  createNPC({
+    name: "Young Painter Ma Liang",
+    role: "Folktale Hero",
+    x: cd.x - 6, y: 0.5, z: cd.z - 4,
+    robeColor: 0x047857,
+    dialogueFn: () => startHubMissionQuiz(1, "Ma Liang", "Chengdu • Brocade City", "Ma Liang used his magic paintbrush to paint food and water for poor villagers—never for a greedy magistrate! Answer 3 questions to help restore the Brocade Loom!")
+  });
+
+  // --------------------------------------------------------------------------
+  // HUB 3: GUILIN (Li River Karst Peaks & Great Race of the Zodiac)
+  // --------------------------------------------------------------------------
+  const gl = HUBS[2];
+  createChineseBuilding({ x: gl.x - 14, y: 1.2, z: gl.z - 12, w: 11, d: 9, label: "Li River Dumpling Family House", interiorType: 'teahouse' });
+  createChineseBuilding({ x: gl.x + 15, y: 1.2, z: gl.z - 10, w: 10, d: 9, label: "Riverside Tea & Silk Shop", interiorType: 'shop' });
+  createChineseBuilding({ x: gl.x, y: 1.2, z: gl.z + 20, w: 11, d: 9, label: "Karst Mist Inn", interiorType: 'inn' });
+  createVehicleMesh('guilin_raft', 'Flying Lotus Raft', gl.x + 20, 1.2, gl.z + 10, false);
+  createCampfire(gl.x - 10, 1.2, gl.z + 14);
+  createRedEnvelope(gl.x + 12, 1.2, gl.z + 16, 25);
+
+  createNPC({
+    name: "Cormorant Fisherman Wu",
+    role: "Li River Guide",
+    x: gl.x - 5, y: 1.2, z: gl.z - 3,
+    robeColor: 0x0369a1,
+    dialogueFn: () => startHubMissionQuiz(2, "Fisherman Wu", "Guilin • Li River", "My trained cormorants dive into the clear Li River! In your future time, this karst view is printed on the 20-yuan banknote. Answer 3 questions about the Great Race of the Zodiac!")
+  });
+
+  // --------------------------------------------------------------------------
+  // HUB 4: CHANG'AN / XI'AN (Tang Dynasty, 629 CE — West Market & Xuanzang)
+  // --------------------------------------------------------------------------
+  const ca = HUBS[3];
+  createChineseBuilding({ x: ca.x - 16, y: 0.5, z: ca.z - 14, w: 14, d: 11, label: "West Market Silk Emporium", interiorType: 'shop' });
+  createChineseBuilding({ x: ca.x + 16, y: 0.5, z: ca.z - 12, w: 14, d: 11, label: "Silk Road Caravan Inn", interiorType: 'inn' });
+  createVehicleMesh('changan_bike', 'Clockwork Bronze Wing-Bicycle', ca.x + 22, 0.5, ca.z + 12, false);
+  createCampfire(ca.x - 12, 0.5, ca.z + 16);
+  createRedEnvelope(ca.x + 10, 0.5, ca.z + 18, 30);
+
+  createNPC({
+    name: "Monk Xuanzang",
+    role: "Tang Scholar (629 CE)",
+    x: ca.x - 4, y: 0.5, z: ca.z - 4,
+    robeColor: 0xb45309,
+    dialogueFn: () => startHubMissionQuiz(3, "Monk Xuanzang", "Chang'an • Year 629 CE", "I am departing Chang'an westward along the Silk Road to gather sacred scriptures—a journey that will inspire 'Journey to the West'! Answer 3 questions to prepare our caravan.")
+  });
+
+  // --------------------------------------------------------------------------
+  // HUB 5: BEIJING (Forbidden City, Ming Dynasty 1420 — Hall of Supreme Harmony)
+  // --------------------------------------------------------------------------
+  const bj = HUBS[4];
+  createChineseBuilding({ x: bj.x, y: 0.5, z: bj.z - 18, w: 20, d: 13, goldRoof: true, label: "Hall of Supreme Harmony", interiorType: 'palace' });
+  createChineseBuilding({ x: bj.x - 18, y: 0.5, z: bj.z + 6, w: 12, d: 10, goldRoof: true, label: "Imperial Palace Kitchen", interiorType: 'teahouse' });
+  createChineseBuilding({ x: bj.x + 18, y: 0.5, z: bj.z + 6, w: 11, d: 9, label: "Capital Tailor & Inn", interiorType: 'inn' });
+  createVehicleMesh('beijing_carriage', 'Jade Sky-Carriage', bj.x + 24, 0.5, bj.z + 16, false);
+  createCampfire(bj.x - 12, 0.5, bj.z + 20);
+  createRedEnvelope(bj.x + 12, 0.5, bj.z - 6, 35);
+
+  createNPC({
+    name: "Chief Palace Cook Mei",
+    role: "Forbidden City (1420)",
+    x: bj.x - 6, y: 0.5, z: bj.z - 3,
+    robeColor: 0x991b1b,
+    dialogueFn: () => startHubMissionQuiz(4, "Chief Cook Mei", "Forbidden City • 1420", "Welcome to the brand-new Forbidden City! Tonight we offer sweet malt candy to the Kitchen God (Zao Jun) so he reports good words to heaven. Answer 3 questions to help!")
+  });
+
+  // --------------------------------------------------------------------------
+  // HUB 6: THE GREAT WALL (Qin Dynasty Ridges — Lady Meng Jiang & Final Nian)
+  // --------------------------------------------------------------------------
+  const gw = HUBS[5];
+  // Rammed-earth & stone Great Wall ramparts + Beacon Towers
+  const wallStretch = new THREE.Mesh(new THREE.BoxGeometry(120, 7.5, 6.5), MATERIALS.rammedEarth);
+  wallStretch.position.set(gw.x, 26 + 3.75, gw.z - 16);
+  wallStretch.castShadow = true;
+  wallStretch.receiveShadow = true;
+  scene.add(wallStretch);
+  addBoxCollider(gw.x, gw.z - 16, 120, 6.5);
+
+  createChineseBuilding({ x: gw.x - 24, y: 26, z: gw.z - 16, w: 9, d: 9, label: "Northern Beacon Watchtower", interiorType: 'tower' });
+  createChineseBuilding({ x: gw.x + 24, y: 26, z: gw.z - 16, w: 9, d: 9, label: "Eastern Beacon Watchtower", interiorType: 'tower' });
+  createChineseBuilding({ x: gw.x - 14, y: 26, z: gw.z + 12, w: 12, d: 9, label: "Workers' Camp Kitchen & Inn", interiorType: 'inn' });
+  createVehicleMesh('wall_glider', 'Silk Kite Glider', gw.x + 18, 26, gw.z + 8, false);
+  createCampfire(gw.x, 26, gw.z + 14);
+  createRedEnvelope(gw.x + 20, 26, gw.z - 8, 50);
+
+  createNPC({
+    name: "Lady Meng Jiang",
+    role: "Folktale Heroine",
+    x: gw.x - 6, y: 26, z: gw.z - 4,
+    robeColor: 0x4338ca,
+    dialogueFn: () => startHubMissionQuiz(5, "Lady Meng Jiang", "Great Wall • Qin Dynasty", "Qin Shi Huang joined northern walls into a barrier that today spans over 21,000 km. Help me bring warm winter coats to the builders by answering 3 questions!")
+  });
+
+  // Cheeky Villain Nian waiting on the Great Wall for the Final Challenge!
+  const nianGroup = new THREE.Group();
+  nianGroup.position.set(gw.x + 8, 26, gw.z - 6);
+  const nianBody = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.2, 3.2), MATERIALS.gold);
+  nianBody.position.y = 1.4;
+  const nianHead = new THREE.Mesh(new THREE.SphereGeometry(1.1, 14, 14), MATERIALS.redLacquer);
+  nianHead.position.set(0, 2.5, 1.4);
+  const horn = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.0, 10), MATERIALS.gold);
+  horn.position.set(0, 3.5, 1.6);
+  nianGroup.add(nianBody, nianHead, horn);
+  scene.add(nianGroup);
+
+  interactables.push({
+    x: gw.x + 8, y: 27.5, z: gw.z - 6,
+    radius: 4.5,
+    label: "Challenge Cheeky Villain Nian! (After 19:00 / Hour of the Dog)",
+    type: 'nian',
+    data: {}
+  });
+
+  // --------------------------------------------------------------------------
+  // DRAGON GATE WATERFALL (Yellow River — Golden Carp -> Old River Dragon)
+  // --------------------------------------------------------------------------
+  const waterfall = new THREE.Mesh(
+    new THREE.BoxGeometry(28, 24, 3),
+    new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.1, transmission: 0.65 })
+  );
+  waterfall.position.set(DRAGON_GATE.x, 11, DRAGON_GATE.z - 14);
+  scene.add(waterfall);
+
+  const archL = new THREE.Mesh(new THREE.BoxGeometry(4, 26, 5), MATERIALS.stone);
+  archL.position.set(DRAGON_GATE.x - 16, 12, DRAGON_GATE.z - 14);
+  const archR = new THREE.Mesh(new THREE.BoxGeometry(4, 26, 5), MATERIALS.stone);
+  archR.position.set(DRAGON_GATE.x + 16, 12, DRAGON_GATE.z - 14);
+  const archTop = new THREE.Mesh(new THREE.BoxGeometry(38, 4, 6), MATERIALS.goldRoofTile);
+  archTop.position.set(DRAGON_GATE.x, 25, DRAGON_GATE.z - 14);
+  scene.add(archL, archR, archTop);
+
+  // Golden Carp leaping at the base of Dragon Gate
+  const carp = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 1.2, 8, 12), MATERIALS.gold);
+  carp.rotation.z = Math.PI / 4;
+  carp.position.set(DRAGON_GATE.x, 1.5, DRAGON_GATE.z - 6);
+  scene.add(carp);
+
+  interactables.push({
+    x: DRAGON_GATE.x, y: 1.5, z: DRAGON_GATE.z - 6,
+    radius: 5.0,
+    label: "Help the Golden Carp Leap the Dragon Gate!",
+    type: 'dragongate',
+    data: { carp }
+  });
+
+  // --------------------------------------------------------------------------
+  // PLACE ALL 12 ZODIAC ANIMALS (2 per hub in order)
+  // --------------------------------------------------------------------------
+  ZODIAC_DATA.forEach((zInfo, idx) => {
+    const hub = HUBS.find(h => h.id === zInfo.hub);
+    const side = idx % 2 === 0 ? -1 : 1;
+    const zx = hub.x + side * (22 + (idx % 3) * 4);
+    const zz = hub.z + (idx % 2 === 0 ? 15 : -19);
+    const zy = getTerrainHeight(zx, zz);
+    createZodiacAnimal(zInfo, zx, zy, zz);
+  });
+}
+
+// Majestic Rideable Chinese Dragon ("Old River Dragon")
+const dragonGroup = new THREE.Group();
+const dragonSegments = [];
+for (let i = 0; i < 14; i++) {
+  const radius = i === 0 ? 0.85 : Math.max(0.25, 0.72 - i * 0.032);
+  const seg = new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 14, 14),
+    i === 0 ? MATERIALS.gold : MATERIALS.jade
+  );
+  seg.position.set(0, 0, -i * 1.15);
+  dragonGroup.add(seg);
+  dragonSegments.push(seg);
+}
+// Deer antlers & glowing Pearl of Wisdom in front of head
+const antlerL = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.9, 6), MATERIALS.gold);
+antlerL.position.set(-0.35, 0.95, -0.2);
+const antlerR = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.9, 6), MATERIALS.gold);
+antlerR.position.set(0.35, 0.95, -0.2);
+const wisdomPearl = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), MATERIALS.lanternGlow);
+wisdomPearl.position.set(0, 0.3, 1.8);
+dragonGroup.add(antlerL, antlerR, wisdomPearl);
+dragonGroup.visible = false;
+scene.add(dragonGroup);
+
+/**
+ * ============================================================================
+ * 10. WEATHER PARTICLE SYSTEM (Rain, Snow, Cherry Blossom Petals)
+ * ============================================================================
+ */
+const PARTICLE_COUNT = 1200;
+const particleGeo = new THREE.BufferGeometry();
+const particlePositions = new Float32Array(PARTICLE_COUNT * 3);
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+  particlePositions[i * 3] = (Math.random() - 0.5) * 90;
+  particlePositions[i * 3 + 1] = Math.random() * 35;
+  particlePositions[i * 3 + 2] = (Math.random() - 0.5) * 90;
+}
+particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+const particleMat = new THREE.PointsMaterial({
+  color: 0xffffff,
+  size: 0.22,
+  transparent: true,
+  opacity: 0.75
+});
+const weatherParticles = new THREE.Points(particleGeo, particleMat);
+scene.add(weatherParticles);
+
+/**
+ * ============================================================================
+ * 11. PLAYER MOVEMENT, POINTER LOCK, COLLISIONS & FIRST-PERSON HANDS
+ * ============================================================================
+ */
+const controls = new PointerLockControls(camera, document.body);
+const keys = {};
+let velocityY = 0;
+let isGrounded = true;
+
+// First-person visible sleeves/hands that evolve as hero grows up!
+const handGroup = new THREE.Group();
+const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.7 });
+const handMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 });
+const leftSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.35, 10), sleeveMat);
+leftSleeve.rotation.x = Math.PI / 2.4;
+leftSleeve.position.set(-0.28, -0.26, -0.45);
+const rightSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.35, 10), sleeveMat);
+rightSleeve.rotation.x = Math.PI / 2.4;
+rightSleeve.position.set(0.28, -0.26, -0.45);
+handGroup.add(leftSleeve, rightSleeve);
+camera.add(handGroup);
+scene.add(camera);
+
+function updateHeroAppearance() {
+  const outfitColors = {
+    uniform: 0x1d4ed8,
+    raincoat: 0xb45309,
+    cottonCoat: 0x991b1b,
+    furCloak: 0x4c1d95,
+    graduation: 0x111827
+  };
+  sleeveMat.color.setHex(outfitColors[state.equippedOutfit] || 0x1d4ed8);
+  const scale = 1 + (state.grade - 7) * 0.06;
+  handGroup.scale.setScalar(scale);
+}
+
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+
+  if (state.dialogueOpen) {
+    if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
+      const idx = parseInt(e.code.replace('Digit', ''), 10) - 1;
+      const btns = document.querySelectorAll('#dialogueChoices .choice-btn');
+      if (btns[idx]) btns[idx].click();
+    } else if (e.code === 'Enter') {
+      const firstBtn = document.querySelector('#dialogueChoices .choice-btn');
+      if (firstBtn) firstBtn.click();
+    }
+    return;
+  }
+
+  if (e.code === 'Escape') {
+    if (state.modalOpen) {
+      window.closeAllModals();
+    } else if (state.started) {
+      if (state.paused) window.resumeGame();
+      else openPauseMenu();
+    }
+    return;
+  }
+
+  if (!state.started || state.paused) return;
+
+  if (e.code === 'KeyI') toggleModal('modalBackpack', renderBackpackModal);
+  if (e.code === 'KeyH') toggleModal('modalHealth', renderHealthModal);
+  if (e.code === 'KeyM') toggleModal('modalMap', renderWorldMapModal);
+  if (e.code === 'KeyJ') toggleModal('modalJournal', renderJournalModal);
+
+  if (e.code === 'KeyE' && currentNearbyInteractable) {
+    triggerInteraction(currentNearbyInteractable);
+  }
+
+  if (e.code === 'KeyF') {
+    if (state.ridingDragon) {
+      dismountDragon();
+    } else if (state.activeVehicle) {
+      exitVehicle();
+    } else if (currentNearbyInteractable && currentNearbyInteractable.type === 'vehicle') {
+      enterVehicle(currentNearbyInteractable.data.id);
+    }
+  }
+
+  if (e.code === 'KeyR') {
+    attemptCallDragon();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+});
+
+function checkCollision(nx, nz) {
+  for (const c of colliders) {
+    if (nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * ============================================================================
+ * 12. INTERACTIONS, DIALOGUE ENGINE, SHOPS & MISSIONS
+ * ============================================================================
+ */
+let currentNearbyInteractable = null;
+
+function showToast(msg) {
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = 'toast-msg';
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+function openDialogue({ speaker, role, text, choices = [] }) {
+  state.dialogueOpen = true;
+  if (controls.isLocked) controls.unlock();
+  document.getElementById('dlgSpeaker').textContent = speaker;
+  document.getElementById('dlgRole').textContent = role;
+  document.getElementById('dialogueText').textContent = text;
+
+  const box = document.getElementById('dialogueChoices');
+  box.innerHTML = '';
+  choices.forEach((ch, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = `${idx + 1}. ${ch.label}`;
+    btn.onclick = () => {
+      if (ch.next) {
+        ch.next();
+      } else {
+        closeDialogue();
+      }
+    };
+    box.appendChild(btn);
+  });
+
+  document.getElementById('dialogueOverlay').classList.add('open');
+}
+
+function closeDialogue() {
+  state.dialogueOpen = false;
+  document.getElementById('dialogueOverlay').classList.remove('open');
+  if (state.started && !state.paused && !state.modalOpen) {
+    controls.lock();
+  }
+}
+
+function triggerInteraction(item) {
+  if (item.type === 'npc') {
+    item.data.dialogueFn();
+  } else if (item.type === 'zodiac') {
+    collectZodiac(item.data);
+  } else if (item.type === 'envelope') {
+    state.coins += item.data.amount;
+    sound.playCoin();
+    scene.remove(item.data.mesh);
+    const idx = interactables.indexOf(item);
+    if (idx > -1) interactables.splice(idx, 1);
+    showToast(`🧧 Found Lucky Red Envelope! +${item.data.amount} wen`);
+  } else if (item.type === 'campfire') {
+    state.bodyTemp = Math.min(37.4, state.bodyTemp + 1.2);
+    state.wetness = 0;
+    const foundNames = state.zodiacFound.length > 0 ? state.zodiacFound.join(', ') : 'none yet';
+    openDialogue({
+      speaker: "Crackling Campfire",
+      role: "Warmth & Zodiac Gathering",
+      text: `You warm your hands by the glowing fire! Your clothes dry out and your body temperature returns to comfortable. Your Zodiac companions (${foundNames}) gather happily around the flames.`,
+      choices: [
+        { label: "Rest & restore 25% Energy", next: () => { state.energy = Math.min(100, state.energy + 25); closeDialogue(); showToast("🔥 Warmed up & rested!"); } },
+        { label: "Continue exploring", next: () => closeDialogue() }
+      ]
+    });
+  } else if (item.type === 'building') {
+    openBuildingInteriorDialogue(item.data);
+  } else if (item.type === 'vehicle') {
+    enterVehicle(item.data.id);
+  } else if (item.type === 'dragongate') {
+    startDragonGateChallenge();
+  } else if (item.type === 'nian') {
+    startNianFinalChallenge();
+  }
+}
+
+function collectZodiac(zInfo) {
+  if (state.zodiacFound.includes(zInfo.name)) return;
+  state.zodiacFound.push(zInfo.name);
+  sound.playCoin();
+  state.fortune += 5;
+
+  const zm = zodiacMeshes.find(z => z.info.name === zInfo.name);
+  if (zm) zm.collected = true;
+
+  const idx = interactables.findIndex(i => i.type === 'zodiac' && i.data.name === zInfo.name);
+  if (idx > -1) interactables.splice(idx, 1);
+
+  state.clues.push(`Zodiac #${zInfo.order} (${zInfo.name} ${zInfo.icon}): ${zInfo.fact}`);
+
+  openDialogue({
+    speaker: `${zInfo.icon} Zodiac ${zInfo.name} Joined You!`,
+    role: `Companion ${state.zodiacFound.length}/12 • Hour of the ${zInfo.name} (${zInfo.hour})`,
+    text: `"Hello, Ultimate! I am the ${zInfo.name} (${zInfo.trait}). ${zInfo.fact} I will follow you across ancient China and help you in the final challenge!"`,
+    choices: [{ label: "Welcome aboard, friend!", next: () => closeDialogue() }]
+  });
+}
+
+function openBuildingInteriorDialogue({ label, interiorType }) {
+  // Stepping indoors warms the hero immediately
+  state.bodyTemp = Math.min(37.2, state.bodyTemp + 0.8);
+
+  if (interiorType === 'inn') {
+    openDialogue({
+      speaker: label,
+      role: "Warm Lantern-Lit Inn",
+      text: "Inside the wooden inn, warm lanterns glow over carved tables and clean beds. Sleeping restores 100% Energy and advances the clock.",
+      choices: [
+        { label: "Sleep until Morning (07:00) — Restore Full Energy", next: () => { state.gameMinutes = 7 * 60; state.day++; state.energy = 100; state.health = Math.min(100, state.health + 15); closeDialogue(); showToast("🌅 Woke up refreshed at 07:00!"); } },
+        { label: "Rest until Evening (19:15 — Hour of the Dog)", next: () => { state.gameMinutes = 19 * 60 + 15; state.energy = 100; closeDialogue(); showToast("🏮 Evening lanterns lit! (19:15)"); } },
+        { label: "Step back outside", next: () => closeDialogue() }
+      ]
+    });
+  } else {
+    // Open Shop / Tailor / Herbalist / Teahouse menu inside dialogue
+    const choices = SHOP_ITEMS.slice(0, 5).map(it => ({
+      label: `Buy ${it.name} (${it.price} wen) — ${it.desc}`,
+      next: () => {
+        if (state.coins >= it.price) {
+          state.coins -= it.price;
+          sound.playCoin();
+          if (it.type === 'outfit') {
+            if (!state.ownedOutfits.includes(it.id)) state.ownedOutfits.push(it.id);
+            state.equippedOutfit = it.id;
+            updateHeroAppearance();
+            showToast(`👘 Equipped ${it.name}!`);
+          } else {
+            state.inventory[it.id] = (state.inventory[it.id] || 0) + 1;
+            showToast(`🛍️ Purchased ${it.name}! (Press I to use)`);
+          }
+          openBuildingInteriorDialogue({ label, interiorType });
+        } else {
+          showToast("❌ Not enough copper wen coins!");
+        }
+      }
+    }));
+
+    choices.push({
+      label: "Browse Winter Coats & Herbal Medicine...",
+      next: () => {
+        const coatChoices = SHOP_ITEMS.slice(5).map(it => ({
+          label: `Buy ${it.name} (${it.price} wen) — ${it.desc}`,
+          next: () => {
+            if (state.coins >= it.price) {
+              state.coins -= it.price;
+              sound.playCoin();
+              if (it.type === 'outfit') {
+                if (!state.ownedOutfits.includes(it.id)) state.ownedOutfits.push(it.id);
+                state.equippedOutfit = it.id;
+                updateHeroAppearance();
+                showToast(`🧥 Equipped ${it.name}!`);
+              } else {
+                state.inventory[it.id] = (state.inventory[it.id] || 0) + 1;
+                showToast(`🌿 Purchased ${it.name}!`);
+              }
+              closeDialogue();
+            } else {
+              showToast("❌ Not enough copper wen coins!");
+            }
+          }
+        }));
+        coatChoices.push({ label: "Leave Shop", next: () => closeDialogue() });
+        openDialogue({
+          speaker: `${label} — Tailor & Herbalist`,
+          role: `Your Coins: ${state.coins} wen`,
+          text: `"Greetings, young time-traveler! Northern cities like Chang'an, Beijing, and the Great Wall are freezing. Dress warmly!"`,
+          choices: coatChoices
+        });
+      }
+    });
+
+    choices.push({ label: "Thank the shopkeeper politely & exit (+2 Fortune)", next: () => { state.fortune += 2; closeDialogue(); } });
+
+    openDialogue({
+      speaker: label,
+      role: `Cozy 3D Interior • Your Coins: ${state.coins} wen`,
+      text: `"Welcome! Look at those futuristic clothes you wear—must be from centuries in the future! What would you like to buy?"`,
+      choices
+    });
+  }
+}
+
+// Trickster Encounter
+function startTricksterDialogue(name, lie, truth) {
+  openDialogue({
+    speaker: name,
+    role: "Suspicious Stranger",
+    text: `"Psst! Hey kid in the funny uniform! ${lie}"`,
+    choices: [
+      {
+        label: "Unmask Trickster with Folklore Knowledge! (+20 wen, +5 Fortune)",
+        next: () => {
+          sound.playTricksterUnmask();
+          state.coins += 20;
+          state.fortune += 5;
+          state.clues.push(`Unmasked Trickster ${name}: ${truth}`);
+          openDialogue({
+            speaker: name,
+            role: "Trickster Unmasked!",
+            text: `"Drats! You know your Chinese folktales too well! ${truth} Here, take 20 copper wen for your sharp mind!"`,
+            choices: [{ label: "Awesome! Keep exploring", next: () => closeDialogue() }]
+          });
+        }
+      },
+      {
+        label: "Politely decline and walk away",
+        next: () => closeDialogue()
+      }
+    ]
+  });
+}
+
+// Mission 1: Shanghai (1559) — The Legend of Nian
+function startShanghaiMissionDialogue() {
+  const hub = HUBS[0];
+  openDialogue({
+    speaker: "Tea Master Lin",
+    role: "Yu Garden (1559 Ming Dynasty)",
+    text: `"Welcome to Shanghai! ${hub.fact} Every New Year's Eve, the villagers prepare red paper couplets and bamboo firecrackers against the mythical beast Nian. Tell me, traveler from the future—what does this place look like in your time?"`,
+    choices: [
+      {
+        label: `"${hub.timeTravelLine}" (Start 3-Question Mission Challenge)`,
+        next: () => startHubMissionQuiz(0, "Tea Master Lin", "Mission 1: The Legend of Nian", "Help the Shanghai lantern festival prepare for New Year by solving 3 educational challenges!")
+      },
+      { label: "I'll explore Yu Garden first", next: () => closeDialogue() }
+    ]
+  });
+}
+
+// Generic 3-Question Educational Mission Runner for Hubs 1–6
+function startHubMissionQuiz(hubIdx, speaker, role, introText) {
+  if (state.missionsCompleted > hubIdx) {
+    openDialogue({
+      speaker,
+      role,
+      text: `"You have already completed the mission in ${HUBS[hubIdx].shortName}! Check your Scroll Map (M) to travel to the next historical destination."`,
+      choices: [{ label: "Continue Adventure", next: () => closeDialogue() }]
+    });
+    return;
+  }
+  if (state.missionsCompleted < hubIdx) {
+    openDialogue({
+      speaker,
+      role,
+      text: `"Hold on, young scholar! Complete Mission ${state.missionsCompleted + 1} in ${HUBS[state.missionsCompleted].shortName} first so the timeline stays in order!"`,
+      choices: [{ label: "Got it!", next: () => closeDialogue() }]
+    });
+    return;
+  }
+
+  const questions = getRandomQuestions(3);
+  let qIndex = 0;
+
+  function askNext() {
+    if (qIndex >= questions.length) {
+      completeHubMission(hubIdx);
+      return;
+    }
+    const qObj = questions[qIndex];
+    openDialogue({
+      speaker: `${speaker} — Question ${qIndex + 1}/3 (${qObj.topic})`,
+      role,
+      text: qObj.q,
+      choices: qObj.options.map((opt, idx) => ({
+        label: opt,
+        next: () => {
+          if (idx === qObj.correct) {
+            sound.playCoin();
+            state.coins += 15;
+            qIndex++;
+            openDialogue({
+              speaker: "Correct! (+15 wen)",
+              role: qObj.topic,
+              text: qObj.explain,
+              choices: [{ label: qIndex < 3 ? "Next Question" : "Finish Mission!", next: askNext }]
+            });
+          } else {
+            openDialogue({
+              speaker: "Not quite—try again!",
+              role: qObj.topic,
+              text: `Hint: Think carefully about ${qObj.topic.toLowerCase()}. Let's try that question one more time!`,
+              choices: [{ label: "Try Again", next: askNext }]
+            });
+          }
+        }
+      }))
+    });
+  }
+
+  openDialogue({
+    speaker,
+    role,
+    text: introText,
+    choices: [{ label: "Begin Educational Challenge!", next: askNext }]
+  });
+}
+
+function completeHubMission(hubIdx) {
+  sound.playGong();
+  state.missionsCompleted = hubIdx + 1;
+  state.grade = Math.min(12, 7 + state.missionsCompleted);
+  state.age = 12 + state.missionsCompleted;
+  state.coins += 40;
+  state.fortune += 10;
+  updateHeroAppearance();
+
+  const finishedHub = HUBS[hubIdx];
+  const nextHub = HUBS[hubIdx + 1];
+  state.clues.push(`Completed ${finishedHub.shortName}: ${finishedHub.fact}`);
+
+  if (nextHub) {
+    if (!state.discoveredLocations.includes(nextHub.id)) {
+      state.discoveredLocations.push(nextHub.id);
+    }
+    openDialogue({
+      speaker: `🎉 Mission ${hubIdx + 1} Complete! You Grew Up to Grade ${state.grade}!`,
+      role: `Age ${state.age} • Next Chinese New Year (${nextHub.year > 0 ? nextHub.year + ' CE' : Math.abs(nextHub.year) + ' BCE'})`,
+      text: `One year passes! Your school ID card updates to Grade ${state.grade}, your camera height rises, and you earn +40 wen! Next stop: ${nextHub.name} (${nextHub.folktale}). Would you like to travel there now by river boat / post-horse carriage, or keep exploring?`,
+      choices: [
+        {
+          label: `🚤 Travel to ${nextHub.shortName} Now!`,
+          next: () => {
+            travelToHub(hubIdx + 1);
+            closeDialogue();
+          }
+        },
+        {
+          label: "Stay and explore here first (Use Map [M] anytime to travel)",
+          next: () => closeDialogue()
+        }
+      ]
+    });
+  } else {
+    // Mission 6 (Lady Meng Jiang) complete -> Ready for Nian after 19:00!
+    openDialogue({
+      speaker: "🎉 Mission 6 Complete! Grade 12 Coming-of-Age!",
+      role: "The Great Wall • Final Showdown Ready",
+      text: "You have reached Grade 12! Tonight after 19:00 (the Hour of the Dog), the cheeky monster Nian will appear on the Great Wall. Face Nian with your knowledge, kindness, and Zodiac companions—no violence needed!",
+      choices: [
+        {
+          label: "Advance time to 19:15 (Hour of the Dog) & face Nian!",
+          next: () => {
+            state.gameMinutes = 19 * 60 + 15;
+            closeDialogue();
+            showToast("🌙 It is 19:15 (Hour of the Dog)! Approach Nian on the Great Wall!");
+          }
+        },
+        { label: "Explore the Great Wall first", next: () => closeDialogue() }
+      ]
+    });
+  }
+}
+
+function travelToHub(hubIdx) {
+  const target = HUBS[hubIdx];
+  state.currentHubIndex = hubIdx;
+  state.year = target.year;
+  state.gameMinutes = Math.floor(target.startHour * 60);
+  state.outsideTemp = target.baseTemp;
+  fog.density = target.fogDensity;
+
+  if (hubIdx === 1) state.weatherType = 'mist';
+  else if (hubIdx === 2) state.weatherType = 'mist';
+  else if (hubIdx === 4 || hubIdx === 5) state.weatherType = 'snow';
+  else state.weatherType = 'clear';
+
+  if (!state.discoveredLocations.includes(target.id)) {
+    state.discoveredLocations.push(target.id);
+  }
+
+  const ty = getTerrainHeight(target.x, target.z);
+  camera.position.set(target.x, ty + 1.65 + (state.grade - 7) * 0.06, target.z + 12);
+  showToast(`🧭 Arrived at ${target.name}!`);
+}
+
+/**
+ * ============================================================================
+ * 13. DRAGON GATE WATERFALL & FOLKLORE DRAGON FLIGHT RULES (Section 10A)
+ * ============================================================================
+ */
+function startDragonGateChallenge() {
+  if (state.dragonUnlocked) {
+    openDialogue({
+      speaker: "Old River Dragon",
+      role: "Benevolent Water & Weather Dragon",
+      text: `"Greetings, young scholar! Remember the traditional folklore rules: press R near water when clouds or mist are in the sky to summon me, greet me respectfully, and keep my Pearl of Wisdom charged!"`,
+      choices: [{ label: "Thank you, Great Elder Dragon!", next: () => closeDialogue() }]
+    });
+    return;
+  }
+
+  const questions = getRandomQuestions(5);
+  let step = 0;
+
+  function askCarpQuestion() {
+    if (step >= 5) {
+      state.dragonUnlocked = true;
+      state.dragonPearlCharged = true;
+      sound.playGong();
+      state.clues.push("Dragon Gate Legend: Helped the Golden Carp leap the waterfall and transform into the Old River Dragon!");
+      openDialogue({
+        speaker: "🐉 Transformation! The Old River Dragon Awakens!",
+        role: "Dragon Gate Legend Fulfilled",
+        text: `"With your fifth right answer, the Golden Carp leaps over the Dragon Gate waterfall and transforms into the majestic Old River Dragon! 'Thank you, Ultimate! You may press R near water to ride the clouds with me—so long as you respect the old dragon rules!'"`,
+        choices: [{ label: "Honor the Old River Dragon!", next: () => closeDialogue() }]
+      });
+      return;
+    }
+
+    const q = questions[step];
+    openDialogue({
+      speaker: `🐟 Golden Carp Leap ${step + 1}/5 (${q.topic})`,
+      role: "Dragon Gate Waterfall • Yellow River",
+      text: `The golden carp swims upstream against the roaring falls! Answer to help it leap higher: ${q.q}`,
+      choices: q.options.map((opt, idx) => ({
+        label: opt,
+        next: () => {
+          if (idx === q.correct) {
+            sound.playCoin();
+            step++;
+            askCarpQuestion();
+          } else {
+            openDialogue({
+              speaker: "Splash! The Carp Slips Back Slightly",
+              role: "Keep Trying!",
+              text: "Perseverance is the spirit of the Dragon Gate! Try answering again.",
+              choices: [{ label: "Try Again", next: askCarpQuestion }]
+            });
+          }
+        }
+      }))
+    });
+  }
+
+  openDialogue({
+    speaker: "Legend of the Dragon Gate (Longmen)",
+    role: "Yellow River Waterfall",
+    text: "In Chinese folklore, any carp that swims upstream and leaps over the Dragon Gate waterfall transforms into a mighty dragon—a symbol of hard work and exam success! Answer 5 questions to help the Golden Carp leap the falls!",
+    choices: [
+      { label: "Help the Golden Carp leap! (5 Questions)", next: askCarpQuestion },
+      { label: "Come back later", next: () => closeDialogue() }
+    ]
+  });
+}
+
+function attemptCallDragon() {
+  if (!state.dragonUnlocked) {
+    showToast("🐉 Visit Dragon Gate Waterfall on the Yellow River first to awaken the Dragon!");
+    return;
+  }
+  if (state.ridingDragon) {
+    dismountDragon();
+    return;
+  }
+  // Rule 7: Cannot use dragon in final Nian fight
+  const gwDist = Math.hypot(camera.position.x - HUBS[5].x, camera.position.z - HUBS[5].z);
+  if (gwDist < 120 && !state.nianDefeated) {
+    showToast("🐉 Rule 7: The Dragon cannot help defeat Nian—you must win with your own knowledge!");
+    return;
+  }
+  // Rule 5: Respect Forbidden City
+  const bjDist = Math.hypot(camera.position.x - HUBS[4].x, camera.position.z - HUBS[4].z);
+  if (bjDist < 90) {
+    showToast("🐉 Rule 5: Out of respect, the Dragon will not fly directly over the Forbidden City!");
+    return;
+  }
+  // Rule 3: Pearl of Wisdom must be charged
+  if (!state.dragonPearlCharged) {
+    const q = getRandomQuestions(1)[0];
+    openDialogue({
+      speaker: "🔮 Charge the Dragon's Pearl of Wisdom",
+      role: "Folklore Rule 3",
+      text: `Before flying again, charge the Pearl of Wisdom: ${q.q}`,
+      choices: q.options.map((opt, idx) => ({
+        label: opt,
+        next: () => {
+          if (idx === q.correct) {
+            state.dragonPearlCharged = true;
+            sound.playCoin();
+            closeDialogue();
+            showToast("🔮 Pearl of Wisdom charged! Press R again to summon the Dragon!");
+          } else {
+            showToast("❌ Not quite—try charging the Pearl again!");
+            closeDialogue();
+          }
+        }
+      }))
+    });
+    return;
+  }
+
+  // Rule 4: Respectful Greeting Choice
+  openDialogue({
+    speaker: "🐉 Old River Dragon Descends from the Clouds",
+    role: "Folklore Rule 4: Respect & Rule 1: Clouds Follow the Dragon",
+    text: `"You call upon the Old River Dragon. How do you greet the Great Elder of Waters?"`,
+    choices: [
+      {
+        label: `"Greetings, Wise Old River Dragon! May we ride the clouds together?" (Polite)`,
+        next: () => {
+          closeDialogue();
+          mountDragon();
+        }
+      },
+      {
+        label: `"Hurry up lizard, give me a lift!" (Impolite)`,
+        next: () => {
+          closeDialogue();
+          showToast("🐉 Rule 4: The Dragon refuses to fly when greeted impolitely!");
+        }
+      }
+    ]
+  });
+}
+
+function mountDragon() {
+  state.ridingDragon = true;
+  state.dragonEnergy = 100;
+  state.dragonPearlCharged = false;
+  dragonGroup.visible = true;
+  dragonGroup.position.copy(camera.position);
+  dragonGroup.position.y += 4;
+  document.getElementById('dragonEnergyWrap').style.display = 'flex';
+  showToast("🐉 Riding the Old River Dragon! Rain falls gently below (+Fortune, wear raincoat!)");
+}
+
+function dismountDragon() {
+  state.ridingDragon = false;
+  dragonGroup.visible = false;
+  document.getElementById('dragonEnergyWrap').style.display = 'none';
+  const gy = getTerrainHeight(camera.position.x, camera.position.z);
+  camera.position.y = Math.max(gy + 1.8, camera.position.y);
+  showToast("🐉 Dismounted safely from the Old River Dragon.");
+}
+
+/**
+ * ============================================================================
+ * 14. IMAGINARY VEHICLES & CUSTOM RED/GOLD RETROFUTURISTIC FLYING CAR
+ * ============================================================================
+ */
+function enterVehicle(id) {
+  state.activeVehicle = id;
+  showToast(`🚗 Boarded ${id === 'chrono_cruiser' ? CUSTOM_VEHICLE.name : id}! WASD to drive/hover, Shift to boost, F to exit.`);
+}
+
+function exitVehicle() {
+  state.activeVehicle = null;
+  showToast("🚶 Exited vehicle.");
+}
+
+/**
+ * ============================================================================
+ * 15. FINAL NON-VIOLENT CHALLENGE VS NIAN & GRADUATION ENDING
+ * ============================================================================
+ */
+function startNianFinalChallenge() {
+  const hour = (state.gameMinutes / 60) % 24;
+  if (hour < 19 && hour >= 5) {
+    openDialogue({
+      speaker: "Cheeky Monster Nian",
+      role: "Great Wall • Waiting for Nightfall",
+      text: `"Yawn! Too bright! Come back after 19:00 (the Hour of the Dog) when the lanterns glow—if you dare match wits with Nian!"`,
+      choices: [
+        { label: "Rest at the Watchtower until 19:15 (Hour of the Dog)", next: () => { state.gameMinutes = 19 * 60 + 15; closeDialogue(); startNianFinalChallenge(); } },
+        { label: "Explore a little longer", next: () => closeDialogue() }
+      ]
+    });
+    return;
+  }
+
+  const bonusCount = state.zodiacFound.length;
+  const questions = getRandomQuestions(4);
+  let round = 0;
+
+  function nextNianRound() {
+    if (round >= 4) {
+      triggerGraduationEnding();
+      return;
+    }
+    const q = questions[round];
+    openDialogue({
+      speaker: `👹 Nian's Folklore & Knowledge Riddle ${round + 1}/4`,
+      role: `Zodiac Companions Helping: ${bonusCount}/12 • Non-Violent Victory!`,
+      text: `Nian stomps playfully and grins: "Answer this, Grade 12 scholar, before I eat all the New Year rice cakes!" — ${q.q}`,
+      choices: q.options.map((opt, idx) => ({
+        label: opt,
+        next: () => {
+          if (idx === q.correct) {
+            sound.playCoin();
+            round++;
+            openDialogue({
+              speaker: "🏮 Nian Laughs & Steps Back!",
+              role: "Knowledge & Kindness Win!",
+              text: `"Whoa! ${q.explain} Your ${bonusCount} Zodiac companions cheer with red lanterns and bamboo crackers!"`,
+              choices: [{ label: round < 4 ? "Next Folklore Challenge!" : "Celebrate Victory & Graduate!", next: nextNianRound }]
+            });
+          } else {
+            openDialogue({
+              speaker: "Nian Teases Cheekily!",
+              role: "Your Zodiac Companions Whisper Encouragement!",
+              text: `"Haha, nice try! Your Zodiac friends remind you to read carefully and try again!"`,
+              choices: [{ label: "Try Again", next: nextNianRound }]
+            });
+          }
+        }
+      }))
+    });
+  }
+
+  openDialogue({
+    speaker: "👹 Nian Appears Under the Starry Great Wall!",
+    role: "Final Non-Violent Showdown",
+    text: `"ROAR—just kidding! I'm Nian, and I love New Year sweets! Defeat me not with weapons, but with 4 challenges of Multiplication, English Vocabulary, Fractions, and Kindness!"`,
+    choices: [{ label: "Accept Nian's Non-Violent Challenge!", next: nextNianRound }]
+  });
+}
+
+function triggerGraduationEnding() {
+  state.nianDefeated = true;
+  state.graduated = true;
+  state.equippedOutfit = 'graduation';
+  updateHeroAppearance();
+  sound.playFestivalFirecrackers();
+
+  openDialogue({
+    speaker: "🎓 Coming-of-Age Lantern Party & Graduation!",
+    role: "The Ultimate • High School Graduate!",
+    text: `Under dazzling festival lanterns on the Great Wall—with all ${state.zodiacFound.length}/12 Zodiac companions dancing and the Old River Dragon soaring overhead—Nian shares New Year dumplings in peace! The mysterious red lantern glows once more and carries you safely back to today's world in a graduation gown, ready for the Year of the Goat (6 February 2027)!`,
+    choices: [
+      { label: "🎉 Celebrate & Continue Free-Roam Exploration!", next: () => closeDialogue() }
+    ]
+  });
+}
+
+/**
+ * ============================================================================
+ * 16. UI MODALS (Backpack, Health, Painted Scroll Map, Clue Journal)
+ * ============================================================================
+ */
+function toggleModal(id, renderFn) {
+  if (state.modalOpen === id) {
+    window.closeAllModals();
+    return;
+  }
+  window.closeAllModals();
+  state.modalOpen = id;
+  if (controls.isLocked) controls.unlock();
+  if (renderFn) renderFn();
+  document.getElementById(id).classList.add('open');
+}
+
+window.closeAllModals = function () {
+  document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
+  state.modalOpen = null;
+  state.paused = false;
+  if (state.started && !state.dialogueOpen) {
+    controls.lock();
+  }
+};
+
+function openPauseMenu() {
+  state.paused = true;
+  state.modalOpen = 'modalPause';
+  if (controls.isLocked) controls.unlock();
+  document.getElementById('modalPause').classList.add('open');
+}
+
+window.resumeGame = function () {
+  window.closeAllModals();
+};
+
+window.setGraphicsQuality = function (val) {
+  state.graphicsQuality = val;
+  document.getElementById('selectGraphics').value = val;
+  if (val === 'low') {
+    renderer.setPixelRatio(1.0);
+    sunLight.castShadow = false;
+    bloomPass.enabled = false;
+  } else if (val === 'medium') {
+    renderer.setPixelRatio(1.25);
+    sunLight.castShadow = true;
+    bloomPass.enabled = true;
+  } else {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    sunLight.castShadow = true;
+    bloomPass.enabled = true;
+  }
+  showToast(`⚙️ Graphics quality set to ${val.toUpperCase()}`);
+};
+
+window.toggleFps = function () {
+  state.showFps = !state.showFps;
+  document.getElementById('fpsCounter').style.display = state.showFps ? 'block' : 'none';
+  document.getElementById('btnToggleFps').textContent = state.showFps ? 'ON' : 'OFF';
+};
+
+window.toggleMute = function () {
+  sound.setMute(!sound.muted);
+  document.getElementById('btnToggleMute').textContent = sound.muted ? 'Muted 🔇' : 'Unmuted 🔊';
+};
+
+function renderBackpackModal() {
+  document.getElementById('idGradeLine').textContent = `Grade ${state.grade} • Age ${state.age} • ${state.graduated ? 'Graduate' : 'Time-Traveler'}`;
+  document.getElementById('idMissionCount').textContent = `Missions: ${state.missionsCompleted} / 6`;
+
+  const outfits = [
+    { id: 'uniform', name: 'Modern School Uniform', warmth: 4, desc: 'Light school uniform brought from your own time.' },
+    { id: 'raincoat', name: 'Bamboo Straw Raincoat', warmth: 6, desc: 'Protects against rain & Dragon flight drizzle.' },
+    { id: 'cottonCoat', name: 'Padded Silk-Cotton Jacket', warmth: 16, desc: 'Warm quilted coat for cold northern towns.' },
+    { id: 'furCloak', name: 'Northern Scholar Fur Cloak', warmth: 26, desc: 'Heavy winter cloak for Beijing & the Great Wall.' },
+    { id: 'graduation', name: 'Coming-of-Age Graduation Gown', warmth: 18, desc: 'Earned upon completing your legendary journey!' }
+  ];
+
+  const wGrid = document.getElementById('wardrobeGrid');
+  wGrid.innerHTML = '';
+  outfits.forEach(o => {
+    const owned = state.ownedOutfits.includes(o.id);
+    const active = state.equippedOutfit === o.id;
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    card.innerHTML = `
+      <div>
+        <strong>${o.name}</strong> <span style="font-size:11px;color:#facc15;">(+${o.warmth}° Warmth)</span>
+        <div style="font-size:12px;color:#cbd5e1;margin-top:3px;">${o.desc}</div>
+      </div>
+      <div>
+        ${owned ? `<button class="btn ${active ? 'btn-jade' : 'btn-gold'}" onclick="window.equipOutfit('${o.id}')">${active ? 'Equipped ✓' : 'Wear Outfit'}</button>` : '<span style="font-size:11px;color:#94a3b8;">Buy at a Tailor Shop</span>'}
+      </div>
+    `;
+    wGrid.appendChild(card);
+  });
+
+  const iGrid = document.getElementById('inventoryGrid');
+  iGrid.innerHTML = '';
+  Object.entries(state.inventory).forEach(([id, qty]) => {
+    if (qty <= 0) return;
+    const item = SHOP_ITEMS.find(s => s.id === id);
+    if (!item) return;
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    card.innerHTML = `
+      <div>
+        <strong>${item.name}</strong> <span style="color:#38bdf8;">(x${qty})</span>
+        <div style="font-size:12px;color:#cbd5e1;margin-top:3px;">${item.desc}</div>
+      </div>
+      <button class="btn btn-jade" onclick="window.useInventoryItem('${id}')">Consume / Use</button>
+    `;
+    iGrid.appendChild(card);
+  });
+}
+
+window.equipOutfit = function (id) {
+  state.equippedOutfit = id;
+  updateHeroAppearance();
+  renderBackpackModal();
+};
+
+window.useInventoryItem = function (id) {
+  const item = SHOP_ITEMS.find(s => s.id === id);
+  if (!item || !state.inventory[id]) return;
+  state.inventory[id]--;
+  state.hunger = Math.min(100, Math.max(0, state.hunger + (item.hunger || 0)));
+  state.thirst = Math.min(100, Math.max(0, state.thirst + (item.thirst || 0)));
+  state.energy = Math.min(100, Math.max(0, state.energy + (item.energy || 0)));
+  state.health = Math.min(100, Math.max(0, state.health + (item.health || 0)));
+  state.bodyTemp = Math.min(38.8, Math.max(35.2, state.bodyTemp + (item.temp || 0) * 0.15));
+  showToast(`✨ Used ${item.name}!`);
+  renderBackpackModal();
+};
+
+function renderHealthModal() {
+  const status = state.bodyTemp < 35.8 ? "❄️ Freezing (Find a campfire, go indoors, or wear a padded coat!)" :
+                 state.bodyTemp < 36.4 ? "🥶 Cold (Drink hot tea or put on warmer clothes)" :
+                 state.bodyTemp > 38.0 ? "🥵 Overheating (Drink cool water or wear lighter clothes)" :
+                 "✅ Comfortable (37.0°C)";
+  document.getElementById('healthDetailsContent').innerHTML = `
+    <div class="grid-2" style="margin-bottom:14px;">
+      <div class="item-card"><strong>❤️ Health:</strong> ${Math.round(state.health)}%</div>
+      <div class="item-card"><strong>⚡ Energy:</strong> ${Math.round(state.energy)}%</div>
+      <div class="item-card"><strong>🥟 Fullness:</strong> ${Math.round(state.hunger)}%</div>
+      <div class="item-card"><strong>💧 Hydration:</strong> ${Math.round(state.thirst)}%</div>
+    </div>
+    <div class="item-card" style="margin-bottom:12px;">
+      <strong>🌡️ Body Temperature Status:</strong> ${status}<br/>
+      <span style="font-size:12px;color:#cbd5e1;">Outside Temperature: ${Math.round(state.outsideTemp)}°C • Weather: ${state.weatherType.toUpperCase()}</span>
+    </div>
+    <p style="font-size:13px;color:#fde68a;">
+      <strong>Survival Tips:</strong> Eat healthy steamed buns and longevity noodles rather than sugary fried snacks. When flying the Old River Dragon, light rain falls beneath you—wear a Woven Straw Raincoat or Fur Cloak to stay warm!
+    </p>
+  `;
+}
+
+function renderJournalModal() {
+  const zGrid = document.getElementById('zodiacJournalGrid');
+  zGrid.innerHTML = '';
+  ZODIAC_DATA.forEach(z => {
+    const found = state.zodiacFound.includes(z.name);
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    card.style.opacity = found ? '1' : '0.5';
+    card.innerHTML = `
+      <div>
+        <strong>${z.icon} #${z.order} ${z.name}</strong> • <span style="font-size:11px;color:#facc15;">Hour: ${z.hour}</span>
+        <div style="font-size:12px;color:#e2e8f0;margin-top:4px;">${found ? z.fact : `Hidden in ${z.hub.toUpperCase()} — Explore to befriend!`}</div>
+      </div>
+    `;
+    zGrid.appendChild(card);
+  });
+
+  const cList = document.getElementById('cluesList');
+  cList.innerHTML = state.clues.map(c => `<div class="item-card" style="font-size:13px;">📜 ${c}</div>`).join('');
+}
+
+function renderWorldMapModal() {
+  const mCanvas = document.getElementById('worldMapCanvas');
+  const ctx = mCanvas.getContext('2d');
+  const W = mCanvas.width, H = mCanvas.height;
+
+  // Ancient painted scroll background
+  ctx.fillStyle = '#e7d3b0';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#92400e';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(4, 4, W - 8, H - 8);
+
+  const toMapX = (wx) => ((wx + 2600) / 5200) * W;
+  const toMapY = (wz) => ((wz + 2900) / 5400) * H;
+
+  // Draw Yangtze & Yellow Rivers + Grand Canal
+  ctx.strokeStyle = '#0284c7';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(toMapX(-2200), toMapY(380));
+  ctx.lineTo(toMapX(2200), toMapY(310));
+  ctx.stroke();
+
+  ctx.strokeStyle = '#d97706';
+  ctx.beginPath();
+  ctx.moveTo(toMapX(-1800), toMapY(-1100));
+  ctx.lineTo(toMapX(1800), toMapY(-1150));
+  ctx.stroke();
+
+  // Grand Canal connecting South to North
+  ctx.strokeStyle = '#0d9488';
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  ctx.moveTo(toMapX(1650), toMapY(350));
+  ctx.lineTo(toMapX(650), toMapY(-1650));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Draw Hubs & Dragon Gate
+  const points = [
+    ...HUBS.map((h, i) => ({ ...h, hubIdx: i })),
+    { id: 'dragongate', shortName: 'Dragon Gate Waterfall', x: DRAGON_GATE.x, z: DRAGON_GATE.z, hubIdx: -1 }
+  ];
+
+  points.forEach(p => {
+    const mx = toMapX(p.x);
+    const my = toMapY(p.z);
+    ctx.fillStyle = p.hubIdx === -1 ? '#0284c7' : '#b91c1c';
+    ctx.beginPath();
+    ctx.arc(mx, my, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#1c1917';
+    ctx.font = 'bold 12px Inter, sans-serif';
+    ctx.fillText(p.shortName, mx + 12, my + 4);
+  });
+
+  // Hero position marker
+  const hx = toMapX(camera.position.x);
+  const hy = toMapY(camera.position.z);
+  ctx.fillStyle = '#16a34a';
+  ctx.beginPath();
+  ctx.arc(hx, hy, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#052e16';
+  ctx.fillText("★ You", hx - 16, hy - 10);
+
+  mCanvas.onclick = (e) => {
+    const rect = mCanvas.getBoundingClientRect();
+    const clickX = (e.clientX - rect.left) * (W / rect.width);
+    const clickY = (e.clientY - rect.top) * (H / rect.height);
+
+    for (const p of points) {
+      const mx = toMapX(p.x);
+      const my = toMapY(p.z);
+      if (Math.hypot(clickX - mx, clickY - my) < 22) {
+        if (p.hubIdx >= 0) {
+          travelToHub(p.hubIdx);
+        } else {
+          const ty = getTerrainHeight(p.x, p.z);
+          camera.position.set(p.x, ty + 1.8, p.z + 10);
+          showToast("🌊 Traveled by Yellow River boat to Dragon Gate Waterfall!");
+        }
+        window.closeAllModals();
+        break;
+      }
+    }
+  };
+}
+
+// Rotating Minimap Renderer
+function renderMinimap() {
+  const c = document.getElementById('minimapCanvas');
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  const yaw = Math.atan2(dir.x, dir.z);
+  ctx.rotate(yaw);
+
+  // Radar rings
+  ctx.strokeStyle = 'rgba(234, 179, 8, 0.25)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(0, 0, 35, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, 68, 0, Math.PI * 2); ctx.stroke();
+
+  // Nearby interactables
+  interactables.forEach(item => {
+    const dx = (item.x - camera.position.x) * 0.45;
+    const dz = (item.z - camera.position.z) * 0.45;
+    if (Math.hypot(dx, dz) < 74) {
+      ctx.fillStyle = item.type === 'zodiac' ? '#facc15' : item.type === 'npc' ? '#38bdf8' : '#f87171';
+      ctx.beginPath();
+      ctx.arc(dx, dz, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  ctx.restore();
+
+  // Center hero arrow
+  ctx.fillStyle = '#4ade80';
+  ctx.beginPath();
+  ctx.moveTo(W / 2, H / 2 - 7);
+  ctx.lineTo(W / 2 - 5, H / 2 + 5);
+  ctx.lineTo(W / 2 + 5, H / 2 + 5);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * ============================================================================
+ * 17. MAIN SIMULATION & ANIMATION LOOP (GTX 1650 Auto-Quality Guard + Physics)
+ * ============================================================================
+ */
+let lastTime = performance.now();
+let fpsFrames = 0;
+let fpsTimer = 0;
+let lowFpsSeconds = 0;
+
+function updateSimulation(dt) {
+  if (!state.started || state.paused) return;
+
+  // 1. Day & Night Clock (1 game minute = 1 real second)
+  state.gameMinutes += dt;
+  if (state.gameMinutes >= 1440) {
+    state.gameMinutes -= 1440;
+    state.day++;
+  }
+  const hour = state.gameMinutes / 60;
+  const hh = String(Math.floor(hour)).padStart(2, '0');
+  const mm = String(Math.floor(state.gameMinutes % 60)).padStart(2, '0');
+  const shichen = getShichen(hour);
+
+  updateSkyAndLighting(hour);
+  water.material.uniforms['time'].value += dt * 0.6;
+
+  // 2. Determine nearest hub & survival temperature
+  let nearestHub = HUBS[0];
+  let bestDist = Infinity;
+  HUBS.forEach((h, i) => {
+    const d = Math.hypot(camera.position.x - h.x, camera.position.z - h.z);
+    if (d < bestDist) {
+      bestDist = d;
+      nearestHub = h;
+      if (d < 220) {
+        state.currentHubIndex = i;
+        state.year = h.year;
+      }
+    }
+  });
+
+  const nightChill = (hour < 6 || hour > 19) ? -5 : 0;
+  state.outsideTemp = nearestHub.baseTemp + nightChill;
+
+  const outfitWarmth = { uniform: 4, raincoat: 6, cottonCoat: 16, furCloak: 26, graduation: 18 }[state.equippedOutfit] || 4;
+  const rainPenalty = state.ridingDragon ? 4 : 0;
+  const targetBody = 36.2 + (state.outsideTemp + outfitWarmth - rainPenalty) * 0.04;
+  state.bodyTemp = THREE.MathUtils.lerp(state.bodyTemp, THREE.MathUtils.clamp(targetBody, 35.0, 38.8), dt * 0.15);
+
+  // Screen frost / heat shimmer effect
+  const tempOv = document.getElementById('tempOverlay');
+  if (state.bodyTemp < 36.0) {
+    tempOv.style.boxShadow = 'inset 0 0 85px rgba(56, 189, 248, 0.55)';
+    state.health = Math.max(10, state.health - dt * 0.4);
+  } else if (state.bodyTemp > 38.0) {
+    tempOv.style.boxShadow = 'inset 0 0 85px rgba(249, 115, 22, 0.5)';
+    state.thirst = Math.max(0, state.thirst - dt * 0.6);
+  } else {
+    tempOv.style.boxShadow = 'none';
+  }
+
+  // Gentle hunger & thirst depletion
+  state.hunger = Math.max(0, state.hunger - dt * 0.08);
+  state.thirst = Math.max(0, state.thirst - dt * 0.11);
+
+  // 3. Movement: Dragon Flight vs Imaginary Vehicle vs First-Person Walking
+  const forward = new THREE.Vector3();
+  camera.getWorldDirection(forward);
+  forward.y = 0;
+  forward.normalize();
+  const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+  if (state.ridingDragon) {
+    const speed = (keys['ShiftLeft'] ? 46 : 26) * dt;
+    if (keys['KeyW']) camera.position.addScaledVector(forward, speed);
+    if (keys['KeyS']) camera.position.addScaledVector(forward, -speed * 0.6);
+    if (keys['KeyA']) camera.position.addScaledVector(right, -speed * 0.7);
+    if (keys['KeyD']) camera.position.addScaledVector(right, speed * 0.7);
+    if (keys['Space']) camera.position.y = Math.min(95, camera.position.y + 18 * dt);
+    if (keys['ControlLeft']) camera.position.y = Math.max(getTerrainHeight(camera.position.x, camera.position.z) + 2, camera.position.y - 18 * dt);
+
+    // Dragon energy & rain-bringing Good Fortune
+    state.dragonEnergy = Math.max(0, state.dragonEnergy - dt * 2.2);
+    if (state.dragonEnergy <= 0) {
+      dismountDragon();
+      showToast("🐉 Dragon flight energy depleted—glided safely down to rest!");
+    }
+    dragonGroup.position.copy(camera.position).addScaledVector(forward, 3.2);
+    dragonGroup.position.y -= 1.1;
+    dragonGroup.lookAt(dragonGroup.position.clone().add(forward));
+    // Ripple ribbon body
+    dragonSegments.forEach((seg, idx) => {
+      seg.position.y = Math.sin(performance.now() * 0.006 + idx * 0.6) * 0.35;
+    });
+  } else if (state.activeVehicle) {
+    const vMesh = vehicleMeshes[state.activeVehicle];
+    const speed = (keys['ShiftLeft'] ? 34 : 19) * dt;
+    if (keys['KeyW']) camera.position.addScaledVector(forward, speed);
+    if (keys['KeyS']) camera.position.addScaledVector(forward, -speed * 0.6);
+    if (keys['KeyA']) camera.position.addScaledVector(right, -speed * 0.7);
+    if (keys['KeyD']) camera.position.addScaledVector(right, speed * 0.7);
+    if (keys['Space']) camera.position.y = Math.min(28, camera.position.y + 12 * dt);
+    if (keys['ControlLeft']) camera.position.y = Math.max(getTerrainHeight(camera.position.x, camera.position.z) + 1.8, camera.position.y - 12 * dt);
+
+    const gy = getTerrainHeight(camera.position.x, camera.position.z);
+    if (camera.position.y < gy + 1.8) camera.position.y = gy + 1.8;
+
+    if (vMesh) {
+      vMesh.position.set(camera.position.x, camera.position.y - 1.1, camera.position.z);
+      vMesh.lookAt(vMesh.position.clone().add(forward));
+    }
+  } else {
+    // Normal First-Person Walking / Running + Hero Growth Height
+    const baseSpeed = (8.5 + (state.grade - 7) * 0.45) * (keys['ShiftLeft'] && state.energy > 5 ? 1.65 : 1.0);
+    if (keys['ShiftLeft'] && (keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD'])) {
+      state.energy = Math.max(0, state.energy - dt * 3.5);
+    } else {
+      state.energy = Math.min(100, state.energy + dt * 2.0);
+    }
+
+    const move = new THREE.Vector3();
+    if (keys['KeyW']) move.add(forward);
+    if (keys['KeyS']) move.sub(forward);
+    if (keys['KeyA']) move.sub(right);
+    if (keys['KeyD']) move.add(right);
+    if (move.lengthSq() > 0) {
+      move.normalize().multiplyScalar(baseSpeed * dt);
+      const nx = camera.position.x + move.x;
+      const nz = camera.position.z + move.z;
+      if (!checkCollision(nx, nz)) {
+        camera.position.x = nx;
+        camera.position.z = nz;
+      }
+      // Subtle walking bob
+      handGroup.position.y = Math.sin(performance.now() * 0.01) * 0.015;
+    }
+
+    const eyeHeight = 1.65 + (state.grade - 7) * 0.06;
+    const groundY = Math.max(-0.2, getTerrainHeight(camera.position.x, camera.position.z));
+
+    if (keys['Space'] && isGrounded) {
+      velocityY = 7.5;
+      isGrounded = false;
+    }
+    velocityY -= 19.6 * dt;
+    camera.position.y += velocityY * dt;
+    if (camera.position.y <= groundY + eyeHeight) {
+      camera.position.y = groundY + eyeHeight;
+      velocityY = 0;
+      isGrounded = true;
+    }
+  }
+
+  // 4. Stream Terrain Chunks
+  updateTerrainChunks(camera.position.x, camera.position.z);
+
+  // 5. Animate NPCs & Zodiac Companions Following Hero
+  const nowSec = performance.now() * 0.002;
+  animatedPeople.forEach(p => {
+    p.rightArm.rotation.x = Math.sin(nowSec + p.phase) * 0.35;
+  });
+
+  let followerIdx = 0;
+  zodiacMeshes.forEach(z => {
+    if (!z.collected) {
+      z.mesh.rotation.y += dt * 1.2;
+      return;
+    }
+    followerIdx++;
+    const targetPos = camera.position.clone()
+      .addScaledVector(forward, -2.0 - followerIdx * 1.15)
+      .addScaledVector(right, (followerIdx % 2 === 0 ? 1 : -1) * 0.9);
+    targetPos.y = getTerrainHeight(targetPos.x, targetPos.z);
+    z.mesh.position.lerp(targetPos, dt * 4.5);
+    z.mesh.lookAt(camera.position.x, z.mesh.position.y, camera.position.z);
+  });
+
+  // 6. Weather Particle Animation (Snow in Beijing/Wall, Rain when Dragon flies, Petals elsewhere)
+  const posAttr = weatherParticles.geometry.attributes.position;
+  const isSnow = state.weatherType === 'snow' || nearestHub.id === 'beijing' || nearestHub.id === 'greatwall';
+  particleMat.color.setHex(isSnow ? 0xffffff : state.ridingDragon ? 0x7dd3fc : 0xfda4af);
+  particleMat.size = isSnow ? 0.28 : 0.2;
+
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    let py = posAttr.getY(i) - (isSnow ? 3.5 : 8.5) * dt;
+    if (py < 0) py = 32;
+    posAttr.setY(i, py);
+  }
+  posAttr.needsUpdate = true;
+  weatherParticles.position.set(camera.position.x, 0, camera.position.z);
+
+  // 7. Check Nearby Interactables
+  currentNearbyInteractable = null;
+  let nearestInteractDist = Infinity;
+  for (const item of interactables) {
+    const d = Math.hypot(camera.position.x - item.x, camera.position.z - item.z);
+    if (d < item.radius && d < nearestInteractDist) {
+      nearestInteractDist = d;
+      currentNearbyInteractable = item;
+    }
+  }
+
+  const promptEl = document.getElementById('interactPrompt');
+  const crossEl = document.getElementById('crosshair');
+  if (currentNearbyInteractable && !state.dialogueOpen && !state.modalOpen) {
+    promptEl.style.display = 'flex';
+    document.getElementById('interactLabel').textContent = currentNearbyInteractable.label;
+    crossEl.classList.add('active');
+  } else {
+    promptEl.style.display = 'none';
+    crossEl.classList.remove('active');
+  }
+
+  // 8. Update HUD Displays
+  document.getElementById('hudGrade').textContent = state.graduated ? 'Graduate 🎓' : `Grade ${state.grade} (Age ${state.age})`;
+  document.getElementById('hudOutfitBadge').textContent = state.equippedOutfit.toUpperCase();
+  document.getElementById('valHealth').textContent = `${Math.round(state.health)}%`;
+  document.getElementById('barHealth').style.width = `${state.health}%`;
+  document.getElementById('valEnergy').textContent = `${Math.round(state.energy)}%`;
+  document.getElementById('barEnergy').style.width = `${state.energy}%`;
+  document.getElementById('valHunger').textContent = `${Math.round(state.hunger)}%`;
+  document.getElementById('barHunger').style.width = `${state.hunger}%`;
+  document.getElementById('valThirst').textContent = `${Math.round(state.thirst)}%`;
+  document.getElementById('barThirst').style.width = `${state.thirst}%`;
+
+  const tempLabel = state.bodyTemp < 35.8 ? 'Freezing' : state.bodyTemp < 36.4 ? 'Cold' : state.bodyTemp > 38.0 ? 'Hot' : 'Comfortable';
+  document.getElementById('hudBodyTemp').textContent = `${tempLabel} (${state.bodyTemp.toFixed(1)}°C)`;
+  document.getElementById('hudCoins').textContent = `${state.coins} wen`;
+  document.getElementById('hudZodiacCount').textContent = `${state.zodiacFound.length}/12`;
+  document.getElementById('hudFortune').textContent = `${state.fortune}`;
+
+  document.getElementById('watchTime').textContent = `${hh}:${mm}`;
+  const yearStr = state.year > 0 ? `Year ${state.year}` : `${Math.abs(state.year)} BCE`;
+  document.getElementById('watchMeta').textContent = `Day ${state.day} • ${yearStr} • ${Math.round(state.outsideTemp)}°C ${hour >= 6 && hour < 19 ? '☀️' : '🌙'}`;
+  document.getElementById('shichenName').textContent = `${shichen.icon} Hour of ${shichen.name}`;
+  document.getElementById('weatherLabel').textContent = nearestHub.weather;
+
+  document.getElementById('hubNameText').textContent = nearestHub.name;
+  const activeMission = HUBS[Math.min(5, state.missionsCompleted)];
+  document.getElementById('missionObjectiveText').textContent = state.graduated
+    ? "🎓 Journey Complete! Free-Roam Ancient China!"
+    : state.missionsCompleted >= 6
+    ? "Final Showdown: Face Nian on the Great Wall after 19:00!"
+    : `Mission ${state.missionsCompleted + 1}/6: ${activeMission.shortName} — ${activeMission.folktale}`;
+
+  if (state.ridingDragon) {
+    document.getElementById('barDragonEnergy').style.width = `${state.dragonEnergy}%`;
+    document.getElementById('dragonEnergyText').textContent = `${Math.round(state.dragonEnergy)}%`;
+  }
+
+  renderMinimap();
+}
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  // FPS Counter & Auto-Downscale Guard for 4GB GPUs
+  fpsFrames++;
+  fpsTimer += dt;
+  if (fpsTimer >= 1.0) {
+    const fps = Math.round(fpsFrames / fpsTimer);
+    document.getElementById('fpsCounter').textContent = `FPS: ${fps} | Quality: ${state.graphicsQuality.toUpperCase()}`;
+    if (fps < 40 && state.started && !state.paused) {
+      lowFpsSeconds++;
+      if (lowFpsSeconds >= 3 && state.graphicsQuality !== 'low') {
+        window.setGraphicsQuality(state.graphicsQuality === 'high' ? 'medium' : 'low');
+        lowFpsSeconds = 0;
+      }
+    } else {
+      lowFpsSeconds = 0;
+    }
+    fpsFrames = 0;
+    fpsTimer = 0;
+  }
+
+  updateSimulation(dt);
+  composer.render();
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/**
+ * ============================================================================
+ * 18. INITIALIZE WORLD & START BUTTON HANDLER
+ * ============================================================================
+ */
+populateOpenWorld();
+updateTerrainChunks(camera.position.x, camera.position.z);
+updateSkyAndLighting(14.5);
+
+document.getElementById('btnStartGame').addEventListener('click', () => {
+  sound.init();
+  sound.playGong();
+  state.started = true;
+  document.getElementById('titleScreen').style.display = 'none';
+  controls.lock();
+  showToast("🏮 Welcome to Shanghai (1559)! Talk to Tea Master Lin or board your Red & Gold Chrono-Cruiser [F]!");
+});
+
+controls.addEventListener('unlock', () => {
+  if (state.started && !state.dialogueOpen && !state.modalOpen && !state.paused) {
+    openPauseMenu();
+  }
+});
+
+window.onload = () => {
+  animate(performance.now());
+};
+</script>
+</body>
+</html>

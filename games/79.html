@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CNY Legends — Open World Educational Adventure</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0a0a12; color: #f5e6c8;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      user-select: none;
+    }
+    #game-canvas {
+      display: block; width: 100%; height: 100%;
+      position: absolute; top: 0; left: 0; z-index: 0;
+    }
+
+    /* ===== SCREENS ===== */
+    .screen {
+      position: absolute; inset: 0; z-index: 100;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(ellipse at center, #1a1208 0%, #05040a 70%);
+      transition: opacity 0.6s ease;
+    }
+    .screen.hidden { opacity: 0; pointer-events: none; }
+
+    #loading-screen .progress-bar {
+      width: 320px; height: 12px; background: #2a1f12;
+      border: 2px solid #c9a227; border-radius: 8px; overflow: hidden; margin-top: 20px;
+    }
+    #loading-screen .progress-fill {
+      height: 100%; width: 0%; background: linear-gradient(90deg, #c9a227, #ffd700);
+      transition: width 0.3s;
+    }
+    #loading-screen .tip { margin-top: 16px; font-size: 14px; color: #c9a227; max-width: 420px; text-align: center; }
+
+    #start-screen h1 {
+      font-size: 64px; letter-spacing: 8px; color: #ffd700;
+      text-shadow: 0 0 20px #c94a00, 0 0 40px #ff4500;
+      margin-bottom: 8px;
+    }
+    #start-screen .subtitle { font-size: 18px; color: #e8c87a; margin-bottom: 40px; }
+    .btn {
+      background: linear-gradient(180deg, #c94a00, #8b2e00);
+      border: 2px solid #ffd700; color: #fff; padding: 14px 48px;
+      font-size: 20px; border-radius: 8px; cursor: pointer;
+      box-shadow: 0 4px 20px rgba(201, 74, 0, 0.5);
+      transition: transform 0.15s, box-shadow 0.15s;
+      margin: 8px;
+    }
+    .btn:hover { transform: scale(1.05); box-shadow: 0 6px 28px rgba(255, 140, 0, 0.6); }
+    .btn:active { transform: scale(0.98); }
+    .btn.secondary { background: linear-gradient(180deg, #3a2a18, #1a1208); }
+
+    /* Gender select */
+    #gender-select {
+      display: flex; gap: 40px; margin: 30px 0;
+    }
+    .gender-card {
+      width: 160px; height: 200px; border: 3px solid #c9a227;
+      border-radius: 12px; background: rgba(40, 25, 10, 0.8);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .gender-card:hover, .gender-card.selected {
+      border-color: #ffd700; box-shadow: 0 0 24px rgba(255, 215, 0, 0.5);
+      transform: translateY(-6px);
+    }
+    .gender-card .icon { font-size: 56px; margin-bottom: 12px; }
+    .gender-card .label { font-size: 18px; color: #ffd700; }
+
+    /* HUD */
+    #hud {
+      position: absolute; inset: 0; z-index: 50; pointer-events: none;
+      font-size: 14px; color: #f5e6c8;
+    }
+    #hud.hidden { display: none; }
+    .hud-panel {
+      background: rgba(10, 8, 5, 0.72); border: 1px solid rgba(201, 162, 39, 0.4);
+      border-radius: 6px; padding: 8px 12px; backdrop-filter: blur(4px);
+    }
+    #watch {
+      position: absolute; top: 12px; right: 12px; text-align: right; min-width: 180px;
+    }
+    #watch .time { font-size: 22px; font-weight: 600; color: #ffd700; font-family: monospace; }
+    #watch .meta { font-size: 12px; color: #c9a227; margin-top: 2px; }
+    #meters {
+      position: absolute; top: 12px; left: 12px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .meter-row { display: flex; align-items: center; gap: 8px; }
+    .meter-icon { width: 18px; text-align: center; }
+    .meter-bar {
+      width: 100px; height: 8px; background: #2a1f12; border-radius: 4px; overflow: hidden;
+    }
+    .meter-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+    #coins { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); }
+    #mission-panel {
+      position: absolute; bottom: 80px; left: 12px; max-width: 280px;
+    }
+    #minimap {
+      position: absolute; bottom: 12px; right: 12px;
+      width: 140px; height: 140px; border-radius: 50%;
+      border: 3px solid #c9a227; background: rgba(20, 30, 20, 0.85);
+      overflow: hidden;
+    }
+    #minimap-inner { width: 100%; height: 100%; position: relative; }
+    #crosshair {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 8px; height: 8px; border: 2px solid rgba(255, 255, 255, 0.7);
+      border-radius: 50%; pointer-events: none;
+    }
+    #fps-counter {
+      position: absolute; top: 80px; right: 12px; font-family: monospace; font-size: 12px;
+      color: #8f8; display: none;
+    }
+
+    /* Dialogue box */
+    #dialogue {
+      position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+      width: min(700px, 90%); background: rgba(8, 6, 4, 0.92);
+      border: 2px solid #c9a227; border-radius: 10px; padding: 16px 20px;
+      display: none; z-index: 60; pointer-events: auto;
+    }
+    #dialogue .speaker { color: #ffd700; font-weight: 600; margin-bottom: 6px; }
+    #dialogue .text { line-height: 1.5; min-height: 48px; }
+    #dialogue .choices { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+    #dialogue .choice-btn {
+      background: #2a1f12; border: 1px solid #c9a227; color: #f5e6c8;
+      padding: 8px 14px; border-radius: 6px; cursor: pointer; text-align: left;
+    }
+    #dialogue .choice-btn:hover { background: #3a2f1a; border-color: #ffd700; }
+
+    /* Pause menu */
+    #pause-menu {
+      position: absolute; inset: 0; z-index: 200;
+      background: rgba(0, 0, 0, 0.75); display: none;
+      flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    }
+    #pause-menu h2 { font-size: 36px; color: #ffd700; margin-bottom: 20px; }
+
+    /* Backpack / Journal / Health overlays */
+    .overlay-panel {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: min(520px, 90%); max-height: 80%; overflow-y: auto;
+      background: rgba(12, 9, 6, 0.95); border: 2px solid #c9a227;
+      border-radius: 12px; padding: 24px; z-index: 150; display: none;
+    }
+    .overlay-panel h3 { color: #ffd700; margin-bottom: 16px; font-size: 22px; }
+    .overlay-panel .close-hint { font-size: 12px; color: #888; margin-top: 16px; }
+
+    /* Coming soon placeholder */
+    .coming-soon {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.7); padding: 8px 16px; border-radius: 6px;
+      font-size: 13px; color: #c9a227; z-index: 40; display: none;
+    }
+  </style>
+
+  <!-- Import map for Three.js 0.160.0 -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- LOADING -->
+  <div id="loading-screen" class="screen">
+    <h2 style="color:#ffd700; letter-spacing:4px;">CNY Legends</h2>
+    <p style="margin-top:8px; color:#c9a227;">CNY Legends — Open World Educational Adventure</p>
+    <div class="progress-bar"><div class="progress-fill" id="load-progress"></div></div>
+    <p class="tip" id="load-tip">Tip: In the Year of the Goat (2027) families hang red lanterns to welcome good fortune.</p>
+  </div>
+
+  <!-- START / GENDER -->
+  <div id="start-screen" class="screen hidden">
+    <h1>CNY Legends</h1>
+    <p class="subtitle">Lantern of Legends • Ancient China Open World</p>
+    <p style="margin-bottom:12px; color:#e8c87a;">Choose your hero</p>
+    <div id="gender-select">
+      <div class="gender-card" data-gender="male" id="card-male">
+        <div class="icon">👦</div>
+        <div class="label">Boy</div>
+      </div>
+      <div class="gender-card" data-gender="female" id="card-female">
+        <div class="icon">👧</div>
+        <div class="label">Girl</div>
+      </div>
+    </div>
+    <button class="btn" id="btn-start" disabled>Start Journey</button>
+    <button class="btn secondary" id="btn-continue" style="display:none;">Continue</button>
+    <p style="margin-top:24px; font-size:13px; color:#888; max-width:480px; text-align:center;">
+      Click the canvas after starting to lock the mouse. WASD move • Mouse look • E interact • Esc pause
+    </p>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="watch" class="hud-panel">
+      <div class="time" id="watch-time">18:42</div>
+      <div class="meta" id="watch-meta">Day 1 • Ming 1559 • 12°C ☀</div>
+      <div class="meta" id="watch-shichen">Hour of the Rooster 🐓</div>
+    </div>
+    <div id="meters" class="hud-panel">
+      <div class="meter-row"><span class="meter-icon">❤</span><div class="meter-bar"><div class="meter-fill" id="m-health" style="width:100%;background:#c44;"></div></div></div>
+      <div class="meter-row"><span class="meter-icon">💧</span><div class="meter-bar"><div class="meter-fill" id="m-thirst" style="width:90%;background:#48c;"></div></div></div>
+      <div class="meter-row"><span class="meter-icon">🍜</span><div class="meter-bar"><div class="meter-fill" id="m-hunger" style="width:80%;background:#c84;"></div></div></div>
+      <div class="meter-row"><span class="meter-icon">⚡</span><div class="meter-bar"><div class="meter-fill" id="m-energy" style="width:100%;background:#8c4;"></div></div></div>
+      <div class="meter-row"><span class="meter-icon">🌡</span><div class="meter-bar"><div class="meter-fill" id="m-temp" style="width:60%;background:#4ac;"></div></div></div>
+    </div>
+    <div id="coins" class="hud-panel">🪙 <span id="coin-count">0</span> wen</div>
+    <div id="mission-panel" class="hud-panel">
+      <div style="color:#ffd700; font-weight:600;">Mission 1 / 6</div>
+      <div id="mission-name">Shanghai — Legend of Nian</div>
+      <div style="font-size:12px; margin-top:4px; color:#aaa;" id="mission-status">Find the 3 story items</div>
+    </div>
+    <div id="minimap"><div id="minimap-inner"></div></div>
+    <div id="crosshair"></div>
+    <div id="fps-counter">60 FPS</div>
+  </div>
+
+  <!-- Dialogue -->
+  <div id="dialogue">
+    <div class="speaker" id="dlg-speaker">Storyteller</div>
+    <div class="text" id="dlg-text"></div>
+    <div class="choices" id="dlg-choices"></div>
+  </div>
+
+  <!-- Overlays -->
+  <div id="backpack" class="overlay-panel">
+    <h3>🎒 Backpack</h3>
+    <p>School backpack • Limited space</p>
+    <ul id="backpack-list" style="margin-top:12px; list-style:none;"></ul>
+    <p class="close-hint">Press I to close</p>
+  </div>
+  <div id="journal" class="overlay-panel">
+    <h3>📜 Clue Journal</h3>
+    <div id="journal-list"></div>
+    <p class="close-hint">Press J to close</p>
+  </div>
+  <div id="health-screen" class="overlay-panel">
+    <h3>🩺 Health & Survival</h3>
+    <div id="health-details"></div>
+    <p class="close-hint">Press H to close</p>
+  </div>
+  <div id="map-screen" class="overlay-panel" style="width:min(700px,95%);">
+    <h3>🗺️ Scroll Map of Ancient China</h3>
+    <p style="color:#aaa; font-size:13px;">Shanghai (east) • Chengdu (west) • Guilin (south) • Chang’an (centre) • Beijing & Great Wall (north)</p>
+    <div id="map-canvas-wrap" style="margin-top:12px; height:320px; background:#1a150e; border:1px solid #c9a227; border-radius:8px;"></div>
+    <p class="close-hint">Press M to close</p>
+  </div>
+
+  <!-- Pause -->
+  <div id="pause-menu">
+    <h2>Paused</h2>
+    <button class="btn" id="btn-resume">Resume</button>
+    <button class="btn secondary" id="btn-controls">Controls</button>
+    <button class="btn secondary" id="btn-graphics">Graphics: High</button>
+    <button class="btn secondary" id="btn-fps-toggle">FPS Counter: Off</button>
+    <button class="btn secondary" id="btn-mute">Mute: Off</button>
+    <button class="btn secondary" id="btn-restart">Restart</button>
+  </div>
+
+  <div class="coming-soon" id="coming-msg">Feature coming in later round</div>
+
+  <script type="module">
+    // ============================================================
+    // ??? — CNY LEGENDS  |  Foundation Build (Round 0 / Part 1+)
+    // Three.js 0.160.0  |  Educational open-world starter
+    // ============================================================
+
+    import * as THREE from 'three';
+    import { Sky } from 'three/addons/objects/Sky.js';
+    import { Water } from 'three/addons/objects/Water.js';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+
+    // ============================================================
+    // === MY CHOICES (filled for this game)
+    // ============================================================
+    const GAME = {
+      title: "CNY Legends",
+      heroNameMale: "Lin Wei",
+      heroNameFemale: "Mei Lin",
+      players: "students aged 12–18 (Grades 7–12)",
+      subject: "Mathematics (arithmetic, multiplication, fractions, simple geometry) themed on Chinese folktales",
+      vehicle: "Silk-paper Wind Carriage — rides monsoon winds, unlocked near the Dragon Gate on the Yellow River",
+      personalIdea: "Memory Lanterns: special lanterns the hero can light that replay short holographic-style folktale scenes teaching the subject",
+      placeSwap: null,
+      villain: null, // use classic Nian
+      yearFact: "In the hero's own time, the coming Chinese New Year (6 February 2027) begins the Year of the Goat."
+    };
+
+    // ============================================================
+    // === STATE
+    // ============================================================
+    const state = {
+      gender: null,
+      heroName: "",
+      grade: 7,
+      day: 1,
+      yearLabel: "Ming 1559",
+      coins: 0,
+      health: 100, thirst: 90, hunger: 80, energy: 100, bodyTemp: 36.5,
+      goodFortune: 50,
+      missionsDone: 0,
+      zodiacFound: 0,
+      truthTokens: 0,
+      currentPlace: "Shanghai",
+      graphics: "High", // Low / Medium / High
+      showFPS: false,
+      muted: false,
+      paused: false,
+      inDialogue: false,
+      gameStarted: false,
+      timeOfDay: 14.5, // 0-24 hours
+      weather: "clear",
+      outsideTemp: 12
+    };
+
+    // ============================================================
+    // === DOM REFS
+    // ============================================================
+    const $ = id => document.getElementById(id);
+    const loadingScreen = $("loading-screen");
+    const startScreen = $("start-screen");
+    const hud = $("hud");
+    const dialogue = $("dialogue");
+    const pauseMenu = $("pause-menu");
+    const loadProgress = $("load-progress");
+    const loadTip = $("load-tip");
+    const btnStart = $("btn-start");
+    const cardMale = $("card-male");
+    const cardFemale = $("card-female");
+    const fpsCounter = $("fps-counter");
+    const comingMsg = $("coming-msg");
+
+    // ============================================================
+    // === LOADING TIPS
+    // ============================================================
+    const TIPS = [
+      "Tip: In the Year of the Goat (2027) families hang red lanterns to welcome good fortune.",
+      "Tip: Yu Garden in Shanghai was first built in 1559 during the Ming dynasty.",
+      "Tip: The Chinese dragon has no wings — it rides the clouds.",
+      "Tip: A carp that leaps the Dragon Gate becomes a dragon — a symbol of hard work and success.",
+      "Tip: The 12 double-hours of the day are each named after a zodiac animal.",
+      "Tip: Nian is afraid of the colour red, loud noises and bright lights.",
+      "Tip: Kindness and knowledge defeat the cheeky villain — never violence."
+    ];
+
+    // ============================================================
+    // === THREE.JS CORE
+    // ============================================================
+    let renderer, scene, camera, controls, composer, sky, sun, water;
+    let clock = new THREE.Clock();
+    let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+    let canJump = false, isRunning = false;
+    let velocity = new THREE.Vector3();
+    let direction = new THREE.Vector3();
+    let prevTime = performance.now();
+    let fpsFrames = 0, fpsLast = performance.now();
+
+    const SHADOW_MAP = 2048;
+    const PIXEL_RATIO_MAX = 1.5;
+
+    function initThree() {
+      const canvas = $("game-canvas");
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, PIXEL_RATIO_MAX));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.0;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0xb0c4de, 0.0018);
+
+      camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 2000);
+      camera.position.set(0, 1.6, 0);
+
+      // Controls
+      controls = new PointerLockControls(camera, document.body);
+      scene.add(controls.getObject());
+
+      // Sky
+      sky = new Sky();
+      sky.scale.setScalar(450000);
+      scene.add(sky);
+      sun = new THREE.Vector3();
+      const skyUniforms = sky.material.uniforms;
+      skyUniforms['turbidity'].value = 4;
+      skyUniforms['rayleigh'].value = 1.2;
+      skyUniforms['mieCoefficient'].value = 0.005;
+      skyUniforms['mieDirectionalG'].value = 0.8;
+      updateSunPosition(14.5);
+
+      // Directional light (sun)
+      const dirLight = new THREE.DirectionalLight(0xfff5e0, 2.2);
+      dirLight.position.copy(sun).multiplyScalar(100);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
+      dirLight.shadow.camera.near = 0.5;
+      dirLight.shadow.camera.far = 400;
+      dirLight.shadow.camera.left = -80;
+      dirLight.shadow.camera.right = 80;
+      dirLight.shadow.camera.top = 80;
+      dirLight.shadow.camera.bottom = -80;
+      dirLight.shadow.bias = -0.0002;
+      scene.add(dirLight);
+      scene.userData.dirLight = dirLight;
+
+      // Ambient + hemisphere
+      scene.add(new THREE.AmbientLight(0x404060, 0.35));
+      const hemi = new THREE.HemisphereLight(0x87ceeb, 0x3a2a1a, 0.45);
+      scene.add(hemi);
+
+      // Simple ground (placeholder for Shanghai riverbank / open world)
+      const groundGeo = new THREE.PlaneGeometry(400, 400, 64, 64);
+      // gentle noise for height
+      const pos = groundGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i);
+        pos.setZ(i, Math.sin(x * 0.03) * 1.2 + Math.cos(y * 0.025) * 0.8);
+      }
+      groundGeo.computeVertexNormals();
+      const groundMat = new THREE.MeshStandardMaterial({
+        color: 0x3d5c2e, roughness: 0.92, metalness: 0.05
+      });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Simple water plane (Huangpu-style river placeholder)
+      const waterGeo = new THREE.PlaneGeometry(120, 40);
+      water = new Water(waterGeo, {
+        textureWidth: 512, textureHeight: 512,
+        waterNormals: createWaterNormalTexture(),
+        sunDirection: sun.clone().normalize(),
+        sunColor: 0xffffff,
+        waterColor: 0x001e0f,
+        distortionScale: 2.5,
+        fog: scene.fog !== undefined
+      });
+      water.rotation.x = -Math.PI / 2;
+      water.position.set(0, 0.05, -60);
+      scene.add(water);
+
+      // A few placeholder buildings / props (will be replaced by detailed hubs)
+      addPlaceholderArchitecture();
+
+      // Post-processing
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.35, 0.4, 0.85);
+      composer.addPass(bloom);
+      composer.addPass(new OutputPass());
+      // SMAA for cleaner edges on High
+      const smaa = new SMAAPass(window.innerWidth * renderer.getPixelRatio(), window.innerHeight * renderer.getPixelRatio());
+      composer.addPass(smaa);
+      scene.userData.bloom = bloom;
+      scene.userData.smaa = smaa;
+
+      window.addEventListener('resize', onResize);
+      document.addEventListener('keydown', onKeyDown);
+      document.addEventListener('keyup', onKeyUp);
+
+      controls.addEventListener('lock', () => {
+        if (state.gameStarted && !state.paused) {
+          pauseMenu.style.display = 'none';
+        }
+      });
+      controls.addEventListener('unlock', () => {
+        if (state.gameStarted && !state.inDialogue) {
+          // show pause only if intentionally paused
+        }
+      });
+    }
+
+    function createWaterNormalTexture() {
+      // Procedural simple normal for Water (no external image)
+      const size = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const n = 128 + Math.random() * 40 - 20;
+        img.data[i] = n; img.data[i+1] = n; img.data[i+2] = 255; img.data[i+3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function addPlaceholderArchitecture() {
+      // Simple courtyard-style buildings so the scene is not empty
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a1e, roughness: 0.7, metalness: 0.05 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b1a1a, roughness: 0.4, metalness: 0.1 });
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6a6a5a, roughness: 0.85 });
+
+      for (let i = 0; i < 6; i++) {
+        const bx = (i % 3) * 18 - 18;
+        const bz = Math.floor(i / 3) * 22 - 10;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(8, 4, 7), woodMat);
+        base.position.set(bx, 2, bz);
+        base.castShadow = true; base.receiveShadow = true;
+        scene.add(base);
+        // curved roof approximation
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(6.5, 2.5, 4), roofMat);
+        roof.position.set(bx, 5.2, bz);
+        roof.rotation.y = Math.PI / 4;
+        roof.castShadow = true;
+        scene.add(roof);
+      }
+
+      // Stone lion placeholders
+      const lion = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, 0.9), stoneMat);
+      lion.position.set(-6, 0.8, 8);
+      lion.castShadow = true;
+      scene.add(lion);
+
+      // Red lanterns (emissive)
+      const lanternMat = new THREE.MeshStandardMaterial({
+        color: 0xff2200, emissive: 0xff3300, emissiveIntensity: 0.8, roughness: 0.3
+      });
+      for (let i = 0; i < 12; i++) {
+        const L = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 10), lanternMat);
+        L.position.set((Math.random() - 0.5) * 50, 3.5 + Math.random(), (Math.random() - 0.5) * 40);
+        scene.add(L);
+      }
+
+      // A few trees (simple)
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1a, roughness: 0.9 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.85 });
+      for (let i = 0; i < 20; i++) {
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 4, 6), trunkMat);
+        t.position.set((Math.random() - 0.5) * 90, 2, (Math.random() - 0.5) * 90);
+        t.castShadow = true;
+        scene.add(t);
+        const canopy = new THREE.Mesh(new THREE.SphereGeometry(2.2, 8, 6), leafMat);
+        canopy.position.copy(t.position).y += 3.5;
+        canopy.castShadow = true;
+        scene.add(canopy);
+      }
+    }
+
+    function updateSunPosition(hour) {
+      // hour 0-24 → elevation / azimuth
+      const elev = ((hour - 6) / 12) * Math.PI * 0.9 - Math.PI * 0.05;
+      const azim = 0.4;
+      const phi = Math.PI / 2 - elev;
+      const theta = Math.PI - azim;
+      sun.setFromSphericalCoords(1, phi, theta);
+      sky.material.uniforms['sunPosition'].value.copy(sun);
+      if (scene.userData.dirLight) {
+        scene.userData.dirLight.position.copy(sun).multiplyScalar(100);
+        const intensity = Math.max(0.1, Math.sin(elev) * 2.4);
+        scene.userData.dirLight.intensity = intensity;
+        scene.userData.dirLight.color.setHSL(0.1, 0.3, 0.5 + intensity * 0.2);
+      }
+      // fog colour shift
+      if (scene.fog) {
+        const night = hour < 6 || hour > 19;
+        scene.fog.color.set(night ? 0x0a1020 : 0xb0c4de);
+        scene.fog.density = night ? 0.0035 : 0.0018;
+      }
+    }
+
+    // ============================================================
+    // === CONTROLS
+    // ============================================================
+    function onKeyDown(e) {
+      if (!state.gameStarted) return;
+      switch (e.code) {
+        case 'KeyW': moveForward = true; break;
+        case 'KeyS': moveBackward = true; break;
+        case 'KeyA': moveLeft = true; break;
+        case 'KeyD': moveRight = true; break;
+        case 'ShiftLeft': case 'ShiftRight': isRunning = true; break;
+        case 'Space': if (canJump) { velocity.y += 8; canJump = false; } break;
+        case 'KeyE': interact(); break;
+        case 'KeyI': toggleOverlay('backpack'); break;
+        case 'KeyJ': toggleOverlay('journal'); break;
+        case 'KeyH': toggleOverlay('health-screen'); break;
+        case 'KeyM': toggleOverlay('map-screen'); break;
+        case 'KeyR': showComing("Dragon call (R) — available after Mission 4"); break;
+        case 'KeyF': showComing("Vehicle / Dragon mount (F) — later rounds"); break;
+        case 'Escape': togglePause(); break;
+      }
+    }
+    function onKeyUp(e) {
+      switch (e.code) {
+        case 'KeyW': moveForward = false; break;
+        case 'KeyS': moveBackward = false; break;
+        case 'KeyA': moveLeft = false; break;
+        case 'KeyD': moveRight = false; break;
+        case 'ShiftLeft': case 'ShiftRight': isRunning = false; break;
+      }
+    }
+
+    function interact() {
+      if (state.inDialogue) return;
+      // Placeholder: nearest NPC or door
+      showDialogue("Village Elder", "Welcome, young traveller from far away. Your clothes are strange… but your eyes are kind. The New Year is near. Help us prepare and the stories will open for you.", [
+        { text: "I would be happy to help.", honour: "kind" },
+        { text: "Tell me about the Legend of Nian.", honour: "curious" },
+        { text: "Just point me to the items.", honour: "impolite" }
+      ]);
+    }
+
+    function showDialogue(speaker, text, choices = []) {
+      state.inDialogue = true;
+      controls.unlock();
+      $("dlg-speaker").textContent = speaker;
+      $("dlg-text").textContent = text;
+      const ch = $("dlg-choices");
+      ch.innerHTML = "";
+      choices.forEach((c, i) => {
+        const b = document.createElement("button");
+        b.className = "choice-btn";
+        b.textContent = `${i + 1}. ${c.text}`;
+        b.onclick = () => {
+          // simple honour tracking stub
+          if (c.honour === "kind") state.goodFortune = Math.min(100, state.goodFortune + 5);
+          if (c.honour === "impolite") state.goodFortune = Math.max(0, state.goodFortune - 3);
+          closeDialogue();
+        };
+        ch.appendChild(b);
+      });
+      dialogue.style.display = "block";
+      // Web Speech if available
+      if (!state.muted && window.speechSynthesis) {
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.95; u.pitch = 1.0;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(u);
+      }
+    }
+    function closeDialogue() {
+      state.inDialogue = false;
+      dialogue.style.display = "none";
+      if (state.gameStarted && !state.paused) controls.lock();
+    }
+
+    function toggleOverlay(id) {
+      const el = $(id);
+      const open = el.style.display === "block";
+      ["backpack", "journal", "health-screen", "map-screen"].forEach(o => $(o).style.display = "none");
+      if (!open) {
+        el.style.display = "block";
+        controls.unlock();
+        if (id === "health-screen") updateHealthScreen();
+        if (id === "backpack") updateBackpack();
+      } else {
+        if (!state.paused) controls.lock();
+      }
+    }
+    function updateHealthScreen() {
+      $("health-details").innerHTML = `
+        <p>Health: ${state.health}% • Thirst: ${state.thirst}% • Hunger: ${state.hunger}%</p>
+        <p>Energy: ${state.energy}% • Body temp: ${state.bodyTemp.toFixed(1)}°C</p>
+        <p>Outside: ${state.outsideTemp}°C • Weather: ${state.weather}</p>
+        <p style="margin-top:12px; color:#c9a227;">Stay warm, drink boiled water, eat vegetables and rice. Rest when tired. Kindness keeps the body strong too.</p>
+      `;
+    }
+    function updateBackpack() {
+      $("backpack-list").innerHTML = `
+        <li>• Modern school uniform (light)</li>
+        <li>• School ID card — Grade ${state.grade}</li>
+        <li>• Wristwatch (shows real time & Chinese double-hour)</li>
+        <li>• Empty water gourd</li>
+        <li style="color:#888;">(Clothes, food and tools appear as you buy or find them)</li>
+      `;
+    }
+
+    function togglePause() {
+      if (!state.gameStarted) return;
+      state.paused = !state.paused;
+      if (state.paused) {
+        controls.unlock();
+        pauseMenu.style.display = "flex";
+      } else {
+        pauseMenu.style.display = "none";
+        controls.lock();
+      }
+    }
+
+    function showComing(msg) {
+      comingMsg.textContent = msg;
+      comingMsg.style.display = "block";
+      setTimeout(() => comingMsg.style.display = "none", 2800);
+    }
+
+    // ============================================================
+    // === ANIMATION LOOP
+    // ============================================================
+    function animate() {
+      requestAnimationFrame(animate);
+      const time = performance.now();
+      const delta = Math.min(0.05, (time - prevTime) / 1000);
+      prevTime = time;
+
+      // FPS
+      fpsFrames++;
+      if (time - fpsLast >= 1000) {
+        const fps = Math.round((fpsFrames * 1000) / (time - fpsLast));
+        fpsCounter.textContent = fps + " FPS";
+        fpsFrames = 0; fpsLast = time;
+        // auto graphics drop stub
+        if (fps < 40 && state.graphics === "High") {
+          // later rounds implement full quality switch
+        }
+      }
+
+      if (state.gameStarted && !state.paused && controls.isLocked) {
+        // movement
+        velocity.x -= velocity.x * 8.0 * delta;
+        velocity.z -= velocity.z * 8.0 * delta;
+        velocity.y -= 18.0 * delta; // gravity
+
+        direction.z = Number(moveForward) - Number(moveBackward);
+        direction.x = Number(moveRight) - Number(moveLeft);
+        direction.normalize();
+
+        const speed = isRunning ? 28 : 14;
+        if (moveForward || moveBackward) velocity.z -= direction.z * speed * delta;
+        if (moveLeft || moveRight) velocity.x -= direction.x * speed * delta;
+
+        controls.moveRight(-velocity.x * delta);
+        controls.moveForward(-velocity.z * delta);
+        controls.getObject().position.y += velocity.y * delta;
+
+        // simple ground collision
+        if (controls.getObject().position.y < 1.6) {
+          velocity.y = 0;
+          controls.getObject().position.y = 1.6;
+          canJump = true;
+        }
+
+        // day/night advance: 1 game minute = 1 real second → full day = 24 min
+        state.timeOfDay = (state.timeOfDay + delta / 60) % 24;
+        updateSunPosition(state.timeOfDay);
+        updateWatchUI();
+
+        // water animation
+        if (water) water.material.uniforms['time'].value += delta;
+      }
+
+      // render
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
+    }
+
+    function updateWatchUI() {
+      const h = Math.floor(state.timeOfDay);
+      const m = Math.floor((state.timeOfDay % 1) * 60);
+      $("watch-time").textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+      const icon = (h >= 6 && h < 18) ? "☀" : "🌙";
+      $("watch-meta").textContent = `Day ${state.day} • ${state.yearLabel} • ${state.outsideTemp}°C ${icon}`;
+      // Chinese double-hour
+      const shichen = [
+        { name: "Rat", icon: "🐀", start: 23 },
+        { name: "Ox", icon: "🐂", start: 1 },
+        { name: "Tiger", icon: "🐯", start: 3 },
+        { name: "Rabbit", icon: "🐰", start: 5 },
+        { name: "Dragon", icon: "🐉", start: 7 },
+        { name: "Snake", icon: "🐍", start: 9 },
+        { name: "Horse", icon: "🐴", start: 11 },
+        { name: "Goat", icon: "🐐", start: 13 },
+        { name: "Monkey", icon: "🐵", start: 15 },
+        { name: "Rooster", icon: "🐓", start: 17 },
+        { name: "Dog", icon: "🐕", start: 19 },
+        { name: "Pig", icon: "🐷", start: 21 }
+      ];
+      let sc = shichen[0];
+      for (const s of shichen) {
+        if (h >= s.start || (s.start === 23 && h < 1)) sc = s;
+      }
+      // better match
+      const hour = h === 23 || h < 1 ? 23 : h;
+      for (let i = 0; i < shichen.length; i++) {
+        const next = shichen[(i + 1) % 12];
+        const start = shichen[i].start;
+        const end = next.start === 0 ? 24 : next.start;
+        if (start < end) {
+          if (h >= start && h < end) { sc = shichen[i]; break; }
+        } else {
+          if (h >= start || h < end) { sc = shichen[i]; break; }
+        }
+      }
+      $("watch-shichen").textContent = `Hour of the ${sc.name} ${sc.icon}`;
+    }
+
+    function onResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // ============================================================
+    // === UI FLOW
+    // ============================================================
+    function startLoading() {
+      let p = 0;
+      const tips = [...TIPS];
+      const iv = setInterval(() => {
+        p += 8 + Math.random() * 12;
+        if (p > 100) p = 100;
+        loadProgress.style.width = p + "%";
+        if (Math.random() > 0.7) loadTip.textContent = tips[Math.floor(Math.random() * tips.length)];
+        if (p >= 100) {
+          clearInterval(iv);
+          setTimeout(() => {
+            loadingScreen.classList.add("hidden");
+            startScreen.classList.remove("hidden");
+          }, 400);
+        }
+      }, 180);
+    }
+
+    // Gender cards
+    cardMale.addEventListener("click", () => {
+      cardMale.classList.add("selected");
+      cardFemale.classList.remove("selected");
+      state.gender = "male";
+      state.heroName = GAME.heroNameMale;
+      btnStart.disabled = false;
+    });
+    cardFemale.addEventListener("click", () => {
+      cardFemale.classList.add("selected");
+      cardMale.classList.remove("selected");
+      state.gender = "female";
+      state.heroName = GAME.heroNameFemale;
+      btnStart.disabled = false;
+    });
+
+    btnStart.addEventListener("click", () => {
+      if (!state.gender) return;
+      startScreen.classList.add("hidden");
+      hud.classList.remove("hidden");
+      state.gameStarted = true;
+      // Opening flavour
+      setTimeout(() => {
+        showDialogue("Narrator",
+          `On Chinese New Year's Eve you light an old red lantern at the festival. When you open your eyes you are no longer in the modern world. You are ${state.heroName}, a Grade 7 student standing in the Ming-dynasty walled town of Shanghai. The Year of the Goat is coming in your own time (6 February 2027). Here the stories are still alive. Find the three story items and help the people prepare for Nian.`,
+          [{ text: "I understand. Let's begin.", honour: "curious" }]
+        );
+      }, 800);
+      // lock pointer after first dialogue closes
+      setTimeout(() => { if (!state.inDialogue) controls.lock(); }, 1200);
+    });
+
+    $("btn-resume").addEventListener("click", togglePause);
+    $("btn-fps-toggle").addEventListener("click", () => {
+      state.showFPS = !state.showFPS;
+      fpsCounter.style.display = state.showFPS ? "block" : "none";
+      $("btn-fps-toggle").textContent = "FPS Counter: " + (state.showFPS ? "On" : "Off");
+    });
+    $("btn-mute").addEventListener("click", () => {
+      state.muted = !state.muted;
+      $("btn-mute").textContent = "Mute: " + (state.muted ? "On" : "Off");
+      if (state.muted) speechSynthesis.cancel();
+    });
+    $("btn-restart").addEventListener("click", () => location.reload());
+    $("btn-graphics").addEventListener("click", () => {
+      const levels = ["Low", "Medium", "High"];
+      let i = levels.indexOf(state.graphics);
+      i = (i + 1) % 3;
+      state.graphics = levels[i];
+      $("btn-graphics").textContent = "Graphics: " + state.graphics;
+      // apply simple quality changes
+      renderer.setPixelRatio(state.graphics === "Low" ? 1 : Math.min(window.devicePixelRatio, PIXEL_RATIO_MAX));
+      scene.userData.bloom.strength = state.graphics === "High" ? 0.35 : (state.graphics === "Medium" ? 0.2 : 0.05);
+    });
+    $("btn-controls").addEventListener("click", () => {
+      showDialogue("Controls",
+        "WASD walk • Shift run • Space jump • Mouse look • E interact / talk / pick up • F vehicle/dragon • R call dragon • I backpack • H health • M map • J journal • Esc pause. During cutscenes: 1-4 choose, Enter next line, Tab skip.",
+        [{ text: "Got it", honour: "curious" }]
+      );
+    });
+
+    // ============================================================
+    // === BOOT
+    // ============================================================
+    initThree();
+    startLoading();
+    animate();
+
+    // Expose for later AI rounds / debugging
+    window.GAME_STATE = state;
+    window.GAME_CONFIG = GAME;
+    window.THREE_SCENE = scene;
+    window.THREE_CAMERA = camera;
+    window.THREE_CONTROLS = controls;
+  </script>
+</body>
+</html>

@@ -1,0 +1,2049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Rally - Chinese New Year Racing Game</title>
+<style>
+/* Colour tokens: lacquer red, gold, ink, paper, jade */
+:root { --red:#b3001b; --red-dark:#7a0012; --gold:#f2b134; --ink:#2a0f10; --paper:#fff3dc; --jade:#2e8b6a; }
+* { box-sizing: border-box; }
+html, body { margin:0; height:100%; overflow:hidden; background:var(--ink); font-family:Georgia,"Times New Roman",serif; color:var(--paper); }
+#game { position:fixed; inset:0; }
+.screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; background:rgba(42,15,16,0.88); z-index:10; }
+.hidden { display:none !important; }
+h1 { font-size:clamp(40px,8vw,84px); margin:0; color:var(--gold); letter-spacing:2px; }
+h2 { font-size:clamp(26px,4vw,42px); margin:0; color:var(--gold); }
+p { margin:0; max-width:640px; line-height:1.5; }
+button { font-family:inherit; font-size:20px; padding:12px 30px; border-radius:6px; border:2px solid var(--gold); background:var(--red); color:var(--paper); cursor:pointer; }
+button:hover { background:var(--red-dark); }
+button:focus-visible { outline:3px solid var(--paper); outline-offset:2px; }
+
+/* Level map */
+#lanternRow { display:flex; gap:26px; flex-wrap:wrap; justify-content:center; }
+.lantern { width:150px; height:190px; border-radius:50%/40%; background:var(--red); border:3px solid var(--gold); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; font-size:18px; cursor:pointer; }
+.lantern.locked { background:#555; border-color:#888; color:#bbb; cursor:not-allowed; }
+.lantern .num { font-size:46px; color:var(--gold); }
+.lantern.locked .num { color:#999; }
+
+/* Race display */
+#hud { position:fixed; inset:0; pointer-events:none; z-index:5; }
+.hudbox { position:absolute; background:rgba(42,15,16,0.78); border:2px solid var(--gold); border-radius:6px; padding:6px 14px; font-size:20px; }
+#hudLevel { top:12px; left:12px; }
+#hudScore { top:12px; right:12px; }
+#hudQuestion { top:12px; left:50%; transform:translateX(-50%); max-width:min(640px,50vw); text-align:center; font-size:21px; }
+#hudSpeed { bottom:16px; right:16px; font-size:38px; text-align:right; }
+#hudSpeed small { font-size:16px; display:block; opacity:0.8; }
+#hudLap { bottom:16px; left:16px; font-size:30px; line-height:1.25; }
+#hudLap small { display:block; font-size:16px; opacity:0.85; }
+/* Lane indicator: the lane you are driving in lights up */
+/* Album */
+#albumGrid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));
+  gap:10px;
+  max-width:900px;
+  width:100%;
+  max-height:62vh;
+  overflow-y:auto;
+  padding:6px;
+}
+.card {
+  background:var(--paper);
+  color:var(--ink);
+  border:3px solid var(--gold);
+  border-radius:8px;
+  padding:8px;
+  min-height:150px;
+  font-size:12px;
+  line-height:1.3;
+}
+.card .pic { font-size:40px; }
+.card b { display:block; font-size:15px; color:var(--red); }
+.card.locked { background:#5a5a5a; color:#aaa; border-color:#777; }
+.card.locked b { color:#ccc; }
+#cardToast { top:120px; left:50%; transform:translateX(-50%); font-size:22px; background:rgba(60,20,20,0.9); }
+#volumeRow { font-size:20px; display:flex; gap:12px; align-items:center; }
+#volume { width:200px; }
+#howList { text-align:left; font-size:20px; line-height:1.7; background:var(--paper); color:var(--ink); border-radius:8px; padding:12px 28px; }
+/* Score pop animation, combo and power-up icons */
+@keyframes pop { 0% { transform:scale(1); } 50% { transform:scale(1.35); color:#f2b134; } 100% { transform:scale(1); } }
+#hudScore.pop { animation:pop 0.4s; }
+#hudPower { top:70px; left:12px; font-size:24px; line-height:1.5; }
+#hudLanes .ln.hint { box-shadow:0 0 18px 4px #f2b134; }
+#hudLanes .ln.hint::after { content:"\1F4A1"; font-size:16px; position:absolute; margin-top:-62px; }
+/* Guide subtitles */
+#subtitle { bottom:150px; left:50%; transform:translateX(-50%); max-width:min(780px,90vw); text-align:center; font-size:22px; background:rgba(10,40,30,0.82); border-color:#2e8b6a; }
+#hudLanes { position:absolute; bottom:16px; left:50%; transform:translateX(-50%); display:flex; gap:8px; align-items:flex-end; }
+#hudLanes .ln { width:58px; height:46px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:bold; color:#fff; border:3px solid transparent; opacity:0.35; transition:transform 0.1s, opacity 0.1s; }
+#hudLanes .ln.on { opacity:1; border-color:#fff; transform:scale(1.2); box-shadow:0 0 14px #fff; }
+#message { position:absolute; bottom:90px; left:50%; transform:translateX(-50%); max-width:min(760px,90vw); text-align:center; font-size:19px; }
+#big { position:absolute; top:38%; left:50%; transform:translate(-50%,-50%); font-size:clamp(60px,14vw,150px); color:var(--gold); text-shadow:0 4px 0 var(--red-dark); }
+
+/* Check my facts */
+#factsList { max-height:60vh; overflow-y:auto; max-width:760px; width:100%; text-align:left; background:var(--paper); color:var(--ink); border-radius:8px; padding:10px 20px; }
+#factsList h3 { color:var(--red); margin:14px 0 4px; }
+#factsList .item { margin-bottom:10px; line-height:1.4; }
+.hint { font-size:16px; opacity:0.85; }
+</style>
+</head>
+<body>
+
+<div id="game"></div>
+
+<!-- Race display -->
+<div id="hud" class="hidden">
+  <div id="hudLevel" class="hudbox"></div>
+  <div id="hudQuestion" class="hudbox"></div>
+  <div id="hudScore" class="hudbox"></div>
+  <div id="hudLap" class="hudbox"></div>
+  <div id="hudSpeed" class="hudbox"><span id="speedNum">0</span> km/h<small>Gate 1 of 5</small></div>
+  <div id="hudLanes">
+    <div class="ln" style="background:#c4001f">1</div>
+    <div class="ln" style="background:#d9961a">2</div>
+    <div class="ln" style="background:#2e8b6a">3</div>
+    <div class="ln" style="background:#2a6fd6">4</div>
+  </div>
+  <div id="cardToast" class="hudbox hidden"></div>
+  <div id="hudPower" class="hudbox hidden"></div>
+  <div id="subtitle" class="hudbox hidden"></div>
+  <div id="message" class="hudbox hidden"></div>
+  <div id="big"></div>
+</div>
+
+<div id="startScreen" class="screen">
+  <h1>Lantern Rally</h1>
+  <p>Race through three festive places. Drive through the lane with the right answer to win points and a speed boost.</p>
+  <button id="btnPlay">Race</button>
+  <button id="btnFacts">Check my facts</button>
+  <button id="btnAlbum">Album</button>
+  <button id="btnHow">How to play</button>
+  <button id="btnAbout">About</button>
+</div>
+
+<div id="mapScreen" class="screen hidden">
+  <h2>Choose a track</h2>
+  <div id="lanternRow"></div>
+  <button id="btnMapBack">Back</button>
+</div>
+
+<div id="pauseScreen" class="screen hidden">
+  <h2>Paused</h2>
+  <div id="volumeRow"><label for="volume">Volume</label><input type="range" id="volume" min="0" max="100" value="60"></div>
+  <button id="btnResume">Resume</button>
+  <button id="btnRestart">Restart race</button>
+  <button id="btnPauseMap">Track map</button>
+  <button id="btnPauseMenu">Main menu</button>
+</div>
+
+<div id="endScreen" class="screen hidden">
+  <h2 id="endTitle">Finish!</h2>
+  <p id="endText"></p>
+  <button id="btnNext">Next track</button>
+  <button id="btnEndMap">Track map</button>
+</div>
+
+<div id="factsScreen" class="screen hidden">
+  <h2>Check my facts</h2>
+  <div id="factsList"></div>
+  <button id="btnFactsBack">Back</button>
+</div>
+
+<div id="albumScreen" class="screen hidden">
+  <h2>Collection album</h2>
+  <p id="albumCount"></p>
+  <div id="albumGrid"></div>
+  <button id="btnAlbumBack">Back</button>
+</div>
+
+<div id="howScreen" class="screen hidden">
+  <h2>How to play</h2>
+  <div id="howList">
+    <div>W or Up arrow: accelerate</div>
+    <div>S or Down arrow: brake and reverse</div>
+    <div>A / D or Left / Right: steer</div>
+    <div>Space: handbrake drift</div>
+    <div>Esc: pause (volume slider is here)</div>
+    <div>Drive through the lane with the right answer</div>
+    <div>Lane colours: 1 red, 2 gold, 3 green, 4 blue</div>
+    <div>Pick up power-ups: hint, time freeze, double points</div>
+  </div>
+  <button id="btnHowBack">Back</button>
+</div>
+
+<div id="aboutScreen" class="screen hidden">
+  <h2>About</h2>
+  <p>Lantern Rally is a Chinese New Year learning game made at ACIS for the Game Design with AI unit.</p>
+  <p class="hint">Controls: W or Up = accelerate. S or Down = brake and reverse. A D or Left Right = steer. Space = handbrake drift. Esc = pause. Drive through the lane (left to right 1 to 4) that holds the right answer. Pick up the hint lantern, time freeze clock and double points envelope for 10 seconds of help.</p>
+  <button id="btnAboutBack">Back</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ============================================================
+// QUESTION BANK: 15 questions, 5 for each track
+// ============================================================
+var QUESTIONS = [
+  { level:1, q:"What is another name for Chinese New Year?", options:["Spring Festival","Harvest Festival","Autumn Festival","Winter Games"], answer:0,
+    fact:"Chinese New Year is also called the Spring Festival because it marks the start of spring in the lunar calendar." },
+  { level:1, q:"What colour are the envelopes that hold lucky money?", options:["Blue","Red","Green","White"], answer:1,
+    fact:"Red envelopes (hongbao) are red because the colour stands for luck and good fortune." },
+  { level:1, q:"How many animals are in the Chinese zodiac?", options:["8","10","12","14"], answer:2,
+    fact:"The Chinese zodiac has 12 animals that repeat in a 12-year cycle." },
+  { level:1, q:"Which animal comes first in the zodiac?", options:["Tiger","Dragon","Ox","Rat"], answer:3,
+    fact:"In the zodiac story the clever Rat won the race to the Jade Emperor and came first." },
+  { level:1, q:"Which zodiac animal starts with the next new year in February 2027?", options:["Goat","Horse","Monkey","Snake"], answer:0,
+    fact:"2026 is the Year of the Horse and the new year on 6 February 2027 begins the Year of the Goat." },
+
+  { level:2, q:"On which day of the first lunar month is the Lantern Festival?", options:["1st day","5th day","15th day","30th day"], answer:2,
+    fact:"The Lantern Festival is on the 15th day of the first lunar month and ends the New Year celebrations." },
+  { level:2, q:"Which sweet round dumplings are eaten at the Lantern Festival?", options:["Tangyuan","Baozi","Mooncakes","Spring rolls"], answer:0,
+    fact:"Tangyuan are round, which stands for family togetherness." },
+  { level:2, q:"Which monster does the old story say feared red and loud noise?", options:["Nian","Long","Fu","Xi"], answer:0,
+    fact:"The monster Nian was said to be scared of red and loud noises, so people use red decorations and firecrackers." },
+  { level:2, q:"Why do people let off fireworks at New Year?", options:["To tell the time","To scare away bad luck","To call animals","To warm the street"], answer:1,
+    fact:"Loud fireworks and firecrackers are meant to scare away evil spirits and bad luck." },
+  { level:2, q:"In a lion dance, what are the lions believed to bring?", options:["Rain","Snow","Luck","Sleep"], answer:2,
+    fact:"Lion dancers perform to chase away evil spirits and bring luck for the new year." },
+
+  { level:3, q:"Why is fish a popular dish at the New Year dinner?", options:["It is cheap","Its word sounds like surplus","It is easy to cook","It is always red"], answer:1,
+    fact:"The Chinese word for fish, yu, sounds like the word for surplus, so fish stands for having extra every year." },
+  { level:3, q:"What do dumplings look like, which makes them lucky?", options:["Little moons","Little mountains","Old gold ingots","Small drums"], answer:2,
+    fact:"Dumplings look like old Chinese gold ingots, so eating them is a wish for wealth." },
+  { level:3, q:"When is the big family reunion dinner?", options:["New Year's Eve","The 10th day","Lantern Festival","Midsummer"], answer:0,
+    fact:"Families gather for the reunion dinner on New Year's Eve, often travelling far to be together." },
+  { level:3, q:"What is often avoided on New Year's Day, in case it sweeps away luck?", options:["Singing","Sweeping the floor","Wearing red","Cooking rice"], answer:1,
+    fact:"Many families do not sweep on New Year's Day so that good luck is not swept out of the house." },
+  { level:3, q:"Why is the Fu character often hung upside down on doors?", options:["By mistake","To keep it dry","Upside down sounds like arrives","To scare birds"], answer:2,
+    fact:"The words for upside down and arrives sound alike, so an upside-down Fu means luck has arrived." },
+
+  // ---------- Track 4: River and dragon boats (10 new questions) ----------
+  { level:4, q:"Until which festival do the New Year celebrations last?", options:["Lantern Festival","Mid-Autumn Festival","Qingming","Double Ninth"], answer:0,
+    fact:"The celebrations run for about 15 days, from New Year's Day to the Lantern Festival." },
+  { level:4, q:"What does the sticky rice cake nian gao wish for?", options:["A quiet year","A higher year","A short year","A cold year"], answer:1,
+    fact:"Nian gao sounds like higher year, so eating it is a wish for growth and progress." },
+  { level:4, q:"What do many people wear on New Year's Day for luck?", options:["Old grey clothes","Plain black clothes","New clothes, often red","Rain coats"], answer:2,
+    fact:"New clothes, especially red ones, stand for a fresh start and good luck." },
+  { level:4, q:"Which fruits are popular New Year gifts because they sound lucky and look golden?", options:["Bananas","Oranges and tangerines","Apples","Grapes"], answer:1,
+    fact:"The words for tangerine and orange sound like luck and gold, so they are given as gifts." },
+  { level:4, q:"What is Chunyun?", options:["A kind of dumpling","The huge travel rush to get home","A lion dance step","A red envelope game"], answer:1,
+    fact:"Chunyun is the New Year travel rush, one of the biggest yearly movements of people in the world." },
+  { level:4, q:"What is the Vietnamese version of the Lunar New Year called?", options:["Tet","Songkran","Hanami","Chuseok"], answer:0,
+    fact:"Vietnam celebrates the Lunar New Year as Tet, with its own foods and customs." },
+  { level:4, q:"Which colour is usually avoided at New Year because it is linked to mourning?", options:["Red","Gold","White","Orange"], answer:2,
+    fact:"White is linked to mourning in Chinese tradition, so red and gold are used for the celebration instead." },
+  { level:4, q:"What are the red poems pasted on both sides of a door called?", options:["Spring couplets","Lantern riddles","Fortune sticks","Door coins"], answer:0,
+    fact:"Spring couplets (chunlian) are pairs of poems with good wishes for the new year." },
+  { level:4, q:"Which zodiac animal was the year 2025?", options:["Dragon","Horse","Snake","Rabbit"], answer:2,
+    fact:"2024 was the Dragon year, 2025 the Snake year and 2026 the Horse year." },
+  { level:4, q:"What are the red paper decorations stuck on windows called?", options:["Paper cuttings","Paper boats","Paper lanterns","Paper fans"], answer:0,
+    fact:"Paper cuttings are cut from red paper with pictures like fish, flowers and the zodiac animals." }
+];
+
+// ============================================================
+// TRACK SETTINGS (centre line points on the ground, x and z)
+// ============================================================
+var LEVELS = [
+  { name:"Village road", sky:0xbfd9f0, fog:0xcfe0ee, ground:"#5f8f4a", night:false, theme:"village",
+    points:[[0,0],[150,-40],[300,0],[350,150],[250,260],[100,300],[-50,240],[-90,120]] },
+  { name:"Night market run", sky:0x0b0d2e, fog:0x0b0d2e, ground:"#1d2a3a", night:true, theme:"market",
+    points:[[0,0],[120,-80],[260,-40],[320,60],[260,160],[300,260],[180,330],[40,280],[-40,180],[-20,80]] },
+  { name:"Dragon temple pass", sky:0xf0d9b0, fog:0xe8d2aa, ground:"#8a7a58", night:false, theme:"temple",
+    points:[[0,0],[200,-30],[330,60],[300,200],[160,240],[120,340],[-40,330],[-120,200],[-100,60]] },
+  { name:"River dragon boats", sky:0xf0a070, fog:0xf2c9a0, ground:"#2a6f8a", night:false, theme:"river",
+    gateFractions:[0.06,0.15,0.24,0.33,0.42,0.51,0.6,0.69,0.78,0.87],
+    points:[[0,0],[170,-60],[340,-20],[430,110],[350,250],[190,300],[200,420],[60,480],[-100,410],[-130,270],[-40,150]] }
+];
+
+// Road and gate settings
+var ROAD_HALF = 8;          // half the road width in metres
+var LANE_WIDTH = 4;         // 4 lanes
+var SAMPLES = 600;          // points along the track
+var GATE_FRACTIONS = [0.12, 0.3, 0.48, 0.66, 0.84];
+
+// Each lane has its own colour: red, gold, green, blue (left to right)
+var LANE_COLORS = ["#c4001f", "#d9961a", "#2e8b6a", "#2a6fd6"];
+var LANE_HEX = [0xc4001f, 0xd9961a, 0x2e8b6a, 0x2a6fd6];
+var LANE_BANDS = ["rgba(196,0,31,0.34)", "rgba(217,150,26,0.34)", "rgba(46,139,106,0.34)", "rgba(42,111,214,0.34)"];
+
+// ============================================================
+// GAME STATE
+// ============================================================
+var state = "menu";       // menu, map, countdown, race, pause, end, facts, about
+var currentLevel = 0;
+var unlockedLevels = 1;
+var score = 0;
+var mistakes = 0;
+var raceTime = 0;
+var countdownTime = 3;
+var keys = {};
+var pts = [], tans = [], rgts = [];   // track centre points, tangents, right vectors
+var gates = [];
+var lastIdx = 0;
+var floaters = [];
+var finishNote = "";
+var hudTimer = 0;
+
+// ============================================================
+// THREE.JS SETUP
+// ============================================================
+var scene = new THREE.Scene();
+var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.3, 1500);
+var renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(1);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById("game").appendChild(renderer.domElement);
+
+// Lights: sky light plus a sun that follows the car (for sharp shadows)
+var hemi = new THREE.HemisphereLight(0xffffff, 0x556644, 0.8);
+scene.add(hemi);
+var sun = new THREE.DirectionalLight(0xffffff, 0.9);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -45;
+sun.shadow.camera.right = 45;
+sun.shadow.camera.top = 45;
+sun.shadow.camera.bottom = -45;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 200;
+scene.add(sun);
+scene.add(sun.target);
+
+var levelGroup = new THREE.Group();
+scene.add(levelGroup);
+
+// ============================================================
+// HELPERS
+// ============================================================
+
+// Seeded random so each track always looks the same
+var seed = 1;
+function rand() {
+  seed = (seed * 16807) % 2147483647;
+  return (seed - 1) / 2147483646;
+}
+
+// Standard material helper
+function mat(color, metal, rough, emissive, emissiveAmount) {
+  return new THREE.MeshStandardMaterial({
+    color: color,
+    metalness: metal || 0,
+    roughness: rough === undefined ? 0.8 : rough,
+    emissive: emissive || 0x000000,
+    emissiveIntensity: emissiveAmount || 0
+  });
+}
+
+// Add a mesh to a group
+function addMesh(group, geometry, material, x, y, z) {
+  var m = new THREE.Mesh(geometry, material);
+  m.position.set(x, y, z);
+  group.add(m);
+  return m;
+}
+
+// Noise texture for grass or ground
+function noiseTexture(base, size, repeat) {
+  var c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  var g = c.getContext("2d");
+  g.fillStyle = base;
+  g.fillRect(0, 0, size, size);
+  var i;
+  for (i = 0; i < size * size / 6; i++) {
+    g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.07)";
+    g.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+  }
+  var t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.anisotropy = 4;
+  return t;
+}
+
+// Asphalt road texture with lane lines
+function roadTexture() {
+  var c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  var g = c.getContext("2d");
+  g.fillStyle = "#3a3a3e";
+  g.fillRect(0, 0, 256, 256);
+  var i;
+  for (i = 0; i < 9000; i++) {
+    g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.18)" : "rgba(255,255,255,0.08)";
+    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
+  // Coloured band for each lane so you can tell where you are
+  var lane;
+  for (lane = 0; lane < 4; lane++) {
+    g.fillStyle = LANE_BANDS[lane];
+    g.fillRect(lane * 64, 0, 64, 256);
+  }
+  // Solid white edge lines
+  g.fillStyle = "#f2f2f2";
+  g.fillRect(6, 0, 7, 256);
+  g.fillRect(243, 0, 7, 256);
+  // Dashed lane lines
+  g.fillRect(61, 0, 5, 128);
+  g.fillRect(189, 0, 5, 128);
+  // Yellow dashed centre line
+  g.fillStyle = "#f2b134";
+  g.fillRect(125, 0, 6, 128);
+  var t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+
+// Answer sign with a coloured lane header (matches the road colour)
+function laneSignTexture(text, lane) {
+  var w = 512;
+  var h = 256;
+  var c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  var g = c.getContext("2d");
+  g.fillStyle = "#fff3dc";
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = LANE_COLORS[lane];
+  g.fillRect(0, 0, w, 84);
+  g.fillStyle = "#ffffff";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = "bold 60px Georgia";
+  g.fillText("LANE " + (lane + 1), w / 2, 44);
+  g.fillStyle = "#7a0012";
+  var size = 64;
+  g.font = "bold " + size + "px Georgia";
+  while (g.measureText(text).width > w - 40 && size > 20) {
+    size -= 4;
+    g.font = "bold " + size + "px Georgia";
+  }
+  g.fillText(text, w / 2, 170);
+  g.strokeStyle = LANE_COLORS[lane];
+  g.lineWidth = 12;
+  g.strokeRect(6, 6, w - 12, h - 12);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
+}
+
+// Black and white checkered texture for the finish line
+function checkerTexture() {
+  var c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 96;
+  var g = c.getContext("2d");
+  var x;
+  var y;
+  for (x = 0; x < 16; x++) {
+    for (y = 0; y < 3; y++) {
+      g.fillStyle = (x + y) % 2 ? "#111111" : "#ffffff";
+      g.fillRect(x * 32, y * 32, 32, 32);
+    }
+  }
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
+}
+
+// Text sign texture (used for answers and banners)
+function signTexture(text, bg, fg, w, h) {
+  var c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  var g = c.getContext("2d");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, w, h);
+  g.strokeStyle = "#f2b134";
+  g.lineWidth = 10;
+  g.strokeRect(5, 5, w - 10, h - 10);
+  g.fillStyle = fg;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  var size = 64;
+  g.font = "bold " + size + "px Georgia";
+  while (g.measureText(text).width > w - 40 && size > 20) {
+    size -= 4;
+    g.font = "bold " + size + "px Georgia";
+  }
+  g.fillText(text, w / 2, h / 2);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
+}
+
+// ============================================================
+// THE CAR (simple shapes, metal paint, spinning wheels)
+// ============================================================
+var car = {
+  group: new THREE.Group(),
+  body: null,
+  wheels: [],
+  frontPivots: [],
+  tailMats: [],
+  headlights: [],
+  x: 0, z: 0, h: 0,      // position and heading
+  vx: 0, vz: 0,          // velocity
+  vf: 0, vl: 0,          // forward and sideways speed
+  steer: 0
+};
+
+function buildCar() {
+  var g = car.group;
+  var body = new THREE.Group();
+  car.body = body;
+  g.add(body);
+
+  var paint = mat(0xc4001f, 0.65, 0.28);
+  var gold = mat(0xf2b134, 0.9, 0.3);
+  var glass = mat(0x10151c, 0.9, 0.1);
+
+  // Lower body and bonnet
+  addMesh(body, new THREE.BoxGeometry(1.9, 0.55, 4.3), paint, 0, 0.62, 0);
+  // Cabin
+  addMesh(body, new THREE.BoxGeometry(1.6, 0.5, 2.0), glass, 0, 1.12, -0.35);
+  // Roof
+  addMesh(body, new THREE.BoxGeometry(1.5, 0.08, 1.7), paint, 0, 1.4, -0.35);
+  // Gold racing stripe
+  addMesh(body, new THREE.BoxGeometry(0.3, 0.02, 4.32), gold, 0, 0.91, 0);
+  // Spoiler
+  addMesh(body, new THREE.BoxGeometry(1.8, 0.08, 0.4), paint, 0, 1.2, -2.0);
+  addMesh(body, new THREE.BoxGeometry(0.08, 0.3, 0.2), paint, -0.6, 1.05, -2.0);
+  addMesh(body, new THREE.BoxGeometry(0.08, 0.3, 0.2), paint, 0.6, 1.05, -2.0);
+  // Bumpers
+  addMesh(body, new THREE.BoxGeometry(1.95, 0.2, 0.2), mat(0x222222, 0.3, 0.6), 0, 0.42, 2.15);
+  addMesh(body, new THREE.BoxGeometry(1.95, 0.2, 0.2), mat(0x222222, 0.3, 0.6), 0, 0.42, -2.15);
+  // Headlights
+  var headMat = mat(0xffffee, 0, 0.2, 0xffffcc, 1.0);
+  addMesh(body, new THREE.BoxGeometry(0.4, 0.15, 0.1), headMat, -0.65, 0.72, 2.16);
+  addMesh(body, new THREE.BoxGeometry(0.4, 0.15, 0.1), headMat, 0.65, 0.72, 2.16);
+  // Tail lights (get brighter when braking)
+  var tailMat = mat(0x880000, 0, 0.3, 0xff0000, 0.4);
+  car.tailMats.push(tailMat);
+  addMesh(body, new THREE.BoxGeometry(0.5, 0.14, 0.1), tailMat, -0.65, 0.75, -2.16);
+  addMesh(body, new THREE.BoxGeometry(0.5, 0.14, 0.1), tailMat, 0.65, 0.75, -2.16);
+
+  // Wheels
+  var wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.3, 20);
+  wheelGeo.rotateZ(Math.PI / 2);
+  var wheelMat = mat(0x151515, 0.1, 0.9);
+  var rimMat = mat(0xd8d8d8, 0.9, 0.25);
+  var spots = [[-0.98, 1.35, true], [0.98, 1.35, true], [-0.98, -1.35, false], [0.98, -1.35, false]];
+  spots.forEach(function (s) {
+    var pivot = new THREE.Group();
+    pivot.position.set(s[0], 0.38, s[1]);
+    var wheel = new THREE.Mesh(wheelGeo, wheelMat);
+    wheel.castShadow = true;
+    // Rim detail so the spin is visible
+    var rim = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.5), rimMat);
+    wheel.add(rim);
+    pivot.add(wheel);
+    g.add(pivot);
+    car.wheels.push(wheel);
+    if (s[2]) { car.frontPivots.push(pivot); }
+  });
+
+  // Headlight beams for the night track
+  var i;
+  for (i = -1; i <= 1; i += 2) {
+    var spot = new THREE.SpotLight(0xfff2cc, 0, 70, 0.5, 0.6, 1.2);
+    spot.position.set(i * 0.65, 0.8, 2.0);
+    spot.target.position.set(i * 0.65, 0, 22);
+    g.add(spot);
+    g.add(spot.target);
+    car.headlights.push(spot);
+  }
+
+  // Cast shadows from every body part
+  body.traverse(function (o) { if (o.isMesh) { o.castShadow = true; } });
+  scene.add(g);
+}
+buildCar();
+
+// ============================================================
+// BUILDING A TRACK
+// ============================================================
+
+// Make the road ribbon, gates and scenery
+function buildLevel(index) {
+  var data = LEVELS[index];
+  scene.remove(levelGroup);
+  disposeGroup(levelGroup);
+  levelGroup = new THREE.Group();
+  scene.add(levelGroup);
+  floaters = [];
+  seed = 12345 + index * 777;
+
+  // Sky, fog and lights
+  scene.background = new THREE.Color(data.sky);
+  scene.fog = new THREE.Fog(data.fog, 90, 650);
+  hemi.intensity = data.night ? 0.28 : 0.85;
+  hemi.color.set(data.night ? 0x6677aa : 0xffffff);
+  sun.intensity = data.night ? 0.25 : 0.95;
+  sun.color.set(index === 2 ? 0xffd9a0 : (data.night ? 0x99aaff : 0xffffff));
+  car.headlights.forEach(function (l) { l.intensity = data.night ? 2.2 : 0; });
+
+  // Ground
+  var groundTex = noiseTexture(data.ground, 256, 260);
+  var ground = new THREE.Mesh(new THREE.PlaneGeometry(2500, 2500), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(150, -0.05, 150);
+  ground.receiveShadow = true;
+  levelGroup.add(ground);
+
+  // Track centre line from a smooth closed curve
+  var vecs = data.points.map(function (p) { return new THREE.Vector3(p[0], 0, p[1]); });
+  var curve = new THREE.CatmullRomCurve3(vecs, true, "catmullrom", 0.5);
+  pts = curve.getSpacedPoints(SAMPLES);
+  pts.pop();
+  tans = [];
+  rgts = [];
+  var i;
+  for (i = 0; i < pts.length; i++) {
+    var next = pts[(i + 1) % pts.length];
+    var prev = pts[(i - 1 + pts.length) % pts.length];
+    var t = new THREE.Vector3().subVectors(next, prev).normalize();
+    tans.push(t);
+    rgts.push(new THREE.Vector3(-t.z, 0, t.x));
+  }
+
+  buildRoad();
+  buildGates(index);
+  buildStartArch();
+  buildScenery(data);
+  buildMountains(data);
+  buildSky(data, index);
+  buildPowerups();
+}
+
+// Road mesh with texture
+function buildRoad() {
+  var positions = [];
+  var uvs = [];
+  var indices = [];
+  var n = pts.length;
+  var dist = 0;
+  var i;
+  for (i = 0; i <= n; i++) {
+    var k = i % n;
+    var c = pts[k];
+    var r = rgts[k];
+    positions.push(c.x - r.x * ROAD_HALF, 0.02, c.z - r.z * ROAD_HALF);
+    positions.push(c.x + r.x * ROAD_HALF, 0.02, c.z + r.z * ROAD_HALF);
+    if (i > 0) { dist += pts[k].distanceTo(pts[(k - 1 + n) % n]); }
+    uvs.push(0, dist / 16);
+    uvs.push(1, dist / 16);
+    if (i < n) {
+      var a = i * 2;
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  var road = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: roadTexture(), roughness: 0.85, side: THREE.DoubleSide }));
+  road.receiveShadow = true;
+  levelGroup.add(road);
+
+  // Red and white kerbs at the road edges (instanced: 2 draw calls in total)
+  var kerbGeo = new THREE.BoxGeometry(0.9, 0.1, 6.2);
+  var redList = [];
+  var whiteList = [];
+  var dummy = new THREE.Object3D();
+  var s;
+  for (s = -1; s <= 1; s += 2) {
+    for (i = 0; i < n; i += 2) {
+      dummy.position.set(pts[i].x + rgts[i].x * (ROAD_HALF + 0.45) * s, 0.05, pts[i].z + rgts[i].z * (ROAD_HALF + 0.45) * s);
+      dummy.rotation.set(0, Math.atan2(tans[i].x, tans[i].z), 0);
+      dummy.updateMatrix();
+      ((i / 2) % 2 ? redList : whiteList).push(dummy.matrix.clone());
+    }
+  }
+  addInstances(kerbGeo, mat(0xb3001b, 0, 0.8), redList, false);
+  addInstances(kerbGeo, mat(0xf2f2f2, 0, 0.8), whiteList, false);
+}
+
+// Draw many copies of one shape with a single draw call
+function addInstances(geometry, material, matrices, castShadow) {
+  if (matrices.length === 0) { return; }
+  var inst = new THREE.InstancedMesh(geometry, material, matrices.length);
+  var k;
+  for (k = 0; k < matrices.length; k++) { inst.setMatrixAt(k, matrices[k]); }
+  inst.instanceMatrix.needsUpdate = true;
+  inst.castShadow = !!castShadow;
+  levelGroup.add(inst);
+  return inst;
+}
+
+// Free the graphics memory of an old level
+function disposeGroup(g) {
+  g.traverse(function (o) {
+    if (o.geometry) { o.geometry.dispose(); }
+    if (o.material) {
+      if (o.material.map) { o.material.map.dispose(); }
+      o.material.dispose();
+    }
+  });
+}
+
+// Question gates with 4 answer signs
+function buildGates(index) {
+  gates = [];
+  var qs = QUESTIONS.filter(function (q) { return q.level === index + 1; });
+  (LEVELS[index].gateFractions || GATE_FRACTIONS).forEach(function (f, gi) {
+    var idx = Math.floor(f * pts.length);
+    var c = pts[idx];
+    var t = tans[idx];
+    var group = new THREE.Group();
+    group.position.copy(c);
+    group.rotation.y = Math.atan2(-t.x, -t.z);
+    // Overhead beam and posts
+    var red = mat(0xb3001b, 0.2, 0.5);
+    addMesh(group, new THREE.BoxGeometry(ROAD_HALF * 2 + 3, 0.6, 0.6), red, 0, 6.3, 0);
+    addMesh(group, new THREE.BoxGeometry(0.7, 6.3, 0.7), red, -ROAD_HALF - 1.2, 3.15, 0);
+    addMesh(group, new THREE.BoxGeometry(0.7, 6.3, 0.7), red, ROAD_HALF + 1.2, 3.15, 0);
+    var banner = addMesh(group, new THREE.PlaneGeometry(6, 1.2), new THREE.MeshBasicMaterial({ map: signTexture("GATE " + (gi + 1), "#7a0012", "#f2b134", 256, 64) }), 0, 7.1, 0.35);
+    // Answer signs, left lane first
+    var lane;
+    for (lane = 0; lane < 4; lane++) {
+      var off = -ROAD_HALF + LANE_WIDTH / 2 + lane * LANE_WIDTH;
+      var sign = addMesh(group, new THREE.PlaneGeometry(3.7, 1.9),
+        new THREE.MeshBasicMaterial({ map: laneSignTexture(qs[gi].options[lane], lane), side: THREE.DoubleSide }), off, 4.6, 0);
+      addMesh(group, new THREE.CylinderGeometry(0.07, 0.07, 1.7, 8), mat(LANE_HEX[lane], 0.5, 0.4), off, 5.7, 0);
+    }
+    levelGroup.add(group);
+    gates.push({ idx: idx, question: qs[gi], done: false });
+  });
+}
+
+// Start and finish arch
+function buildStartArch() {
+  var c = pts[0];
+  var t = tans[0];
+  var group = new THREE.Group();
+  group.position.copy(c);
+  group.rotation.y = Math.atan2(-t.x, -t.z);
+  var gold = mat(0xf2b134, 0.8, 0.35);
+  addMesh(group, new THREE.BoxGeometry(0.8, 7, 0.8), gold, -ROAD_HALF - 1.5, 3.5, 0);
+  addMesh(group, new THREE.BoxGeometry(0.8, 7, 0.8), gold, ROAD_HALF + 1.5, 3.5, 0);
+  addMesh(group, new THREE.PlaneGeometry(ROAD_HALF * 2 + 3, 2.4), new THREE.MeshBasicMaterial({ map: signTexture("START / FINISH", "#b3001b", "#f2b134", 512, 128), side: THREE.DoubleSide }), 0, 6.6, 0);
+  // Checkered finish line painted on the road
+  var line = addMesh(group, new THREE.PlaneGeometry(ROAD_HALF * 2, 3), new THREE.MeshBasicMaterial({ map: checkerTexture(), side: THREE.DoubleSide }), 0, 0.06, 0);
+  line.rotation.x = -Math.PI / 2;
+  levelGroup.add(group);
+}
+
+// True if a point is far enough from the road
+function farFromTrack(x, z, minDist) {
+  var i;
+  for (i = 0; i < pts.length; i += 4) {
+    var dx = pts[i].x - x;
+    var dz = pts[i].z - z;
+    if (dx * dx + dz * dz < minDist * minDist) { return false; }
+  }
+  return true;
+}
+
+// Lantern posts, trees, buildings and floating lanterns (posts and trees are instanced)
+function buildScenery(data) {
+  var glow = data.night ? 1.6 : 0.5;
+  var dummy = new THREE.Object3D();
+  var poleList = [];
+  var lanternList = [];
+  var capList = [];
+  var trunkList = [];
+  var crownList = [];
+  var i;
+  // Lantern posts along both sides
+  for (i = 6; i < pts.length; i += 10) {
+    var s;
+    for (s = -1; s <= 1; s += 2) {
+      var px = pts[i].x + rgts[i].x * (ROAD_HALF + 2.2) * s;
+      var pz = pts[i].z + rgts[i].z * (ROAD_HALF + 2.2) * s;
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.position.set(px, 1.8, pz);
+      dummy.updateMatrix();
+      poleList.push(dummy.matrix.clone());
+      dummy.position.set(px, 3.9, pz);
+      dummy.scale.set(1, 1.2, 1);
+      dummy.updateMatrix();
+      lanternList.push(dummy.matrix.clone());
+      dummy.scale.set(1, 1, 1);
+      dummy.position.set(px, 4.5, pz);
+      dummy.updateMatrix();
+      capList.push(dummy.matrix.clone());
+    }
+  }
+  addInstances(new THREE.CylinderGeometry(0.08, 0.1, 3.6, 8), mat(0x4a2a1a, 0.1, 0.8), poleList, false);
+  addInstances(new THREE.SphereGeometry(0.5, 12, 8), mat(0xd0102a, 0, 0.5, 0xff2020, glow), lanternList, false);
+  addInstances(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 8), mat(0xf2b134, 0.8, 0.3), capList, false);
+
+  // Trees and buildings away from the road
+  var tries;
+  var boatCount = 0;
+  var temple = data.theme === "temple";
+  for (tries = 0; tries < 220; tries++) {
+    var x = -250 + rand() * 800;
+    var z = -250 + rand() * 750;
+    var isBuilding = rand() < 0.2;
+    if (!farFromTrack(x, z, isBuilding ? 24 : 15)) { continue; }
+    // The river track has dragon boats on the water instead of trees
+    if (data.theme === "river" && !isBuilding) {
+      if (boatCount < 30) {
+        buildBoat(x, z);
+        boatCount++;
+      }
+      continue;
+    }
+    if (isBuilding) {
+      buildBuilding(data.theme, x, z);
+    } else {
+      var h = 3 + rand() * 3;
+      var big = 0.8 + rand() * 0.6;
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, h / 4, 1);
+      dummy.position.set(x, h / 2, z);
+      dummy.updateMatrix();
+      trunkList.push(dummy.matrix.clone());
+      dummy.scale.set(big, big, big);
+      dummy.position.set(x, h + 1.4, z);
+      dummy.updateMatrix();
+      crownList.push(dummy.matrix.clone());
+    }
+  }
+  var leaf = data.night ? 0x1f4a35 : (temple ? 0x4f7a3a : 0x3f8f3f);
+  addInstances(new THREE.CylinderGeometry(0.25, 0.4, 4, 6), mat(0x5a3a22, 0, 0.9), trunkList, false);
+  addInstances(temple ? new THREE.ConeGeometry(2.2, 5, 8) : new THREE.SphereGeometry(2.4, 8, 6), mat(leaf, 0, 0.9), crownList, false);
+
+  // Floating lanterns in the night sky
+  if (data.night) {
+    var flGeo = new THREE.SphereGeometry(0.7, 8, 6);
+    var flMat = mat(0xffaa33, 0, 0.5, 0xff8800, 2);
+    for (i = 0; i < 30; i++) {
+      var fl = addMesh(levelGroup, flGeo, flMat, -200 + rand() * 700, 12 + rand() * 30, -200 + rand() * 650);
+      fl.scale.y = 1.3;
+      fl.userData.base = fl.position.y;
+      fl.userData.speed = 0.4 + rand();
+      floaters.push(fl);
+    }
+  }
+}
+
+// One building: house, market stall or temple pavilion
+function buildBuilding(theme, x, z) {
+  var w = 6 + rand() * 6;
+  var d = 6 + rand() * 6;
+  var h = 4 + rand() * 3;
+  var wall = theme === "temple" ? 0xb3001b : (theme === "market" ? 0x7a0012 : 0xf5e6c8);
+  var roof = theme === "temple" ? 0xf2b134 : (theme === "market" ? 0xf2b134 : 0xa11a1a);
+  var b = addMesh(levelGroup, new THREE.BoxGeometry(w, h, d), mat(wall, 0, 0.8), x, h / 2, z);
+  var r = addMesh(levelGroup, new THREE.ConeGeometry(Math.max(w, d) * 0.78, 2.6, 4), mat(roof, 0.2, 0.6), x, h + 1.3, z);
+  r.rotation.y = Math.PI / 4;
+  // Glowing window
+  addMesh(levelGroup, new THREE.BoxGeometry(1.4, 1.4, 0.1), mat(0xffd27a, 0, 0.5, 0xffb347, theme === "market" ? 1.8 : 0.4), x, h * 0.55, z + d / 2 + 0.05);
+}
+
+// Far mountains for depth
+function buildMountains(data) {
+  var i;
+  for (i = 0; i < 16; i++) {
+    var a = (i / 16) * Math.PI * 2;
+    var r = 700 + rand() * 120;
+    var m = addMesh(levelGroup, new THREE.ConeGeometry(110 + rand() * 90, 140 + rand() * 120, 6), mat(data.night ? 0x1a2040 : 0x7d8fa0, 0, 1), 150 + Math.cos(a) * r, 55, 150 + Math.sin(a) * r);
+    m.material.fog = true;
+  }
+}
+
+// ============================================================
+// RACE CONTROL
+// ============================================================
+
+// Start or restart a race
+function startLevel(index) {
+  currentLevel = index;
+  buildLevel(index);
+  mistakes = 0;
+  streak = 0;
+  lastCount = 99;
+  raceTime = 0;
+  lastIdx = 0;
+  // Place the car on the start line, heading along the track
+  var t = tans[0];
+  car.x = pts[0].x - t.x * 8;
+  car.z = pts[0].z - t.z * 8;
+  car.h = Math.atan2(t.x, t.z);
+  car.vx = 0;
+  car.vz = 0;
+  car.vf = 0;
+  car.vl = 0;
+  car.steer = 0;
+  lastIdx = pts.length - 3;
+  state = "countdown";
+  countdownTime = 3.2;
+  showScreen(null);
+  document.getElementById("hud").classList.remove("hidden");
+  document.getElementById("message").classList.add("hidden");
+  document.getElementById("big").textContent = "";
+  updateHud();
+  guideStart();
+  startMusic("level" + currentLevel);
+}
+
+// Best time for a track, saved in the browser
+function getBest(level) {
+  try {
+    var v = parseFloat(localStorage.getItem("lanternRallyBest" + level));
+    return isNaN(v) ? null : v;
+  } catch (e) {
+    return null;
+  }
+}
+function setBest(level, seconds) {
+  try {
+    localStorage.setItem("lanternRallyBest" + level, String(seconds));
+  } catch (e) {
+    // Saving is optional, so ignore errors
+  }
+}
+
+// Light up the lane the car is driving in
+function updateLaneHud(offset) {
+  var lane = Math.floor((offset + ROAD_HALF) / LANE_WIDTH);
+  var onRoad = Math.abs(offset) <= ROAD_HALF;
+  var els = document.getElementById("hudLanes").children;
+  var i;
+  for (i = 0; i < els.length; i++) {
+    els[i].classList.toggle("on", onRoad && i === lane);
+    els[i].classList.toggle("hint", powerTimers.hint > 0 && nextGateAnswer() === i);
+  }
+}
+
+// Format seconds as m:ss.s
+function formatTime(s) {
+  var m = Math.floor(s / 60);
+  var sec = (s - m * 60).toFixed(1);
+  return m + ":" + (sec < 10 ? "0" : "") + sec;
+}
+
+// Update numbers on screen
+function updateHud() {
+  var done = gates.filter(function (g) { return g.done; }).length;
+  var next = gates.filter(function (g) { return !g.done; })[0];
+  document.getElementById("hudLevel").textContent = LEVELS[currentLevel].name;
+  document.getElementById("hudScore").textContent = "Score: " + score + (streak > 1 ? "  Combo x" + streak : "");
+  if (score > shownScore) { popScore(); }
+  shownScore = score;
+  var best = getBest(currentLevel);
+  document.getElementById("hudLap").innerHTML = "Time " + formatTime(raceTime) + "<small>Best: " + (best === null ? "none yet" : formatTime(best)) + "</small>";
+  document.getElementById("hudQuestion").textContent = next ? next.question.q : "Cross the finish line!";
+  document.getElementById("hudSpeed").lastChild.textContent = next ? "Gate " + (done + 1) + " of " + gates.length : "Finish line";
+}
+
+// Show a short message
+var messageTimer = null;
+function showMessage(text, ms) {
+  var box = document.getElementById("message");
+  box.textContent = text;
+  box.classList.remove("hidden");
+  clearTimeout(messageTimer);
+  messageTimer = setTimeout(function () { box.classList.add("hidden"); }, ms || 4500);
+}
+
+// Check one gate after the car passes it
+function judgeGate(gate, offset) {
+  gate.done = true;
+  var lane = Math.floor((offset + ROAD_HALF) / LANE_WIDTH);
+  var q = gate.question;
+  var onRoad = Math.abs(offset) <= ROAD_HALF;
+  if (onRoad && lane === q.answer) {
+    var base = powerTimers.double > 0 ? 20 : 10;
+    streak++;
+    var comboBonus = streak >= 2 ? (streak - 1) * 5 : 0;
+    score += base + comboBonus;
+    // Speed boost for a right answer
+    car.vx += Math.sin(car.h) * 7;
+    car.vz += Math.cos(car.h) * 7;
+    showMessage("Correct! Boost!" + (streak > 1 ? " Combo x" + streak + "!" : "") + " " + q.fact, 6000);
+    guideCheer();
+    playSfx("right");
+    winCard(gate.question);
+  } else {
+    mistakes++;
+    streak = 0;
+    // Wrong lane slows the car
+    car.vx *= 0.55;
+    car.vz *= 0.55;
+    showMessage("Wrong lane. The answer was: " + q.options[q.answer] + ". " + q.fact, 7000);
+    guideTip();
+    playSfx("wrong");
+  }
+  updateHud();
+}
+
+// Find where the car is on the track and check gates and the finish line
+function trackProgress() {
+  var n = pts.length;
+  var best = 1e9;
+  var bestIdx = lastIdx;
+  var j;
+  for (j = -15; j <= 40; j++) {
+    var k = (lastIdx + j + n) % n;
+    var dx = pts[k].x - car.x;
+    var dz = pts[k].z - car.z;
+    var d = dx * dx + dz * dz;
+    if (d < best) {
+      best = d;
+      bestIdx = k;
+    }
+  }
+  var offset = (car.x - pts[bestIdx].x) * rgts[bestIdx].x + (car.z - pts[bestIdx].z) * rgts[bestIdx].z;
+  // Gates
+  gates.forEach(function (g) {
+    if (!g.done && lastIdx < g.idx && bestIdx >= g.idx && bestIdx - lastIdx < 60) {
+      judgeGate(g, offset);
+    }
+  });
+  // Finish line
+  if (lastIdx > n - 60 && bestIdx < 60 && state === "race") {
+    var left = gates.filter(function (g) { return !g.done; }).length;
+    if (left === 0) {
+      finishRace();
+    } else {
+      showMessage("Drive through all " + gates.length + " gates before the finish line counts!", 2500);
+    }
+  }
+  lastIdx = bestIdx;
+  return offset;
+}
+
+// Race finished
+function finishRace() {
+  state = "finished";
+  playSfx("finish");
+  // Save the best time
+  var best = getBest(currentLevel);
+  if (best === null || raceTime < best) {
+    setBest(currentLevel, raceTime);
+    finishNote = " New best time!";
+  } else {
+    finishNote = " Best: " + formatTime(best) + ".";
+  }
+  // Show the finish time while the car rolls to a stop
+  document.getElementById("big").textContent = "FINISH!";
+  showMessage("Your time: " + formatTime(raceTime) + "." + finishNote, 3200);
+  updateHud();
+  setTimeout(showEndScreen, 3200);
+}
+
+// Open the end screen after the car has stopped
+function showEndScreen() {
+  if (state !== "finished") { return; }
+  state = "end";
+  document.getElementById("big").textContent = "";
+  document.getElementById("hud").classList.add("hidden");
+  if (currentLevel + 1 >= unlockedLevels && currentLevel < LEVELS.length - 1) {
+    unlockedLevels = currentLevel + 2;
+  }
+  var isLast = currentLevel === LEVELS.length - 1;
+  document.getElementById("endTitle").textContent = isLast ? "You won the Lantern Rally!" : "Finish!";
+  document.getElementById("endText").textContent = "Time " + formatTime(raceTime) + "." + finishNote + " Stars: " + starText() + " Score " + score + ". Wrong lanes: " + mistakes + ". " + (isLast ? "Happy New Year! Gong xi fa cai!" : "The next track is open.");
+  document.getElementById("btnNext").classList.toggle("hidden", isLast);
+  showScreen("endScreen");
+}
+
+// ============================================================
+// CAR PHYSICS
+// ============================================================
+function driveCar(dt, canDrive) {
+  var throttle = canDrive && (keys["w"] || keys["arrowup"]) ? 1 : 0;
+  var brake = canDrive && (keys["s"] || keys["arrowdown"]) ? 1 : 0;
+  var hand = canDrive && keys[" "] ? 1 : 0;
+  // After the finish line the car brakes to a stop by itself
+  if (state === "finished") { brake = car.vf > 0.5 ? 1 : 0; }
+  var steerIn = canDrive ? ((keys["a"] || keys["arrowleft"] ? -1 : 0) + (keys["d"] || keys["arrowright"] ? 1 : 0)) : 0;
+
+  // Steering turns the front wheels, less at high speed
+  var maxSteer = 0.6 / (1 + Math.abs(car.vf) * 0.045);
+  car.steer += (steerIn * maxSteer - car.steer) * Math.min(1, dt * 7);
+
+  // Turn the car using the speed it had last frame
+  car.h -= car.steer * car.vf / 2.7 * dt;
+
+  // Split the world velocity into forward and sideways parts
+  var fx = Math.sin(car.h);
+  var fz = Math.cos(car.h);
+  var rx = -fz;
+  var rz = fx;
+  var vf = car.vx * fx + car.vz * fz;
+  var vl = car.vx * rx + car.vz * rz;
+
+  // Off the road?
+  var offroad = Math.abs(car.lastOffset || 0) > ROAD_HALF + 0.8;
+  var maxSpeed = offroad ? 16 : 42;
+
+  // Engine, brakes and drag
+  if (throttle) {
+    vf += 15 * Math.max(0, 1 - Math.max(vf, 0) / maxSpeed) * dt;
+  }
+  if (vf > maxSpeed) { vf -= 18 * dt; }
+  if (brake) {
+    vf -= (vf > 0.5 ? 30 : 9) * dt;
+    if (vf < -8) { vf = -8; }
+  }
+  vf -= vf * 0.12 * dt;
+  if (!throttle && !brake) {
+    vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2.2 * dt);
+  }
+  if (offroad) { vf -= vf * 1.1 * dt; }
+  if (hand) { vf -= vf * 0.7 * dt; }
+
+  // Tyre grip pulls sideways speed back to zero
+  var grip = hand ? 1.3 : (offroad ? 3 : 6.5);
+  vl *= Math.exp(-grip * dt);
+
+  // Back to world velocity and move
+  car.vx = fx * vf + rx * vl;
+  car.vz = fz * vf + rz * vl;
+  car.x += car.vx * dt;
+  car.z += car.vz * dt;
+  car.vf = vf;
+  car.vl = vl;
+
+  // Barrier far from the road
+  var off = car.lastOffset || 0;
+  if (Math.abs(off) > 24) {
+    var push = (Math.abs(off) - 24) * Math.sign(off);
+    car.x -= rgts[lastIdx].x * push;
+    car.z -= rgts[lastIdx].z * push;
+    car.vx *= 0.6;
+    car.vz *= 0.6;
+  }
+
+  // Update the 3D car
+  car.group.position.set(car.x, 0, car.z);
+  car.group.rotation.y = car.h;
+  car.body.rotation.z = Math.max(-0.07, Math.min(0.07, -vl * 0.012));
+  car.body.rotation.x = brake && vf > 5 ? 0.025 : (throttle && vf < 20 ? -0.015 : 0);
+  car.wheels.forEach(function (w) { w.rotation.x += vf * dt / 0.38; });
+  car.frontPivots.forEach(function (p) { p.rotation.y = -car.steer; });
+  car.tailMats[0].emissiveIntensity = brake ? 2.5 : 0.4;
+}
+
+// Chase camera that pulls back and widens with speed
+function updateCamera(dt) {
+  var fx = Math.sin(car.h);
+  var fz = Math.cos(car.h);
+  var speedFactor = Math.min(1, Math.abs(car.vf) / 42);
+  var back = 8.5 + speedFactor * 2.5;
+  var targetX = car.x - fx * back;
+  var targetZ = car.z - fz * back;
+  var k = Math.min(1, dt * 5);
+  camera.position.x += (targetX - camera.position.x) * k;
+  camera.position.z += (targetZ - camera.position.z) * k;
+  camera.position.y += (3.4 + speedFactor * 0.6 - camera.position.y) * k;
+  camera.fov += (62 + speedFactor * 18 - camera.fov) * k;
+  camera.updateProjectionMatrix();
+  camera.lookAt(car.x + fx * 7, 1.3, car.z + fz * 7);
+}
+
+// ============================================================
+// SKY DOME: gradient sky (and stars at night) that follows the camera
+// ============================================================
+var skyDome = null;
+
+function buildSky(data, index) {
+  var c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 256;
+  var g = c.getContext("2d");
+  // Top and horizon colours for each track
+  var tops = ["#3f86d6", "#02030f", "#c9783a", "#1d3a7a"];
+  var horizons = ["#d4e6f4", "#222a6a", "#f6dfae", "#f4b27c"];
+  var grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, tops[index]);
+  grad.addColorStop(0.55, horizons[index]);
+  grad.addColorStop(1, horizons[index]);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 512, 256);
+  // Stars on the night track
+  var i;
+  if (data.night) {
+    for (i = 0; i < 260; i++) {
+      g.fillStyle = "rgba(255,255,230," + (0.4 + Math.random() * 0.6) + ")";
+      g.fillRect(Math.random() * 512, Math.random() * 120, 1.5, 1.5);
+    }
+  }
+  // Soft clouds on the day tracks
+  if (!data.night) {
+    for (i = 0; i < 14; i++) {
+      g.fillStyle = "rgba(255,255,255,0.35)";
+      g.beginPath();
+      g.ellipse(Math.random() * 512, 40 + Math.random() * 70, 30 + Math.random() * 40, 8 + Math.random() * 6, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  var tex = new THREE.CanvasTexture(c);
+  var dome = new THREE.Mesh(
+    new THREE.SphereGeometry(1000, 24, 16),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false })
+  );
+  dome.renderOrder = -1;
+  levelGroup.add(dome);
+  skyDome = dome;
+}
+
+// ============================================================
+// GUIDE CHARACTER: Long Long the little dragon (Prompt 8)
+// ============================================================
+var GUIDE_NAME = "Long Long";
+var guide = {
+  group: new THREE.Group(),
+  head: null,
+  arm: null,
+  segments: [],
+  wings: [],
+  x: 0,
+  z: 0,
+  waveTimer: 0,
+  talkTimer: 0,
+  speechTimers: [],
+  hideTimer: null,
+  tipIndex: 0,
+  cheerIndex: 0,
+  welcomed: false
+};
+
+// What the guide says at the very start of the game
+var WELCOME_LINES = [
+  "Hello! I am Long Long, the little dragon. Welcome to Lantern Rally!",
+  "Drive through the lane with the right answer to win a speed boost.",
+  "Every lane has its own colour. The boxes at the bottom show your lane.",
+  "Ready? Let's race and learn about Chinese New Year together!"
+];
+
+// One helpful tip after every wrong answer
+var TIPS = [
+  "Read the question at the top before you reach the gate.",
+  "Lane colours: 1 red, 2 gold, 3 green, 4 blue. Pick early and stay in your lane.",
+  "Use the brake before a gate if you are not sure. There is no rush.",
+  "Look at the answer after a mistake. The fact shows why it is right.",
+  "Open Check my facts in the main menu to study before you race.",
+  "Wrong lanes slow you down, so a calm drive can beat a fast guess.",
+  "Stay on the road. Grass makes the car slow and hard to steer."
+];
+
+// Short cheers after a right answer
+var CHEERS = [
+  "Well done! Gong xi fa cai!",
+  "Great driving and great thinking!",
+  "That is right! You know your New Year facts!",
+  "Excellent! Here comes the boost!"
+];
+
+// Build the dragon from simple shapes
+function buildGuide() {
+  var g = guide.group;
+  var green = mat(0x2e8b6a, 0.2, 0.5);
+  var darkGreen = mat(0x1f6a50, 0.2, 0.6);
+  var gold = mat(0xf2b134, 0.8, 0.3);
+  var white = mat(0xffffff, 0, 0.4);
+  var black = mat(0x111111, 0, 0.4);
+  var pink = mat(0xff8aa0, 0, 0.6);
+
+  // Head
+  var head = new THREE.Group();
+  guide.head = head;
+  g.add(head);
+  addMesh(head, new THREE.SphereGeometry(0.7, 16, 12), green, 0, 0, 0);
+  // Snout
+  var snout = addMesh(head, new THREE.SphereGeometry(0.4, 12, 10), green, 0, -0.15, 0.6);
+  snout.scale.set(1, 0.7, 1.1);
+  // Eyes
+  addMesh(head, new THREE.SphereGeometry(0.17, 10, 8), white, -0.3, 0.22, 0.5);
+  addMesh(head, new THREE.SphereGeometry(0.17, 10, 8), white, 0.3, 0.22, 0.5);
+  addMesh(head, new THREE.SphereGeometry(0.08, 8, 6), black, -0.3, 0.22, 0.65);
+  addMesh(head, new THREE.SphereGeometry(0.08, 8, 6), black, 0.3, 0.22, 0.65);
+  // Rosy cheeks
+  addMesh(head, new THREE.SphereGeometry(0.12, 8, 6), pink, -0.5, -0.1, 0.4);
+  addMesh(head, new THREE.SphereGeometry(0.12, 8, 6), pink, 0.5, -0.1, 0.4);
+  // Gold horns
+  var hornL = addMesh(head, new THREE.ConeGeometry(0.12, 0.55, 8), gold, -0.3, 0.8, -0.1);
+  hornL.rotation.z = 0.3;
+  var hornR = addMesh(head, new THREE.ConeGeometry(0.12, 0.55, 8), gold, 0.3, 0.8, -0.1);
+  hornR.rotation.z = -0.3;
+  // Whiskers
+  var whiskerL = addMesh(head, new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), gold, -0.75, -0.2, 0.7);
+  whiskerL.rotation.z = Math.PI / 2;
+  whiskerL.rotation.y = 0.4;
+  var whiskerR = addMesh(head, new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), gold, 0.75, -0.2, 0.7);
+  whiskerR.rotation.z = Math.PI / 2;
+  whiskerR.rotation.y = -0.4;
+
+  // Body segments with gold spines
+  var i;
+  for (i = 0; i < 8; i++) {
+    var size = 0.58 - i * 0.045;
+    var seg = new THREE.Group();
+    addMesh(seg, new THREE.SphereGeometry(size, 12, 10), i % 2 ? darkGreen : green, 0, 0, 0);
+    addMesh(seg, new THREE.ConeGeometry(size * 0.35, size * 0.8, 6), gold, 0, size, 0);
+    g.add(seg);
+    guide.segments.push(seg);
+  }
+  // Flame at the tail tip
+  var flame = addMesh(guide.segments[7], new THREE.ConeGeometry(0.18, 0.5, 8), mat(0xff7a1a, 0, 0.4, 0xff5500, 1.5), 0, 0, -0.5);
+  flame.rotation.x = -Math.PI / 2;
+
+  // Waving arm (hangs down at rest)
+  var arm = new THREE.Group();
+  arm.position.set(0.55, -0.1, -0.9);
+  addMesh(arm, new THREE.CylinderGeometry(0.1, 0.1, 0.8, 8), green, 0, -0.4, 0);
+  addMesh(arm, new THREE.SphereGeometry(0.16, 8, 6), gold, 0, -0.85, 0);
+  g.add(arm);
+  guide.arm = arm;
+
+  // Small golden wings that flap
+  var side;
+  for (side = -1; side <= 1; side += 2) {
+    var wing = new THREE.Group();
+    wing.position.set(side * 0.4, 0.4, -0.9);
+    var panel = addMesh(wing, new THREE.BoxGeometry(1.1, 0.05, 0.7), gold, side * 0.55, 0, 0);
+    panel.castShadow = false;
+    g.add(wing);
+    guide.wings.push({ group: wing, side: side });
+  }
+
+  g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; } });
+  scene.add(g);
+}
+buildGuide();
+
+// Show a subtitle line and make the guide talk
+function guideSay(text, seconds) {
+  var box = document.getElementById("subtitle");
+  box.textContent = GUIDE_NAME + ": " + text;
+  box.classList.remove("hidden");
+  guide.talkTimer = seconds;
+  clearTimeout(guide.hideTimer);
+  guide.hideTimer = setTimeout(function () { box.classList.add("hidden"); }, seconds * 1000);
+}
+
+// Say several lines one after another
+function guideSpeech(lines) {
+  guide.speechTimers.forEach(function (id) { clearTimeout(id); });
+  guide.speechTimers = [];
+  var delay = 0;
+  lines.forEach(function (line) {
+    var id = setTimeout(function () { guideSay(line, 3.4); }, delay * 1000);
+    guide.speechTimers.push(id);
+    delay += 3.6;
+  });
+  guide.waveTimer = 3.5;
+}
+
+// Called at the start of every race
+function guideStart() {
+  // Put the dragon beside the car
+  guide.x = car.x + 5;
+  guide.z = car.z + 5;
+  if (!guide.welcomed) {
+    guide.welcomed = true;
+    guideSpeech(WELCOME_LINES);
+  } else {
+    guideSpeech(["Track " + (currentLevel + 1) + ": " + LEVELS[currentLevel].name + ". Follow me!"]);
+  }
+}
+
+// Wrong lane: give one tip
+function guideTip() {
+  guideSay("Tip: " + TIPS[guide.tipIndex % TIPS.length], 5);
+  guide.tipIndex++;
+}
+
+// Right lane: cheer and wave
+function guideCheer() {
+  guideSay(CHEERS[guide.cheerIndex % CHEERS.length], 3);
+  guide.cheerIndex++;
+  guide.waveTimer = 2.5;
+}
+
+// Move the dragon beside the car and animate it
+function updateGuide(dt, t) {
+  var fx = Math.sin(car.h);
+  var fz = Math.cos(car.h);
+  var rx = -fz;
+  var rz = fx;
+  // Fly on the right side, a little ahead of the car
+  var targetX = car.x + rx * 6.5 + fx * 4;
+  var targetZ = car.z + rz * 6.5 + fz * 4;
+  var k = Math.min(1, dt * 3);
+  guide.x += (targetX - guide.x) * k;
+  guide.z += (targetZ - guide.z) * k;
+  guide.group.position.set(guide.x, 3.6 + Math.sin(t * 2) * 0.35, guide.z);
+  guide.group.rotation.y = car.h;
+
+  // Wavy body
+  guide.segments.forEach(function (seg, i) {
+    seg.position.set(Math.sin(t * 3 - i * 0.7) * 0.45, Math.cos(t * 3 - i * 0.7) * 0.15, -0.9 - i * 0.75);
+  });
+
+  // Wings flap
+  guide.wings.forEach(function (w) {
+    w.group.rotation.z = w.side * (0.4 + Math.sin(t * 9) * 0.45);
+  });
+
+  // Waving arm
+  if (guide.waveTimer > 0) {
+    guide.waveTimer -= dt;
+    guide.arm.rotation.z = 2.4 + Math.sin(t * 12) * 0.4;
+  } else {
+    guide.arm.rotation.z = 0.3;
+  }
+
+  // Head bobs while talking
+  if (guide.talkTimer > 0) {
+    guide.talkTimer -= dt;
+    guide.head.scale.y = 1 + Math.abs(Math.sin(t * 14)) * 0.08;
+  } else {
+    guide.head.scale.y = 1;
+  }
+}
+
+// ============================================================
+// DRAGON BOATS for the river track (Prompt 10)
+// ============================================================
+function buildBoat(x, z) {
+  var g = new THREE.Group();
+  var red = mat(0xb3001b, 0.2, 0.5);
+  var gold = mat(0xf2b134, 0.8, 0.3);
+  var green = mat(0x2e8b6a, 0.2, 0.5);
+  var skin = mat(0xf1c9a0, 0, 0.7);
+  // Long red hull
+  addMesh(g, new THREE.BoxGeometry(2, 0.7, 9), red, 0, 0.3, 0);
+  // Gold stripe along the side
+  addMesh(g, new THREE.BoxGeometry(2.05, 0.12, 8.6), gold, 0, 0.62, 0);
+  // Curved prow with the dragon head
+  var prow = addMesh(g, new THREE.ConeGeometry(0.9, 1.6, 8), red, 0, 0.8, 4.9);
+  prow.rotation.x = Math.PI / 2.6;
+  addMesh(g, new THREE.SphereGeometry(0.55, 10, 8), green, 0, 1.55, 5.5);
+  addMesh(g, new THREE.ConeGeometry(0.12, 0.5, 6), gold, -0.2, 2.0, 5.4);
+  addMesh(g, new THREE.ConeGeometry(0.12, 0.5, 6), gold, 0.2, 2.0, 5.4);
+  // Curved stern with a golden tail
+  var tail = addMesh(g, new THREE.ConeGeometry(0.7, 1.4, 8), gold, 0, 1.1, -4.9);
+  tail.rotation.x = -Math.PI / 2.6;
+  // Paddlers and oars
+  var i;
+  for (i = 0; i < 6; i++) {
+    var side;
+    for (side = -1; side <= 1; side += 2) {
+      addMesh(g, new THREE.SphereGeometry(0.28, 8, 6), skin, side * 0.55, 1.0, -3 + i * 1.2);
+      var oar = addMesh(g, new THREE.CylinderGeometry(0.04, 0.04, 2.4, 5), mat(0x7a4a22, 0, 0.9), side * 1.5, 0.5, -3 + i * 1.2);
+      oar.rotation.z = side * 0.9;
+    }
+  }
+  // Drum in the middle
+  addMesh(g, new THREE.CylinderGeometry(0.4, 0.4, 0.5, 12), red, 0, 0.95, 0.4);
+  g.position.set(x, 0, z);
+  g.rotation.y = rand() * Math.PI * 2;
+  levelGroup.add(g);
+}
+
+// ============================================================
+// POWER-UPS (Prompt 11): hint lantern, time freeze, double points
+// ============================================================
+var POWERUPS = [
+  { id: "hint", name: "Hint lantern", icon: "\uD83C\uDFEE" },
+  { id: "freeze", name: "Time freeze", icon: "\u23F1\uFE0F" },
+  { id: "double", name: "Double points", icon: "\uD83E\uDDE7" }
+];
+var POWER_SECONDS = 10;
+var powerTimers = { hint: 0, freeze: 0, double: 0 };
+var powerItems = [];
+var lastPowerText = "";
+
+// Build one floating power-up from simple shapes
+function makePowerMesh(id) {
+  var g = new THREE.Group();
+  var gold = mat(0xf2b134, 0.8, 0.3, 0xf2b134, 0.4);
+  if (id === "hint") {
+    // A glowing lantern
+    var body = addMesh(g, new THREE.SphereGeometry(0.6, 14, 10), mat(0xd0102a, 0, 0.5, 0xff3030, 1.2), 0, 0, 0);
+    body.scale.y = 1.2;
+    addMesh(g, new THREE.CylinderGeometry(0.25, 0.25, 0.14, 10), gold, 0, 0.8, 0);
+    addMesh(g, new THREE.CylinderGeometry(0.25, 0.25, 0.14, 10), gold, 0, -0.8, 0);
+  } else if (id === "freeze") {
+    // A clock face with two hands
+    var face = addMesh(g, new THREE.CylinderGeometry(0.75, 0.75, 0.18, 24), mat(0xeaf6ff, 0.1, 0.4, 0x66ccff, 0.6), 0, 0, 0);
+    face.rotation.x = Math.PI / 2;
+    var rim = addMesh(g, new THREE.TorusGeometry(0.75, 0.08, 8, 24), gold, 0, 0, 0);
+    addMesh(g, new THREE.BoxGeometry(0.07, 0.5, 0.06), mat(0x111111, 0, 0.5), 0, 0.2, 0.12);
+    var hand = addMesh(g, new THREE.BoxGeometry(0.4, 0.07, 0.06), mat(0x111111, 0, 0.5), 0.15, 0, 0.12);
+  } else {
+    // A red envelope with a gold seal
+    addMesh(g, new THREE.BoxGeometry(0.9, 1.3, 0.14), mat(0xc4001f, 0.1, 0.5, 0xff2020, 0.5), 0, 0, 0);
+    var seal = addMesh(g, new THREE.CylinderGeometry(0.24, 0.24, 0.05, 16), gold, 0, 0.1, 0.1);
+    seal.rotation.x = Math.PI / 2;
+  }
+  // Golden ring under each power-up
+  var ring = addMesh(g, new THREE.TorusGeometry(1.0, 0.05, 8, 28), new THREE.MeshBasicMaterial({ color: 0xf2b134 }), 0, -1.0, 0);
+  ring.rotation.x = Math.PI / 2;
+  return g;
+}
+
+// Place 6 power-ups on the road, between the gates
+function buildPowerups() {
+  powerItems = [];
+  powerTimers.hint = 0;
+  powerTimers.freeze = 0;
+  powerTimers.double = 0;
+  var fractions = [0.045, 0.2, 0.38, 0.56, 0.74, 0.93];
+  fractions.forEach(function (f, k) {
+    var type = POWERUPS[k % POWERUPS.length];
+    var idx = Math.floor(f * pts.length);
+    var lane = Math.floor(rand() * 4);
+    var off = -ROAD_HALF + LANE_WIDTH / 2 + lane * LANE_WIDTH;
+    var mesh = makePowerMesh(type.id);
+    mesh.position.set(pts[idx].x + rgts[idx].x * off, 1.6, pts[idx].z + rgts[idx].z * off);
+    levelGroup.add(mesh);
+    powerItems.push({ mesh: mesh, type: type, taken: false });
+  });
+}
+
+// Spin the items, pick them up and count down the timers
+function updatePowerups(dt, t) {
+  powerItems.forEach(function (item, k) {
+    if (item.taken) { return; }
+    item.mesh.rotation.y = t * 2.2 + k;
+    item.mesh.position.y = 1.6 + Math.sin(t * 2.5 + k) * 0.25;
+    var dx = item.mesh.position.x - car.x;
+    var dz = item.mesh.position.z - car.z;
+    if (dx * dx + dz * dz < 9) {
+      item.taken = true;
+      item.mesh.visible = false;
+      powerTimers[item.type.id] = POWER_SECONDS;
+      playSfx("power");
+      showMessage("Power-up: " + item.type.name + "! It lasts " + POWER_SECONDS + " seconds.", 3000);
+    }
+  });
+  // Count down and show the icons while they work
+  var text = "";
+  POWERUPS.forEach(function (pu) {
+    if (powerTimers[pu.id] > 0) {
+      powerTimers[pu.id] -= dt;
+      text += pu.icon + " " + Math.max(0, Math.ceil(powerTimers[pu.id])) + "s<br>";
+    }
+  });
+  if (text !== lastPowerText) {
+    var box = document.getElementById("hudPower");
+    box.innerHTML = text;
+    box.classList.toggle("hidden", text === "");
+    lastPowerText = text;
+  }
+}
+
+// Answer lane of the next gate (used by the hint lantern)
+function nextGateAnswer() {
+  var next = gates.filter(function (g) { return !g.done; })[0];
+  return next ? next.question.answer : -1;
+}
+
+// ============================================================
+// COMBO SCORING AND STARS (Prompt 12)
+// ============================================================
+var streak = 0;
+var shownScore = 0;
+
+// Stars for the finished level: 3 for no mistakes
+function starCount() {
+  if (mistakes === 0) { return 3; }
+  if (mistakes <= Math.ceil(gates.length * 0.3)) { return 2; }
+  return 1;
+}
+function starText() {
+  var n = starCount();
+  var out = "";
+  var i;
+  for (i = 0; i < 3; i++) { out += i < n ? "\u2605" : "\u2606"; }
+  return out;
+}
+
+// Make the score pop when it goes up
+function popScore() {
+  var el = document.getElementById("hudScore");
+  el.classList.remove("pop");
+  void el.offsetWidth;
+  el.classList.add("pop");
+}
+
+// ============================================================
+// SOUND AND MUSIC with the Web Audio API (Prompt 16, no sound files)
+// ============================================================
+var audio = {
+  ctx: null,
+  master: null,
+  musicGain: null,
+  sfxGain: null,
+  engine: null,
+  engineGain: null,
+  volume: 0.6,
+  timer: null,
+  step: 0,
+  tune: null,
+  wanted: "menu"
+};
+var lastCount = 99;
+
+// Pentatonic scale: semitones above the root note
+var PENTATONIC = [0, 2, 4, 7, 9];
+
+// One tune for the menu and one for each track
+var TUNES = {
+  menu:   { root: 261.63, tempo: 0.38, gong: false, notes: [0, 2, 4, 2, 5, 4, 2, 0, 2, 4, 5, 7, 5, 4, 2, -1] },
+  level0: { root: 293.66, tempo: 0.30, gong: false, notes: [0, 2, 4, 7, 4, 2, 5, 4, 7, 9, 7, 4, 5, 4, 2, 0] },
+  level1: { root: 220.00, tempo: 0.42, gong: false, notes: [0, -1, 3, -1, 4, 3, 2, -1, 0, 2, 3, 4, 3, 2, 0, -1] },
+  level2: { root: 196.00, tempo: 0.36, gong: true,  notes: [0, 4, 2, 4, 5, 4, 2, 4, 0, 2, 4, 7, 5, 4, 2, -1] },
+  level3: { root: 329.63, tempo: 0.32, gong: false, notes: [4, 2, 0, 2, 4, 7, 5, 4, 2, 4, 5, 4, 2, 0, 2, -1] }
+};
+
+// Start the audio (browsers need a click or key press first)
+function initAudio() {
+  if (audio.ctx) {
+    if (audio.ctx.state === "suspended") { audio.ctx.resume(); }
+    return;
+  }
+  var AudioClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioClass) { return; }
+  audio.ctx = new AudioClass();
+  audio.master = audio.ctx.createGain();
+  audio.master.gain.value = audio.volume;
+  audio.master.connect(audio.ctx.destination);
+  audio.musicGain = audio.ctx.createGain();
+  audio.musicGain.gain.value = 0.5;
+  audio.musicGain.connect(audio.master);
+  audio.sfxGain = audio.ctx.createGain();
+  audio.sfxGain.gain.value = 0.7;
+  audio.sfxGain.connect(audio.master);
+  buildEngineSound();
+  startMusic(audio.wanted);
+}
+
+// A soft engine hum that changes with speed
+function buildEngineSound() {
+  var osc = audio.ctx.createOscillator();
+  osc.type = "sawtooth";
+  osc.frequency.value = 50;
+  var filter = audio.ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 380;
+  var gain = audio.ctx.createGain();
+  gain.gain.value = 0;
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(audio.sfxGain);
+  osc.start();
+  audio.engine = osc;
+  audio.engineGain = gain;
+}
+
+// Change the engine pitch and loudness every frame
+function updateEngineSound() {
+  if (!audio.ctx || !audio.engine) { return; }
+  var driving = state === "race" || state === "countdown" || state === "finished";
+  var speed = Math.abs(car.vf);
+  var now = audio.ctx.currentTime;
+  audio.engine.frequency.setTargetAtTime(50 + speed * 3.4, now, 0.05);
+  var loud = driving ? 0.05 + Math.min(speed / 42, 1) * 0.08 : 0;
+  audio.engineGain.gain.setTargetAtTime(loud, now, 0.08);
+}
+
+// One plucked note, like a guzheng string
+function pluck(freq, when) {
+  var ctx = audio.ctx;
+  var osc = ctx.createOscillator();
+  osc.type = "triangle";
+  osc.frequency.value = freq;
+  var overtone = ctx.createOscillator();
+  overtone.type = "sine";
+  overtone.frequency.value = freq * 2;
+  var gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, when);
+  gain.gain.exponentialRampToValueAtTime(0.3, when + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + 1.0);
+  osc.connect(gain);
+  overtone.connect(gain);
+  gain.connect(audio.musicGain);
+  osc.start(when);
+  overtone.start(when);
+  osc.stop(when + 1.1);
+  overtone.stop(when + 1.1);
+}
+
+// A soft drum or gong
+function drum(freq, length, when, volume) {
+  var ctx = audio.ctx;
+  var osc = ctx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(freq, when);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.5, when + length);
+  var gain = ctx.createGain();
+  gain.gain.setValueAtTime(volume, when);
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + length);
+  osc.connect(gain);
+  gain.connect(audio.musicGain);
+  osc.start(when);
+  osc.stop(when + length + 0.05);
+}
+
+// Play the next note of the current tune
+function playStep() {
+  var tune = TUNES[audio.tune];
+  if (!tune || !audio.ctx) { return; }
+  var when = audio.ctx.currentTime + 0.03;
+  var degree = tune.notes[audio.step % tune.notes.length];
+  if (degree >= 0) {
+    var semitones = PENTATONIC[degree % 5] + 12 * Math.floor(degree / 5);
+    pluck(tune.root * Math.pow(2, semitones / 12), when);
+  }
+  if (audio.step % 8 === 0) { drum(110, 0.35, when, 0.5); }
+  if (audio.step % 8 === 4) { drum(160, 0.2, when, 0.25); }
+  if (tune.gong && audio.step % 16 === 0) { drum(95, 1.8, when, 0.45); }
+  audio.step++;
+}
+
+// Start a tune (called when menus or levels open)
+function startMusic(name) {
+  audio.wanted = name;
+  if (!audio.ctx || audio.tune === name) { return; }
+  clearInterval(audio.timer);
+  audio.tune = name;
+  audio.step = 0;
+  audio.timer = setInterval(playStep, TUNES[name].tempo * 1000);
+}
+
+// A short beep for sound effects
+function beep(freq, length, type, volume, delay) {
+  if (!audio.ctx) { return; }
+  var when = audio.ctx.currentTime + (delay || 0);
+  var osc = audio.ctx.createOscillator();
+  osc.type = type || "square";
+  osc.frequency.value = freq;
+  var gain = audio.ctx.createGain();
+  gain.gain.setValueAtTime(volume || 0.2, when);
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + length);
+  osc.connect(gain);
+  gain.connect(audio.sfxGain);
+  osc.start(when);
+  osc.stop(when + length + 0.05);
+}
+
+// Sound effects for the game
+function playSfx(name) {
+  if (!audio.ctx) { return; }
+  if (name === "right") {
+    beep(660, 0.12, "triangle", 0.3, 0);
+    beep(880, 0.15, "triangle", 0.3, 0.1);
+    beep(1320, 0.3, "triangle", 0.3, 0.2);
+  } else if (name === "wrong") {
+    beep(200, 0.3, "sawtooth", 0.2, 0);
+    beep(150, 0.4, "sawtooth", 0.2, 0.15);
+  } else if (name === "power") {
+    beep(523, 0.1, "triangle", 0.3, 0);
+    beep(659, 0.1, "triangle", 0.3, 0.08);
+    beep(784, 0.1, "triangle", 0.3, 0.16);
+    beep(1047, 0.25, "triangle", 0.3, 0.24);
+  } else if (name === "count") {
+    beep(440, 0.18, "square", 0.15, 0);
+  } else if (name === "go") {
+    beep(880, 0.5, "square", 0.18, 0);
+  } else if (name === "finish") {
+    beep(523, 0.15, "triangle", 0.3, 0);
+    beep(659, 0.15, "triangle", 0.3, 0.15);
+    beep(784, 0.15, "triangle", 0.3, 0.3);
+    beep(1047, 0.15, "triangle", 0.3, 0.45);
+    beep(1319, 0.5, "triangle", 0.3, 0.6);
+  } else if (name === "card") {
+    beep(988, 0.1, "sine", 0.25, 0);
+    beep(1319, 0.3, "sine", 0.25, 0.1);
+  }
+}
+
+// Volume slider in the pause menu
+document.getElementById("volume").oninput = function () {
+  audio.volume = this.value / 100;
+  if (audio.master) { audio.master.gain.value = audio.volume; }
+};
+
+// Audio starts after the first click or key press
+document.addEventListener("pointerdown", initAudio);
+document.addEventListener("keydown", initAudio);
+
+// ============================================================
+// COLLECTION ALBUM (Prompt 14): one card per question
+// ============================================================
+var CARDS = [
+  { title: "Spring Festival", pic: "\uD83C\uDF38" },
+  { title: "Red Envelope", pic: "\uD83E\uDDE7" },
+  { title: "Twelve Animals", pic: "\uD83D\uDC32" },
+  { title: "The Rat", pic: "\uD83D\uDC00" },
+  { title: "Year of the Goat", pic: "\uD83D\uDC10" },
+  { title: "Lantern Festival", pic: "\uD83C\uDFEE" },
+  { title: "Tangyuan", pic: "\uD83C\uDF61" },
+  { title: "The Nian Monster", pic: "\uD83D\uDC79" },
+  { title: "Fireworks", pic: "\uD83C\uDF86" },
+  { title: "Lion Dance", pic: "\uD83E\uDD81" },
+  { title: "Fish Dinner", pic: "\uD83D\uDC1F" },
+  { title: "Dumplings", pic: "\uD83E\uDD5F" },
+  { title: "Reunion Dinner", pic: "\uD83C\uDF72" },
+  { title: "No Sweeping", pic: "\uD83E\uDDF9" },
+  { title: "Upside-down Fu", pic: "\u798F" },
+  { title: "Fifteen Days", pic: "\uD83D\uDCC5" },
+  { title: "Nian Gao", pic: "\uD83C\uDF70" },
+  { title: "New Clothes", pic: "\uD83D\uDC58" },
+  { title: "Oranges", pic: "\uD83C\uDF4A" },
+  { title: "Chunyun", pic: "\uD83D\uDE86" },
+  { title: "Tet in Vietnam", pic: "\uD83C\uDF3C" },
+  { title: "Avoid White", pic: "\uD83E\uDD0D" },
+  { title: "Spring Couplets", pic: "\uD83D\uDCDC" },
+  { title: "Year of the Snake", pic: "\uD83D\uDC0D" },
+  { title: "Paper Cuttings", pic: "\u2702\uFE0F" }
+];
+var ownedCards = [];
+var toastTimer = null;
+
+// Load saved cards from the browser
+function loadCards() {
+  try {
+    var saved = JSON.parse(localStorage.getItem("lanternRallyCards"));
+    if (Array.isArray(saved)) { ownedCards = saved; }
+  } catch (e) {
+    ownedCards = [];
+  }
+}
+
+// Save cards to the browser
+function saveCards() {
+  try {
+    localStorage.setItem("lanternRallyCards", JSON.stringify(ownedCards));
+  } catch (e) {
+    // Saving is optional, so ignore errors
+  }
+}
+
+// Win the card for a question after a right answer
+function winCard(question) {
+  var index = QUESTIONS.indexOf(question);
+  if (index < 0 || ownedCards.indexOf(index) >= 0) { return; }
+  ownedCards.push(index);
+  saveCards();
+  var card = CARDS[index];
+  var toast = document.getElementById("cardToast");
+  toast.textContent = "New card: " + card.pic + " " + card.title;
+  toast.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { toast.classList.add("hidden"); }, 3500);
+  playSfx("card");
+}
+
+// Build the album screen (locked cards are grey)
+function buildAlbum() {
+  var grid = document.getElementById("albumGrid");
+  grid.innerHTML = "";
+  document.getElementById("albumCount").textContent = "Cards collected: " + ownedCards.length + " of " + CARDS.length;
+  CARDS.forEach(function (card, i) {
+    var owned = ownedCards.indexOf(i) >= 0;
+    var div = document.createElement("div");
+    div.className = "card" + (owned ? "" : " locked");
+    if (owned) {
+      div.innerHTML = '<div class="pic">' + card.pic + "</div><b>" + card.title + "</b>" + QUESTIONS[i].fact;
+    } else {
+      div.innerHTML = '<div class="pic">?</div><b>Locked</b>Answer a question right to win this card.';
+    }
+    grid.appendChild(div);
+  });
+}
+loadCards();
+
+// Buttons for the album and the how to play screen
+document.getElementById("btnAlbum").onclick = function () {
+  buildAlbum();
+  state = "album";
+  showScreen("albumScreen");
+};
+document.getElementById("btnHow").onclick = function () {
+  state = "how";
+  showScreen("howScreen");
+};
+document.getElementById("btnAlbumBack").onclick = function () { goMenu(); };
+document.getElementById("btnHowBack").onclick = function () { goMenu(); };
+
+// ============================================================
+// MENUS
+// ============================================================
+var screenIds = ["startScreen", "mapScreen", "pauseScreen", "endScreen", "factsScreen", "aboutScreen", "albumScreen", "howScreen"];
+
+function showScreen(id) {
+  screenIds.forEach(function (s) { document.getElementById(s).classList.add("hidden"); });
+  if (id) { document.getElementById(id).classList.remove("hidden"); }
+}
+
+function goMenu() {
+  state = "menu";
+  startMusic("menu");
+  document.getElementById("hud").classList.add("hidden");
+  showScreen("startScreen");
+}
+
+function goMap() {
+  state = "map";
+  document.getElementById("hud").classList.add("hidden");
+  var row = document.getElementById("lanternRow");
+  row.innerHTML = "";
+  LEVELS.forEach(function (lv, i) {
+    var el = document.createElement("div");
+    el.className = "lantern" + (i < unlockedLevels ? "" : " locked");
+    el.innerHTML = '<div class="num">' + (i + 1) + "</div><div>" + lv.name + "</div>";
+    if (i < unlockedLevels) { el.onclick = function () { startLevel(i); }; }
+    row.appendChild(el);
+  });
+  showScreen("mapScreen");
+}
+
+function buildFacts() {
+  var list = document.getElementById("factsList");
+  list.innerHTML = "";
+  var level;
+  for (level = 1; level <= LEVELS.length; level++) {
+    var title = document.createElement("h3");
+    title.textContent = "Track " + level + ": " + LEVELS[level - 1].name;
+    list.appendChild(title);
+    QUESTIONS.filter(function (q) { return q.level === level; }).forEach(function (q) {
+      var div = document.createElement("div");
+      div.className = "item";
+      div.innerHTML = "<b>" + q.q + "</b><br>Answer: " + q.options[q.answer] + "<br>" + q.fact;
+      list.appendChild(div);
+    });
+  }
+}
+
+document.getElementById("btnPlay").onclick = goMap;
+document.getElementById("btnFacts").onclick = function () { buildFacts(); state = "facts"; showScreen("factsScreen"); };
+document.getElementById("btnAbout").onclick = function () { state = "about"; showScreen("aboutScreen"); };
+document.getElementById("btnMapBack").onclick = goMenu;
+document.getElementById("btnFactsBack").onclick = goMenu;
+document.getElementById("btnAboutBack").onclick = goMenu;
+document.getElementById("btnResume").onclick = function () { state = "race"; showScreen(null); };
+document.getElementById("btnRestart").onclick = function () { startLevel(currentLevel); };
+document.getElementById("btnPauseMap").onclick = goMap;
+document.getElementById("btnPauseMenu").onclick = goMenu;
+document.getElementById("btnNext").onclick = function () { startLevel(currentLevel + 1); };
+document.getElementById("btnEndMap").onclick = goMap;
+
+// ============================================================
+// KEYBOARD
+// ============================================================
+window.addEventListener("keydown", function (e) {
+  var k = e.key.toLowerCase();
+  keys[k] = true;
+  if (k === "escape") {
+    if (state === "race") {
+      state = "pause";
+      showScreen("pauseScreen");
+    } else if (state === "pause") {
+      state = "race";
+      showScreen(null);
+    }
+  }
+  if (k === " " || k.indexOf("arrow") === 0) { e.preventDefault(); }
+});
+window.addEventListener("keyup", function (e) { keys[e.key.toLowerCase()] = false; });
+window.addEventListener("blur", function () { keys = {}; });
+// Buttons lose focus after a click so Space (handbrake) never presses them
+document.addEventListener("click", function (e) {
+  if (e.target && e.target.tagName === "BUTTON") { e.target.blur(); }
+});
+// If the graphics card drops the picture, let the browser restore it instead of reloading the page
+renderer.domElement.addEventListener("webglcontextlost", function (e) { e.preventDefault(); });
+window.addEventListener("resize", function () {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ============================================================
+// MAIN LOOP
+// ============================================================
+var clock = new THREE.Clock();
+
+function update(dt, t) {
+  // Floating sky lanterns
+  floaters.forEach(function (f) { f.position.y = f.userData.base + Math.sin(t * f.userData.speed) * 1.2; });
+
+  if (state === "countdown" || state === "race" || state === "finished") {
+    var big = document.getElementById("big");
+    if (state === "countdown") {
+      countdownTime -= dt;
+      big.textContent = countdownTime > 0 ? Math.ceil(countdownTime) : "GO!";
+      var cn = Math.max(0, Math.ceil(countdownTime));
+      if (cn !== lastCount) {
+        lastCount = cn;
+        playSfx(cn > 0 ? "count" : "go");
+      }
+      if (countdownTime <= 0) {
+        state = "race";
+        setTimeout(function () { big.textContent = ""; }, 900);
+      }
+    } else {
+      if (powerTimers.freeze <= 0) { raceTime += dt; }
+    }
+    driveCar(dt, state === "race");
+    car.lastOffset = trackProgress();
+    updateLaneHud(car.lastOffset);
+    updatePowerups(dt, t);
+    hudTimer -= dt;
+    if (hudTimer <= 0) {
+      hudTimer = 0.1;
+      updateHud();
+    }
+    document.getElementById("speedNum").textContent = Math.round(Math.abs(car.vf) * 3.6);
+  }
+
+  // Keep the sun and its shadow near the car
+  sun.position.set(car.x + 40, 70, car.z + 25);
+  sun.target.position.set(car.x, 0, car.z);
+  updateCamera(dt);
+  updateGuide(dt, t);
+  if (skyDome) { skyDome.position.copy(camera.position); }
+  updateEngineSound();
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  var dt = Math.min(clock.getDelta(), 0.05);
+  update(dt, clock.elapsedTime);
+  renderer.render(scene, camera);
+}
+
+// ============================================================
+// START
+// ============================================================
+buildLevel(0);
+car.x = pts[0].x - tans[0].x * 8;
+car.z = pts[0].z - tans[0].z * 8;
+car.h = Math.atan2(tans[0].x, tans[0].z);
+car.group.position.set(car.x, 0, car.z);
+car.group.rotation.y = car.h;
+camera.position.set(car.x - tans[0].x * 10, 4, car.z - tans[0].z * 10);
+goMenu();
+loop();
+</script>
+</body>
+</html>

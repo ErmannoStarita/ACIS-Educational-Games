@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lantern Street: The Celestial Festival</title>
@@ -9,14 +9,19 @@
 html,body{margin:0;height:100%;background:#070b1e;overflow:hidden;font-family:"Cormorant Garamond",Georgia,serif;color:var(--ivory)}
 canvas{display:block}
 .panel{background:var(--ink);border:1px solid var(--gold);box-shadow:inset 0 0 0 3px #0a0a20,inset 0 0 0 4px rgba(226,184,87,.5),0 0 24px rgba(0,0,0,.5);border-radius:6px;padding:12px 18px;backdrop-filter:blur(4px)}
-#hud{position:fixed;inset:0;pointer-events:none;display:none;font-size:18px}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;font-size:15px}
 #hud>*{position:absolute}
-#quest{left:16px;top:calc(16px + env(safe-area-inset-top,0px));max-width:310px}
-#quest h3{margin:0 0 6px;color:var(--gold);font-family:"Cinzel Decorative",serif;font-size:15px;letter-spacing:1px}
-#quest div{margin:2px 0}#quest .ok{color:#8fe3a0;text-decoration:line-through;opacity:.8}
-#counter{left:50%;transform:translateX(-50%);top:calc(16px + env(safe-area-inset-top,0px));font-size:22px;color:var(--gold)}
-#controls{left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.5}
-#prompt{left:50%;bottom:18%;transform:translateX(-50%);display:none;color:var(--gold);font-size:21px;animation:pulse 1.4s infinite}
+#quest{right:16px;top:calc(70px + env(safe-area-inset-top,0px));max-width:220px;font-size:13px;line-height:1.35;padding:10px 12px;pointer-events:auto;max-height:calc(100vh - 210px);overflow-y:auto}
+#quest h3{margin:0 0 4px;color:var(--gold);font-family:"Cinzel Decorative",serif;font-size:12px;letter-spacing:1px}
+#quest div{margin:1px 0;font-size:12px}#quest .ok{color:#8fe3a0;text-decoration:line-through;opacity:.75}
+#quest .sec{margin-top:6px;color:var(--gold);font-size:11px;letter-spacing:1px}
+#counter{left:50%;transform:translateX(-50%);top:calc(16px + env(safe-area-inset-top,0px));font-size:18px;color:var(--gold);padding:8px 14px}
+#coins{left:16px;top:calc(16px + env(safe-area-inset-top,0px));font-size:18px;color:var(--gold);padding:8px 14px;pointer-events:none}
+#helpBtn{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:40;width:42px;height:42px;padding:0;font-size:22px;border-radius:50%;line-height:1;margin:0;pointer-events:auto}
+#helpPanel{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:40;max-width:min(300px,86vw);font-size:14px;line-height:1.55;display:none;pointer-events:auto;padding:12px 16px}
+#helpPanel.show{display:block}
+#helpPanel h4{margin:0 0 6px;color:var(--gold);font-size:14px;letter-spacing:1px}
+#prompt{left:50%;bottom:14%;transform:translateX(-50%);display:none;color:var(--gold);font-size:18px;animation:pulse 1.4s infinite;padding:8px 14px}
 #toast{left:50%;top:22%;transform:translate(-50%,-10px);max-width:min(560px,86vw);text-align:center;font-size:21px;opacity:0;transition:.4s}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #dot{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,230,160,.8)}
@@ -33,7 +38,7 @@ canvas{display:block}
 @keyframes glow{0%,100%{text-shadow:0 0 18px rgba(255,170,40,.5)}50%{text-shadow:0 0 44px rgba(255,200,80,.95),0 0 90px rgba(255,80,40,.5)}}
 @keyframes flt{from{transform:translateY(105vh) rotate(-8deg)}to{transform:translateY(-15vh) rotate(8deg)}}
 .fl{position:fixed;left:0;top:0;font-size:34px;pointer-events:none;animation:flt linear infinite;opacity:.8;filter:drop-shadow(0 0 10px #f90)}
-#mini{right:16px;top:calc(76px + env(safe-area-inset-top,0px))}
+#mini{left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));top:auto;right:auto}
 #compass{left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top,0px));width:min(380px,60vw);height:30px;padding:0;overflow:hidden}
 #compass span{position:absolute;top:3px;transform:translateX(-50%);font-size:16px;color:var(--gold);white-space:nowrap}
 #ach{position:fixed;left:50%;top:calc(120px + env(safe-area-inset-top,0px));transform:translate(-50%,-20px);opacity:0;transition:.5s;z-index:15;pointer-events:none;color:var(--gold);font-size:20px}
@@ -78,23 +83,59 @@ canvas{display:block}
 .chl li:nth-child(1){--c:#ff6b81}.chl li:nth-child(2){--c:#ffb52e}.chl li:nth-child(3){--c:#3ddc84}.chl li:nth-child(4){--c:#35b8ff}.chl li:nth-child(5){--c:#c48bff}
 .chbox .btnrow{text-align:center}
 .chk{text-align:center;font-size:14px;opacity:.7;margin-top:4px}
+
+
+/* ===== EXPANSION v4 ADDITIONS (HUD, World Map, Journal, Inventory, Weather/Time) ===== */
+#barBtns{left:125px;top:calc(16px + env(safe-area-inset-top,0px));display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;max-width:calc(50vw - 140px)}
+.hbtn{font:700 13px "Cormorant Garamond",serif;letter-spacing:1px;color:var(--ivory);background:var(--ink);border:1px solid var(--gold);border-radius:5px;padding:6px 10px;cursor:pointer;box-shadow:0 0 12px rgba(0,0,0,.5);transition:all .15s}
+.hbtn:hover{background:rgba(226,184,87,.25);color:#fff;transform:translateY(-1px)}
+#envHud{left:180px;bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:8px 12px;font-size:13px;line-height:1.4;pointer-events:auto;min-width:175px}
+#envHud .zoneName{color:var(--gold);font-family:"Cinzel Decorative",serif;font-size:12px;letter-spacing:1px;margin-bottom:2px}
+.wov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:22;background:rgba(4,7,20,.82);padding:16px}
+.wov.show{display:flex}
+.wbox{width:min(820px,95vw);max-height:90vh;overflow:auto;padding:20px 24px;text-align:left}
+.wbox h2{font-family:"Cinzel Decorative",serif;color:var(--gold);margin:0 0 8px;font-size:24px;letter-spacing:2px;text-align:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px}
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(226,184,87,.4);border-radius:6px;padding:10px 12px;font-size:15px}
+.card.got{border-color:#8fe3a0;background:rgba(60,180,100,.14)}
+.card b{color:var(--gold)}
+#wmapCanvas{display:block;margin:8px auto;border:1px solid var(--gold);border-radius:6px;background:#090d22;max-width:100%;cursor:crosshair}
+.leg{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;font-size:13px;margin-top:8px}
+.leg span{display:inline-flex;align-items:center;gap:5px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:50%}
 </style></head><body>
 <div id="hud">
+ <div id="coins" class="panel">🪙 <b id="coinAmt">0</b></div>
+ <div id="barBtns">
+  <button class="hbtn" id="btnMap" title="World Map (G)">🗺️ Map (G)</button>
+  <button class="hbtn" id="btnJrn" title="Quest & Zodiac Journal (J)">📜 Journal (J)</button>
+  <button class="hbtn" id="btnInv" title="Inventory & Treasures (I)">🎒 Bag (I)</button>
+  <button class="hbtn" id="btnTime" title="Advance Time of Day (T)">🌓 Time (T)</button>
+  <button class="hbtn" id="btnWea" title="Cycle Weather (V)">🌦️ Weather (V)</button>
+ </div>
  <div id="quest" class="panel"></div>
- <div id="counter" class="panel">🧧 <b id="cnt">0</b> / 3</div>
- <div id="controls" class="panel">WASD / Arrow keys: move · Mouse: look (drag if cursor is not captured) · Shift: run<br>E or click: interact · F: fireworks · P / Esc: pause · N: mute · M: My Changes</div>
+ <div id="counter" class="panel">🧧 <b id="cnt">0</b> / 3 · 🪙 <span id="gcnt">0</span>/5 · 🐲 <span id="zcnt">0</span>/12</div>
+ <div id="envHud" class="panel">
+  <div class="zoneName" id="zoneTitle">🏮 Lantern Street</div>
+  <div id="timeStr">🌙 Midnight · ✨ Clear Sky</div>
+  <div style="font-size:11px;opacity:.8;margin-top:2px">G Map · J Journal · I Bag · T/V Sky</div>
+ </div>
  <div id="prompt" class="panel"></div><div id="toast" class="panel"></div><div id="dot"></div>
 </div>
 <button id="mute" class="gbtn" title="Mute / unmute (N)">🔊</button>
-<button id="chBtn" class="gbtn" title="My Changes (M)">✨ My Changes (M)</button>
+<button id="chBtn" class="gbtn" title="My Changes (M)">✨</button>
+<button id="helpBtn" class="gbtn" title="Controls (?)">?</button>
+<div id="helpPanel" class="panel"><h4>CONTROLS</h4>
+WASD / Arrows — move<br>Mouse — look<br>Shift — run<br>E / click — interact<br>F — fireworks<br>G — World Map<br>J — Quest &amp; Zodiac Journal<br>I — Inventory &amp; Treasures<br>T — Cycle Day / Night<br>V — Cycle Weather<br>P / Esc — pause<br>N — mute<br>M — My Changes<br>? — this help
+</div>
 <div id="loading" class="ov show"><h2>Lighting the lanterns…</h2></div>
 <div id="title" class="ov"><div class="tw"><div class="cn">新春快乐</div><h1>LANTERN STREET</h1><h2>THE CELESTIAL FESTIVAL</h2>
  <div class="by">✨ Created by <span>Tinkie</span> ✨</div>
  <div class="lanrow"><i class="cl" style="--c:#ff2d55"></i><i class="cl" style="--c:#ffb52e"></i><i class="cl" style="--c:#ffe14d"></i><i class="cl" style="--c:#3ddc84"></i><i class="cl" style="--c:#35b8ff"></i><i class="cl" style="--c:#b066ff"></i><i class="cl" style="--c:#ff6ec7"></i></div>
  <div class="didyou">💡 <b>Did you know?</b> Chinese New Year is also called <b>Spring Festival</b> — <span class="cnx">春节</span> <i class="pyx">Chūn Jié</i></div>
  <p>A night of lanterns, fireworks and fortune awaits. Wander the festival street, wake the golden dragon, and find the three hidden red envelopes.</p>
- <p style="font-size:17px">New: visit the Lucky Lantern Garden, find the Golden Lucky Envelope and answer the quiz to open the Spring Festival Gate!</p>
- <p style="font-size:16px;opacity:.85">WASD / Arrows to walk · Mouse to look · E to interact · F for fireworks · Shift to run · M for My Changes · N to mute</p>
+ <p style="font-size:17px">New: visit the Lucky Lantern Garden, find the Golden Lucky Envelope and answer the quiz to open the Spring Festival Gate — plus explore the Expanded Celestial Realm: Ancient Town, Imperial Palace, Bamboo Forest, Jade Lake, Traditional Garden, Riverside Market, Mountain Village &amp; Celestial Mountain Temple!</p>
+ <p style="font-size:16px;opacity:.85">WASD walk · Mouse look · E interact · F fireworks · G map · J journal · I bag · T time · V weather · ? help · M My Changes</p>
  <div><button class="gbtn" id="startBtn">START EXPLORATION</button><button class="gbtn alt" id="chBtn2">✨ MY CHANGES (M)</button></div></div></div>
 <div id="pause" class="ov"><h1 style="font-size:46px">PAUSED</h1><p>Take a breath beneath the lanterns.</p>
  <button class="gbtn" id="resumeBtn">RESUME</button><button class="gbtn" id="restartBtn">RESTART</button></div>
@@ -102,9 +143,44 @@ canvas{display:block}
  <p>All three red envelopes are yours. Gong Xi Fa Cai — may the year ahead overflow with joy, health and prosperity!</p>
  <p id="endStats" style="color:var(--gold)"></p><button class="gbtn" id="againBtn">PLAY AGAIN</button></div>
 
+
 <div id="changes" class="ov"><div class="panel chbox"><h1>MY CHANGES</h1><div class="chs">MY CHANGES – CREATED BY TINKIE</div>
  <ol class="chl"><li>I added Lucky Lantern Garden to teach players about Chinese New Year.</li><li>I added a Lucky Red Envelope Challenge to explain the meaning of red envelopes.</li><li>I added a Spring Festival Quiz Gate to make the game more educational.</li><li>I added three Chinese New Year facts in English, Chinese and pinyin.</li><li>I added my name to the start screen.</li></ol>
  <div class="btnrow"><button class="gbtn" id="chClose">CLOSE</button></div><div class="chk">Press M or Esc to return to the game</div></div></div>
+
+
+<!-- World Map Modal -->
+<div id="worldMapOv" class="wov"><div class="panel wbox">
+ <h2>🗺️ CELESTIAL FESTIVAL WORLD MAP</h2>
+ <p style="text-align:center;font-size:15px;margin:0 0 6px">Explore all 12 connected regions. Click any region on the map to set a compass waypoint or fast-travel to discovered landmarks!</p>
+ <canvas id="wmapCanvas" width="540" height="540"></canvas>
+ <div class="leg">
+  <span><i style="background:#ff4a3a"></i>You</span>
+  <span><i style="background:#ffd24a"></i>Main Quest / Landmarks</span>
+  <span><i style="background:#3ddc84"></i>Bamboo &amp; Gardens</span>
+  <span><i style="background:#35b8ff"></i>Jade Lake &amp; Rivers</span>
+  <span><i style="background:#ff9ad0"></i>Zodiac &amp; Wildlife</span>
+ </div>
+ <div id="mapInfo" style="text-align:center;color:var(--gold);margin-top:8px;font-size:16px">Hover or click a landmark on the map</div>
+ <div style="text-align:center;margin-top:8px"><button class="gbtn" id="closeMapBtn" style="padding:8px 24px;font-size:17px">CLOSE (G / Esc)</button></div>
+</div></div>
+
+
+<!-- Journal Modal -->
+<div id="journalOv" class="wov"><div class="panel wbox">
+ <h2>📜 FESTIVAL JOURNAL &amp; ZODIAC COMPENDIUM</h2>
+ <div id="journalBody"></div>
+ <div style="text-align:center;margin-top:12px"><button class="gbtn" id="closeJrnBtn" style="padding:8px 24px;font-size:17px">CLOSE (J / Esc)</button></div>
+</div></div>
+
+
+<!-- Inventory Modal -->
+<div id="invOv" class="wov"><div class="panel wbox">
+ <h2>🎒 TRAVELER'S SATCHEL &amp; KEEPSAKES</h2>
+ <div id="invBody"></div>
+ <div style="text-align:center;margin-top:12px"><button class="gbtn" id="closeInvBtn" style="padding:8px 24px;font-size:17px">CLOSE (I / Esc)</button></div>
+</div></div>
+
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -113,15 +189,17 @@ if(!window.THREE){document.body.innerHTML='<p style="padding:40px">Three.js coul
 const $=id=>document.getElementById(id),R=(a,b)=>a+Math.random()*(b-a),PICK=a=>a[Math.random()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let state='loading';
 
+
 /* ---------- Renderer, scene, camera ---------- */
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
 document.body.prepend(renderer.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x070b24);scene.fog=new THREE.FogExp2(0x0b1030,0.0065);
-const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,600);camera.rotation.order='YXZ';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x070b24);scene.fog=new THREE.FogExp2(0x0b1030,0.0042);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,950);camera.rotation.order='YXZ';
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
 
 /* ---------- Texture + mesh helpers ---------- */
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;}
@@ -146,6 +224,7 @@ function roof(g,y,s,mat){const r=(s+2)/Math.SQRT2;
  g.add(box(s+2,.28,s+2,M.gold,0,y-.05,0));}
 const circ=[];const addC=(x,z,r)=>circ.push([x,z,r]);
 
+
 /* ---------- Sky: moon, clouds, stars, lights ---------- */
 const moon=new THREE.Mesh(new THREE.SphereGeometry(10,32,24),new THREE.MeshBasicMaterial({color:0xffe4a0,fog:false}));moon.position.set(-40,80,-170);scene.add(moon);
 function sprite(c,o,sx,sy,x,y,z,add){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:c,transparent:true,opacity:o,fog:false,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending}));s.scale.set(sx,sy,1);s.position.set(x,y,z);scene.add(s);}
@@ -153,20 +232,22 @@ sprite(0xffc860,.55,80,80,-40,80,-169,true);
 [[-70,74,-165,90,16],[-10,88,-168,110,14],[30,66,-160,80,12],[-50,62,-163,70,10]].forEach(c=>sprite(0x2c3a70,.6,c[3],c[4],c[0],c[1],c[2],false));
 {const n=700,a=new Float32Array(n*3);for(let i=0;i<n;i++){const th=R(0,6.283),ph=R(.1,1.2),r=380;a[i*3]=Math.sin(ph)*Math.cos(th)*r;a[i*3+1]=Math.cos(ph)*r*.8+20;a[i*3+2]=Math.sin(ph)*Math.sin(th)*r;}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:1.8,sizeAttenuation:false,fog:false,color:0xffffff})));}
-scene.add(new THREE.HemisphereLight(0x5568b8,0x2a1020,.6));
-const moonL=new THREE.DirectionalLight(0x9fb4ff,.75);moonL.castShadow=true;moonL.shadow.mapSize.set(1024,1024);
-Object.assign(moonL.shadow.camera,{left:-35,right:35,top:35,bottom:-35,far:160});scene.add(moonL,moonL.target);
+const hemiLight=new THREE.HemisphereLight(0x5568b8,0x2a1020,.65);scene.add(hemiLight);
+const moonL=new THREE.DirectionalLight(0x9fb4ff,.8);moonL.castShadow=true;moonL.shadow.mapSize.set(1024,1024);
+Object.assign(moonL.shadow.camera,{left:-45,right:45,top:45,bottom:-45,far:180});scene.add(moonL,moonL.target);
 const flash=new THREE.PointLight(0xffffff,0,300,1.5);scene.add(flash);
 [[0,6,30],[0,6,2],[0,6,-24]].forEach(p=>plight(0xffa040,1.1,30,p[0],p[1],p[2]));
 
+
 /* ---------- Ground, walls ---------- */
-const dark=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.MeshStandardMaterial({color:0x090b17,roughness:1}));dark.rotation.x=-Math.PI/2;dark.position.y=-.05;scene.add(dark);
+const dark=new THREE.Mesh(new THREE.PlaneGeometry(1400,1400),new THREE.MeshStandardMaterial({color:0x0b1614,roughness:1}));dark.rotation.x=-Math.PI/2;dark.position.y=-.06;scene.add(dark);
 function floor(w,d,x,z){const t=stoneTex.clone();t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(w/4,d/4);
  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshStandardMaterial({map:t,roughness:.25,metalness:.3}));m.rotation.x=-Math.PI/2;m.position.set(x,0,z);m.receiveShadow=true;scene.add(m);}
 floor(15.4,87,0,10.5);floor(48,29,0,-47.5);floor(11,50,0,-87);
 const ring=new THREE.Mesh(new THREE.RingGeometry(9,9.6,64),new THREE.MeshBasicMaterial({color:0xd4a52a,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.set(0,.03,-47);scene.add(ring);
 function wall(x,z,w,d){scene.add(box(w,.9,d,M.red,x,.45,z),box(w+.2,.18,d+.2,M.gold,x,.95,z));}
 wall(-24.2,-37.5,.5,9);wall(-24.2,-54,.5,16);wall(24.2,-39,.5,12);wall(24.2,-55.5,.5,13);wall(-14.5,-62,19,.5);wall(14.5,-62,19,.5);wall(-5.7,-87,.4,50);wall(5.7,-87,.4,50);
+
 
 /* ---------- Lantern bookkeeping (instanced later) ---------- */
 const lan=[],LC=[0xff2418,0xffb52e,0xff7a1c,0xff3b2a];
@@ -175,6 +256,7 @@ function lanString(z,x0,x1,y,sag,n){const p=[];for(let i=0;i<=16;i++){const t=i/
  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),new THREE.LineBasicMaterial({color:0xd4a52a})));
  for(let k=1;k<=n;k++){const t=k/(n+1);addLan(x0+(x1-x0)*t+R(-.2,.2),y-Math.sin(t*Math.PI)*sag-.5-R(0,.5),z);}}
 function pole(x,z,h){const m=new THREE.Mesh(new THREE.CylinderGeometry(.1,.14,h,8),M.red);m.position.set(x,h/2,z);m.castShadow=true;scene.add(m);addC(x,z,.35);}
+
 
 /* ---------- Street buildings ---------- */
 const CH=['福','春','喜','财','吉','乐','安','禄','寿'];
@@ -201,6 +283,7 @@ for(let z=46;z>-32;z-=12){tree(-6.8,z);tree(6.8,z-6);}
 [[-21,-36],[21,-36],[-21,-59],[21,-59]].forEach(p=>tree(p[0],p[1]));
 for(let z=50;z>=-32;z-=4)lanString(z,-8.6,8.6,7.4,1.9,8);
 
+
 /* ---------- Entrance archway ---------- */
 {const g=new THREE.Group();g.position.set(0,0,42);
  [-7.8,7.8].forEach(x=>{g.add(box(1,10,1,M.red,x,5,0,true),box(1.3,.5,1.3,M.gold,x,.25,0),box(1.3,.5,1.3,M.gold,x,9.6,0));addC(x,42,1);});
@@ -210,6 +293,7 @@ for(let z=50;z>=-32;z-=4)lanString(z,-8.6,8.6,7.4,1.9,8);
  g.add(plane(10,1.95,sm,0,9.3,.65),plane(10,1.95,sm,0,9.3,-.65,Math.PI));
  scene.add(g);plight(0xffc060,1.6,30,0,7,43);
  for(const x of[-3,3]){addLan(x,7.6,41.2);addLan(x,7.6,42.8);}}
+
 
 /* ---------- Plaza decoration + central dragon ---------- */
 lanString(-38,-23.2,23.2,9.2,2.2,13);lanString(-56,-23.2,23.2,9.2,2.2,13);
@@ -234,12 +318,14 @@ function dragonPose(t,boost){const rot=t*(boost>0?.6:.15),P=u=>{const a=u*4.6+ro
  segs.forEach((s,i)=>s.position.copy(P(i/(N-1))));const p=P(1),q=P(1.03);head.position.copy(p);head.lookAt(dragon.position.clone().add(q));
  dragon.localToWorld(headW.copy(p));}
 
+
 /* ---------- Magical lantern ---------- */
 const ML={x:6.3,z:-12};pole(ML.x,ML.z,2.6);
 const mlMat=new THREE.MeshStandardMaterial({color:0xff3320,emissive:0xff4010,emissiveIntensity:1.2,roughness:.5});
 const ml=new THREE.Mesh(new THREE.SphereGeometry(.75,20,16),mlMat);ml.scale.y=.85;ml.position.set(ML.x,3.4,ML.z);scene.add(ml);
 scene.add(box(.6,.15,.6,M.gold,ML.x,4.2,ML.z),box(.6,.15,.6,M.gold,ML.x,2.6,ML.z));
 const mlLight=plight(0xffa030,1.4,16,ML.x,3.4,ML.z);let lanternBoost=0;
+
 
 /* ---------- Fortune pavilion + fireworks launcher ---------- */
 {const g=new THREE.Group();g.position.set(-15,0,-46);g.add(box(5,.4,5,M.gold,0,.2,0));
@@ -252,6 +338,7 @@ const btn=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.18,16),new THREE.Me
 {const pd=new THREE.Mesh(new THREE.CylinderGeometry(.7,.85,1.1,16),new THREE.MeshStandardMaterial({color:0x3a3d52,roughness:.4}));pd.position.set(15,.55,-46);scene.add(pd);
  btn.position.set(15,1.2,-46);scene.add(btn,box(.9,.15,.9,M.gold,15,1.1,-46));addC(15,-46,1);plight(0xff4030,.8,8,15,2,-46);}
 
+
 /* ---------- Temple in the distance ---------- */
 {const g=new THREE.Group();g.position.set(0,0,-128);
  for(let i=0;i<3;i++)g.add(box(26-i*3,.6,22-i*3,M.wood,0,.3+i*.6,0));
@@ -260,6 +347,7 @@ const btn=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.18,16),new THREE.Me
  g.add(plane(4.5,5,new THREE.MeshBasicMaterial({color:0xffc060,fog:false}),0,4.5,8.1));
  const fin=new THREE.Mesh(new THREE.SphereGeometry(.6,10,8),M.gold);fin.position.y=14.8;g.add(fin);
  scene.add(g);plight(0xffa040,2.2,70,0,6,-118);}
+
 
 /* ---------- TINKIE v3 scenery: Lucky Lantern Garden, Spring Festival Gate, Reunion Courtyard ---------- */
 const GC=[0xff2d55,0xffb52e,0x3ddc84,0x35b8ff,0xb066ff,0xff6ec7,0xffe14d];
@@ -276,10 +364,12 @@ const SIGNF='bold 36px "Noto Serif SC","Songti SC","Microsoft YaHei",serif';
 function archway(g){[-2.4,2.4].forEach(s=>g.add(box(.7,4.6,.7,M.red,0,2.3,s,true),box(.95,.3,.95,M.gold,0,4.7,s),box(.95,.3,.95,M.gold,0,.15,s)));
  g.add(box(.8,.7,5.8,M.red,0,4.95,0,true),box(.95,.18,6,M.gold,0,5.35,0));roof(g,5.45,3.2,M.roofG);}
 
+
 /* === Lucky Lantern Garden (west side of the plaza, open to everyone) === */
 flat(27.6,28,-38.5,-47.5,new THREE.MeshStandardMaterial({color:0x163a2a,roughness:1}),.012);
 stonePath(28,3,-37.8,-44);stonePath(3,27,-30,-47.5);
-wall(-52.3,-47.5,.5,28.2);wall(-38.5,-61.5,27.6,.5);wall(-38.5,-33.5,27.6,.5);
+/* Note: West wall of Lucky Lantern Garden has a gateway opening at z=-44 so players can walk to Bamboo Forest & Traditional Garden! */
+wall(-52.3,-38,.5,9);wall(-52.3,-54.5,.5,14);wall(-38.5,-61.5,27.6,.5);wall(-38.5,-33.5,27.6,.5);
 for(let x=-50;x<=-26;x+=4){bed(x,-41.2);bed(x,-46.8);}
 [-58,-54,-50,-38,-35].forEach(z=>{bed(-32.2,z);bed(-27.8,z);});
 {const pw=new THREE.Mesh(new THREE.CircleGeometry(3.4,40),new THREE.MeshStandardMaterial({color:0x17508a,emissive:0x0a2a55,roughness:.1,metalness:.7}));pw.rotation.x=-Math.PI/2;pw.position.set(-39,.05,-51);scene.add(pw);
@@ -295,9 +385,11 @@ tree(-27,-59);tree(-49.5,-59);tree(-49.5,-35);tree(-27.5,-35.5);tree(-44,-60);
  [-2.6,2.6].forEach(s=>lan.push({x:-23.4,y:4.1,z:-44+s,c:0xffb52e}));}
 plight(0xffa8d0,1.6,34,-38,6,-47);
 
+
 /* === Reunion Courtyard (east side of the plaza, behind the Quiz Gate) === */
 stonePath(27.6,28,38.5,-47.5);stonePath(1.8,4,24.2,-47);
-wall(52.3,-47.5,.5,28.2);wall(38.5,-61.5,27.6,.5);wall(38.5,-33.5,27.6,.5);
+/* Note: East wall of Reunion Courtyard has an eastern archway at z=-47 leading to Ancient Chinese Town & Riverside Market! */
+wall(52.3,-39,.5,11);wall(52.3,-56,.5,11);wall(38.5,-61.5,27.6,.5);wall(38.5,-33.5,27.6,.5);
 {const rug=new THREE.Mesh(new THREE.CircleGeometry(5.6,48),new THREE.MeshStandardMaterial({color:0x7d0c14,roughness:.9}));rug.rotation.x=-Math.PI/2;rug.position.set(38.5,.05,-47.5);scene.add(rug);
  const rr=new THREE.Mesh(new THREE.TorusGeometry(5.4,.07,6,64),M.gold);rr.rotation.x=Math.PI/2;rr.position.set(38.5,.07,-47.5);scene.add(rr);}
 const tbl=new THREE.Group();tbl.position.set(38.5,0,-47.5);scene.add(tbl);
@@ -335,6 +427,7 @@ tree(46,-40);
 [[26,-40],[51,-40],[26,-55],[51,-55]].forEach(p=>pole(p[0],p[1],5.2));gStr(-40,26,51,5.2,1.3,7,LC);gStr(-55,26,51,5.2,1.3,7,LC);
 plight(0xffc070,1.6,34,38.5,6,-47.5);
 
+
 /* === Spring Festival Quiz Gate (east wall of the plaza) === */
 const gateG=new THREE.Group();gateG.position.set(24.2,0,-47);scene.add(gateG);archway(gateG);
 {const gs=new THREE.MeshBasicMaterial({map:textTex('SPRING FESTIVAL GATE · 春节之门',840,100,'#7d0c14','#f6d77c',SIGNF)});
@@ -349,19 +442,13 @@ const lockG=new THREE.Group();lockG.position.set(-.3,1.7,0);lockG.add(box(.16,.4
 {const sh=new THREE.Mesh(new THREE.TorusGeometry(.14,.04,8,16,Math.PI),M.gold);sh.rotation.y=Math.PI/2;sh.position.y=.21;lockG.add(sh);}gateG.add(lockG);
 const lockS=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff3040,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending}));lockS.scale.set(2.6,2.6,1);lockS.position.set(-.5,1.7,0);gateG.add(lockS);
 
-/* ---------- Approach lanterns + build instanced lanterns ---------- */
+
+/* ---------- Approach lanterns (extended north to Imperial Palace) ---------- */
 for(let z=-66;z>=-106;z-=8){[-5.1,5.1].forEach(x=>{pole(x,z,3.2);addLan(x,3.6,z);});}
-{const n=lan.length,geo=new THREE.SphereGeometry(.42,14,10),bm=c=>new THREE.MeshBasicMaterial(c);
- const im=new THREE.InstancedMesh(geo,bm({color:0xffffff}),n),
-  ih=new THREE.InstancedMesh(geo,bm({color:0xffffff,transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false}),n),
-  ir=new THREE.InstancedMesh(new THREE.BoxGeometry(.1,.9,.03),bm({color:0xffffff}),n),o=new THREE.Object3D(),c=new THREE.Color();
- lan.forEach((l,i)=>{o.position.set(l.x,l.y,l.z);o.scale.set(1,.85,1);o.updateMatrix();im.setMatrixAt(i,o.matrix);im.setColorAt(i,c.setHex(l.c));
-  o.scale.set(2.6,2.2,2.6);o.updateMatrix();ih.setMatrixAt(i,o.matrix);ih.setColorAt(i,c.setHex(l.c));
-  o.position.y=l.y-.85;o.scale.set(1,1,1);o.updateMatrix();ir.setMatrixAt(i,o.matrix);ir.setColorAt(i,c.setHex(i%2?0xffd24a:0xc8102e));});
- scene.add(im,ih,ir);}
+
 
 /* ---------- Particles (fireworks, sparkles, golden lantern dust) ---------- */
-const PN=3500,pPos=new Float32Array(PN*3).fill(-999),pCol=new Float32Array(PN*3),pBase=new Float32Array(PN*3),pVel=new Float32Array(PN*3),pLife=new Float32Array(PN),pMax=new Float32Array(PN),pG=new Float32Array(PN);let pi=0;
+const PN=4200,pPos=new Float32Array(PN*3).fill(-999),pCol=new Float32Array(PN*3),pBase=new Float32Array(PN*3),pVel=new Float32Array(PN*3),pLife=new Float32Array(PN),pMax=new Float32Array(PN),pG=new Float32Array(PN);let pi=0;
 const pGeo=new THREE.BufferGeometry();pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));pGeo.setAttribute('color',new THREE.BufferAttribute(pCol,3));
 const pts=new THREE.Points(pGeo,new THREE.PointsMaterial({size:.9,map:glowTex,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));pts.frustumCulled=false;scene.add(pts);
 const tc=new THREE.Color();
@@ -373,6 +460,7 @@ const COLS=[0xff3b3b,0xffc940,0x4fd1ff,0xff7ad9,0x7dff8a,0xffffff,0xff9a3c];
 function burst(x,y,z,hex){const pat=(Math.random()*4)|0,h2=PICK(COLS);for(let i=0;i<110;i++){let th=R(0,6.283),ph=Math.acos(R(-1,1)),s=14*R(.5,1),L=R(1.4,2.2),c=i%5?hex:0xffffff;if(pat===1){ph=Math.PI/2+R(-.06,.06);s=13;}else if(pat===2){s=i%2?14:7;c=i%2?hex:h2;}else if(pat===3){s=R(5,10);L=R(2.6,3.6);c=i%3?0xffd27a:hex;}emit(x,y,z,Math.sin(ph)*Math.cos(th)*s,Math.cos(ph)*s,Math.sin(ph)*Math.sin(th)*s,c,L,pat===3?3:6);}
  flash.position.set(x,y,z);flash.intensity=3;flash.color.setHex(hex);sfx.boom();}
 const rockets=[];const launch=(x,z,hex)=>rockets.push({x,y:1,z,ty:R(34,58),hex:hex||PICK(COLS)});
+
 
 /* ---------- Audio (synthesised, no assets) ---------- */
 let AC=null,master=null,noiseBuf=null,muted=false;
@@ -390,22 +478,28 @@ function initAudio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitA
 }catch(e){AC=null;}}
 function toggleMute(){muted=!muted;if(master)master.gain.value=muted?0:.7*VOL;$('mute').textContent=muted?'🔇':'🔊';}
 
+
 /* ---------- Game state, quest, interactions ---------- */
 const FORTUNES=['Great wealth will find you before the lanterns burn out.','A long-awaited reunion brings joy to your doorstep.','Your next bold step will be rewarded tenfold.','Health and laughter will fill every room you enter.','A kind word you gave long ago returns as good fortune.','Doors you thought closed are about to swing open.','Patience, like gold, grows brighter with time.','A pleasant surprise arrives with the first spring rain.','Your hard work blossoms like plum trees in winter.','Happiness follows those who share their red envelopes.'];
 const QT={dragon:'Touch the Golden Dragon',lantern:'Awaken the Magical Lantern',fireworks:'Launch the fireworks',fortune:'Draw a fortune at the Pavilion',tang:'Buy a tanghulu (糖葫芦) from the vendor',greet:'Greet 3 festival-goers',lion:'Watch the lion dance (舞狮)',riddle:'Solve 2 lantern riddles (猜灯谜)',couplet:'Get a spring couplet (写春联)',wish:'Release a sky lantern (放孔明灯)',sugar:'Get a sugar painting (糖画)',ring:'Win the ring toss (套圈)',spark:'Play with sparklers (小烟花)'};
 let done={},got=0,toastT=0;
-function setQuest(){$('quest').innerHTML='<h3>FESTIVAL QUEST</h3>'+Object.keys(QT).map(k=>`<div class="${done[k]?'ok':''}">${done[k]?'✔':'○'} ${QT[k]}</div>`).join('')+`<div class="${got===3?'ok':''}">${got===3?'✔':'○'} Find the hidden red envelopes (${got}/3)</div><div style="font-size:14px;opacity:.7;margin-top:4px">Golden sparkles hint at hidden envelopes.</div>`+bonusHTML();$('cnt').textContent=got;checkWin();}
+function setQuest(){const short={dragon:'Golden Dragon',lantern:'Magical Lantern',fireworks:'Fireworks',fortune:'Fortune',tang:'Tanghulu',greet:'Greet 3 people',lion:'Lion dance',riddle:'2 riddles',couplet:'Spring couplet',wish:'Sky lantern',sugar:'Sugar painting',ring:'Ring toss',spark:'Sparklers'};
+ $('quest').innerHTML='<h3>QUEST</h3>'+Object.keys(QT).map(k=>`<div class="${done[k]?'ok':''}">${done[k]?'✔':'○'} ${short[k]||QT[k]}</div>`).join('')+`<div class="${got===3?'ok':''}">${got===3?'✔':'○'} Red envelopes (${got}/3)</div>`+bonusHTML();$('cnt').textContent=got;if($('gcnt'))$('gcnt').textContent=goldN;if($('zcnt'))$('zcnt').textContent=zodiacFound.size;if($('coinAmt'))$('coinAmt').textContent=coins;checkWin();}
 function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),ms||4000);}
-function actDragon(){done.dragon=1;dragonBoost=6;sfx.gong();toast('The Golden Dragon awakens! Gong Xi Fa Cai — may prosperity follow you all year long.',5000);setQuest();}
-function actLantern(){done.lantern=1;lanternBoost=7;sfx.chime();toast('The Magical Lantern glows with festival light — golden wishes drift skyward.',4500);setQuest();}
+let coins=0;
+function addCoins(n,why){if(!n)return;coins+=n;if($('coinAmt'))$('coinAmt').textContent=coins;if(why)toast(`🪙 +${n} coins — ${why}`,2500);}
+function spendCoins(n){if(coins<n){toast('Not enough coins! Complete tasks to earn more. 🪙',3000);return false;}coins-=n;if($('coinAmt'))$('coinAmt').textContent=coins;return true;}
+function actDragon(){if(done.dragon)return;done.dragon=1;dragonBoost=6;sfx.gong();addCoins(15,'Dragon awakened');toast('The Golden Dragon awakens! Gong Xi Fa Cai — may prosperity follow you all year long.',5000);setQuest();}
+function actLantern(){if(done.lantern)return;done.lantern=1;lanternBoost=7;sfx.chime();addCoins(12,'Magical lantern');toast('The Magical Lantern glows with festival light — golden wishes drift skyward.',4500);setQuest();}
 function volley(){for(let i=0;i<10;i++)setTimeout(()=>launch(player.x+R(-35,35),player.z-R(30,75)),i*300);setTimeout(()=>{for(let k=0;k<6;k++)launch(player.x+R(-35,35),player.z-R(30,75));},3300);}
-function actFireworks(){done.fireworks=1;sfx.blip();volley();toast('Let the festival sky bloom!',3000);setQuest();}
+function actFireworks(){const first=!done.fireworks;done.fireworks=1;sfx.blip();volley();if(first)addCoins(8,'Fireworks');toast('Let the festival sky bloom!',3000);setQuest();}
 function actFortune(){done.fortune=1;sfx.chime();toast('🏮 Your fortune: '+PICK(FORTUNES),6500);setQuest();}
 const inter=[{x:0,z:-47,r:7.5,label:'Touch the Golden Dragon',fn:actDragon},{x:ML.x,z:ML.z,r:3.8,label:'Awaken the Magical Lantern',fn:actLantern},
- {x:15,z:-46,r:3.6,label:'Launch the Fireworks (or press F anywhere)',fn:actFireworks},{x:-15,z:-46,r:5.5,label:'Draw a Fortune',fn:actFortune}];
+ {x:15,z:-46,r:3.6,label:'Launch the Fireworks (or press F anywhere)',fn:actFireworks},{x:-15,z:-46,r:5.5,get label(){return 'Draw a Fortune (🪙5)'},fn:actFortune}];
 let cur=null;
 const envs=[[-7,19.5],[-19,-52],[4.6,-99.5]].map(p=>{const g=new THREE.Group();g.add(box(.5,.75,.1,new THREE.MeshStandardMaterial({color:0xd0101c,emissive:0x550000}),0,0,0),box(.5,.12,.12,M.gold,0,.22,0),box(.14,.14,.14,M.gold,0,-.05,.06));
  g.position.set(p[0],.9,p[1]);scene.add(g);return{g,x:p[0],z:p[1],taken:false};});
+
 
 /* ---------- Crowd of villagers + tanghulu stall ---------- */
 scene.add(camera);
@@ -461,7 +555,7 @@ for(let i=0;i<22;i++){const orb=i>=16,kid=Math.random()<.2,
  [-1.4,1.4].forEach(x=>{const l=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),new THREE.MeshBasicMaterial({color:0xff7a2a}));l.position.set(x,2.4,1);g.add(l);});
  scene.add(g);plight(0xffa040,1.2,14,-8,2.4,-37);addC(-8,-38,1.7);}
 const vendor=person(0x1f7a8c,1.05,true,false);vendor.position.set(-8,0,-38.9);
-inter.push({x:-8,z:-38,r:4.5,label:'Buy a tanghulu (糖葫芦)',fn:()=>{if(heldT>0){toast('You still have one — enjoy it first!',2500);return;}
+inter.push({x:-8,z:-38,r:4.5,get label(){return 'Buy a tanghulu 糖葫芦 (🪙8)'},fn:()=>{if(heldT>0){toast('You still have one — enjoy it first!',2500);return;}
  heldT=12;held.visible=true;done.tang=1;sfx.chime();toast('糖葫芦到手！Sweet, sour and crunchy — Happy New Year!',4000);setQuest();}});
 function npcUpdate(dt){
  W.forEach(w=>{let nx=w.x,nz=w.z,na=w.a,nd=w.dir;
@@ -472,6 +566,7 @@ function npcUpdate(dt){
  vendor.rotation.z=Math.sin(T*3)*.05;
  if(heldT>0){heldT-=dt;held.position.y=-.5+Math.sin(T*3)*.01;if(heldT<=0){held.visible=false;noise(.25,.25,3000);toast('Crunch! Delicious.',2500);}}
  callT-=dt;if(callT<=0&&state==='play'&&Math.hypot(player.x+8,player.z+38)<14){callT=14;toast('糖葫芦——又酸又甜的糖葫芦喽！',3000);}}
+
 
 /* ---------- More festival activities ---------- */
 IDLE.push({g:vendor,idle:1,ph:0,pause:0});
@@ -494,9 +589,9 @@ function vban(t){return new THREE.MeshBasicMaterial({map:canvasTex(96,320,(g,w,h
  for(let i=0;i<5;i++){const m=new THREE.Mesh(new THREE.CylinderGeometry(.18,.26,.5,4),new THREE.MeshBasicMaterial({color:0xffb340}));m.rotation.y=Math.PI/4;m.position.set(0,1.25,-.9+i*.45);g.add(m);}
  g.add(box(.12,2.8,.12,M.red,-.8,1.4,-1.1),plane(2,.6,new THREE.MeshBasicMaterial({map:textTex('孔明灯',192,56,'#7d0c14','#f6d77c','bold 34px serif')}),-.8,2.7,0,-Math.PI/2));scene.add(g);addC(19,-54,1.4);}
 const skyLans=[],WISH=['May your family stay healthy and together.','May every dream you carry take flight.','May the new year bring peace and laughter.','May good fortune find your doorstep.'];
-function actWish(){done.wish=1;sfx.chime();const m=new THREE.Mesh(new THREE.CylinderGeometry(.25,.34,.7,4),new THREE.MeshBasicMaterial({color:0xffb340}));m.rotation.y=Math.PI/4;
+function actWish(){const first=!done.wish;done.wish=1;sfx.chime();const m=new THREE.Mesh(new THREE.CylinderGeometry(.25,.34,.7,4),new THREE.MeshBasicMaterial({color:0xffb340}));m.rotation.y=Math.PI/4;
  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffa040,transparent:true,opacity:.8,fog:false,depthWrite:false,blending:THREE.AdditiveBlending}));sp.scale.set(3.2,3.2,1);m.add(sp);
- m.position.set(19+R(-.6,.6),1.6,-54+R(-.6,.6));scene.add(m);skyLans.push({m,vx:R(-.3,.3),vz:R(-.3,.1)});if(skyLans.length>14)scene.remove(skyLans.shift().m);toast('🏮 '+PICK(WISH),4500);setQuest();}
+ m.position.set(19+R(-.6,.6),1.6,-54+R(-.6,.6));scene.add(m);skyLans.push({m,vx:R(-.3,.3),vz:R(-.3,.1)});if(skyLans.length>14)scene.remove(skyLans.shift().m);if(first)addCoins(10,'Sky lantern');toast('🏮 '+PICK(WISH),4500);setQuest();}
 /* Lion dance */
 const LION=new THREE.Group();LION.position.set(10,0,-41);scene.add(LION);
 const lR=pm(0xc8102e,.6),lG=new THREE.MeshStandardMaterial({color:0xf0c040,metalness:.5,roughness:.4,emissive:0x3a2800});
@@ -521,12 +616,12 @@ addEventListener('keydown',e=>{if(state!=='ui')return;if(/^Digit[1-3]$/.test(e.c
 const RID=[{q:'千条线，万条线，掉进水里看不见。',o:['雨 (rain)','雪 (snow)','雾 (fog)'],a:0},{q:'有时落在山腰，有时挂在树梢，有时像面圆镜，有时像把镰刀。',o:['太阳 (sun)','月亮 (moon)','星星 (star)'],a:1},{q:'红红脸蛋圆又圆，挂在门前过大年。',o:['灯笼 (lantern)','苹果 (apple)','气球 (balloon)'],a:0},{q:'不点不亮，一点就红，空中开花，人人称赞。',o:['蜡烛 (candle)','烟花 (fireworks)','太阳 (sun)'],a:1}];
 function actRiddle(){rcur=PICK(RID);openModal(`<div style='color:var(--gold);letter-spacing:3px'>猜灯谜 · LANTERN RIDDLE</div><p>${rcur.q}</p>`+rcur.o.map((t,i)=>`<button class='gbtn' style='font-size:18px;padding:8px 16px' data-i='${i}'>${i+1}. ${t}</button>`).join('')+`<div style='font-size:14px;opacity:.7'>Press 1 / 2 / 3 or click · Esc to leave</div>`);
  modal.querySelectorAll('button').forEach(b=>b.onclick=()=>answer(+b.dataset.i));}
-function answer(i){if(state!=='ui'||!rcur)return;if(i===rcur.a){rc++;sfx.chime();toast('🎉 答对了！Correct! ('+rc+')',3000);if(rc>=2&&!done.riddle){done.riddle=1;setQuest();}closeModal();}else{sfx.blip();toast('再想想！Not quite — try again.',2000);}}
+function answer(i){if(state!=='ui'||!rcur)return;if(i===rcur.a){rc++;sfx.chime();toast('🎉 答对了！Correct! ('+rc+')',3000);if(rc>=2&&!done.riddle){done.riddle=1;addCoins(12,'Riddles solved');setQuest();}closeModal();}else{sfx.blip();toast('再想想！Not quite — try again.',2000);}}
 const CPL=[['天增岁月人增寿','春满乾坤福满门','福满人间'],['一帆风顺年年好','万事如意步步高','吉祥如意'],['春回大地百花艳','福满人间万象新','万象更新'],['和顺一门有百福','平安二字值千金','平安是福']];
 function actCouplet(){const c=PICK(CPL),st=`background:#a3121b;color:#f6d77c;border:2px solid #e2b857;font-family:serif;`,v=t=>`<div style='${st}writing-mode:vertical-rl;padding:12px 10px;font-size:26px;letter-spacing:6px'>${t}</div>`;
  openModal(`<div style='color:var(--gold);letter-spacing:3px;margin-bottom:8px'>春联 · SPRING COUPLET</div><div style='display:flex;justify-content:center;align-items:flex-start;gap:14px'>${v(c[1])}<div style='${st}padding:10px 18px;font-size:30px'>${c[2]}</div>${v(c[0])}</div><p style='font-size:16px;opacity:.8'>The calligrapher writes it just for you · press E to close</p><button class='gbtn' id='cplOk' style='font-size:16px;padding:6px 16px'>OK</button>`);
- modal.querySelector('#cplOk').onclick=closeModal;sfx.chime();done.couplet=1;setQuest();}
-inter.push({x:10,z:-41,r:6,label:'Watch the Lion Dance (舞狮)',fn:()=>{lionT=9;done.lion=1;sfx.gong();toast('舞狮献瑞！The lion nods — good luck is coming your way!',5000);setQuest();}},
+ modal.querySelector('#cplOk').onclick=closeModal;sfx.chime();if(!done.couplet){done.couplet=1;addCoins(10,'Spring couplet');}setQuest();}
+inter.push({x:10,z:-41,r:6,label:'Watch the Lion Dance (舞狮)',fn:()=>{lionT=9;if(!done.lion){done.lion=1;addCoins(12,'Lion dance');}sfx.gong();toast('舞狮献瑞！The lion nods — good luck is coming your way!',5000);setQuest();}},
  {x:-9,z:-56,r:4.5,label:'Guess a Lantern Riddle (猜灯谜)',fn:actRiddle},{x:9,z:-56,r:4.5,label:'Get a Spring Couplet (写春联)',fn:actCouplet},{x:19,z:-54,r:4,label:'Release a Sky Lantern (放孔明灯)',fn:actWish});
 function actUpdate(dt){
  if(lionT>0){lionT-=dt;const a=T*1.2;LION.position.x=10+Math.cos(a)*1.5;LION.position.z=-41+Math.sin(a)*1.5;LION.rotation.y=-a;LION.position.y=Math.max(0,Math.sin(T*6))*.4;
@@ -537,40 +632,42 @@ function actUpdate(dt){
  for(let i=skyLans.length-1;i>=0;i--){const l=skyLans[i],p=l.m.position;p.x+=l.vx*dt;p.z+=l.vz*dt;p.y+=(1.1+p.y*.03)*dt;l.m.scale.y=1+Math.sin(T*6+i)*.04;
   if(Math.random()<.1)emit(p.x,p.y-.4,p.z,0,-.3,0,0xffc060,1.2,0);if(p.y>95){scene.remove(l.m);skyLans.splice(i,1);}}}
 
+
 /* ---------- Sugar painting, ring toss, sparklers ---------- */
 {const g=stall(20,-39.5,'糖画',pm(0x5a0a10));g.add(box(2.2,.9,1.2,M.wood,0,.45,2.1),box(2.4,.1,1.4,M.gold,0,.95,2.1));
  const h=person(0xd9a826,1.05,true,false);h.position.set(20,0,-38.4);IDLE.push({g:h,idle:1,ph:0,pause:0});plight(0xffa040,1,12,20,3,-38);addC(20,-38.6,1.7);}
 const SUG=[['🐉','龙 Dragon — strength and luck'],['🐇','兔 Rabbit — gentle and quick'],['🐎','马 Horse — swift success'],['🐼','熊猫 Panda — calm and joy'],['🐟','鱼 Fish — surplus every year'],['🦋','蝶 Butterfly — blossoming joy']];
-function actSugar(){const r=PICK(SUG);openModal(`<div style='color:var(--gold);letter-spacing:3px'>糖画 · SUGAR PAINTING</div><div id='sp' style='font-size:84px;margin:6px'>${r[0]}</div><p id='spt'>The artist is drawing…</p><button class='gbtn' id='spOk' style='font-size:16px;padding:6px 16px'>OK</button>`);
+function actSugar(){if(!spendCoins(6))return;const r=PICK(SUG);openModal(`<div style='color:var(--gold);letter-spacing:3px'>糖画 · SUGAR PAINTING</div><div id='sp' style='font-size:84px;margin:6px'>${r[0]}</div><p id='spt'>The artist is drawing…</p><button class='gbtn' id='spOk' style='font-size:16px;padding:6px 16px'>OK</button>`);
  const sp=modal.querySelector('#sp'),t=modal.querySelector('#spt');modal.querySelector('#spOk').onclick=closeModal;let n=0;
- const iv=setInterval(()=>{if(state!=='ui'||n++>12){clearInterval(iv);if(state==='ui'){sp.textContent=r[0];t.textContent=r[1];sfx.chime();done.sugar=1;setQuest();}return;}sp.textContent=PICK(SUG)[0];tone(500+n*40,'triangle',.08,.1);},110);}
+ const iv=setInterval(()=>{if(state!=='ui'||n++>12){clearInterval(iv);if(state==='ui'){sp.textContent=r[0];t.textContent=r[1];sfx.chime();if(!done.sugar){done.sugar=1;addCoins(10,'Sugar painting');}setQuest();}return;}sp.textContent=PICK(SUG)[0];tone(500+n*40,'triangle',.08,.1);},110);}
 /* Ring toss stand */
 {const g=new THREE.Group();g.position.set(-21,0,-52);g.add(box(1.4,.9,3.4,M.wood,0,.45,0,true),box(1.5,.1,3.5,M.gold,0,.95,0));
  for(let i=0;i<4;i++){g.add(box(.05,.5,.05,M.gold,0,1.25,-1.2+i*.8));const pz=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),pm(PICK([0xff3b3b,0x4fd1ff,0xffd24a,0x7dff8a]),.4));pz.position.set(0,1.7,-1.2+i*.8);g.add(pz);}
  [-1.9,1.9].forEach(z=>g.add(box(.1,3,.1,M.red,0,1.5,z)));g.add(box(.1,.12,3.9,M.red,0,3,0),plane(2.4,.6,new THREE.MeshBasicMaterial({map:textTex('套圈',160,56,'#7d0c14','#f6d77c','bold 34px serif')}),.08,2.6,0,Math.PI/2));
  scene.add(g);addC(-21,-52,1.9);}
 const rings=[];let rleft=3,rhit=0,rfly=null,rclear=0;
-function actRing(){if(rfly||rclear>0)return;const hit=Math.random()<.45,pz=-53.2+((Math.random()*4)|0)*.8;
+function actRing(){if(rfly||rclear>0)return;if(!spendCoins(2))return;const hit=Math.random()<.45,pz=-53.2+((Math.random()*4)|0)*.8;
  const m=new THREE.Mesh(new THREE.TorusGeometry(.18,.03,8,16),new THREE.MeshStandardMaterial({color:PICK([0xff3b3b,0xffd24a]),emissive:0x331100}));m.rotation.x=Math.PI/2;scene.add(m);
  rfly={m,from:new THREE.Vector3(player.x,1.3,player.z),to:new THREE.Vector3(-21+(hit?0:R(.4,.9)),hit?1.35:.1,pz+(hit?0:R(-.4,.4))),t:0,hit};rings.push({m});rleft--;sfx.blip();}
 /* Sparkler kids */
 const spark=new THREE.Group();{const st=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,.5,5),pm(0x888888));st.position.y=.25;const tip=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),new THREE.MeshBasicMaterial({color:0xfff2b0}));tip.position.y=.52;spark.add(st,tip);}
 spark.position.set(.3,-.45,-.7);spark.rotation.set(.3,0,-.25);spark.visible=false;camera.add(spark);let sparkT=0;
 const KID=[[2,-56],[4.2,-55],[3,-53.5]].map(p=>{const k=person(PICK(ROB),.65,false,false);k.position.set(p[0],0,p[1]);IDLE.push({g:k,idle:1,ph:0,pause:0});return k;});
-inter.push({x:20,z:-38,r:4.5,label:'Get a Sugar Painting (糖画)',fn:actSugar},
+inter.push({x:20,z:-38,r:4.5,get label(){return 'Get a Sugar Painting 糖画 (🪙6)'},fn:actSugar},
  {x:-21,z:-52,r:5,get label(){return 'Throw a Ring (套圈) — '+(rclear>0?'next round soon':rleft+' rings left');},fn:actRing},
- {x:3,z:-55,r:4.5,label:'Play with Sparklers (小烟花)',fn:()=>{sparkT=12;spark.visible=true;done.spark=1;sfx.blip();toast('✨ 小烟花！Wave your sparkler — Happy New Year!',3500);setQuest();}});
+ {x:3,z:-55,r:4.5,label:'Play with Sparklers (小烟花)',fn:()=>{sparkT=12;spark.visible=true;if(!done.spark){done.spark=1;addCoins(8,'Sparklers');}sfx.blip();toast('✨ 小烟花！Wave your sparkler — Happy New Year!',3500);setQuest();}});
 function moreUpdate(dt){
  if(rfly){const f=rfly;f.t+=dt/.9;const t=Math.min(f.t,1);f.m.position.lerpVectors(f.from,f.to,t);f.m.position.y+=Math.sin(Math.PI*t)*1.4;
   if(t>=1){if(f.hit){rhit++;sfx.chime();for(let i=0;i<30;i++)emit(f.to.x,1.5,f.to.z,R(-2,2),R(1,4),R(-2,2),0xffd24a,1.2,4);toast('套中了！Ring on the peg! ('+rhit+')',1800);}else{sfx.blip();toast('差一点！So close!',1200);}
-   rfly=null;if(rleft===0){rclear=3;toast(rhit>=2?'🎁 套圈大赢家！You won the ring toss — '+rhit+'/3!':'Round over: '+rhit+'/3 rings. Try again!',3500);if(rhit>=2&&!done.ring){done.ring=1;setQuest();}}}}
+   rfly=null;if(rleft===0){rclear=3;toast(rhit>=2?'🎁 套圈大赢家！You won the ring toss — '+rhit+'/3!':'Round over: '+rhit+'/3 rings. Try again!',3500);if(rhit>=2&&!done.ring){done.ring=1;addCoins(15,'Ring toss win');setQuest();}}}}
  if(rclear>0){rclear-=dt;if(rclear<=0){rings.forEach(r=>scene.remove(r.m));rings.length=0;rleft=3;rhit=0;}}
  KID.forEach(k=>{if(Math.hypot(player.x-k.position.x,player.z-k.position.z)<30){const hp=k.userData.arms[1].localToWorld(new THREE.Vector3(0,-.55,.05));for(let i=0;i<3;i++)emit(hp.x,hp.y,hp.z,R(-1.5,1.5),R(-.5,2),R(-1.5,1.5),PICK([0xffe9a0,0xffffff,0xffb040]),.5,5);}});
  if(sparkT>0){sparkT-=dt;const wp=spark.localToWorld(new THREE.Vector3(0,.55,0));for(let i=0;i<4;i++)emit(wp.x,wp.y,wp.z,R(-1.2,1.2),R(-.3,1.5),R(-1.2,1.2),PICK([0xffe9a0,0xffffff,0xffb040]),.5,5);if(sparkT<=0)spark.visible=false;}}
 
+
 /* ================= DIRECTOR'S CUT UPGRADE ================= */
 let SENS=.0024,VOL=1,minimapOn=true,goldN=0,winPending=0,cineT=0,lightT=99,gongHit=0,gongT=0,cdFire=0,achT=0,mmT=0,LI=null,ss=null,shootT=6;
-const gset=new Set(),shown=new Set(),IF=p=>inter.find(i=>i.label.startsWith(p));
+const gset=new Set(),shown=new Set(),IF=p=>inter.find(i=>String(i.label||'').includes(p))||{fn:null};
 const pct=()=>Math.round((Object.keys(done).length+got+goldN+gongHit)/22*100);
 /* Falling cherry-blossom petals (follow the player) */
 const PETN=260,petG=new THREE.BufferGeometry(),petA=new Float32Array(PETN*3);
@@ -585,46 +682,63 @@ const eyeS=[-1,1].map(x=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map
 /* Golden ingots (optional collectibles) */
 const golds=[[-6.9,38],[6.9,-20],[22,-60.5],[-22.5,-34.5],[-4.4,-80]].map(p=>{const g=new THREE.Group(),m=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,.3,4),new THREE.MeshStandardMaterial({color:0xffc830,metalness:.9,roughness:.2,emissive:0x704000}));m.rotation.y=Math.PI/4;m.scale.z=.6;g.add(m);
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffd060,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));s.scale.set(1.6,1.6,1);g.add(s);g.position.set(p[0],.7,p[1]);scene.add(g);return{g,x:p[0],z:p[1],taken:false};});
-$('counter').insertAdjacentHTML('beforeend',"<span id='gcnt' style='margin-left:12px;font-size:18px'>🪙 0/5</span>");
 /* Festival gong */
 const gong=new THREE.Group();gong.position.set(-4.5,0,-35.5);[-.9,.9].forEach(x=>gong.add(box(.12,2.4,.12,M.red,x,1.2,0)));gong.add(box(2,.12,.12,M.gold,0,2.35,0));
 const gdisc=new THREE.Group();gdisc.position.set(0,2.3,0);{const gd=new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,.06,28),new THREE.MeshStandardMaterial({color:0xd9a826,metalness:.9,roughness:.25,emissive:0x3a2200}));gd.rotation.x=Math.PI/2;gd.position.y=-.8;gdisc.add(gd);}
 gong.add(gdisc);scene.add(gong);addC(-4.5,-35.5,1.1);
-inter.push({x:-4.5,z:-35.5,r:3.5,label:'Strike the Festival Gong (敲锣)',fn:()=>{gongT=3;gongHit=1;sfx.gong();tone(220,'sine',.3,3);for(let i=0;i<50;i++){const a=i/50*6.283;emit(-4.5,1.6,-35.5,Math.cos(a)*4,R(-.3,.5),Math.sin(a)*4,0xffd24a,1.4,0);}toast('🔔 咚——! The gong echoes across the festival!',3000);setQuest();}});
+inter.push({x:-4.5,z:-35.5,r:3.5,label:'Strike the Festival Gong (敲锣)',fn:()=>{gongT=3;if(!gongHit){gongHit=1;addCoins(10,'Festival gong');}sfx.gong();tone(220,'sine',.3,3);for(let i=0;i<50;i++){const a=i/50*6.283;emit(-4.5,1.6,-35.5,Math.cos(a)*4,R(-.3,.5),Math.sin(a)*4,0xffd24a,1.4,0);}toast('🔔 咚——! The gong echoes across the festival!',3000);setQuest();}});
 /* Better tanghulu display + purchase confirmation */
 {const b=new THREE.Group();b.position.set(-7.1,.95,-38);const st=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,.9,10),pm(0xc9a45a));st.position.y=.45;b.add(st);
  for(let i=0;i<16;i++){const t=makeTang(6);t.position.y=.7;t.rotation.set(R(-.5,.5),R(0,6),R(-.5,.5));b.add(t);}scene.add(b);
  scene.add(plane(.9,.3,new THREE.MeshBasicMaterial({map:textTex('¥8',120,40,'#7d0c14','#f6d77c','bold 26px serif')}),-8,1.25,-37.35));}
-IF('Buy a tanghulu').fn=()=>{if(heldT>0){toast('You still have one — enjoy it first!',2500);return;}heldT=12;held.visible=true;done.tang=1;sfx.chime();tone(1568,'sine',.12,.3,.1);toast('🧾 Purchase confirmed: 糖葫芦 × 1 — ¥8. Sweet, sour, crunchy — enjoy!',4500);setQuest();};
+IF('Buy a tanghulu').fn=()=>{if(heldT>0){toast('You still have one — enjoy it first!',2500);return;}if(!spendCoins(8))return;heldT=12;held.visible=true;const first=!done.tang;done.tang=1;sfx.chime();tone(1568,'sine',.12,.3,.1);toast('🧾 Bought 糖葫芦 × 1 for 🪙8. Sweet, sour, crunchy — enjoy!',4500);if(first)addCoins(5,'First tanghulu quest');setQuest();};
 /* Dragon celebration, wish sprite, fortune scroll */
 IF('Touch the Golden').fn=()=>{actDragon();for(let i=0;i<8;i++)setTimeout(()=>launch(R(-25,25),R(-65,-30)),i*250);for(let i=0;i<90;i++){const a=i/90*6.283;emit(Math.cos(a)*3.8,1.4,-47+Math.sin(a)*3.8,Math.cos(a)*3,R(1,4),Math.sin(a)*3,0xffd24a,2,-.5);}};
 const wishTex=canvasTex(128,128,g=>{g.fillStyle='#ffd24a';g.shadowColor='#ff9a00';g.shadowBlur=18;g.font='bold 80px serif';g.textAlign='center';g.textBaseline='middle';g.fillText('愿',64,66);}),wishes=[];
 IF('Awaken the Magical').fn=()=>{actLantern();const s=new THREE.Sprite(new THREE.SpriteMaterial({map:wishTex,transparent:true,depthWrite:false,fog:false}));s.scale.set(1.4,1.4,1);s.position.set(ML.x,4,ML.z);scene.add(s);wishes.push({s,t:0});};
-IF('Draw a Fortune').fn=()=>{const f=PICK(FORTUNES),gr=PICK(['大吉 Great Blessing','上吉 Excellent','中吉 Good Fortune','小吉 Small Blessing']),lk=(Math.random()*9+1)|0,col=PICK(['Red','Gold','Jade green','Ivory']),roll=`background:#f3e2b3;color:#6b1010;border:2px solid #b8860b;font-family:serif;`,rod=`width:16px;height:150px;background:#7d0c14;border:2px solid #e2b857;border-radius:8px`;
- openModal(`<div style='color:var(--gold);letter-spacing:3px'>求签 · FORTUNE SCROLL</div><div style='display:flex;align-items:center;justify-content:center;margin:10px 0'><div style='${rod}'></div><div style='${roll}padding:16px 22px;max-width:380px'><div style='font-size:30px;font-weight:700'>${gr}</div><p style='font-size:20px;margin:8px 0'>${f}</p><div style='font-size:15px'>Lucky number ${lk} · Lucky colour ${col}</div></div><div style='${rod}'></div></div><button class='gbtn' id='fOk' style='font-size:16px;padding:6px 16px'>OK</button>`);
- modal.querySelector('#fOk').onclick=closeModal;sfx.chime();done.fortune=1;setQuest();};
+IF('Draw a Fortune').fn=()=>{if(!spendCoins(5))return;const f=PICK(FORTUNES),gr=PICK(['大吉 Great Blessing','上吉 Excellent','中吉 Good Fortune','小吉 Small Blessing']),lk=(Math.random()*9+1)|0,col=PICK(['Red','Gold','Jade green','Ivory']),roll=`background:#f3e2b3;color:#6b1010;border:2px solid #b8860b;font-family:serif;`,rod=`width:16px;height:150px;background:#7d0c14;border:2px solid #e2b857;border-radius:8px`;
+ openModal(`<div style='color:var(--gold);letter-spacing:3px'>求签 · FORTUNE SCROLL · 🪙5</div><div style='display:flex;align-items:center;justify-content:center;margin:10px 0'><div style='${rod}'></div><div style='${roll}padding:16px 22px;max-width:380px'><div style='font-size:30px;font-weight:700'>${gr}</div><p style='font-size:20px;margin:8px 0'>${f}</p><div style='font-size:15px'>Lucky number ${lk} · Lucky colour ${col}</div></div><div style='${rod}'></div></div><button class='gbtn' id='fOk' style='font-size:16px;padding:6px 16px'>OK</button>`);
+ modal.querySelector('#fOk').onclick=closeModal;sfx.chime();if(!done.fortune){done.fortune=1;addCoins(8,'Fortune quest');}setQuest();};
 /* Varied NPC dialogue; unique greetings count toward the quest */
 const NAMES=['Amei','Lao Chen','Xiao Hu','Auntie Lin','Uncle Wang','Mei Mei','Ah Fu','Grandma Li'],LINES=['新年好！Happy New Year!','恭喜发财！Gong Xi Fa Cai!','Have you tried the tanghulu? It is wonderful!','The lion dance is worth watching — do not miss it!','福到啦！May your year overflow with joy.','Touch the golden dragon — it brings luck!','I heard red envelopes are hidden near the trees…','They say the temple at the end of the road glows all night.','The riddle stall is fun — try to beat me!','Make a wish with a sky lantern!','春节 Chūn Jié — Chinese New Year is also called Spring Festival!','年夜饭 Nián Yè Fàn — families have a reunion dinner at New Year.','红包 Hóng Bāo — red envelopes are given as good wishes for the new year.','There is a Lucky Lantern Garden on the west side of the plaza!','A golden envelope is hidden somewhere along the street…','The Spring Festival Gate on the east side opens if you answer a quiz!'];
-inter.filter(i=>i.label==='Greet the festival-goer').forEach((it,k)=>{const w=W[k];w.nm=NAMES[k%NAMES.length];it.fn=()=>{w.pause=3;w.stand=0;sfx.blip();w.c=(w.c||0)+1;toast(`💬 ${w.nm}: ${LINES[(k+w.c)%LINES.length]}`,3500);if(!gset.has(k)){gset.add(k);if(gset.size>=3)done.greet=1;setQuest();}};});
-/* Minimap + compass */
-const mini=document.createElement('canvas');mini.width=mini.height=150;mini.id='mini';mini.className='panel';mini.style.cssText+=';padding:0;width:150px;height:150px;border-radius:50%';$('hud').appendChild(mini);const mg=mini.getContext('2d');
+inter.filter(i=>i.label==='Greet the festival-goer').forEach((it,k)=>{const w=W[k];w.nm=NAMES[k%NAMES.length];it.fn=()=>{w.pause=3;w.stand=0;sfx.blip();w.c=(w.c||0)+1;toast(`💬 ${w.nm}: ${LINES[(k+w.c)%LINES.length]}`,3500);if(!gset.has(k)){gset.add(k);addCoins(3,'Greeting');if(gset.size>=3&&!done.greet){done.greet=1;addCoins(10,'Greeted 3 people');}setQuest();}};});
+
+
+/* Minimap + compass (updated to show expanded world & custom waypoint) */
+const mini=document.createElement('canvas');mini.width=mini.height=150;mini.id='mini';mini.className='panel';mini.style.cssText+=';padding:0;width:150px;height:150px;border-radius:50%;cursor:pointer';mini.title='Click to open World Map (G)';$('hud').appendChild(mini);const mg=mini.getContext('2d');
+mini.onclick=()=>{if(state==='play')openWorldMap();};
+let waypoint=null;
 function drawMini(){mini.style.display=minimapOn?'block':'none';if(!minimapOn)return;mg.setTransform(1,0,0,1,0,0);mg.fillStyle='rgba(8,10,30,.9)';mg.fillRect(0,0,150,150);
- const sc=2,c=Math.cos(yaw),s=Math.sin(yaw);mg.setTransform(c*sc,s*sc,-s*sc,c*sc,75,75);mg.translate(-player.x,-player.z);
- mg.fillStyle='rgba(226,184,87,.28)';mg.fillRect(-7.6,-33,15.2,87);mg.fillRect(-24,-62,48,29);mg.fillRect(-5.4,-112,10.8,50);mg.fillRect(-51.8,-61,26.6,27);mg.fillRect(-25.6,-45.7,2,3.4);mg.fillStyle=gateOpen?'rgba(226,184,87,.28)':'rgba(226,184,87,.1)';mg.fillRect(25.2,-61,26.6,27);
- inter.forEach(it=>{const n=it.label==='Greet the festival-goer';mg.fillStyle=n?'#fff':'#ffd24a';mg.beginPath();mg.arc(it.x,it.z,n?.9:2.2,0,6.283);mg.fill();});
+ const sc=1.25,c=Math.cos(yaw),s=Math.sin(yaw);mg.setTransform(c*sc,s*sc,-s*sc,c*sc,75,75);mg.translate(-player.x,-player.z);
+ /* Water */
+ mg.fillStyle='rgba(53,184,255,.35)';mg.beginPath();mg.arc(105,-105,36,0,6.283);mg.fill();mg.fillRect(54,-240,12,320);
+ /* Roads & plazas */
+ mg.fillStyle='rgba(226,184,87,.28)';mg.fillRect(-7.6,-33,15.2,87);mg.fillRect(-24,-62,48,29);mg.fillRect(-5.4,-112,10.8,50);mg.fillRect(-51.8,-61,26.6,27);
+ mg.fillStyle=gateOpen?'rgba(226,184,87,.28)':'rgba(226,184,87,.1)';mg.fillRect(25.2,-61,26.6,27);
+ /* Expanded paths & areas */
+ mg.fillStyle='rgba(226,184,87,.22)';mg.fillRect(-135,-48,84,8);mg.fillRect(-125,-95,55,48);mg.fillRect(-130,-195,55,60);mg.fillRect(-75,-175,70,8);
+ mg.fillRect(52,-51,95,8);mg.fillRect(68,-82,78,64);mg.fillRect(68,-18,75,48);
+ mg.fillRect(-22,-215,44,105);mg.fillRect(-28,-275,56,42);
+ /* Points of interest */
+ inter.forEach(it=>{const n=it.label==='Greet the festival-goer';mg.fillStyle=n?'rgba(255,255,255,.65)':'#ffd24a';mg.beginPath();mg.arc(it.x,it.z,n?.8:2.1,0,6.283);mg.fill();});
+ if(waypoint){mg.strokeStyle='#ff6ec7';mg.lineWidth=2;mg.beginPath();mg.arc(waypoint.x,waypoint.z,4,0,6.283);mg.stroke();}
  mg.setTransform(1,0,0,1,0,0);mg.fillStyle='#ff4a3a';mg.beginPath();mg.moveTo(75,66);mg.lineTo(70,82);mg.lineTo(80,82);mg.fill();}
 const comp=document.createElement('div');comp.id='compass';comp.className='panel';$('hud').appendChild(comp);
-const LM=[['龙',0,-47],['庙',0,-128],['糖',-8,-38],['狮',10,-41],['签',-15,-46],['灯',6.3,-12],['锣',-4.5,-35.5],['园',-38.5,-47.5],['门',24.2,-47]].map(l=>{const s=document.createElement('span');s.textContent=l[0];comp.appendChild(s);return{s,x:l[1],z:l[2]};});
+const LM=[['龙',0,-47],['庙',0,-128],['糖',-8,-38],['狮',10,-41],['签',-15,-46],['灯',6.3,-12],['锣',-4.5,-35.5],['园',-38.5,-47.5],['门',24.2,-47],['竹',-95,-72],['苑',-102,-165],['镇',105,-50],['市',105,6],['湖',105,-105],['村',-32,-172],['宫',0,-192],['峰',0,-255]].map(l=>{const s=document.createElement('span');s.textContent=l[0];comp.appendChild(s);return{s,x:l[1],z:l[2]};});
+const wpSpan=document.createElement('span');wpSpan.textContent='★';wpSpan.style.color='#ff6ec7';comp.appendChild(wpSpan);
 {const m=document.createElement('span');m.textContent='▾';m.style.left='50%';m.style.top='-4px';comp.appendChild(m);}
-function drawCompass(){const c=Math.cos(yaw),s=Math.sin(yaw);LM.forEach(l=>{const dx=l.x-player.x,dz=l.z-player.z,phi=Math.atan2(dx*c-dz*s,-dx*s-dz*c),v=Math.abs(phi)<1.2;l.s.style.display=v?'block':'none';l.s.style.left=(50+phi/1.2*48)+'%';});}
+function drawCompass(){const c=Math.cos(yaw),s=Math.sin(yaw);LM.forEach(l=>{const dx=l.x-player.x,dz=l.z-player.z,phi=Math.atan2(dx*c-dz*s,-dx*s-dz*c),v=Math.abs(phi)<1.2;l.s.style.display=v?'block':'none';l.s.style.left=(50+phi/1.2*48)+'%';});
+ if(waypoint){const dx=waypoint.x-player.x,dz=waypoint.z-player.z,phi=Math.atan2(dx*c-dz*s,-dx*s-dz*c),v=Math.abs(phi)<1.2;wpSpan.style.display=v?'block':'none';wpSpan.style.left=(50+phi/1.2*48)+'%';}else wpSpan.style.display='none';}
+
+
 /* Achievements, completion check, countdown element, settings */
 const ach=document.createElement('div');ach.id='ach';ach.className='panel';document.body.appendChild(ach);const cdEl=document.createElement('div');cdEl.id='cd';document.body.appendChild(cdEl);
 const achQ=[];let achBusy=0;
-const ACH=[['First Lanterns Lit',()=>lightT>5&&state!=='title'],['Dragon Whisperer',()=>done.dragon],['Wish Maker',()=>done.lantern],['Sky Painter',()=>done.fireworks],['Fortune Seeker',()=>done.fortune],['Sweet Tooth',()=>done.tang],['Good Neighbour',()=>done.greet],['Gong Master',()=>gongHit],['Lion Dance Fan',()=>done.lion],['Riddle Solver',()=>done.riddle],['Lucky Finder',()=>got>=1],['Treasure Hunter',()=>got>=3],['Gold Collector',()=>goldN>=5],['Lantern Gardener',()=>lanN>=7],['Golden Finder',()=>goldEnv],['Quiz Champion',()=>gateOpen],['Festival Master',()=>winPending||state==='cine'||state==='end']];
+const ACH=[['First Lanterns Lit',()=>lightT>5&&state!=='title'],['Dragon Whisperer',()=>done.dragon],['Wish Maker',()=>done.lantern],['Sky Painter',()=>done.fireworks],['Fortune Seeker',()=>done.fortune],['Sweet Tooth',()=>done.tang],['Good Neighbour',()=>done.greet],['Gong Master',()=>gongHit],['Lion Dance Fan',()=>done.lion],['Riddle Solver',()=>done.riddle],['Lucky Finder',()=>got>=1],['Treasure Hunter',()=>got>=3],['Gold Collector',()=>goldN>=5],['Lantern Gardener',()=>lanN>=7],['Golden Finder',()=>goldEnv],['Quiz Champion',()=>gateOpen],['Zodiac Explorer',()=>zodiacFound.size>=6],['Celestial Zodiac Master',()=>zodiacFound.size>=12],['World Traveler',()=>visitedZones.size>=8],['Festival Master',()=>winPending||state==='cine'||state==='end']];
 function achNext(){if(achBusy||!achQ.length)return;achBusy=1;ach.textContent='🏆 Achievement unlocked: '+achQ.shift();ach.classList.add('show');setTimeout(()=>{ach.classList.remove('show');setTimeout(()=>{achBusy=0;achNext();},500);},2800);}
 function checkAch(){ACH.forEach(a=>{if(!shown.has(a[0])&&a[1]()){shown.add(a[0]);achQ.push(a[0]);achNext();$('alist').textContent='Achievements ('+shown.size+'/'+ACH.length+'): '+[...shown].join(' · ');}});}
 function checkWin(){$('quest').insertAdjacentHTML('beforeend',`<div style='margin-top:6px'>Greeted: ${gset.size}/3 · Completion: <b>${pct()}%</b></div>`);
- if($('gcnt'))$('gcnt').textContent=`🪙 ${goldN}/5`;
+ if($('gcnt'))$('gcnt').textContent=goldN;if($('zcnt'))$('zcnt').textContent=zodiacFound.size;if($('coinAmt'))$('coinAmt').textContent=coins;
  if(!winPending&&state!=='end'&&state!=='cine'&&Object.keys(QT).every(k=>done[k])&&got===3)winPending=1;}
 {const st=document.createElement('div');st.id='set';st.className='panel';
  st.innerHTML=`<b style='color:var(--gold)'>SETTINGS</b><label>Volume <input type='range' id='sVol' min='0' max='1' step='.05' value='1'></label><label>Mouse sensitivity <input type='range' id='sSens' min='.001' max='.006' step='.0002' value='.0024'></label><label><input type='checkbox' id='sMap' checked> Minimap</label><label><input type='checkbox' id='sPet' checked> Falling petals</label><div id='alist' style='font-size:14px;margin-top:8px;max-width:420px'>Achievements (0/${ACH.length})</div>`;$('pause').appendChild(st);
@@ -636,7 +750,7 @@ function upgradeUpdate(dt){
  for(let i=0;i<PETN;i++){const k=i*3;petA[k+1]-=(.7+(i%5)*.12)*dt;petA[k]+=Math.sin(T*.8+i)*.5*dt;petA[k+2]+=Math.cos(T*.6+i*1.3)*.3*dt;if(petA[k+1]<0){petA[k]=R(-25,25);petA[k+1]=R(11,15);petA[k+2]=R(-25,25);}}
  petG.attributes.position.needsUpdate=true;pet.position.set(player.x,0,player.z);
  /* sky */
- stars.forEach(s=>{s.material.opacity=.75+Math.sin(T*3)*.25;});clouds.forEach(c=>{c.position.x+=dt*1.2;if(c.position.x>120)c.position.x=-120;});
+ stars.forEach(s=>{s.material.opacity=(dayPhase===2?.15:.75)+Math.sin(T*3)*.25;});clouds.forEach(c=>{c.position.x+=dt*1.2;if(c.position.x>120)c.position.x=-120;});
  shootT-=dt;if(shootT<=0){shootT=R(8,14);ss={x:R(-80,40),y:R(70,95),t:0};}
  if(ss){ss.t+=dt;ss.x+=45*dt;ss.y-=14*dt;for(let i=0;i<2;i++)emit(ss.x,ss.y,-150,0,0,0,0xfff2c0,.9,0);if(ss.t>.9)ss=null;}
  /* golden motes around landmarks */
@@ -654,7 +768,7 @@ function upgradeUpdate(dt){
  /* envelope sparkle + ingots */
  envs.forEach(e=>{if(e.taken)return;if(Math.hypot(player.x-e.x,player.z-e.z)<8&&Math.random()<.4){const a=R(0,6.283);emit(e.x+Math.cos(a)*.6,e.g.position.y+R(-.3,.3),e.z+Math.sin(a)*.6,0,R(.2,.8),0,0xfff0a0,1,-.1);}});
  golds.forEach(o=>{if(o.taken)return;o.g.rotation.y+=dt*2;o.g.position.y=.7+Math.sin(T*2)*.1;const d=Math.hypot(player.x-o.x,player.z-o.z);if(d<14&&Math.random()<.1)emit(o.x+R(-.3,.3),1,o.z+R(-.3,.3),0,R(.3,.9),0,0xffd24a,1.2,-.2);
-  if(state==='play'&&d<1.8){o.taken=true;o.g.visible=false;goldN++;sfx.chime();for(let k=0;k<30;k++)emit(o.x,1,o.z,R(-3,3),R(0,4),R(-3,3),0xffd24a,1.4,4);toast(`🪙 Golden ingot found! (${goldN}/5)`,3000);setQuest();}});
+  if(state==='play'&&d<1.8){o.taken=true;o.g.visible=false;goldN++;sfx.chime();for(let k=0;k<30;k++)emit(o.x,1,o.z,R(-3,3),R(0,4),R(-3,3),0xffd24a,1.4,4);addCoins(10,'Golden ingot');toast(`🪙 Golden ingot found! (${goldN}/5)`,3000);setQuest();}});
  /* achievements, HUD */
  achT-=dt;if(achT<=0){achT=.5;checkAch();}
  if(state==='play'||state==='ui'){mmT+=dt;if(mmT>.08){mmT=0;drawMini();drawCompass();}}
@@ -663,10 +777,12 @@ function upgradeUpdate(dt){
  if(state==='cine'){cineT+=dt;const a=cineT*.45;camera.position.set(Math.cos(a)*15,4+cineT*.6,-47+Math.sin(a)*15);camera.lookAt(0,5,-47);
   if(Math.random()<.12)launch(R(-25,25),R(-70,-30));if(Math.random()<.5)emit(R(-8,8),R(1,8),-47+R(-8,8),R(-1,1),R(1,3),R(-1,1),PICK([0xffd24a,0xff3b3b]),2,-.1);if(cineT>7.5)complete();}}
 
+
 /* ================= TINKIE v3: Lucky Lantern Garden, Golden Envelope, Quiz Gate, My Changes ================= */
 let lanN=0,goldEnv=0,gateOpen=false,gateAmt=0,dinnerDone=0,chOpen=false,chPrev='play';
-function inGarden(x,z){return(x>-51.8&&x<=-25.2&&z>-61&&z<-34)||(x>-25.6&&x<=-23.8&&Math.abs(z+44)<1.7);}
-function inCourt(x,z){return gateOpen&&((x>=25.2&&x<51.8&&z>-61&&z<-34)||(x>=23.8&&x<25.6&&Math.abs(z+47)<1.7));}
+function inGarden(x,z){return(x>-52.5&&x<=-25.2&&z>-61&&z<-34)||(x>-25.6&&x<=-23.8&&Math.abs(z+44)<1.7);}
+function inCourt(x,z){return gateOpen&&((x>=25.2&&x<52.5&&z>-61&&z<-34)||(x>=23.8&&x<25.6&&Math.abs(z+47)<1.7));}
+
 
 /* Real Chinese New Year facts: English + Chinese characters + pinyin. The first three are the key facts. */
 const LF=[
@@ -680,6 +796,7 @@ const LF=[
 function factCard(o){openModal(`<div style='color:var(--gold);letter-spacing:2px;font-size:18px'>${o.icon} ${o.title}</div><div class='fcn'>${o.cn}</div><div class='fpy'>${o.py}</div><p style='margin:2px 0 6px'>${o.en}</p><div class='fmsg'>💬 ${o.msg}</div><button class='gbtn' id='fcOk' style='font-size:16px;padding:6px 20px'>CONTINUE</button><div style='font-size:13px;opacity:.65'>Press E or Enter to continue</div>`);
  modal.querySelector('#fcOk').onclick=closeModal;}
 
+
 /* --- Lucky Lantern Garden: 7 special lanterns to collect --- */
 const GL_POS=[[-30,-44],[-32,-57],[-45,-58],[-49,-47],[-45,-37],[-36,-36.5],[-35,-46]];
 const GLAN=GL_POS.map((p,i)=>{const col=GC[i],g=new THREE.Group();
@@ -690,9 +807,11 @@ const GLAN=GL_POS.map((p,i)=>{const col=GC[i],g=new THREE.Group();
  g.position.set(p[0],1.5,p[1]);scene.add(g);return{g,x:p[0],z:p[1],col,taken:false};});
 function collectLantern(l){l.taken=true;l.g.visible=false;lanN++;sfx.chime();
  for(let k=0;k<40;k++)emit(l.x,1.5,l.z,R(-3,3),R(0,4),R(-3,3),l.col,1.5,4);
+ addCoins(8,'Lucky lantern');
  const f=LF[lanN-1];factCard({icon:'🏮',title:`LUCKY LANTERN ${lanN} OF 7`,cn:f.cn,py:f.py,en:f.en,msg:f.msg});
- if(lanN===7){for(let i=0;i<6;i++)setTimeout(()=>launch(R(-60,-20),R(-70,-35)),i*300);}
+ if(lanN===7){addCoins(25,'All 7 lanterns!');for(let i=0;i<6;i++)setTimeout(()=>launch(R(-60,-20),R(-70,-35)),i*300);}
  setQuest();}
+
 
 /* --- Lucky Red Envelope Challenge: one golden envelope hidden on the festival street --- */
 const GE={x:-7.2,z:-20,taken:false,g:new THREE.Group()};
@@ -703,8 +822,10 @@ const GE={x:-7.2,z:-20,taken:false,g:new THREE.Group()};
  GE.g.position.set(GE.x,1.1,GE.z);scene.add(GE.g);}
 function collectGold(){GE.taken=true;GE.g.visible=false;goldEnv=1;sfx.chime();
  for(let k=0;k<60;k++)emit(GE.x,1.2,GE.z,R(-3,3),R(0,4),R(-3,3),PICK([0xffd24a,0xff3b3b,0xfff0a0]),1.6,4);
+ addCoins(30,'Golden lucky envelope');
  factCard({icon:'🧧',title:'GOLDEN LUCKY ENVELOPE FOUND!',cn:'红包',py:'Hóng Bāo',en:'Red envelopes are given as good wishes for the new year.',msg:'Family and friends give red envelopes, often to children, with a little money inside. The real gift is the good luck and happiness they wish you!'});
  setQuest();}
+
 
 /* --- Spring Festival Quiz Gate --- */
 const QZ=[
@@ -713,29 +834,32 @@ const QZ=[
  {q:'What are red envelopes called in Chinese?',o:['红包 (Hóng Bāo)','灯笼 (Dēng Long)','饺子 (Jiǎo Zi)'],h:'红 means red, and 包 means packet!'},
  {q:'Why are red envelopes given at New Year?',o:['As good wishes for the new year','To say goodbye','To pay for homework'],h:'They share luck and happiness with the people we care about.'}];
 function actGate(){
- if(gateOpen){toast('The Spring Festival Gate is open — welcome to the Reunion Courtyard! 欢迎!',3500);return;}
+ if(gateOpen){toast('The Spring Festival Gate is open — welcome to the Reunion Courtyard & Eastern Town! 欢迎!',3500);return;}
  const Q=PICK(QZ),o=Q.o.map((t,i)=>({t,ok:i===0}));for(let i=o.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[o[i],o[j]]=[o[j],o[i]];}
  qcur={o,hint:Q.h};
  openModal(`<div style='color:var(--gold);letter-spacing:2px;font-size:19px'>🚪 SPRING FESTIVAL QUIZ GATE · 春节之门</div><p style='margin:8px 0 10px'>${Q.q}</p>`+o.map((x,i)=>`<button class='gbtn qb' data-i='${i}'>${i+1}. ${x.t}</button>`).join('')+`<div id='qmsg' class='fmsg' style='text-align:center'>Answer correctly to unlock the gate. You can try as many times as you like! 😊</div><div style='font-size:14px;opacity:.7'>Press 1 / 2 / 3 or click · Esc to leave</div>`);
  modal.querySelectorAll('.qb').forEach(b=>b.onclick=()=>qAnswer(+b.dataset.i));}
 function qAnswer(i){if(state!=='ui'||!qcur)return;const x=qcur.o[i];if(!x)return;
- if(x.ok){qcur=null;gateOpen=true;sfx.chime();sfx.gong();
+ if(x.ok){qcur=null;gateOpen=true;sfx.chime();sfx.gong();addCoins(20,'Quiz gate opened');
   for(let k=0;k<70;k++)emit(24.2,R(.5,4),-47+R(-2,2),R(0,3),R(0,3),R(-2,2),PICK([0xffd24a,0xff3b3b,0xffffff]),1.6,2);
   for(let i2=0;i2<8;i2++)setTimeout(()=>launch(R(10,50),R(-65,-30)),i2*250);
-  factCard({icon:'🎉',title:'CORRECT! THE GATE IS OPENING',cn:'春节',py:'Chūn Jié',en:'Chinese New Year is also called Spring Festival.',msg:'Well done! The gate says 春节 — Spring Festival. Walk through to explore the Reunion Courtyard!'});setQuest();}
+  factCard({icon:'🎉',title:'CORRECT! THE GATE IS OPENING',cn:'春节',py:'Chūn Jié',en:'Chinese New Year is also called Spring Festival.',msg:'Well done! The gate says 春节 — Spring Festival. Walk through to explore the Reunion Courtyard, Ancient Town, Riverside Market & Jade Lake!'});setQuest();}
  else{sfx.blip();const b=modal.querySelectorAll('.qb')[i];if(b){b.disabled=true;b.style.opacity=.45;}
   const m=modal.querySelector('#qmsg');if(m)m.textContent='Not quite — but great try! 🌟 Hint: '+qcur.hint+' Try again!';}}
 
+
 /* --- Reunion Courtyard: the reunion dinner table and a wishing tree --- */
-function actDinner(){dinnerDone=1;sfx.chime();
+function actDinner(){if(!dinnerDone){dinnerDone=1;addCoins(15,'Reunion dinner');}sfx.chime();
  factCard({icon:'🥢',title:'THE REUNION DINNER',cn:'年夜饭',py:'Nián Yè Fàn',en:'Families have a reunion dinner during Chinese New Year.',msg:`On New Year's Eve, family members travel home to eat together. Dumplings (饺子 jiǎozi) and fish (鱼 yú) are popular. "Yú" sounds like "surplus", a wish for plenty every year!`});setQuest();}
 function actRibbon(){sfx.chime();for(let i=0;i<30;i++)emit(46,2.4,-40,R(-2,2),R(0,3),R(-2,2),PICK([0xff3b3b,0xffd24a]),1.4,3);toast('🎋 许愿 You hung a wish ribbon: '+PICK(WISH),4500);}
 inter.push({x:22.8,z:-47,r:4.2,get label(){return gateOpen?'Spring Festival Gate is open — step through! (春节门)':'Open the Spring Festival Gate — answer the quiz (春节门)';},fn:actGate},
  {x:38.5,z:-47.5,r:6.5,label:'Join the Reunion Dinner (年夜饭)',fn:actDinner},
  {x:46,z:-40,r:4.5,label:'Hang a Wish Ribbon (许愿)',fn:actRibbon});
 
-function bonusHTML(){const r=(ok,t)=>`<div class="${ok?'ok':''}" style="font-size:16px">${ok?'✔':'○'} ${t}</div>`;
- return `<div style="margin-top:6px;color:var(--gold);font-size:15px;letter-spacing:1px">BONUS ADVENTURES</div>`+r(lanN>=7,`Collect the lucky lanterns in the Garden (${lanN}/7)`)+r(goldEnv,'Find the Golden Lucky Envelope')+r(gateOpen,'Open the Spring Festival Gate (quiz)')+r(dinnerDone,'Join the Reunion Dinner (年夜饭)')+(goldEnv?'':'<div style="font-size:13px;opacity:.7">Hint: a golden glow hides near the blossom trees on the street.</div>');}
+
+function bonusHTML(){const r=(ok,t)=>`<div class="${ok?'ok':''}">${ok?'✔':'○'} ${t}</div>`;
+ return `<div class="sec">BONUS &amp; REALM</div>`+r(lanN>=7,`Lucky lanterns (${lanN}/7)`)+r(goldEnv,'Golden envelope')+r(gateOpen,'Quiz gate')+r(dinnerDone,'Reunion dinner')+r(zodiacFound.size>=12,`Zodiac animals (${zodiacFound.size}/12)`)+r(sideQuestsDone.size>=6,`Realm quests (${sideQuestsDone.size}/6)`)+r(treasuresFound.size>=8,`Relics (${treasuresFound.size}/8)`);}
+
 
 function tinkieUpdate(dt){
  GLAN.forEach((l,i)=>{if(l.taken)return;l.g.position.y=1.5+Math.sin(T*2+i)*.15;l.g.rotation.y+=dt*.8;const d=Math.hypot(player.x-l.x,player.z-l.z);
@@ -751,23 +875,967 @@ function tinkieUpdate(dt){
  susan.rotation.y+=dt*.25;}
 function tinkieReset(){lanN=0;goldEnv=0;gateOpen=false;gateAmt=0;dinnerDone=0;qcur=null;GLAN.forEach(l=>{l.taken=false;l.g.visible=true;});GE.taken=false;GE.g.visible=true;lockG.visible=true;doors.forEach(p=>{p.rotation.y=0;});}
 
+
 /* --- MY CHANGES screen (press M) --- */
 function openChanges(){chPrev=state;if(state==='play'){state='changes';unlock();}chOpen=true;show('changes',true);}
 function closeChanges(){if(!chOpen)return;chOpen=false;show('changes',false);if(chPrev==='play'&&state==='changes'){state='play';lock();}}
 function toggleChanges(){if(chOpen){closeChanges();return;}if(state==='play'||state==='pause'||state==='title')openChanges();}
 $('chBtn').onclick=toggleChanges;$('chBtn2').onclick=toggleChanges;$('chClose').onclick=closeChanges;
+$('helpBtn').onclick=e=>{e.stopPropagation();$('helpPanel').classList.toggle('show');};
+document.addEventListener('click',e=>{const hp=$('helpPanel'),hb=$('helpBtn');if(hp&&!hp.contains(e.target)&&e.target!==hb)hp.classList.remove('show');});
+
+
+/* ==========================================================================================
+   CELESTIAL REALM WORLD EXPANSION (v4)
+   - Preserves 100% of original Lantern Street, Plaza, Lucky Lantern Garden, Reunion Courtyard & Temple
+   - Adds 8 new connected regions:
+     1. Bamboo Forest (翠竹林) — west of Lucky Lantern Garden (-52 to -130, z: -40 to -105)
+     2. Traditional Scholar's Garden (苏州园林) — northwest (-75 to -135, z: -135 to -195)
+     3. Mountain Village (青云山村) — north-northwest (-68 to -18, z: -155 to -205)
+     4. Imperial Palace (紫禁皇宫) — far north past the Temple (-32 to 32, z: -150 to -215)
+     5. Celestial Mountain Temple & Dragon Cavern (天界圣殿与龙穴) — highest northern peak (-30 to 30, z: -230 to -285)
+     6. Ancient Chinese Town (古韵老街) — east of Reunion Courtyard (52 to 145, z: -85 to -22)
+     7. Riverside Market & Canal Bridges (河畔集市) — southeast along Jade River (65 to 145, z: -18 to 35)
+     8. Jade Lake & Moon Pavilions (翡翠湖) — northeast (65 to 145, z: -145 to -72)
+   - Realistic Chinese cultural wildlife & all 12 Chinese Zodiac Animals with live animations
+   - Day-and-Night Cycle & Dynamic Weather (Clear, Cherry Blossom Breeze, Lantern Mist, Golden Snow)
+   - Interactive World Map (G), Quest & Zodiac Journal (J), Inventory/Relics Bag (I)
+========================================================================================== */
+
+
+const zodiacFound=new Set();
+const sideQuestsDone=new Set();
+const treasuresFound=new Set();
+const visitedZones=new Set(['Lantern Street']);
+
+
+/* Expanded walkable zones helper */
+function inExpandedWorld(x,z){
+ /* West gate from Lucky Lantern Garden (-52.3, z:-44) -> Bamboo Forest path */
+ if(x>=-132&&x<=-50&&z>=-50&&z<=-40)return true;
+ /* Bamboo Forest main clearing & winding paths */
+ if(x>=-132&&x<=-66&&z>=-108&&z<=-42)return true;
+ /* Bamboo Forest north trail to Traditional Garden */
+ if(x>=-112&&x<=-96&&z>=-142&&z<=-104)return true;
+ /* Traditional Scholar's Garden */
+ if(x>=-136&&x<=-72&&z>=-198&&z<=-134)return true;
+ /* East path from Traditional Garden to Mountain Village */
+ if(x>=-76&&x<=-18&&z>=-182&&z<=-166)return true;
+ /* Mountain Village */
+ if(x>=-66&&x<=-16&&z>=-208&&z<=-152)return true;
+ /* Village connector to Imperial Palace */
+ if(x>=-34&&x<=-14&&z>=-196&&z<=-180)return true;
+ /* North connector around Temple (-112 to -155) */
+ if(Math.abs(x)<=14&&z>=-156&&z<=-110)return true;
+ /* Imperial Palace Courtyard & Halls */
+ if(Math.abs(x)<=34&&z>=-218&&z<=-148)return true;
+ /* Sacred Stairway & Dragon Cavern to Celestial Mountain Temple */
+ if(Math.abs(x)<=10&&z>=-240&&z<=-216)return true;
+ /* Celestial Mountain Temple Summit */
+ if(Math.abs(x)<=30&&z>=-286&&z<=-236)return true;
+
+
+ /* East gate from Reunion Courtyard (52.3, z:-47) -> Ancient Town */
+ if(x>=50&&x<=146&&z>=-53&&z<=-42)return true;
+ /* Ancient Chinese Town */
+ if(x>=62&&x<=146&&z>=-82&&z<=-20)return true;
+ /* Riverside Market (south of Ancient Town, excluding deep water channel) */
+ if(x>=66&&x<=146&&z>=-22&&z<=34){
+  /* River runs along x: 84..96 except at two arched bridges at z:-12 and z:14 */
+  if(x>84.5&&x<95.5&&Math.abs(z+12)>3.2&&Math.abs(z-14)>3.2)return false;
+  return true;
+ }
+ /* Jade Lake Shore & Bridges (north of Ancient Town) */
+ if(x>=64&&x<=146&&z>=-146&&z<=-78){
+  const dLake=Math.hypot(x-105,z+108);
+  /* Allow walking on shore, central island (r<11), and north/south/east/west bridges */
+  const onBridge=(Math.abs(x-105)<3.2&&z>=-142&&z<=-78)||(Math.abs(z+108)<3.2&&x>=72&&x<=138);
+  if(dLake<27&&dLake>10.5&&!onBridge)return false;
+  return true;
+ }
+ return false;
+}
+
+
+/* Additional decorative materials for new regions */
+const M2={
+ jade:new THREE.MeshStandardMaterial({color:0x2d8a68,roughness:.35,metalness:.2}),
+ jadeRoof:new THREE.MeshStandardMaterial({color:0x164a3c,roughness:.45,side:THREE.DoubleSide}),
+ marble:new THREE.MeshStandardMaterial({color:0xebe6d8,roughness:.4,metalness:.1}),
+ slate:new THREE.MeshStandardMaterial({color:0x363c4a,roughness:.75}),
+ bamboo:new THREE.MeshStandardMaterial({color:0x3e8e41,roughness:.45}),
+ bambooDark:new THREE.MeshStandardMaterial({color:0x245c28,roughness:.6}),
+ grass:new THREE.MeshStandardMaterial({color:0x183d26,roughness:.95}),
+ earth:new THREE.MeshStandardMaterial({color:0x3b2d22,roughness:.9}),
+ water:new THREE.MeshStandardMaterial({color:0x13698a,emissive:0x062a3d,roughness:.08,metalness:.85}),
+ rock:new THREE.MeshStandardMaterial({color:0x2d323e,roughness:.88}),
+ furWhite:new THREE.MeshStandardMaterial({color:0xf5f5f0,roughness:.8}),
+ furBlack:new THREE.MeshStandardMaterial({color:0x18181c,roughness:.8}),
+ furGold:new THREE.MeshStandardMaterial({color:0xe69d28,roughness:.65}),
+ furBrown:new THREE.MeshStandardMaterial({color:0x7a4b2a,roughness:.75}),
+ furGrey:new THREE.MeshStandardMaterial({color:0x8e949e,roughness:.75}),
+ koiOrange:new THREE.MeshStandardMaterial({color:0xff551a,emissive:0x441100,roughness:.3})
+};
+
+
+/* Helper: traditional arched stone bridge */
+function archedBridge(x,z,rotY,len,wid){
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotY||0;
+ const segs=12;
+ for(let i=0;i<segs;i++){
+  const t=(i/(segs-1))-.5,px=t*len,py=Math.cos(t*Math.PI)*1.15;
+  g.add(box(len/segs+.18,.22,wid,M2.marble,px,py,0,true));
+  [-wid/2+.12,wid/2-.12].forEach(rz=>{
+   g.add(box(.14,.75,.14,M2.marble,px,py+.45,rz));
+  });
+ }
+ scene.add(g);
+}
+
+
+/* Helper: multi-tier Chinese Pagoda */
+function pagoda(x,z,tiers,baseS){
+ const g=new THREE.Group();g.position.set(x,0,z);
+ g.add(box(baseS+2,.7,baseS+2,M2.marble,0,.35,0));
+ let y=.7;
+ for(let t=0;t<tiers;t++){
+  const s=baseS*Math.pow(.82,t),h=3.2*Math.pow(.88,t);
+  g.add(box(s,h,s,M.red,0,y+h/2,0,true));
+  [-s/2-.02,s/2+.02].forEach(fx=>{
+   g.add(plane(s*.35,h*.45,M.win,fx,y+h*.5,0,fx>0?Math.PI/2:-Math.PI/2));
+   g.add(plane(s*.35,h*.45,M.win,0,y+h*.5,fx,fx>0?0:Math.PI));
+  });
+  roof(g,y+h,s,t%2?M.roof:M.roofG);
+  y+=h+1.3;
+ }
+ const spire=new THREE.Mesh(new THREE.ConeGeometry(.25,2.4,8),M.gold);spire.position.y=y+1;g.add(spire);
+ scene.add(g);addC(x,z,baseS*.55);
+}
+
+
+/* Helper: bamboo stalk */
+function bambooStalk(x,z,h){
+ const g=new THREE.Group();g.position.set(x,0,z);
+ const segs=Math.max(4,Math.floor(h/1.1));
+ for(let i=0;i<segs;i++){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(.09,.11,1.05,7),i%2?M2.bamboo:M2.bambooDark);
+  m.position.y=i*1.05+.52;g.add(m);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.11,.02,5,8),M2.bambooDark);
+  ring.rotation.x=Math.PI/2;ring.position.y=(i+1)*1.05;g.add(ring);
+ }
+ for(let l=0;l<4;l++){
+  const lf=new THREE.Mesh(new THREE.ConeGeometry(.25,1.2,4),M2.bamboo);
+  lf.position.set(Math.cos(l*1.6)*.45,h-.5-l*.4,Math.sin(l*1.6)*.45);
+  lf.rotation.set(.8,l*1.6,.5);g.add(lf);
+ }
+ scene.add(g);
+}
+
+
+/* =========================================================================
+   1. BAMBOO FOREST (翠竹林) — West of Lucky Lantern Garden
+========================================================================= */
+{
+ flat(85,72,-92,-74,M2.grass,.01);
+ stonePath(82,4.5,-91,-45);
+ stonePath(5.5,64,-104,-76);
+ /* Western Archway out of Lucky Lantern Garden */
+ const wg=new THREE.Group();wg.position.set(-52.3,0,-44);scene.add(wg);archway(wg);
+ const wsm=new THREE.MeshBasicMaterial({map:textTex('翠竹林 · BAMBOO FOREST',760,100,'#164a3c','#f6d77c',SIGNF)});
+ wg.add(plane(5.2,.65,wsm,.43,4.95,0,Math.PI/2),plane(5.2,.65,wsm,-.43,4.95,0,-Math.PI/2));
+ /* Dense bamboo groves */
+ for(let i=0;i<145;i++){
+  const bx=R(-131,-56),bz=R(-106,-38);
+  if(Math.abs(bz+45)<3.5||Math.abs(bx+104)<3.6)continue;
+  bambooStalk(bx,bz,R(5.5,11));
+  if(i%6===0)addC(bx,bz,.35);
+ }
+ /* Bamboo Tea Rest Pavilion */
+ const bp=new THREE.Group();bp.position.set(-86,0,-74);
+ bp.add(box(5,.35,5,M2.jade,0,.18,0));
+ [[-2.1,-2.1],[2.1,-2.1],[-2.1,2.1],[2.1,2.1]].forEach(p=>bp.add(box(.24,3.4,.24,M2.bambooDark,p[0],1.85,p[1])));
+ roof(bp,3.6,5,M2.jadeRoof);
+ bp.add(plane(3.2,.7,new THREE.MeshBasicMaterial({map:textTex('听竹亭 · BAMBOO PAVILION',320,64,'#164a3c','#f6d77c','bold 24px serif')}),0,3.2,2.6,0));
+ scene.add(bp);addC(-86,-74,2.2);plight(0x88ffaa,1.2,22,-86,3,-74);
+ for(let z=-50;z>=-100;z-=12)addLan(-104,3.6,z);
+}
+
+
+/* =========================================================================
+   2. TRADITIONAL SCHOLAR'S GARDEN (苏州园林) — Northwest
+========================================================================= */
+{
+ flat(68,66,-104,-166,M2.grass,.012);
+ stonePath(6,38,-104,-124);
+ stonePath(54,4.5,-104,-166);
+ stonePath(4.5,52,-104,-166);
+ const gg=new THREE.Group();gg.position.set(-104,0,-134);gg.rotation.y=Math.PI/2;scene.add(gg);archway(gg);
+ const gsm=new THREE.MeshBasicMaterial({map:textTex('苏州园林 · SCHOLAR GARDEN',780,100,'#7d0c14','#f6d77c',SIGNF)});
+ gg.add(plane(5.2,.65,gsm,.43,4.95,0,Math.PI/2),plane(5.2,.65,gsm,-.43,4.95,0,-Math.PI/2));
+ /* Koi Lotus Pond in Traditional Garden */
+ const gp=new THREE.Mesh(new THREE.CircleGeometry(10.5,48),M2.water);gp.rotation.x=-Math.PI/2;gp.position.set(-104,.04,-166);scene.add(gp);
+ const grim=new THREE.Mesh(new THREE.TorusGeometry(10.6,.22,8,56),M2.marble);grim.rotation.x=Math.PI/2;grim.position.set(-104,.16,-166);scene.add(grim);
+ archedBridge(-104,-166,0,22,2.8);
+ /* Taihu Scholar Rocks & Blossom Trees */
+ [[-122,-152],[-86,-152],[-122,-180],[-86,-180]].forEach(p=>{
+  const rk=new THREE.Mesh(new THREE.DodecahedronGeometry(2.2,1),M2.rock);rk.scale.set(1,1.6,.8);rk.position.set(p[0],1.5,p[1]);scene.add(rk);addC(p[0],p[1],2);
+  tree(p[0]+3.5,p[1]-2);
+ });
+ pagoda(-124,-184,3,4.2);
+ plight(0xffb8d8,1.5,35,-104,5,-166);
+}
+
+
+/* =========================================================================
+   3. MOUNTAIN VILLAGE (青云山村) — North-Northwest
+========================================================================= */
+{
+ flat(54,58,-42,-180,M2.earth,.01);
+ stonePath(58,4.2,-47,-174);
+ stonePath(4.2,44,-42,-180);
+ /* Rustic Village Cottages */
+ [[-54,-162],[-30,-162],[-54,-192],[-30,-192]].forEach((p,idx)=>{
+  const c=new THREE.Group();c.position.set(p[0],0,p[1]);
+  c.add(box(7.5,3.4,6.5,M2.marble,0,1.7,0,true));
+  roof(c,3.4,7.5,M2.slate);
+  c.add(plane(1.5,2.3,M.door,0,1.2,3.28,0));
+  c.add(plane(1.4,1.2,M.win,-2.1,1.9,3.28,0),plane(1.4,1.2,M.win,2.1,1.9,3.28,0));
+  c.add(plane(2.4,.6,new THREE.MeshBasicMaterial({map:textTex(['农家乐','茶舍','福居','山庄'][idx],160,48,'#5c0a10','#f6d77c','bold 26px serif')}),0,3.0,3.3,0));
+  scene.add(c);addC(p[0],p[1],4.2);
+  addLan(p[0],3.2,p[1]+3.8);
+ });
+ /* Village Well & Terraced Planters */
+ const well=new THREE.Group();well.position.set(-42,0,-174);
+ well.add(new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.2,.8,16),M2.slate));
+ well.children[0].position.y=.4;
+ [-1,1].forEach(s=>well.add(box(.12,2.2,.12,M.wood,s,1.1,0)));
+ well.add(box(2.3,.12,.12,M.wood,0,2.2,0));
+ scene.add(well);addC(-42,-174,1.4);
+ plight(0xffa850,1.4,30,-42,4,-174);
+}
+
+
+/* =========================================================================
+   4. IMPERIAL PALACE (紫禁皇宫) — Far North beyond the Temple
+========================================================================= */
+{
+ stonePath(28,44,0,-134);
+ flat(68,70,0,-184,stoneTex.clone(),.015);
+ /* Palace Perimeter Walls & Meridian Gate */
+ wall(-34,-184,.8,68);wall(34,-184,.8,68);wall(-20,-149,26,.8);wall(20,-149,26,.8);
+ const mgate=new THREE.Group();mgate.position.set(0,0,-149);
+ [-4.5,4.5].forEach(x=>mgate.add(box(2.4,7,2.4,M.red,x,3.5,0,true)));
+ mgate.add(box(13,2.2,2.6,M.red,0,6.8,0,true));roof(mgate,7.9,11,M.roofG);
+ mgate.add(plane(6,1.2,new THREE.MeshBasicMaterial({map:textTex('紫禁皇宫 · IMPERIAL PALACE',512,96,'#7d0c14','#f6d77c','bold 34px serif')}),0,6.8,1.35,0));
+ scene.add(mgate);plight(0xffc050,2,35,0,6,-152);
+ /* Hall of Supreme Harmony (太和殿) */
+ const pal=new THREE.Group();pal.position.set(0,0,-196);
+ for(let tier=0;tier<3;tier++){
+  pal.add(box(34-tier*4,.75,22-tier*3,M2.marble,0,.37+tier*.75,0));
+ }
+ pal.add(box(24,8.5,14,M.red,0,6.5,0,true));
+ roof(pal,10.8,24,M.roofG);
+ pal.add(box(15,4.2,9,M.red,0,12.8,0,true));
+ roof(pal,14.9,15,M.roofG);
+ for(let i=-4;i<=4;i++)pal.add(box(.65,8.5,.65,M.gold,i*2.6,6.5,7.2));
+ pal.add(plane(5,5.5,M.door,0,5.2,7.1,0));
+ pal.add(plane(7,1.4,new THREE.MeshBasicMaterial({map:textTex('太和殿 · SUPREME HARMONY',512,96,'#7d0c14','#f6d77c','bold 32px serif')}),0,9.8,7.2,0));
+ scene.add(pal);addC(0,-196,11);
+ /* Golden Dragon Pillars lining the Imperial Courtyard */
+ for(let z=-158;z>=-184;z-=8){
+  [-11,11].forEach(x=>{pole(x,z,5.5);addLan(x,5.8,z);});
+ }
+ plight(0xffb840,2.5,55,0,8,-182);
+}
+
+
+/* =========================================================================
+   5. CELESTIAL MOUNTAIN TEMPLE & DRAGON CAVERN (天界圣殿与龙穴) — Peak
+========================================================================= */
+{
+ /* Sacred Path & Dragon Cavern Archway */
+ stonePath(14,24,0,-228);
+ flat(60,52,0,-262,M2.marble,.02);
+ const cav=new THREE.Group();cav.position.set(0,0,-228);
+ [-5.5,5.5].forEach(x=>{const r=new THREE.Mesh(new THREE.DodecahedronGeometry(3.8,1),M2.rock);r.scale.set(1.1,2.2,1.6);r.position.set(x,3.5,0);cav.add(r);addC(x,-228,3.2);});
+ const archR=new THREE.Mesh(new THREE.BoxGeometry(14,2.8,5),M2.rock);archR.position.set(0,7.5,0);cav.add(archR);
+ cav.add(plane(5.5,1,new THREE.MeshBasicMaterial({map:textTex('潜龙洞 · DRAGON CAVERN',440,80,'#1a1e2e','#f6d77c','bold 30px serif')}),0,6.2,2.6,0));
+ scene.add(cav);plight(0x55ccff,1.6,24,0,4,-228);
+
+
+ /* Celestial Summit Temple & Twin Pagodas */
+ pagoda(-18,-258,5,4.8);
+ pagoda(18,-258,5,4.8);
+ const st=new THREE.Group();st.position.set(0,0,-272);
+ st.add(box(22,1.2,16,M2.marble,0,.6,0));
+ st.add(box(16,7.5,11,M.red,0,4.9,0,true));roof(st,8.7,16,M.roofG);
+ st.add(box(9,3.8,7,M.red,0,10.6,0,true));roof(st,12.5,9,M.roofG);
+ st.add(plane(6.5,1.3,new THREE.MeshBasicMaterial({map:textTex('天界圣殿 · CELESTIAL TEMPLE',512,96,'#7d0c14','#f6d77c','bold 30px serif')}),0,7.8,5.6,0));
+ scene.add(st);addC(0,-272,7.5);
+ plight(0xffd060,2.8,60,0,7,-264);
+}
+
+
+/* =========================================================================
+   6. ANCIENT CHINESE TOWN (古韵老街) — East of Reunion Courtyard
+========================================================================= */
+{
+ flat(86,66,104,-51,stoneTex.clone(),.012);
+ stonePath(96,5,98,-47);
+ stonePath(5,60,108,-51);
+ const eg=new THREE.Group();eg.position.set(52.3,0,-47);scene.add(eg);archway(eg);
+ const esm=new THREE.MeshBasicMaterial({map:textTex('古韵老街 · ANCIENT TOWN',760,100,'#7d0c14','#f6d77c',SIGNF)});
+ eg.add(plane(5.2,.65,esm,.43,4.95,0,Math.PI/2),plane(5.2,.65,esm,-.43,4.95,0,-Math.PI/2));
+ /* Town Houses & Tea/Silk/Jade Shops */
+ const shopNames=['茶庄 TEA','丝绸 SILK','玉器 JADE','书院 BOOKS','药铺 HERBS','酒楼 INN'];
+ [[76,-64],[96,-64],[122,-64],[76,-32],[96,-32],[122,-32]].forEach((p,idx)=>{
+  const b=new THREE.Group();b.position.set(p[0],0,p[1]);
+  b.add(box(8.5,4.2,7.5,M.wood,0,2.1,0,true));
+  roof(b,4.2,8.5,M.roof);
+  b.add(box(6.5,2.6,5.5,M.red,0,5.5,0,true));
+  roof(b,6.8,6.5,M.roofG);
+  const faceZ=p[1]<-47?3.8:-3.8,ry=p[1]<-47?0:Math.PI;
+  b.add(plane(1.8,2.6,M.door,0,1.3,faceZ,ry));
+  b.add(plane(1.6,1.4,M.win,-2.4,2.2,faceZ,ry),plane(1.6,1.4,M.win,2.4,2.2,faceZ,ry));
+  b.add(plane(3.6,.8,new THREE.MeshBasicMaterial({map:textTex(shopNames[idx],256,64,'#7d0c14','#f6d77c','bold 28px serif')}),0,3.6,faceZ+(p[1]<-47?.05:-.05),ry));
+  scene.add(b);addC(p[0],p[1],4.6);
+  addLan(p[0]-2.5,3.5,p[1]+(p[1]<-47?4.3:-4.3));
+  addLan(p[0]+2.5,3.5,p[1]+(p[1]<-47?4.3:-4.3));
+ });
+ /* Ancient Town Drum Tower */
+ pagoda(136,-47,3,5.2);
+ plight(0xffa840,1.8,40,104,6,-47);
+}
+
+
+/* =========================================================================
+   7. RIVERSIDE MARKET & CANAL BRIDGES (河畔集市) — Southeast
+========================================================================= */
+{
+ flat(82,58,106,6,stoneTex.clone(),.012);
+ /* Jade Canal River running north-south at x=90 */
+ const canal=new THREE.Mesh(new THREE.PlaneGeometry(11,175),M2.water);
+ canal.rotation.x=-Math.PI/2;canal.position.set(90,.03,-45);scene.add(canal);
+ /* Two Arched Marble Bridges across the Canal */
+ archedBridge(90,-12,0,13,3.6);
+ archedBridge(90,14,0,13,3.6);
+ /* Riverside Market Stalls (Dumplings, Silk Lanterns, Tea, Zodiac Charms) */
+ const mStalls=[
+  [76,-6,'饺子铺 · DUMPLINGS',0xa3121b],
+  [76,12,'花灯坊 · LANTERN CRAFT',0x6a2c91],
+  [106,-6,'茗茶轩 · IMPERIAL TEA',0x164a3c],
+  [106,12,'吉祥阁 · LUCKY CHARMS',0x8c0f16],
+  [124,2,'百果园 · SPRING FRUITS',0x2b6e3e]
+ ];
+ mStalls.forEach(s=>{
+  const g=stall(s[0],s[1],s[2],pm(s[3]));
+  g.add(box(3.2,.85,1.2,M.wood,0,.42,1.1),box(3.4,.1,1.4,M.gold,0,.9,1.1));
+  addC(s[0],s[1],2);
+  addLan(s[0],3.4,s[1]+1.2);
+ });
+ /* Moored Festival Sampan Boats on the Canal */
+ [-26,2,24].forEach((bz,i)=>{
+  const bt=new THREE.Group();bt.position.set(90,.12,bz);
+  const hull=new THREE.Mesh(new THREE.BoxGeometry(2.1,.45,5.4),M.wood);bt.add(hull);
+  const can=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,2.6,12,1,true,0,Math.PI),M.red);
+  can.rotation.z=Math.PI/2;can.rotation.y=Math.PI/2;can.position.y=.5;bt.add(can);
+  scene.add(bt);addLan(90,1.6,bz);
+ });
+ plight(0xff9a3a,1.8,45,98,6,4);
+}
+
+
+/* =========================================================================
+   8. JADE LAKE & MOON PAVILIONS (翡翠湖) — Northeast
+========================================================================= */
+{
+ flat(84,70,105,-110,M2.grass,.01);
+ /* Large Jade Lake */
+ const lake=new THREE.Mesh(new THREE.CircleGeometry(27,56),M2.water);
+ lake.rotation.x=-Math.PI/2;lake.position.set(105,.04,-108);scene.add(lake);
+ const lrim=new THREE.Mesh(new THREE.TorusGeometry(27.2,.3,8,64),M2.marble);
+ lrim.rotation.x=Math.PI/2;lrim.position.set(105,.18,-108);scene.add(lrim);
+ /* Central Lake Island & Moon Viewing Pavilion */
+ const isl=new THREE.Mesh(new THREE.CylinderGeometry(10.5,11.2,.35,36),M2.grass);
+ isl.position.set(105,.18,-108);scene.add(isl);
+ const mp=new THREE.Group();mp.position.set(105,.35,-108);
+ mp.add(box(6.5,.4,6.5,M2.marble,0,.2,0));
+ [[-2.8,-2.8],[2.8,-2.8],[-2.8,2.8],[2.8,2.8]].forEach(p=>mp.add(box(.32,4.2,.32,M.red,p[0],2.3,p[1])));
+ roof(mp,4.4,6.5,M.roofG);
+ mp.add(plane(4.2,.8,new THREE.MeshBasicMaterial({map:textTex('望月亭 · MOON PAVILION',340,64,'#7d0c14','#f6d77c','bold 26px serif')}),0,3.8,3.3,0));
+ scene.add(mp);addC(105,-108,3.2);
+ /* Four Zigzag / Arched Bridges connecting the Island */
+ archedBridge(105,-88,Math.PI/2,19,2.8);
+ archedBridge(105,-128,Math.PI/2,19,2.8);
+ archedBridge(85,-108,0,19,2.8);
+ archedBridge(125,-108,0,19,2.8);
+ /* Cherry Blossom Trees around Jade Lake */
+ for(let a=0;a<12;a++){
+  const ang=a/12*6.283;
+  tree(105+Math.cos(ang)*31,-108+Math.sin(ang)*31);
+  addLan(105+Math.cos(ang)*28.5,3.5,-108+Math.sin(ang)*28.5);
+ }
+ plight(0x66d9ff,1.8,55,105,6,-108);
+}
+
+
+/* =========================================================================
+   REALISTIC CHINESE CULTURAL WILDLIFE & ALL 12 CHINESE ZODIAC ANIMALS
+   - Giant Pandas (eating bamboo in Bamboo Forest)
+   - Red-Crowned Cranes (flying gracefully over Jade Lake & Scholar Garden)
+   - Golden Snub-Nosed Monkeys (leaping between bamboo & mountain trees)
+   - Sika Deer (roaming Scholar Garden & Mountain Village)
+   - Koi Fish (swimming smoothly in Jade Lake, Scholar Garden Pond, & Canal)
+   - Celestial Azure Dragon (soaring around Celestial Mountain Temple)
+   - All 12 Chinese Zodiac Animals scattered across the realm to discover!
+========================================================================= */
+const ANIMALS=[];
+
+
+function createAnimalMesh(type,colMat){
+ const g=new THREE.Group();
+ const add=(geo,mat,x,y,z,sx,sy,sz)=>{
+  const m=new THREE.Mesh(geo,mat);
+  m.position.set(x,y,z);
+  if(sx!==undefined)m.scale.set(sx,sy||sx,sz||sx);
+  m.castShadow=true;g.add(m);return m;
+ };
+ if(type==='panda'){
+  add(new THREE.SphereGeometry(.65,14,12),M2.furWhite,0,.75,0,.9,.85,1.25);
+  add(new THREE.SphereGeometry(.42,14,12),M2.furWhite,0,1.25,.75,1,.95,.95);
+  [-1,1].forEach(s=>{
+   add(new THREE.SphereGeometry(.14,8,8),M2.furBlack,s*.32,1.62,.68);
+   add(new THREE.SphereGeometry(.11,8,8),M2.furBlack,s*.18,1.32,1.12,1.1,1.3,.5);
+   add(new THREE.CylinderGeometry(.16,.15,.55,8),M2.furBlack,s*.36,.32,.48);
+   add(new THREE.CylinderGeometry(.16,.15,.55,8),M2.furBlack,s*.36,.32,-.48);
+  });
+  add(new THREE.BoxGeometry(.95,.48,.7),M2.furBlack,0,.92,.35);
+  /* Bamboo shoot held in paws */
+  const stalk=add(new THREE.CylinderGeometry(.04,.04,1.1,6),M2.bamboo,.22,.95,.98);
+  stalk.rotation.set(.4,0,-.3);
+ } else if(type==='crane'){
+  add(new THREE.SphereGeometry(.38,12,10),M2.furWhite,0,1.1,0,.75,.7,1.35);
+  add(new THREE.CylinderGeometry(.06,.09,.75,8),M2.furWhite,0,1.55,.45);
+  add(new THREE.SphereGeometry(.14,10,8),M2.furWhite,0,1.95,.55);
+  add(new THREE.SphereGeometry(.09,8,8),M.red,0,2.04,.55);
+  add(new THREE.ConeGeometry(.04,.38,6),M.gold,0,1.93,.82).rotation.x=Math.PI/2;
+  const wL=add(new THREE.BoxGeometry(1.1,.06,.55),M2.furWhite,-.65,1.18,0);
+  const wR=add(new THREE.BoxGeometry(1.1,.06,.55),M2.furWhite,.65,1.18,0);
+  g.userData.wings=[wL,wR];
+ } else if(type==='monkey'){
+  add(new THREE.SphereGeometry(.34,12,10),M2.furGold,0,.85,0,.85,1.1,.8);
+  add(new THREE.SphereGeometry(.26,12,10),M2.furGold,0,1.32,.15);
+  add(new THREE.SphereGeometry(.16,10,8),M2.marble,0,1.3,.32,1,1,.6);
+  const tail=add(new THREE.CylinderGeometry(.04,.03,1.1,6),M2.furGold,0,1.1,-.45);
+  tail.rotation.x=-.7;
+  [-1,1].forEach(s=>{
+   add(new THREE.CylinderGeometry(.07,.06,.5,6),M2.furGold,s*.24,.35,.1);
+   add(new THREE.CylinderGeometry(.06,.05,.55,6),M2.furGold,s*.32,.95,.25).rotation.x=-.6;
+  });
+ } else if(type==='deer'){
+  add(new THREE.SphereGeometry(.48,12,10),M2.furGold,0,1.05,0,.75,.8,1.45);
+  add(new THREE.CylinderGeometry(.12,.18,.65,8),M2.furGold,0,1.5,.55).rotation.x=.35;
+  add(new THREE.SphereGeometry(.22,10,8),M2.furGold,0,1.82,.75,.85,.85,1.25);
+  [-1,1].forEach(s=>{
+   add(new THREE.CylinderGeometry(.06,.05,.75,6),M2.furGold,s*.24,.45,.45);
+   add(new THREE.CylinderGeometry(.06,.05,.75,6),M2.furGold,s*.24,.45,-.45);
+   add(new THREE.CylinderGeometry(.025,.02,.55,5),M.gold,s*.12,2.15,.68).rotation.z=s*.25;
+  });
+ } else if(type==='koi'){
+  const mat=colMat||M2.koiOrange;
+  add(new THREE.SphereGeometry(.24,12,8),mat,0,.15,0,.65,.75,1.85);
+  const tail=add(new THREE.ConeGeometry(.22,.45,4),mat,0,.15,-.52);
+  tail.rotation.x=-Math.PI/2;
+  g.userData.tail=tail;
+ } else if(type==='zodiac'){
+  const mat=colMat||M.gold;
+  add(new THREE.SphereGeometry(.42,12,10),mat,0,.75,0,.85,.85,1.3);
+  add(new THREE.SphereGeometry(.28,12,10),mat,0,1.18,.48);
+  [-1,1].forEach(s=>{
+   add(new THREE.ConeGeometry(.09,.28,6),M.red,s*.16,1.48,.45);
+   add(new THREE.CylinderGeometry(.09,.08,.5,6),mat,s*.24,.32,.35);
+   add(new THREE.CylinderGeometry(.09,.08,.5,6),mat,s*.24,.32,-.35);
+  });
+  const ped=add(new THREE.CylinderGeometry(.7,.8,.22,16),M2.marble,0,.11,0);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffd24a,transparent:true,opacity:.65,blending:THREE.AdditiveBlending,depthWrite:false}));
+  halo.scale.set(2.4,2.4,1);halo.position.y=1.1;g.add(halo);
+ }
+ return g;
+}
+
+
+/* Spawn Giant Pandas in Bamboo Forest */
+[[-78,-62],[-96,-88],[-118,-76]].forEach((p,i)=>{
+ const m=createAnimalMesh('panda');m.position.set(p[0],0,p[1]);m.rotation.y=i*1.8;scene.add(m);
+ ANIMALS.push({g:m,type:'panda',bx:p[0],bz:p[1],ph:i*2});
+});
+
+
+/* Spawn Red-Crowned Cranes over Jade Lake & Scholar Garden */
+[[105,-108,16,8],[105,-108,22,11],[-104,-166,14,7.5]].forEach((p,i)=>{
+ const m=createAnimalMesh('crane');m.position.set(p[0],p[3],p[1]);scene.add(m);
+ ANIMALS.push({g:m,type:'crane',cx:p[0],cz:p[1],r:p[2],h:p[3],ph:i*2.1});
+});
+
+
+/* Spawn Golden Snub-Nosed Monkeys in Bamboo Forest & Mountain Village */
+[[-114,-56],[-74,-92],[-50,-168]].forEach((p,i)=>{
+ const m=createAnimalMesh('monkey');m.position.set(p[0],0,p[1]);scene.add(m);
+ ANIMALS.push({g:m,type:'monkey',bx:p[0],bz:p[1],ph:i*1.7});
+});
+
+
+/* Spawn Sika Deer in Scholar Garden & Mountain Village */
+[[-92,-154],[-116,-178],[-36,-184]].forEach((p,i)=>{
+ const m=createAnimalMesh('deer');m.position.set(p[0],0,p[1]);scene.add(m);
+ ANIMALS.push({g:m,type:'deer',cx:p[0],cz:p[1],r:5.5,ph:i*2.3});
+});
+
+
+/* Spawn Koi Fish swimming in Jade Lake, Scholar Garden Pond, & Canal */
+for(let i=0;i<14;i++){
+ const loc=i<7?[105,-108,R(12,23)]:i<11?[-104,-166,R(3,8.5)]:[90,-8,R(2,4)];
+ const m=createAnimalMesh('koi',i%2?M2.koiOrange:M.gold);
+ m.position.set(loc[0],.06,loc[1]);scene.add(m);
+ ANIMALS.push({g:m,type:'koi',cx:loc[0],cz:loc[1],r:loc[2],sp:R(.35,.65)*(i%2?1:-1),ph:i*1.3});
+}
+
+
+/* All 12 Chinese Zodiac Animals across the World */
+const ZODIAC_DATA=[
+ {id:'rat',cn:'鼠',py:'Shǔ',en:'Rat — Quick-witted, resourceful & charming',x:88,z:-24,loc:'Riverside Market',mat:M2.furGrey},
+ {id:'ox',cn:'牛',py:'Niú',en:'Ox — Diligent, dependable & strong',x:-58,z:-176,loc:'Mountain Village',mat:M2.furBrown},
+ {id:'tiger',cn:'虎',py:'Hǔ',en:'Tiger — Brave, confident & competitive',x:-124,z:-98,loc:'Bamboo Forest',mat:M2.furGold},
+ {id:'rabbit',cn:'兔',py:'Tù',en:'Rabbit — Gentle, elegant & compassionate',x:-42,z:-54,loc:'Lucky Lantern Garden',mat:M2.furWhite},
+ {id:'dragon',cn:'龙',py:'Lóng',en:'Dragon — Noble, energetic & auspicious',x:0,z:-248,loc:'Dragon Cavern',mat:M.gold},
+ {id:'snake',cn:'蛇',py:'Shé',en:'Snake — Enigmatic, wise & intuitive',x:-118,z:-146,loc:'Scholar Garden',mat:M2.jade},
+ {id:'horse',cn:'马',py:'Mǎ',en:'Horse — Animated, active & free-spirited',x:132,z:-58,loc:'Ancient Town',mat:M2.furBrown},
+ {id:'goat',cn:'羊',py:'Yáng',en:'Goat — Calm, gentle & artistic',x:-26,z:-196,loc:'Mountain Village',mat:M2.furWhite},
+ {id:'monkey',cn:'猴',py:'Hóu',en:'Monkey — Sharp, curious & mischievous',x:-82,z:-52,loc:'Bamboo Forest',mat:M2.furGold},
+ {id:'rooster',cn:'鸡',py:'Jī',en:'Rooster — Observant, hardworking & courageous',x:126,z:18,loc:'Riverside Market',mat:M.red},
+ {id:'dog',cn:'狗',py:'Gǒu',en:'Dog — Loyal, honest & kind-hearted',x:44,z:-56,loc:'Reunion Courtyard',mat:M2.furGold},
+ {id:'pig',cn:'猪',py:'Zhū',en:'Pig — Generous, compassionate & diligent',x:128,z:-126,loc:'Jade Lake Shore',mat:M2.furWhite}
+];
+
+
+ZODIAC_DATA.forEach(z=>{
+ const m=createAnimalMesh('zodiac',z.mat);
+ m.position.set(z.x,0,z.z);scene.add(m);
+ z.mesh=m;
+ inter.push({
+  x:z.x,z:z.z,r:3.8,
+  get label(){return `Blessing of the ${z.en.split(' — ')[0]} (${z.cn} ${z.py})`;},
+  fn:()=>{
+   const first=!zodiacFound.has(z.id);
+   zodiacFound.add(z.id);
+   sfx.chime();
+   for(let k=0;k<45;k++)emit(z.x,1.2,z.z,R(-2.5,2.5),R(1,4),R(-2.5,2.5),0xffd24a,1.5,3);
+   if(first)addCoins(12,`Zodiac Spirit: ${z.cn}`);
+   factCard({icon:'🐲',title:`CHINESE ZODIAC (${zodiacFound.size}/12)`,cn:z.cn,py:z.py,en:z.en,msg:`Found in ${z.loc}. Collect all 12 Zodiac Spirits across the Celestial Realm to unlock the Celestial Zodiac Master achievement!`});
+   setQuest();
+  }
+ });
+});
+
+
+/* =========================================================================
+   ADDITIONAL NPCs, CULTURAL SIDE QUESTS & COLLECTIBLE RELICS
+========================================================================= */
+const EXTRA_NPCS=[
+ {name:'Master Lin (竹林隐士)',x:-86,z:-71,rob:0x164a3c,hat:true,
+  questId:'bamboo_tea',title:'Bamboo Tea Ceremony',reward:18,
+  msg:'Welcome to the Bamboo Forest! Listen to the wind in the stalks and share a cup of spring mountain tea. (+18 🪙)'},
+ {name:'Lady Su (园林画师)',x:-104,z:-153,rob:0x6a2c91,hat:false,
+  questId:'garden_poem',title:'Garden Poetry Stroll',reward:18,
+  msg:'The reflection of lanterns on the lotus pond inspires spring verse! Take this poetry scroll as a keepsake. (+18 🪙)'},
+ {name:'Elder Zhao (山村长老)',x:-42,z:-171,rob:0x7a4b2a,hat:true,
+  questId:'village_harvest',title:'Mountain Harvest Blessing',reward:20,
+  msg:'Our mountain village sends fresh tangerines and sweet rice cakes down to Lantern Street every New Year! (+20 🪙)'},
+ {name:'Imperial Guard Chen (御前侍卫)',x:0,z:-164,rob:0xa3121b,hat:true,
+  questId:'palace_audience',title:'Imperial Palace Audience',reward:25,
+  msg:'The Emperor decrees peace, bountiful harvests, and joy throughout the realm this Spring Festival! (+25 🪙)'},
+ {name:'Merchant Mei (古镇掌柜)',x:108,z:-47,rob:0xd9a826,hat:false,
+  questId:'town_silk',title:'Ancient Town Silk Trade',reward:18,
+  msg:'Finest Suzhou silk ribbons and embroidered festival sachets! May your path always be smooth. (+18 🪙)'},
+ {name:'Abbot Hui (天界高僧)',x:0,z:-262,rob:0xe0603a,hat:false,
+  questId:'summit_prayer',title:'Celestial Summit Prayer',reward:30,
+  msg:'You have climbed to the Celestial Mountain Temple above the clouds! May all twelve zodiac stars shine upon you. (+30 🪙)'}
+];
+
+
+EXTRA_NPCS.forEach(n=>{
+ const p=person(n.rob,1.05,n.hat,true);
+ p.position.set(n.x,0,n.z);
+ IDLE.push({g:p,idle:1,ph:0,pause:0});
+ inter.push({
+  x:n.x,z:n.z,r:4.2,
+  label:`Speak with ${n.name}`,
+  fn:()=>{
+   const first=!sideQuestsDone.has(n.questId);
+   sideQuestsDone.add(n.questId);
+   sfx.chime();
+   if(first)addCoins(n.reward,n.title);
+   toast(`🏮 ${n.name}: ${n.msg}`,5500);
+   setQuest();
+  }
+ });
+});
+
+
+/* 8 Collectible Cultural Relics across the Expanded World */
+const RELICS=[
+ {id:'jade_flute',name:'Jade Bamboo Flute (翠玉笛)',x:-124,z:-64,desc:'Carved from emerald bamboo, its melody calms the forest.'},
+ {id:'scholar_brush',name:'Imperial Calligraphy Brush (御用毛笔)',x:-124,z:-181,desc:'Used to write golden spring couplets in the Scholar Garden.'},
+ {id:'village_drum',name:'Harvest Waist Drum (丰收腰鼓)',x:-54,z:-188,desc:'Beaten during mountain village New Year dances.'},
+ {id:'imperial_seal',name:'Dragon Jade Seal (传国玉玺)',x:16,z:-188,desc:'Symbol of celestial harmony from the Imperial Palace.'},
+ {id:'celestial_pearl',name:'Luminous Dragon Pearl (夜明龙珠)',x:0,z:-232,desc:'Found inside Dragon Cavern, glowing with starlight.'},
+ {id:'silk_fan',name:'Embroidered Silk Fan (苏绣团扇)',x:84,z:-58,desc:'Painted with plum blossoms from Ancient Town.'},
+ {id:'canal_compass',name:'Mariner Feng Shui Compass (罗盘)',x:90,z:22,desc:'Used by river merchants at the Riverside Market.'},
+ {id:'moon_mirror',name:'Silver Moon Mirror (望月铜镜)',x:105,z:-104,desc:'Reflects the full moon above Jade Lake.'}
+];
+
+
+RELICS.forEach(r=>{
+ const g=new THREE.Group();
+ const orb=new THREE.Mesh(new THREE.OctahedronGeometry(.38,0),new THREE.MeshStandardMaterial({color:0x4fd1ff,emissive:0x1166aa,metalness:.8,roughness:.2}));
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x66e0ff,transparent:true,opacity:.75,blending:THREE.AdditiveBlending,depthWrite:false}));
+ sp.scale.set(2.2,2.2,1);g.add(orb,sp);
+ g.position.set(r.x,1.1,r.z);scene.add(g);
+ r.mesh=g;
+});
+
+
+/* =========================================================================
+   DAY-AND-NIGHT CYCLE & DYNAMIC WEATHER SYSTEM
+========================================================================= */
+const DAY_MODES=[
+ {name:'🌙 Midnight Festival',bg:0x070b24,fog:0x0b1030,hemiSky:0x5568b8,hemiGnd:0x2a1020,hemiInt:.65,dirCol:0x9fb4ff,dirInt:.8,moonVis:true},
+ {name:'🌅 Golden Dawn',bg:0x2b182e,fog:0x4a2538,hemiSky:0xffa07a,hemiGnd:0x3d1c24,hemiInt:.95,dirCol:0xffb870,dirInt:1.15,moonVis:true},
+ {name:'☀️ Bright Spring Day',bg:0x4a88c7,fog:0x7bb2e0,hemiSky:0xdbeeff,hemiGnd:0x4a5d3a,hemiInt:1.3,dirCol:0xfff4d6,dirInt:1.5,moonVis:false},
+ {name:'🌇 Lantern Sunset',bg:0x3b1224,fog:0x5c1d30,hemiSky:0xff7b54,hemiGnd:0x2d1020,hemiInt:.9,dirCol:0xff884d,dirInt:1.1,moonVis:true}
+];
+const WEATHER_MODES=[
+ {name:'✨ Clear Sky',fogDens:.0042,col:0xffb7c8,size:.3,speed:.7},
+ {name:'🌸 Blossom Breeze',fogDens:.0046,col:0xff9ec0,size:.42,speed:1.1},
+ {name:'🌫️ Lantern Mist',fogDens:.0088,col:0xdde8ff,size:.28,speed:.45},
+ {name:'❄️ Golden Snow',fogDens:.0055,col:0xfff6d6,size:.38,speed:.85}
+];
+let dayPhase=0,weatherPhase=0;
+
+
+function applyEnv(){
+ const d=DAY_MODES[dayPhase],w=WEATHER_MODES[weatherPhase];
+ scene.background.setHex(d.bg);
+ scene.fog.color.setHex(d.fog);
+ scene.fog.density=w.fogDens;
+ hemiLight.color.setHex(d.hemiSky);
+ hemiLight.groundColor.setHex(d.hemiGnd);
+ hemiLight.intensity=d.hemiInt;
+ moonL.color.setHex(d.dirCol);
+ moonL.intensity=d.dirInt;
+ moon.visible=d.moonVis;
+ pet.material.color.setHex(w.col);
+ pet.material.size=w.size;
+ if($('timeStr'))$('timeStr').textContent=`${d.name} · ${w.name}`;
+}
+function cycleDay(){dayPhase=(dayPhase+1)%DAY_MODES.length;applyEnv();sfx.blip();toast(`Sky changed to ${DAY_MODES[dayPhase].name}`,2200);}
+function cycleWeather(){weatherPhase=(weatherPhase+1)%WEATHER_MODES.length;applyEnv();sfx.blip();toast(`Weather changed to ${WEATHER_MODES[weatherPhase].name}`,2200);}
+
+
+function getCurrentZone(x,z){
+ if(z<-236)return'🏔️ Celestial Mountain Temple';
+ if(z<-216)return'🐉 Dragon Cavern';
+ if(z<-148&&Math.abs(x)<=35)return'🏯 Imperial Palace';
+ if(x<-66&&z<-134)return'🌿 Traditional Scholar Garden';
+ if(x<-16&&z<-152)return'🏡 Mountain Village';
+ if(x<-52&&z>=-134&&z<=-34)return'🎋 Bamboo Forest';
+ if(x>64&&z<-78)return'🌊 Jade Lake';
+ if(x>62&&z>=-82&&z<=-20)return'🏮 Ancient Chinese Town';
+ if(x>64&&z>-22)return'⛵ Riverside Market';
+ if(x<-24&&z>=-62&&z<=-33)return'🌺 Lucky Lantern Garden';
+ if(x>24&&z>=-62&&z<=-33)return'🥢 Reunion Courtyard';
+ if(z<-62)return'⛩️ Temple Approach';
+ if(z<=-33)return'🐲 Celestial Festival Plaza';
+ return'🏮 Lantern Street';
+}
+
+
+let lastZone='';
+function expansionUpdate(dt){
+ /* Update Current Zone HUD */
+ const zn=getCurrentZone(player.x,player.z);
+ if(zn!==lastZone){
+  lastZone=zn;
+  visitedZones.add(zn);
+  if($('zoneTitle'))$('zoneTitle').textContent=zn;
+ }
+
+
+ /* Animate Wildlife & Zodiac Spirits */
+ ANIMALS.forEach(a=>{
+  if(a.type==='panda'){
+   a.g.rotation.z=Math.sin(T*2.5+a.ph)*.06;
+   a.g.position.y=Math.abs(Math.sin(T*3+a.ph))*.03;
+  } else if(a.type==='crane'){
+   const ang=T*.28+a.ph;
+   const nx=a.cx+Math.cos(ang)*a.r,nz=a.cz+Math.sin(ang)*a.r;
+   a.g.rotation.y=Math.atan2(nx-a.g.position.x,nz-a.g.position.z);
+   a.g.position.set(nx,a.h+Math.sin(T*2+a.ph)*.7,nz);
+   if(a.g.userData.wings){
+    const fl=Math.sin(T*6+a.ph)*.45;
+    a.g.userData.wings[0].rotation.z=fl;
+    a.g.userData.wings[1].rotation.z=-fl;
+   }
+  } else if(a.type==='monkey'){
+   const jump=Math.max(0,Math.sin(T*3.2+a.ph));
+   a.g.position.y=jump*1.35;
+   a.g.position.x=a.bx+Math.sin(T*1.6+a.ph)*1.8;
+   a.g.rotation.y=Math.cos(T*1.6+a.ph)>0?Math.PI/2:-Math.PI/2;
+  } else if(a.type==='deer'){
+   const ang=T*.35+a.ph;
+   const nx=a.cx+Math.cos(ang)*a.r,nz=a.cz+Math.sin(ang)*a.r;
+   a.g.rotation.y=Math.atan2(nx-a.g.position.x,nz-a.g.position.z);
+   a.g.position.set(nx,Math.abs(Math.sin(T*5+a.ph))*.06,nz);
+  } else if(a.type==='koi'){
+   const ang=T*a.sp+a.ph;
+   const nx=a.cx+Math.cos(ang)*a.r,nz=a.cz+Math.sin(ang)*a.r;
+   a.g.rotation.y=Math.atan2(nx-a.g.position.x,nz-a.g.position.z);
+   a.g.position.set(nx,.06,nz);
+   if(a.g.userData.tail)a.g.userData.tail.rotation.y=Math.sin(T*10+a.ph)*.45;
+  }
+ });
+
+
+ ZODIAC_DATA.forEach((z,i)=>{
+  if(z.mesh){
+   z.mesh.rotation.y+=dt*.7;
+   z.mesh.position.y=Math.sin(T*2+i)*.08;
+  }
+ });
+
+
+ /* Check Relic Collection */
+ RELICS.forEach((r,i)=>{
+  if(treasuresFound.has(r.id))return;
+  r.mesh.rotation.y+=dt*1.8;
+  r.mesh.position.y=1.1+Math.sin(T*2.5+i)*.15;
+  if(state==='play'&&Math.hypot(player.x-r.x,player.z-r.z)<2.2){
+   treasuresFound.add(r.id);
+   r.mesh.visible=false;
+   sfx.chime();
+   for(let k=0;k<35;k++)emit(r.x,1.2,r.z,R(-2.5,2.5),R(0,3.5),R(-2.5,2.5),0x66e0ff,1.4,3);
+   addCoins(15,'Cultural Relic');
+   toast(`🏺 Relic Found: ${r.name}!`,4000);
+   setQuest();
+  }
+ });
+}
+
+
+/* =========================================================================
+   WORLD MAP (G), QUEST & ZODIAC JOURNAL (J), INVENTORY / BAG (I)
+========================================================================= */
+const MAP_REGIONS=[
+ {name:'Lantern Street',cn:'灯笼街',x:0,z:15,col:'#ff4a3a'},
+ {name:'Festival Plaza',cn:'中心广场',x:0,z:-47,col:'#ffd24a'},
+ {name:'Lucky Lantern Garden',cn:'幸运灯笼园',x:-38,z:-47,col:'#ff6ec7'},
+ {name:'Reunion Courtyard',cn:'团圆院',x:38,z:-47,col:'#ffb52e'},
+ {name:'Bamboo Forest',cn:'翠竹林',x:-94,z:-74,col:'#3ddc84'},
+ {name:'Scholar Garden',cn:'苏州园林',x:-104,z:-166,col:'#3ddc84'},
+ {name:'Mountain Village',cn:'青云山村',x:-42,z:-178,col:'#c48bff'},
+ {name:'Imperial Palace',cn:'紫禁皇宫',x:0,z:-186,col:'#ffd24a'},
+ {name:'Celestial Temple',cn:'天界圣殿',x:0,z:-264,col:'#ffd24a'},
+ {name:'Ancient Town',cn:'古韵老街',x:104,z:-48,col:'#ffb52e'},
+ {name:'Riverside Market',cn:'河畔集市',x:102,z:8,col:'#35b8ff'},
+ {name:'Jade Lake',cn:'翡翠湖',x:105,z:-108,col:'#35b8ff'}
+];
+
+
+function worldToMap(wx,wz){
+ /* World bounds: x [-155..165], z [-295..65] */
+ const mx=((wx+155)/320)*500+20;
+ const my=((wz+295)/360)*500+20;
+ return[mx,my];
+}
+function mapToWorld(mx,my){
+ const wx=((mx-20)/500)*320-155;
+ const wz=((my-20)/500)*360-295;
+ return[wx,wz];
+}
+
+
+function renderWorldMap(){
+ const c=$('wmapCanvas'),g=c.getContext('2d');
+ g.fillStyle='#080d22';g.fillRect(0,0,540,540);
+ /* Grid */
+ g.strokeStyle='rgba(226,184,87,0.12)';g.lineWidth=1;
+ for(let i=20;i<=520;i+=50){g.beginPath();g.moveTo(i,20);g.lineTo(i,520);g.stroke();g.beginPath();g.moveTo(20,i);g.lineTo(520,i);g.stroke();}
+
+
+ const rect=(x1,z1,x2,z2,col)=>{
+  const[a,b]=worldToMap(x1,z1),[d,e]=worldToMap(x2,z2);
+  g.fillStyle=col;g.fillRect(a,b,d-a,e-b);
+ };
+ /* Regions */
+ rect(-8,-33,8,54,'rgba(226,184,87,0.35)');
+ rect(-24,-62,24,-33,'rgba(226,184,87,0.45)');
+ rect(-52,-61,-24,-34,'rgba(255,110,199,0.28)');
+ rect(24,-61,52,-34,gateOpen?'rgba(255,181,46,0.3)':'rgba(255,181,46,0.12)');
+ rect(-132,-108,-52,-40,'rgba(61,220,132,0.25)');
+ rect(-136,-198,-72,-134,'rgba(61,220,132,0.28)');
+ rect(-66,-208,-16,-152,'rgba(196,139,255,0.25)');
+ rect(-34,-218,34,-148,'rgba(255,210,74,0.32)');
+ rect(-30,-286,30,-236,'rgba(255,210,74,0.4)');
+ rect(52,-82,146,-20,'rgba(255,181,46,0.25)');
+ rect(66,-22,146,34,'rgba(53,184,255,0.22)');
+ rect(64,-146,146,-78,'rgba(53,184,255,0.25)');
+
+
+ /* Jade Lake & Canal */
+ const[lx,ly]=worldToMap(105,-108);
+ g.fillStyle='rgba(53,184,255,0.6)';g.beginPath();g.arc(lx,ly,38,0,6.283);g.fill();
+ rect(85,-130,95,32,'rgba(53,184,255,0.55)');
+
+
+ /* Labels */
+ g.font='bold 11px "Cormorant Garamond",serif';g.textAlign='center';
+ MAP_REGIONS.forEach(r=>{
+  const[rx,ry]=worldToMap(r.x,r.z);
+  g.fillStyle=r.col;g.beginPath();g.arc(rx,ry,4.5,0,6.283);g.fill();
+  g.fillStyle='#fff3d6';g.fillText(`${r.cn} ${r.name}`,rx,ry-8);
+ });
+
+
+ /* Zodiac markers */
+ ZODIAC_DATA.forEach(z=>{
+  const[zx,zy]=worldToMap(z.x,z.z);
+  g.fillStyle=zodiacFound.has(z.id)?'#8fe3a0':'#ff9ad0';
+  g.fillRect(zx-2.5,zy-2.5,5,5);
+ });
+
+
+ /* Waypoint */
+ if(waypoint){
+  const[wx,wy]=worldToMap(waypoint.x,waypoint.z);
+  g.strokeStyle='#ff6ec7';g.lineWidth=2.5;g.beginPath();g.arc(wx,wy,9,0,6.283);g.stroke();
+ }
+
+
+ /* Player */
+ const[px,py]=worldToMap(player.x,player.z);
+ g.fillStyle='#ff3b3b';g.strokeStyle='#fff';g.lineWidth=2;
+ g.beginPath();g.arc(px,py,6.5,0,6.283);g.fill();g.stroke();
+}
+
+
+$('wmapCanvas').onclick=e=>{
+ const r=$('wmapCanvas').getBoundingClientRect();
+ const mx=(e.clientX-r.left)*(540/r.width),my=(e.clientY-r.top)*(540/r.height);
+ const[wx,wz]=mapToWorld(mx,my);
+ let near=MAP_REGIONS[0],bd=1e9;
+ MAP_REGIONS.forEach(reg=>{const d=Math.hypot(wx-reg.x,wz-reg.z);if(d<bd){bd=d;near=reg;}});
+ waypoint={x:near.x,z:near.z,name:near.name};
+ $('mapInfo').innerHTML=`📍 Compass Waypoint set to <b>${near.cn} ${near.name}</b> — <button class="hbtn" id="tpBtn" style="margin-left:8px">✨ Fast Travel Here</button>`;
+ $('tpBtn').onclick=()=>{
+  if(near.name==='Reunion Courtyard'||near.name==='Ancient Town'||near.name==='Riverside Market'||near.name==='Jade Lake'){
+   if(!gateOpen){toast('Answer the Spring Festival Quiz Gate first to unlock the Eastern Realm! 🚪',3500);return;}
+  }
+  player.set(near.x,1.7,near.z+3);
+  closeAllOverlays();
+  toast(`✨ Traveled to ${near.cn} ${near.name}!`,3000);
+ };
+ renderWorldMap();
+};
+
+
+function renderJournal(){
+ const zCards=ZODIAC_DATA.map(z=>{
+  const ok=zodiacFound.has(z.id);
+  return `<div class="card ${ok?'got':''}"><b>${z.cn} (${z.py})</b> ${ok?'✔ Discovered':'○ Undiscovered'}<br><span style="font-size:13px">${ok?z.en:'Hint: Explore '+z.loc}</span></div>`;
+ }).join('');
+ const qCards=EXTRA_NPCS.map(n=>{
+  const ok=sideQuestsDone.has(n.questId);
+  return `<div class="card ${ok?'got':''}"><b>${n.title}</b> ${ok?'✔':'○'}<br><span style="font-size:13px">${n.name} · Reward: 🪙${n.reward}</span></div>`;
+ }).join('');
+ $('journalBody').innerHTML=`
+  <h3 style="color:var(--gold);margin:6px 0">🐲 Twelve Chinese Zodiac Spirits (${zodiacFound.size}/12)</h3>
+  <div class="grid2">${zCards}</div>
+  <h3 style="color:var(--gold);margin:14px 0 6px">🏮 Realm Cultural Quests (${sideQuestsDone.size}/6)</h3>
+  <div class="grid2">${qCards}</div>`;
+}
+
+
+function renderInventory(){
+ const rCards=RELICS.map(r=>{
+  const ok=treasuresFound.has(r.id);
+  return `<div class="card ${ok?'got':''}"><b>${ok?r.name:'??? Mysterious Relic'}</b><br><span style="font-size:13px">${ok?r.desc:'Hidden somewhere in the Celestial Realm.'}</span></div>`;
+ }).join('');
+ $('invBody').innerHTML=`
+  <div style="display:flex;justify-content:space-around;background:rgba(255,255,255,.06);padding:10px;border-radius:6px;margin-bottom:10px">
+   <div>🪙 Coins: <b>${coins}</b></div>
+   <div>🧧 Red Envelopes: <b>${got}/3</b></div>
+   <div>🪙 Gold Ingots: <b>${goldN}/5</b></div>
+   <div>🏮 Lucky Lanterns: <b>${lanN}/7</b></div>
+  </div>
+  <h3 style="color:var(--gold);margin:6px 0">🏺 Cultural Relics &amp; Treasures (${treasuresFound.size}/8)</h3>
+  <div class="grid2">${rCards}</div>`;
+}
+
+
+let activeModalOv=null;
+function openWorldMap(){if(state!=='play'&&state!=='ui')return;closeAllOverlays();activeModalOv='worldMapOv';state='ui';unlock();$('worldMapOv').classList.add('show');renderWorldMap();}
+function openJournal(){if(state!=='play'&&state!=='ui')return;closeAllOverlays();activeModalOv='journalOv';state='ui';unlock();$('journalOv').classList.add('show');renderJournal();}
+function openInventory(){if(state!=='play'&&state!=='ui')return;closeAllOverlays();activeModalOv='invOv';state='ui';unlock();$('invOv').classList.add('show');renderInventory();}
+function closeAllOverlays(){
+ ['worldMapOv','journalOv','invOv'].forEach(id=>$(id).classList.remove('show'));
+ if(activeModalOv){activeModalOv=null;if(state==='ui'){state='play';lock();}}
+}
+$('btnMap').onclick=openWorldMap;
+$('btnJrn').onclick=openJournal;
+$('btnInv').onclick=openInventory;
+$('btnTime').onclick=cycleDay;
+$('btnWea').onclick=cycleWeather;
+$('closeMapBtn').onclick=closeAllOverlays;
+$('closeJrnBtn').onclick=closeAllOverlays;
+$('closeInvBtn').onclick=closeAllOverlays;
+
+
+/* ---------- Build instanced lanterns (after all lanterns across original + new zones are registered!) ---------- */
+{const n=lan.length,geo=new THREE.SphereGeometry(.42,14,10),bm=c=>new THREE.MeshBasicMaterial(c);
+ const im=new THREE.InstancedMesh(geo,bm({color:0xffffff}),n),
+  ih=new THREE.InstancedMesh(geo,bm({color:0xffffff,transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false}),n),
+  ir=new THREE.InstancedMesh(new THREE.BoxGeometry(.1,.9,.03),bm({color:0xffffff}),n),o=new THREE.Object3D(),c=new THREE.Color();
+ lan.forEach((l,i)=>{o.position.set(l.x,l.y,l.z);o.scale.set(1,.85,1);o.updateMatrix();im.setMatrixAt(i,o.matrix);im.setColorAt(i,c.setHex(l.c));
+  o.scale.set(2.6,2.2,2.6);o.updateMatrix();ih.setMatrixAt(i,o.matrix);ih.setColorAt(i,c.setHex(l.c));
+  o.position.y=l.y-.85;o.scale.set(1,1,1);o.updateMatrix();ir.setMatrixAt(i,o.matrix);ir.setColorAt(i,c.setHex(i%2?0xffd24a:0xc8102e));});
+ scene.add(im,ih,ir);}
+
 
 /* ---------- Player + input ---------- */
 const player=new THREE.Vector3(0,1.7,50);let yaw=0,pitch=0,vx=0,vz=0,bob=0,drag=false;const keys={};
-function inB(x,z){return(Math.abs(x)<7.6&&z>-33&&z<54)||(Math.abs(x)<24&&z<=-33&&z>-62)||(Math.abs(x)<5.4&&z<=-62&&z>-112)||inGarden(x,z)||inCourt(x,z);}
+function inB(x,z){return(Math.abs(x)<7.6&&z>-33&&z<54)||(Math.abs(x)<24&&z<=-33&&z>-62)||(Math.abs(x)<5.4&&z<=-62&&z>-112)||inGarden(x,z)||inCourt(x,z)||inExpandedWorld(x,z);}
 function ok(x,z){if(!inB(x,z))return false;for(const c of circ){if(Math.hypot(x-c[0],z-c[1])<c[2]+.35)return false;}return true;}
 function lock(){try{const p=renderer.domElement.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
 function unlock(){try{if(document.pointerLockElement)document.exitPointerLock();}catch(e){}}
 addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
  if(e.code==='KeyM'){if(!e.repeat)toggleChanges();return;}
  if(chOpen){if(e.code==='Escape')closeChanges();return;}
+ if(activeModalOv){
+  if(e.code==='Escape'||e.code==='KeyG'||e.code==='KeyJ'||e.code==='KeyI')closeAllOverlays();
+  return;
+ }
+ if($('helpPanel').classList.contains('show')&&e.code==='Escape'){$('helpPanel').classList.remove('show');return;}
  if(e.code==='KeyN')toggleMute();
- if(state==='play'){if(e.code==='KeyE')interact();if(e.code==='KeyF')actFireworks();if(e.code==='KeyP'||e.code==='Escape')pause();}
+ if(state==='play'){
+  if(e.code==='KeyE')interact();
+  if(e.code==='KeyF')actFireworks();
+  if(e.code==='KeyG')openWorldMap();
+  if(e.code==='KeyJ')openJournal();
+  if(e.code==='KeyI')openInventory();
+  if(e.code==='KeyT')cycleDay();
+  if(e.code==='KeyV')cycleWeather();
+  if(e.code==='KeyP'||e.code==='Escape')pause();
+ }
  else if(state==='pause'&&e.code==='KeyP')resume();});
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('mousemove',e=>{if(state==='play'&&(document.pointerLockElement||drag)){yaw-=e.movementX*SENS;pitch=clamp(pitch-e.movementY*SENS,-1.3,1.3);}});
@@ -778,18 +1846,20 @@ function interact(){if(cur)cur.fn();}
 function show(id,on){$(id).classList.toggle('show',on);}
 function pause(){if(state!=='play')return;state='pause';unlock();show('pause',true);}
 function resume(){if(state!=='pause')return;show('pause',false);state='play';lock();}
-function reset(){player.set(0,1.7,50);yaw=pitch=vx=vz=0;done={};got=0;gcount=0;heldT=0;held.visible=false;rc=0;lionT=0;modal.style.display='none';skyLans.forEach(l=>scene.remove(l.m));skyLans.length=0;gset.clear();shown.clear();winPending=0;cineT=0;lightT=0;cdFire=0;goldN=0;gongHit=0;golds.forEach(o=>{o.taken=false;o.g.visible=true;});rleft=3;rhit=0;rfly=null;rclear=0;sparkT=0;spark.visible=false;rings.forEach(r=>scene.remove(r.m));rings.length=0;dragonBoost=lanternBoost=0;envs.forEach(e=>{e.taken=false;e.g.visible=true;});tinkieReset();setQuest();
+function reset(){player.set(0,1.7,50);yaw=pitch=vx=vz=0;done={};got=0;gcount=0;coins=20;if($('coinAmt'))$('coinAmt').textContent=20;heldT=0;held.visible=false;rc=0;lionT=0;modal.style.display='none';closeAllOverlays();skyLans.forEach(l=>scene.remove(l.m));skyLans.length=0;gset.clear();shown.clear();zodiacFound.clear();sideQuestsDone.clear();treasuresFound.clear();RELICS.forEach(r=>{if(r.mesh)r.mesh.visible=true;});winPending=0;cineT=0;lightT=0;cdFire=0;goldN=0;gongHit=0;golds.forEach(o=>{o.taken=false;o.g.visible=true;});rleft=3;rhit=0;rfly=null;rclear=0;sparkT=0;spark.visible=false;rings.forEach(r=>scene.remove(r.m));rings.length=0;dragonBoost=lanternBoost=0;envs.forEach(e=>{e.taken=false;e.g.visible=true;});tinkieReset();setQuest();
  ['title','pause','end'].forEach(i=>show(i,false));$('hud').style.display='block';state='play';lock();}
-function complete(){state='end';unlock();$('hud').style.display='none';$('endStats').textContent=`Activities completed: ${Object.keys(done).length} of 13 · Red envelopes: 3 of 3 · Golden ingots: ${goldN}/5 · Lucky lanterns: ${lanN}/7 · Completion ${pct()}%`;show('end',true);}
+function complete(){state='end';unlock();$('hud').style.display='none';$('endStats').textContent=`Activities: ${Object.keys(done).length}/13 · Envelopes: 3/3 · Ingots: ${goldN}/5 · Lanterns: ${lanN}/7 · Zodiac: ${zodiacFound.size}/12 · Relics: ${treasuresFound.size}/8 · Coins: ${coins} · Completion ${pct()}%`;show('end',true);}
 $('startBtn').onclick=()=>{initAudio();if(AC&&AC.resume)AC.resume();reset();};
 $('resumeBtn').onclick=resume;$('restartBtn').onclick=()=>{initAudio();reset();};$('againBtn').onclick=()=>{initAudio();reset();};$('mute').onclick=toggleMute;
 
-function movePlayer(dt){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),n=Math.hypot(f,s)||1,sp=(keys.ShiftLeft||keys.ShiftRight)?8.5:5.2;
+
+function movePlayer(dt){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),n=Math.hypot(f,s)||1,sp=(keys.ShiftLeft||keys.ShiftRight)?9.5:5.6;
  const tx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)/n*sp,tz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)/n*sp,k=Math.min(1,dt*10);vx+=(tx-vx)*k;vz+=(tz-vz)*k;
  const nx=player.x+vx*dt,nz=player.z+vz*dt;if(ok(nx,player.z))player.x=nx;if(ok(player.x,nz))player.z=nz;
  const spd=Math.hypot(vx,vz);bob+=spd*dt*1.9;camera.position.set(player.x,1.7+Math.sin(bob)*.04*Math.min(1,spd/5),player.z);camera.rotation.set(pitch,yaw,0);
  let best=null,bd=1e9;for(const it of inter){const d=Math.hypot(player.x-it.x,player.z-it.z);if(d<it.r&&d<bd){bd=d;best=it;}}
  cur=best;const p=$('prompt');p.style.display=best?'block':'none';if(best)p.textContent='Press E — '+best.label;}
+
 
 /* ---------- Per-frame world animation ---------- */
 let T=0,autoT=1;
@@ -803,16 +1873,17 @@ function world(dt){
  envs.forEach((e,i)=>{if(e.taken)return;e.g.position.y=.9+Math.sin(T*2+i)*.12;e.g.rotation.y+=dt;
   const d=Math.hypot(player.x-e.x,player.z-e.z);if(d<16&&Math.random()<.12)emit(e.x+R(-.3,.3),e.g.position.y,e.z+R(-.3,.3),0,R(.5,1.2),0,0xffd24a,1.2,-.2);
   if(state==='play'&&d<2.1){e.taken=true;e.g.visible=false;got++;sfx.chime();for(let k=0;k<40;k++)emit(e.x,1,e.z,R(-3,3),R(0,4),R(-3,3),0xffd24a,1.5,4);
-   toast(`🧧 Red envelope found! (${got}/3)`,3000);setQuest();}});
+   addCoins(20,'Red envelope');toast(`🧧 Red envelope found! (${got}/3)`,3000);setQuest();}});
  autoT-=dt;if(autoT<=0){autoT=R(2,3.5);launch(player.x+R(-40,40),player.z-R(45,90));}
  for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];r.y+=34*dt;emit(r.x,r.y,r.z,R(-.5,.5),-3,R(-.5,.5),0xffd27a,.5,2);if(r.y>=r.ty){burst(r.x,r.y,r.z,r.hex);rockets.splice(i,1);}}
- flash.intensity*=.9;updP(dt);npcUpdate(dt);peopleAnim();actUpdate(dt);moreUpdate(dt);upgradeUpdate(dt);tinkieUpdate(dt);
+ flash.intensity*=.9;updP(dt);npcUpdate(dt);peopleAnim();actUpdate(dt);moreUpdate(dt);upgradeUpdate(dt);tinkieUpdate(dt);expansionUpdate(dt);
  moonL.position.set(player.x-25,55,player.z-35);moonL.target.position.copy(player);}
+
 
 const clock=new THREE.Clock();
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(state==='pause'){renderer.render(scene,camera);return;}
  T+=dt;if(state==='play')movePlayer(dt);else if(state==='title'||state==='loading'){camera.position.set(0,1.7,50);camera.rotation.set(.05,Math.sin(T*.2)*.3,0);}
  world(dt);renderer.render(scene,camera);}
-setQuest();state='title';show('loading',false);show('title',true);frame();
+applyEnv();setQuest();state='title';show('loading',false);show('title',true);frame();
 })();
 </script></body></html>

@@ -1,0 +1,2095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Lucky Lantern Feelings · 幸运灯笼心情 — by Sarah 9F</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #9fd8f5;
+    font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  canvas { display: block; }
+
+  /* ================= SCREENS ================= */
+  .screen {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center; padding: 18px;
+    background: radial-gradient(circle at 50% 22%, #ffd08a 0%, #e63946 48%, #6d0d0d 100%);
+    z-index: 50;
+    overflow-y: auto;
+  }
+  .screen.hidden { display: none; }
+
+  .screen h1 {
+    font-size: clamp(32px, 7vw, 62px);
+    color: #fff3c4;
+    text-shadow: 0 5px 0 #7a0f0f, 0 0 30px rgba(255,205,70,.8);
+    margin: 0 0 4px; line-height: 1.05; letter-spacing: 1px;
+  }
+  .cn-title {
+    font-size: clamp(28px, 4.2vw, 40px) !important;
+    color: #ffe9a8 !important;
+    font-weight: normal !important;
+    letter-spacing: 4px !important;
+    text-shadow: 0 3px 0 #7a0f0f, 0 0 20px rgba(255,205,70,.7) !important;
+    margin: 0 0 6px !important;
+  }
+  .subtitle {
+    font-size: clamp(28px, 3.4vw, 34px);
+    color: #ffe9a8; margin: 4px 0 10px; font-weight: normal;
+  }
+  .screen .byline {
+    font-size: clamp(28px, 3.6vw, 32px);
+    color: #fff; margin: 6px 0 16px;
+    font-weight: bold; letter-spacing: 1.5px;
+    text-shadow: 0 2px 8px rgba(0,0,0,.45);
+  }
+  .lanterns-deco {
+    font-size: clamp(40px, 9vw, 66px);
+    margin-bottom: 4px; letter-spacing: 12px;
+  }
+
+  .big-btn {
+    font-family: inherit;
+    font-size: clamp(28px, 4vw, 38px);
+    font-weight: bold;
+    color: #7a0f0f;
+    background: linear-gradient(#ffe9a8, #ffc93c);
+    border: 4px solid #fff3c4;
+    border-radius: 999px;
+    padding: 16px 46px;
+    min-height: 88px;
+    min-width: 230px;
+    cursor: pointer;
+    box-shadow: 0 8px 0 #a06400, 0 12px 26px rgba(0,0,0,.4);
+    transition: transform .08s, box-shadow .08s;
+    touch-action: manipulation;
+    margin: 6px 0;
+  }
+  .big-btn:active {
+    transform: translateY(5px);
+    box-shadow: 0 3px 0 #a06400, 0 6px 16px rgba(0,0,0,.4);
+  }
+
+  .med-btn {
+    font-family: inherit;
+    font-size: clamp(28px, 3.4vw, 34px);
+    font-weight: bold;
+    color: #7a0f0f;
+    background: linear-gradient(#ffe9a8, #ffc93c);
+    border: 4px solid #fff3c4;
+    border-radius: 999px;
+    padding: 14px 30px;
+    min-height: 88px;
+    cursor: pointer;
+    box-shadow: 0 8px 0 #a06400, 0 10px 20px rgba(0,0,0,.4);
+    transition: transform .08s, box-shadow .08s, background .12s;
+    touch-action: manipulation;
+    margin: 6px;
+  }
+  .med-btn:active {
+    transform: translateY(5px);
+    box-shadow: 0 3px 0 #a06400;
+  }
+  .med-btn.on {
+    background: linear-gradient(#fff4c0, #ffd54f);
+    box-shadow: 0 8px 0 #a06400, 0 0 26px #ffd700;
+  }
+
+  .btn-row { display: flex; flex-direction: column; align-items: center; }
+  .secondary-row {
+    flex-direction: row; flex-wrap: wrap;
+    justify-content: center; align-items: center;
+    max-width: 92vw;
+    margin-top: 2px;
+  }
+
+  /* ================= LEVEL MAP ================= */
+  #lanternMap {
+    display: flex; flex-wrap: wrap;
+    justify-content: center; align-items: flex-end;
+    gap: clamp(10px, 3vw, 34px);
+    margin: 10px 0 18px;
+  }
+  .lantern-btn {
+    background: none; border: none; padding: 6px 4px;
+    cursor: pointer; touch-action: manipulation;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: transform .12s ease;
+  }
+  .lantern-btn:active { transform: scale(0.94); }
+
+  .lantern { display: flex; flex-direction: column; align-items: center; transform-origin: top center; }
+  .lantern-btn:nth-child(1) .lantern { animation: sway 2.9s ease-in-out infinite alternate; }
+  .lantern-btn:nth-child(2) .lantern { animation: sway 3.3s ease-in-out .4s infinite alternate; }
+  .lantern-btn:nth-child(3) .lantern { animation: sway 3.1s ease-in-out .8s infinite alternate; }
+  @keyframes sway {
+    from { transform: rotate(-3.5deg); }
+    to   { transform: rotate(3.5deg); }
+  }
+  .lantern-cap {
+    width: 46px; height: 16px; border-radius: 8px;
+    background: linear-gradient(#ffe9a8, #f9c74f);
+    box-shadow: 0 2px 0 #a06400;
+  }
+  .lantern-body {
+    width: clamp(88px, 22vw, 118px);
+    height: clamp(94px, 23vw, 124px);
+    border-radius: 50% 50% 46% 46% / 54% 54% 46% 46%;
+    background: radial-gradient(circle at 35% 28%, #ff7a6b, #d32f2f 55%, #8e1b1b 100%);
+    border: 4px solid #f9c74f;
+    display: flex; align-items: center; justify-content: center;
+    font-size: clamp(38px, 9vw, 54px); font-weight: bold;
+    color: #fff3c4;
+    text-shadow: 0 4px 0 #7a0f0f, 0 0 18px rgba(255,215,0,.6);
+    box-shadow: 0 10px 26px rgba(0,0,0,.45), inset 0 0 26px rgba(255,210,90,.35);
+  }
+  .lantern-tassel {
+    width: 8px; height: 26px; border-radius: 4px;
+    background: linear-gradient(#f9c74f, #c9971f);
+  }
+  .lantern-label {
+    font-size: clamp(28px, 3.2vw, 32px);
+    font-weight: bold; color: #fff3c4;
+    text-shadow: 0 2px 6px rgba(0,0,0,.5);
+    margin-top: 2px;
+  }
+  .lantern-stars {
+    font-size: clamp(24px, 2.8vw, 28px);
+    color: #ffe9a8;
+    text-shadow: 0 2px 6px rgba(0,0,0,.5);
+  }
+
+  /* ================= FACTS / ABOUT ================= */
+  #factsScreen, #aboutScreen {
+    background: radial-gradient(circle at 50% 20%, #b32020 0%, #6d0d0d 100%);
+    justify-content: flex-start;
+    padding-top: 12px;
+  }
+  #factsScreen h1, #aboutScreen h1 { font-size: clamp(30px, 5.4vw, 46px); margin: 4px 0 10px; }
+  #factsPanel {
+    width: min(96vw, 1000px);
+    flex: 1 1 auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: #fffdf2;
+    border: 5px solid #f9c74f;
+    border-radius: 22px;
+    padding: 12px 16px 18px;
+    box-shadow: 0 12px 34px rgba(0,0,0,.45);
+    text-align: left;
+    margin-bottom: 10px;
+  }
+  .fact-item {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px 8px;
+    border-bottom: 3px dashed #f0d8a0;
+  }
+  .fact-item:last-child { border-bottom: none; }
+  .fact-num {
+    flex: 0 0 auto;
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: #c62828; color: #fff3c4;
+    font-size: 30px; font-weight: bold;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 3px 0 #7a0f0f;
+  }
+  .fact-body { flex: 1 1 auto; }
+  .fact-q {
+    font-size: clamp(28px, 3.2vw, 34px);
+    font-weight: bold; color: #8e0f0f; line-height: 1.2;
+  }
+  .fact-text {
+    font-size: clamp(28px, 2.9vw, 32px);
+    color: #4a3a1a; line-height: 1.32; margin: 4px 0 6px;
+  }
+  .fact-ans {
+    font-size: clamp(28px, 3vw, 34px);
+    font-weight: bold; color: #1b7a2f;
+    background: #e3f6df;
+    border: 3px solid #7cc47c;
+    border-radius: 14px;
+    padding: 6px 14px;
+    display: inline-block;
+    line-height: 1.25;
+  }
+
+  .about-card {
+    background: rgba(255,253,242,0.97);
+    border: 5px solid #f9c74f;
+    border-radius: 22px;
+    padding: 26px 34px;
+    max-width: min(92vw, 640px);
+    color: #8e0f0f;
+    font-size: clamp(28px, 3.4vw, 36px);
+    line-height: 1.55;
+    box-shadow: 0 12px 34px rgba(0,0,0,.45);
+    margin: 16px 0;
+  }
+  .about-card p { margin: 10px 0; }
+  .about-card .about-title {
+    font-size: clamp(30px, 3.8vw, 40px);
+    font-weight: bold;
+    color: #c62828;
+    margin-bottom: 14px;
+  }
+  .about-card .about-cn {
+    color: #e65100;
+    font-size: clamp(28px, 3.2vw, 34px);
+    letter-spacing: 2px;
+  }
+
+  /* ================= HUD ================= */
+  #hud { position: fixed; inset: 0; display: none; pointer-events: none; z-index: 20; }
+
+  #qbar {
+    position: absolute; top: 8px; left: 50%;
+    transform: translateX(-50%);
+    width: min(96vw, 980px);
+    background: rgba(140, 18, 18, .92);
+    border: 3px solid #f9c74f;
+    border-radius: 22px;
+    padding: 8px 16px 12px;
+    box-shadow: 0 6px 22px rgba(0,0,0,.35), 0 0 40px rgba(255,205,70,.25);
+    pointer-events: auto;
+  }
+  #topRow {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: clamp(28px, 3vw, 32px);
+    color: #ffd98a; font-weight: bold;
+    margin-bottom: 2px;
+  }
+  #scoreLbl { transition: color .2s; }
+  #scoreLbl.pulse { animation: scorePulse 0.55s ease; }
+  @keyframes scorePulse {
+    0%   { transform: scale(1); color: #ffd98a; }
+    50%  { transform: scale(1.45); color: #fff; text-shadow: 0 0 18px #ffd700; }
+    100% { transform: scale(1); color: #ffd98a; }
+  }
+  #qRow { display: flex; align-items: center; gap: 12px; }
+  #qtext {
+    flex: 1;
+    color: #fff8e7;
+    font-size: clamp(28px, 4.8vw, 46px);
+    font-weight: bold; line-height: 1.25; text-align: center;
+  }
+  #speakBtn {
+    flex: 0 0 auto;
+    width: 88px; height: 88px;
+    font-size: 44px;
+    border-radius: 20px;
+    border: 3px solid #fff8e7;
+    background: linear-gradient(#ffe9a8, #ffc93c);
+    box-shadow: 0 5px 0 #a06400, 0 8px 16px rgba(0,0,0,.3);
+    cursor: pointer; touch-action: manipulation;
+    padding: 0; line-height: 1;
+  }
+  #speakBtn:active { transform: translateY(4px); box-shadow: 0 1px 0 #a06400; }
+
+  .music-btn {
+    flex: 0 0 auto;
+    font-size: 36px;
+    font-weight: bold;
+    color: #7a0f0f;
+    background: linear-gradient(#ffe9a8, #ffc93c);
+    border: 3px solid #fff8e7;
+    border-radius: 16px;
+    width: 80px; height: 80px;
+    cursor: pointer;
+    touch-action: manipulation;
+    padding: 0;
+    line-height: 1;
+    box-shadow: 0 4px 0 #a06400, 0 6px 12px rgba(0,0,0,.3);
+    pointer-events: auto;
+    transition: transform .08s, box-shadow .08s, background .12s;
+  }
+  .music-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #a06400; }
+  .music-btn.on {
+    background: linear-gradient(#fff4c0, #ffd54f);
+    box-shadow: 0 4px 0 #a06400, 0 0 22px #ffd700;
+  }
+
+  #msg {
+    position: absolute; top: 48%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: clamp(28px, 4.4vw, 42px);
+    font-weight: bold;
+    background: rgba(255,255,255,.96);
+    padding: 18px 30px;
+    border-radius: 22px;
+    border: 5px solid currentColor;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    opacity: 0;
+    transition: opacity .3s ease;
+    text-align: center;
+    max-width: 90vw;
+  }
+  #msg.show { animation: msgPop 0.45s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes msgPop {
+    0%   { transform: translate(-50%,-50%) scale(0.6); }
+    60%  { transform: translate(-50%,-50%) scale(1.08); }
+    100% { transform: translate(-50%,-50%) scale(1); }
+  }
+
+  /* ================= ON-SCREEN ARROWS ================= */
+  #dpad {
+    position: absolute;
+    bottom: 14px; left: 50%;
+    transform: translateX(-50%);
+    display: grid;
+    grid-template-columns: repeat(3, 84px);
+    grid-template-rows: repeat(2, 84px);
+    gap: 10px;
+    pointer-events: auto;
+    user-select: none;
+    touch-action: none;
+  }
+  .arrow {
+    font-family: inherit;
+    font-size: 36px; font-weight: bold;
+    color: #7a0f0f;
+    background: linear-gradient(#fff0c0, #ffc93c);
+    border: 3px solid #fff8e7;
+    border-radius: 50%;
+    box-shadow: 0 5px 0 #a06400, 0 8px 16px rgba(0,0,0,.3);
+    cursor: pointer; touch-action: none;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .06s, box-shadow .06s, background .06s;
+    padding: 0;
+  }
+  .arrow.active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #a06400;
+    background: linear-gradient(#ffe08a, #ffb300);
+  }
+  #btnUp    { grid-column: 2; grid-row: 1; }
+  #btnLeft  { grid-column: 1; grid-row: 2; }
+  #btnDown  { grid-column: 2; grid-row: 2; }
+  #btnRight { grid-column: 3; grid-row: 2; }
+
+  @media (max-width: 480px) {
+    #dpad { grid-template-columns: repeat(3, 80px); grid-template-rows: repeat(2, 80px); gap: 8px; }
+    .arrow { font-size: 32px; }
+    #speakBtn { width: 80px; height: 80px; font-size: 40px; }
+    .music-btn { width: 72px; height: 72px; font-size: 32px; }
+    .fact-num { width: 46px; height: 46px; font-size: 26px; }
+  }
+
+  /* ================= END SCREEN — RED ENVELOPE ================= */
+  #endScreen { justify-content: flex-start; padding-top: 10px; }
+  #endScreen h1 { font-size: clamp(34px, 6vw, 56px); margin: 0 0 6px; }
+  #endScreen .cn-title { margin-bottom: 4px !important; }
+  #envelopeStage {
+    position: relative;
+    width: 300px; height: 200px;
+    margin: 52px auto 14px;
+    perspective: 1000px;
+    transition: transform 0.4s ease;
+  }
+  #envelopeStage:not(.open) { animation: envWiggle 0.35s ease-in-out infinite alternate; }
+  @keyframes envWiggle {
+    from { transform: rotate(-1.8deg); }
+    to   { transform: rotate(1.8deg); }
+  }
+  #envBody {
+    position: absolute; inset: 0;
+    background: linear-gradient(145deg, #e53935, #b71c1c);
+    border-radius: 18px;
+    border: 5px solid #f9c74f;
+    box-shadow: 0 14px 34px rgba(0,0,0,.55), inset 0 0 0 3px rgba(255,255,255,.12), 0 0 40px rgba(255,180,60,.4);
+  }
+  #envInner {
+    position: absolute; inset: 12px;
+    background: linear-gradient(#fffdf2, #ffe9c4);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 8px;
+    opacity: 0; transform: scale(0.55);
+    transition: opacity 0.5s ease 0.55s, transform 0.55s cubic-bezier(.3,1.5,.5,1) 0.55s;
+    box-shadow: inset 0 0 20px rgba(230,180,60,.35);
+  }
+  #envelopeStage.open #envInner { opacity: 1; transform: scale(1); }
+  #envFlap {
+    position: absolute; top: 0; left: 0; right: 0; height: 40%;
+    background: linear-gradient(145deg, #d32f2f, #a01515);
+    border: 5px solid #f9c74f;
+    border-radius: 18px 18px 40% 40% / 18px 18px 55% 55%;
+    transform-origin: top center;
+    transform: rotateX(0deg);
+    transition: transform 1.0s cubic-bezier(.5,-0.15,.3,1.25);
+    z-index: 3;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 0 0 3px rgba(255,255,255,.12);
+  }
+  #envFlap::before {
+    content: "福";
+    font-size: 56px; color: #f9c74f; font-weight: bold;
+    text-shadow: 0 3px 0 #7a0f0f, 0 0 12px rgba(255,215,0,.6);
+    line-height: 1;
+  }
+  #envelopeStage.open #envFlap { transform: rotateX(172deg); }
+
+  #starRow {
+    display: flex; flex-wrap: wrap;
+    justify-content: center; align-items: center;
+    gap: 2px; width: 100%; font-size: 30px; line-height: 1.1;
+  }
+  #starRow .earned { color: #ffb300; text-shadow: 0 2px 4px rgba(255,140,0,.5); }
+  #starRow .empty  { color: #d8c8a0; opacity: 0.75; }
+
+  #finalScore {
+    font-size: clamp(40px, 7vw, 68px);
+    font-weight: bold; color: #fff3c4;
+    text-shadow: 0 5px 0 #7a0f0f, 0 0 34px rgba(255,205,70,.8);
+    margin: 6px 0 4px; line-height: 1;
+  }
+  #endMsg {
+    color: #fff;
+    font-size: clamp(28px, 3.2vw, 34px);
+    margin-bottom: 14px; max-width: 680px; line-height: 1.4;
+  }
+  #endBtnRow { display: flex; flex-direction: column; align-items: center; }
+
+  /* ================= CONFETTI ================= */
+  #confettiLayer {
+    position: fixed; inset: 0;
+    pointer-events: none; overflow: hidden; z-index: 60;
+  }
+  .confetti-piece {
+    position: absolute; top: -60px;
+    pointer-events: none;
+    animation-name: confettiFall;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+  }
+  @keyframes confettiFall {
+    0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(112vh) rotate(760deg); opacity: 0.85; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= START SCREEN ================= -->
+<div id="startScreen" class="screen">
+  <div class="lanterns-deco">🏮🏮🏮</div>
+  <h1>Lucky Lantern Feelings</h1>
+  <h2 class="cn-title">幸运灯笼心情</h2>
+  <p class="subtitle">A Chinese New Year Feelings Game</p>
+  <div class="byline">by Sarah 9F</div>
+  <div class="btn-row">
+    <button id="playBtn" class="big-btn">▶ Play</button>
+  </div>
+  <div class="btn-row secondary-row">
+    <button id="factsBtn" class="med-btn">📋 Facts</button>
+    <button id="aboutBtn" class="med-btn">ℹ️ About</button>
+    <button id="musicBtnStart" class="med-btn" aria-label="Turn music on">🔇 Music</button>
+  </div>
+</div>
+
+<!-- ================= LEVEL MAP ================= -->
+<div id="mapScreen" class="screen hidden">
+  <div class="lanterns-deco">🏮</div>
+  <h1>Choose a Lantern</h1>
+  <h2 class="cn-title">选一盏灯笼</h2>
+  <div id="lanternMap">
+    <button class="lantern-btn" data-level="0">
+      <div class="lantern">
+        <div class="lantern-cap"></div>
+        <div class="lantern-body">1</div>
+        <div class="lantern-tassel"></div>
+      </div>
+      <div class="lantern-label">Easy</div>
+      <div class="lantern-stars" id="lvlStars0">⭐ 0 / 6</div>
+    </button>
+    <button class="lantern-btn" data-level="1">
+      <div class="lantern">
+        <div class="lantern-cap"></div>
+        <div class="lantern-body">2</div>
+        <div class="lantern-tassel"></div>
+      </div>
+      <div class="lantern-label">Medium</div>
+      <div class="lantern-stars" id="lvlStars1">⭐ 0 / 6</div>
+    </button>
+    <button class="lantern-btn" data-level="2">
+      <div class="lantern">
+        <div class="lantern-cap"></div>
+        <div class="lantern-body">3</div>
+        <div class="lantern-tassel"></div>
+      </div>
+      <div class="lantern-label">Hard</div>
+      <div class="lantern-stars" id="lvlStars2">⭐ 0 / 6</div>
+    </button>
+  </div>
+  <button id="mapBackBtn" class="big-btn">↩ Back</button>
+</div>
+
+<!-- ================= FACTS SCREEN ================= -->
+<div id="factsScreen" class="screen hidden">
+  <h1>📋 10 Feelings at the Party</h1>
+  <h2 class="cn-title">十种心情</h2>
+  <div id="factsPanel"></div>
+  <button id="factsCloseBtn" class="big-btn">↩ Back</button>
+</div>
+
+<!-- ================= ABOUT SCREEN ================= -->
+<div id="aboutScreen" class="screen hidden">
+  <h1>ℹ️ About</h1>
+  <h2 class="cn-title">关于</h2>
+  <div class="about-card">
+    <p class="about-title">Lucky Lantern Feelings</p>
+    <p class="about-cn">幸运灯笼心情</p>
+    <p>Made by <b>Sarah (G11 DM), ACIS</b>.</p>
+    <p>For <b>K3 to Grade 3</b>.</p>
+    <p>Subject: <b>SEL</b>.</p>
+  </div>
+  <button id="aboutCloseBtn" class="big-btn">↩ Back</button>
+</div>
+
+<!-- ================= END SCREEN ================= -->
+<div id="endScreen" class="screen hidden">
+  <div class="lanterns-deco">🧧🎉🧧</div>
+  <h1 id="endTitle">Well Done!</h1>
+  <h2 class="cn-title">恭喜发财</h2>
+
+  <div id="envelopeStage">
+    <div id="envBody"></div>
+    <div id="envInner">
+      <div id="starRow"></div>
+    </div>
+    <div id="envFlap"></div>
+  </div>
+
+  <div id="finalScore">⭐ 0 / 6</div>
+  <div id="endMsg"></div>
+  <div id="endBtnRow">
+    <button id="againBtn" class="big-btn">↺ Play Again</button>
+    <button id="mapBtn" class="big-btn">🗺️ Level Map</button>
+  </div>
+</div>
+
+<!-- ================= HUD ================= -->
+<div id="hud">
+  <div id="qbar">
+    <div id="topRow">
+      <span id="roundLbl">1 / 6</span>
+      <button id="musicBtn" class="music-btn" aria-label="Turn music on">🔇</button>
+      <span id="scoreLbl">⭐ 0</span>
+    </div>
+    <div id="qRow">
+      <div id="qtext">🎉😊 ❓</div>
+      <button id="speakBtn" aria-label="Listen to the question">🔊</button>
+    </div>
+  </div>
+
+  <div id="msg"></div>
+
+  <div id="dpad">
+    <button class="arrow" id="btnUp">▲</button>
+    <button class="arrow" id="btnLeft">◀</button>
+    <button class="arrow" id="btnDown">▼</button>
+    <button class="arrow" id="btnRight">▶</button>
+  </div>
+</div>
+
+<!-- Confetti layer for celebration -->
+<div id="confettiLayer"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =========================================================
+   LUCKY LANTERN FEELINGS · 幸运灯笼心情  —  by Sarah 9F
+   Chinese New Year · SEL · 3 levels · dragon helper · music
+   ========================================================= */
+
+/* ------------------- QUESTION POOL (10 items) ------------------- */
+const QUESTIONS = [
+  {
+    display: "🎉😊 ❓",
+    spoken: "You are at the big family party. Everyone smiles and says hello. You smile back and laugh. How do you feel?",
+    answers: [
+      { emoji: "😳", en: "Shy",   zh: "害羞", correct: false },
+      { emoji: "😊", en: "Happy", zh: "开心", correct: true  },
+      { emoji: "😌", en: "Calm",  zh: "平静", correct: false }
+    ]
+  },
+  {
+    display: "🙈😳 ❓",
+    spoken: "Your cousins want to play with you. You hide behind Mom and speak very quietly. How do you feel?",
+    answers: [
+      { emoji: "😊", en: "Happy", zh: "开心", correct: false },
+      { emoji: "😌", en: "Calm",  zh: "平静", correct: false },
+      { emoji: "😳", en: "Shy",   zh: "害羞", correct: true  }
+    ]
+  },
+  {
+    display: "🍵😌 ❓",
+    spoken: "You sit by the window with warm tea. You breathe slowly and feel peaceful. How do you feel?",
+    answers: [
+      { emoji: "😌", en: "Calm",  zh: "平静", correct: true  },
+      { emoji: "😊", en: "Happy", zh: "开心", correct: false },
+      { emoji: "😳", en: "Shy",   zh: "害羞", correct: false }
+    ]
+  },
+  {
+    display: "🧧😄 ❓",
+    spoken: "Grandma gives you a red envelope. You jump up and down and clap your hands. How do you feel?",
+    answers: [
+      { emoji: "😳", en: "Shy",   zh: "害羞", correct: false },
+      { emoji: "😌", en: "Calm",  zh: "平静", correct: false },
+      { emoji: "😊", en: "Happy", zh: "开心", correct: true  }
+    ]
+  },
+  {
+    display: "🦁🥁 ❓",
+    spoken: "The lion dance begins. It is very loud. You take a deep breath and feel quiet inside. How do you feel?",
+    answers: [
+      { emoji: "😊", en: "Happy", zh: "开心", correct: false },
+      { emoji: "😌", en: "Calm",  zh: "平静", correct: true  },
+      { emoji: "😳", en: "Shy",   zh: "害羞", correct: false }
+    ]
+  },
+  {
+    display: "👋😳 ❓",
+    spoken: "Many people say hello to you. Your face turns red and you look down. How do you feel?",
+    answers: [
+      { emoji: "😳", en: "Shy",   zh: "害羞", correct: true  },
+      { emoji: "😊", en: "Happy", zh: "开心", correct: false },
+      { emoji: "😌", en: "Calm",  zh: "平静", correct: false }
+    ]
+  },
+  {
+    display: "🥟😊 ❓",
+    spoken: "You eat dumplings with your family and everyone laughs together. How do you feel?",
+    answers: [
+      { emoji: "😌", en: "Calm",  zh: "平静", correct: false },
+      { emoji: "😊", en: "Happy", zh: "开心", correct: true  },
+      { emoji: "😳", en: "Shy",   zh: "害羞", correct: false }
+    ]
+  },
+  {
+    display: "🎵😌 ❓",
+    spoken: "You find a quiet corner and listen to soft music. Your body feels relaxed. How do you feel?",
+    answers: [
+      { emoji: "😊", en: "Happy", zh: "开心", correct: false },
+      { emoji: "😳", en: "Shy",   zh: "害羞", correct: false },
+      { emoji: "😌", en: "Calm",  zh: "平静", correct: true  }
+    ]
+  },
+  {
+    display: "🤝😳 ❓",
+    spoken: "You meet a new cousin for the first time. You hold Mom's hand and stay close. How do you feel?",
+    answers: [
+      { emoji: "😳", en: "Shy",   zh: "害羞", correct: true  },
+      { emoji: "😌", en: "Calm",  zh: "平静", correct: false },
+      { emoji: "😊", en: "Happy", zh: "开心", correct: false }
+    ]
+  },
+  {
+    display: "🎆😊 ❓",
+    spoken: "You watch fireworks with your family. You cheer and clap. How do you feel?",
+    answers: [
+      { emoji: "😌", en: "Calm",  zh: "平静", correct: false },
+      { emoji: "😊", en: "Happy", zh: "开心", correct: true  },
+      { emoji: "😳", en: "Shy",   zh: "害羞", correct: false }
+    ]
+  }
+];
+
+const DISTRACTORS = [
+  { emoji: "😢", en: "Sad",       zh: "难过" },
+  { emoji: "😠", en: "Angry",     zh: "生气" },
+  { emoji: "😴", en: "Tired",     zh: "累"   },
+  { emoji: "🤩", en: "Excited",   zh: "兴奋" },
+  { emoji: "😮", en: "Surprised", zh: "惊讶" }
+];
+
+/* ------------------- LEVELS ------------------- */
+const LEVELS = [
+  {
+    name: "Easy", gateCount: 2, gateScale: 1.0, numQ: 6,
+    sky: 0x9fd8f5, fog: 0x9fd8f5, ground: 0x8fbf5a, path: 0xd9cba6,
+    fencePost: 0x8d6e63, fenceRail: 0xa1887f,
+    houseWalls: [0xf2e2c2, 0xf6d7b0, 0xe9d3ab],
+    lanternSpots: [[-13.6, 9], [13.6, 9], [-13.6, 0], [13.6, 0], [-13.6, -8], [13.6, -8]],
+    houses: [
+      [-25, -24, 0.45], [25, -24, -0.45],
+      [-27,   4, 0.35], [27,   4, -0.35],
+      [  0, -50, 0.00]
+    ],
+    trees: [[-20, 16], [20, 16], [-20, -18], [20, -18]]
+  },
+  {
+    name: "Medium", gateCount: 3, gateScale: 1.0, numQ: 6,
+    sky: 0xffe0b2, fog: 0xffe0b2, ground: 0x9ec46a, path: 0xe6d5ae,
+    fencePost: 0x7e5a3c, fenceRail: 0x9c7a58,
+    houseWalls: [0xffe7c9, 0xf3d1ae, 0xead1b8],
+    lanternSpots: [
+      [-13.6, 12], [13.6, 12],
+      [-13.6,  5], [13.6,  5],
+      [-13.6, -3], [13.6, -3],
+      [-13.6, -8], [13.6, -8]
+    ],
+    houses: [
+      [-26, -18, 0.40], [26, -18, -0.40],
+      [-30,  -2, 0.30], [30,  -2, -0.30],
+      [-24, -40, 0.20], [24, -40, -0.20],
+      [  0, -52, 0.00]
+    ],
+    trees: [[-21, 14], [21, 14], [-18, -20], [18, -20], [-34, 12], [34, 12]]
+  },
+  {
+    name: "Hard", gateCount: 4, gateScale: 0.78, numQ: 6,
+    sky: 0x3b2f63, fog: 0x3b2f63, ground: 0x5a7a4a, path: 0x9a8f74,
+    fencePost: 0x5b4636, fenceRail: 0x7a5f45,
+    houseWalls: [0x8d7f6a, 0x9c8f74, 0x7f7259],
+    lanternSpots: [
+      [-13.6, 13], [13.6, 13],
+      [-13.6,  8], [13.6,  8],
+      [-13.6,  2], [13.6,  2],
+      [-13.6, -4], [13.6, -4],
+      [-13.6, -8], [13.6, -8]
+    ],
+    houses: [
+      [-28, -16, 0.50], [28, -16, -0.50],
+      [-31,   2, 0.30], [31,   2, -0.30],
+      [-26, -38, 0.25], [26, -38, -0.25],
+      [  0, -54, 0.00]
+    ],
+    trees: [[-22, 17], [22, 17], [-19, -22], [19, -22], [-36, 8], [36, 8]]
+  }
+];
+
+const HAPPY_WORDS = ["Yay!", "Wonderful!", "Great job!", "Perfect!", "Awesome!", "Super!", "Hooray!"];
+
+/* ------------------- GLOBALS ------------------- */
+let scene, camera, renderer, clock;
+let player, charGroup, dragonHelper;
+let worldGroup = null;
+let gates = [];
+let lanterns = [];
+let glowLights = [];
+let state = "start";
+let levelIndex = 0;
+let levelQuestions = [];
+let currentQ = 0;
+let score = 0;
+let bestScores = [0, 0, 0];
+let walkPhase = 0;
+let faceAngle = Math.PI;
+let jumpTimer = 0;
+let dragonCheerTimer = 0;
+const JUMP_DUR = 0.75;
+const DRAGON_CHEER_DUR = 1.25;
+
+const keys = {};
+const touchKeys = { up: false, down: false, left: false, right: false };
+
+const START_POS = new THREE.Vector3(0, 0, 9);
+const GATE_Z = -6;
+const SPEED = 4.0;
+const X_LIMIT = 13.6;
+const Z_MIN = -8.6;
+const Z_MAX = 14.6;
+
+/* ------------------- HELPERS ------------------- */
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+function disposeGroup(root) {
+  root.traverse(function (o) {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      if (Array.isArray(o.material)) {
+        o.material.forEach(function (m) {
+          if (m.map) m.map.dispose();
+          m.dispose();
+        });
+      } else {
+        if (o.material.map) o.material.map.dispose();
+        o.material.dispose();
+      }
+    }
+  });
+}
+
+/* =========================================================
+   AUDIO: chime + short looping CNY-style music
+   ========================================================= */
+let audioCtx = null;
+let musicOn = false;
+let musicTimer = null;
+let musicStep = 0;
+
+const PENTA = [523.25, 587.33, 659.25, 783.99, 880.00];  // C5 D5 E5 G5 A5
+const MELODY = [0, 2, 1, 3, 2, 4, 3, 1, 0, 2, 4, 2, 1, 0, 2, 1];
+
+function initAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) { /* ignore */ }
+}
+
+function scheduleNote(freq, dur, vol, type) {
+  if (!audioCtx) return;
+  try {
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type || "triangle";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.05);
+  } catch (e) { /* ignore */ }
+}
+
+function playChime() {
+  if (!audioCtx) return;
+  try {
+    const now = audioCtx.currentTime;
+    [523.25, 659.25, 783.99].forEach(function (freq, i) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, now + i * 0.08);
+      gain.gain.linearRampToValueAtTime(0.12, now + i * 0.08 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.38);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + i * 0.08);
+      osc.stop(now + i * 0.08 + 0.42);
+    });
+  } catch (e) { /* ignore */ }
+}
+
+function startMusic() {
+  if (!audioCtx) initAudio();
+  if (!audioCtx || musicTimer) return;
+  musicStep = 0;
+  musicTimer = setInterval(function () {
+    if (!musicOn || !audioCtx) return;
+    const idx = MELODY[musicStep % MELODY.length];
+    if (idx >= 0 && idx < PENTA.length) {
+      scheduleNote(PENTA[idx], 0.42, 0.05, "triangle");
+      if (musicStep % 4 === 0) {
+        scheduleNote(PENTA[idx] / 2, 0.75, 0.03, "sine");
+      }
+    }
+    musicStep++;
+  }, 330);
+}
+
+function stopMusic() {
+  if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+}
+
+function syncMusicButtons() {
+  const ids = ["musicBtn", "musicBtnStart"];
+  for (let i = 0; i < ids.length; i++) {
+    const b = document.getElementById(ids[i]);
+    if (!b) continue;
+    if (musicOn) {
+      b.textContent = "🎵";
+      b.classList.add("on");
+      b.setAttribute("aria-label", "Turn music off");
+    } else {
+      b.textContent = (ids[i] === "musicBtnStart") ? "🔇 Music" : "🔇";
+      b.classList.remove("on");
+      b.setAttribute("aria-label", "Turn music on");
+    }
+  }
+}
+
+function toggleMusic() {
+  musicOn = !musicOn;
+  if (musicOn) {
+    initAudio();
+    startMusic();
+  } else {
+    stopMusic();
+  }
+  syncMusicButtons();
+}
+
+/* =========================================================
+   3D STAR SYSTEM
+   ========================================================= */
+let STAR_GEO = null;
+const activeStars = [];
+
+function makeStarGeometry() {
+  const shape = new THREE.Shape();
+  const outer = 0.7, inner = 0.3;
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.18, bevelEnabled: true,
+    bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2
+  });
+  geo.center();
+  return geo;
+}
+
+function createStarMesh() {
+  if (!STAR_GEO) STAR_GEO = makeStarGeometry();
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffd700,
+    emissive: 0xdd9900,
+    emissiveIntensity: 0.8,
+    metalness: 0.6,
+    roughness: 0.25,
+    transparent: true,
+    opacity: 1
+  });
+  return new THREE.Mesh(STAR_GEO, mat);
+}
+
+function spawnBigStar(x, y, z) {
+  const star = createStarMesh();
+  star.position.set(x, y, z);
+  star.scale.setScalar(0.01);
+  star.userData = { age: 0, maxAge: 2.0, startY: y, rotSpeed: 7, type: "big" };
+  scene.add(star);
+  activeStars.push(star);
+}
+
+function spawnBurstStars(x, y, z, count) {
+  for (let i = 0; i < count; i++) {
+    const star = createStarMesh();
+    star.position.set(x, y, z);
+    star.scale.setScalar(0.28);
+    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+    const speed = 2.2 + Math.random() * 2.0;
+    star.userData = {
+      age: 0,
+      maxAge: 1.3 + Math.random() * 0.5,
+      vx: Math.cos(angle) * speed,
+      vy: 3.2 + Math.random() * 2.2,
+      vz: Math.sin(angle) * speed,
+      rotSpeed: 8 + Math.random() * 6,
+      type: "burst"
+    };
+    scene.add(star);
+    activeStars.push(star);
+  }
+}
+
+function clearAllStars() {
+  for (let i = activeStars.length - 1; i >= 0; i--) {
+    const s = activeStars[i];
+    scene.remove(s);
+    if (s.material) s.material.dispose();
+    activeStars.splice(i, 1);
+  }
+}
+
+function updateStars(dt) {
+  for (let i = activeStars.length - 1; i >= 0; i--) {
+    const s = activeStars[i];
+    s.userData.age += dt;
+    const t = s.userData.age / s.userData.maxAge;
+    if (t >= 1) {
+      scene.remove(s);
+      if (s.material) s.material.dispose();
+      activeStars.splice(i, 1);
+      continue;
+    }
+    s.rotation.y += s.userData.rotSpeed * dt;
+    s.rotation.z += s.userData.rotSpeed * 0.55 * dt;
+    if (s.userData.type === "big") {
+      let scale;
+      if (t < 0.25) scale = (t / 0.25) * 2.2;
+      else scale = 2.2 * (1 - (t - 0.25) / 0.75);
+      s.scale.setScalar(Math.max(0.01, scale));
+      s.position.y = s.userData.startY + t * 3.5;
+      s.material.opacity = t < 0.65 ? 1 : Math.max(0, 1 - (t - 0.65) / 0.35);
+    } else {
+      s.userData.vy -= 10 * dt;
+      s.position.x += s.userData.vx * dt;
+      s.position.y += s.userData.vy * dt;
+      s.position.z += s.userData.vz * dt;
+      s.material.opacity = Math.max(0, 1 - t);
+    }
+  }
+}
+
+/* ------------------- SIGN TEXTURE ------------------- */
+function makeSignTexture(emoji, en, zh) {
+  const W = 512, H = 400;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const ctx = c.getContext("2d");
+
+  const grd = ctx.createLinearGradient(0, 0, 0, H);
+  grd.addColorStop(0, "#fffdf2");
+  grd.addColorStop(1, "#ffe9c4");
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = "#c62828";
+  ctx.lineWidth = 18;
+  ctx.strokeRect(9, 9, W - 18, H - 18);
+  ctx.strokeStyle = "#f9c74f";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(26, 26, W - 52, H - 52);
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  ctx.font = '170px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "EmojiOne Color", sans-serif';
+  ctx.fillText(emoji, W / 2, 148);
+
+  ctx.fillStyle = "#8e0f0f";
+  ctx.font = 'bold 78px "Trebuchet MS", Arial, sans-serif';
+  ctx.fillText(en, W / 2, 290);
+
+  ctx.fillStyle = "#e65100";
+  ctx.font = 'bold 42px "Microsoft YaHei", "PingFang SC", Arial, sans-serif';
+  ctx.fillText(zh, W / 2, 356);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/* ------------------- GLOWING LANTERN ------------------- */
+function makeLantern() {
+  const g = new THREE.Group();
+
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0xe53935,
+    emissive: 0xd32f2f,
+    emissiveIntensity: 0.65,
+    metalness: 0.1,
+    roughness: 0.5
+  });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xf9c74f,
+    emissive: 0x8a5a00,
+    emissiveIntensity: 0.45,
+    metalness: 0.5,
+    roughness: 0.4
+  });
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), bodyMat);
+  body.scale.set(1, 1.15, 1);
+  body.castShadow = true;
+  g.add(body);
+
+  const capGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.13, 12);
+  const top = new THREE.Mesh(capGeo, goldMat); top.position.y = 0.62; g.add(top);
+  const bot = new THREE.Mesh(capGeo, goldMat); bot.position.y = -0.62; g.add(bot);
+
+  const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.45, 6), goldMat);
+  tassel.position.y = -0.95;
+  g.add(tassel);
+
+  return g;
+}
+
+/* ------------------- HOUSE ------------------- */
+function createHouse(x, z, rot, w, h, d, wallColor) {
+  const g = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshLambertMaterial({ color: wallColor })
+  );
+  body.position.y = h / 2;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  g.add(body);
+
+  const roof = new THREE.Mesh(
+    new THREE.ConeGeometry(Math.max(w, d) * 0.82, h * 0.62, 4),
+    new THREE.MeshStandardMaterial({ color: 0x9c2b2b, emissive: 0x330000, emissiveIntensity: 0.25 })
+  );
+  roof.position.y = h + h * 0.28;
+  roof.rotation.y = Math.PI / 4;
+  roof.castShadow = true;
+  g.add(roof);
+
+  const door = new THREE.Mesh(
+    new THREE.BoxGeometry(w * 0.28, h * 0.55, 0.22),
+    new THREE.MeshLambertMaterial({ color: 0x6d1b1b })
+  );
+  door.position.set(0, h * 0.275, d / 2 + 0.06);
+  g.add(door);
+
+  const winMat = new THREE.MeshStandardMaterial({
+    color: 0xffd54f, emissive: 0xffaa00, emissiveIntensity: 0.55
+  });
+  [-1, 1].forEach(function (s) {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.18, h * 0.2, 0.16), winMat);
+    win.position.set(s * w * 0.28, h * 0.62, d / 2 + 0.05);
+    g.add(win);
+  });
+
+  g.position.set(x, 0, z);
+  g.rotation.y = rot;
+  return g;
+}
+
+/* ------------------- GATE (answer) ------------------- */
+function createGate(x, z, ans, isCorrect, scale) {
+  const g = new THREE.Group();
+
+  const redMat     = new THREE.MeshStandardMaterial({ color: 0xc62828, emissive: 0x3a0000, emissiveIntensity: 0.35 });
+  const goldMat    = new THREE.MeshStandardMaterial({ color: 0xf9c74f, emissive: 0x7a4d00, emissiveIntensity: 0.4, metalness: 0.4, roughness: 0.4 });
+  const darkRedMat = new THREE.MeshLambertMaterial({ color: 0x8e1b1b });
+
+  [-3.6, 3.6].forEach(function (px) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 7, 12), redMat);
+    post.position.set(px, 3.5, 0);
+    post.castShadow = true;
+    g.add(post);
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.62, 0.42, 12), goldMat);
+    base.position.set(px, 0.21, 0);
+    base.castShadow = true;
+    g.add(base);
+  });
+
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.55, 0.95), redMat);
+  lintel.position.y = 7.15;
+  lintel.castShadow = true;
+  g.add(lintel);
+
+  const roof1 = new THREE.Mesh(new THREE.BoxGeometry(9.3, 0.34, 1.8), goldMat);
+  roof1.position.y = 7.62;
+  g.add(roof1);
+
+  const roof2 = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.3, 1.35), darkRedMat);
+  roof2.position.y = 7.92;
+  g.add(roof2);
+
+  const tex = makeSignTexture(ans.emoji, ans.en, ans.zh);
+  const sideMat = new THREE.MeshLambertMaterial({ color: 0xf9c74f });
+  const faceMat = new THREE.MeshBasicMaterial({ map: tex });
+  const signMats = [sideMat, sideMat, sideMat, sideMat, faceMat, sideMat];
+
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.4, 0.28), signMats);
+  sign.position.set(0, 4.6, 0.18);
+  sign.castShadow = true;
+  g.add(sign);
+
+  [-1.8, 1.8].forEach(function (sx) {
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.6, 6), goldMat);
+    ring.position.set(sx, 6.95, 0.18);
+    g.add(ring);
+  });
+
+  const arrowMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0x7a4d00, emissiveIntensity: 0.7 });
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.1, 12), arrowMat);
+  arrow.rotation.x = Math.PI;
+  arrow.position.set(0, 8.9, 0.2);
+  g.add(arrow);
+
+  g.position.set(x, 0, z);
+  g.scale.setScalar(scale || 1);
+  g.userData = {
+    x: x, z: z,
+    emoji: ans.emoji, en: ans.en, zh: ans.zh,
+    correct: isCorrect,
+    arrow: arrow
+  };
+  return g;
+}
+
+function gatePositions(count) {
+  if (count <= 2) return [-5.5, 5.5];
+  if (count === 3) return [-9.5, 0, 9.5];
+  return [-11.4, -3.8, 3.8, 11.4];
+}
+
+function buildGateAnswers(q, count) {
+  const correct = q.answers.filter(function (a) { return a.correct; })[0];
+  const wrongs = shuffle(q.answers.filter(function (a) { return !a.correct; }));
+  const chosen = [correct];
+  for (let i = 0; i < wrongs.length && chosen.length < count; i++) chosen.push(wrongs[i]);
+  if (chosen.length < count) {
+    const pool = shuffle(DISTRACTORS.filter(function (d) {
+      return !q.answers.some(function (a) { return a.en === d.en; }) &&
+             !chosen.some(function (c) { return c.en === d.en; });
+    }));
+    let k = 0;
+    while (chosen.length < count && k < pool.length) chosen.push(pool[k++]);
+  }
+  return shuffle(chosen);
+}
+
+/* ------------------- PLAYER CHARACTER ------------------- */
+function createCharacter() {
+  const g = new THREE.Group();
+
+  const redMat   = new THREE.MeshLambertMaterial({ color: 0xd32f2f });
+  const skinMat  = new THREE.MeshLambertMaterial({ color: 0xffd7a8 });
+  const darkMat  = new THREE.MeshLambertMaterial({ color: 0x2f2f2f });
+  const goldMat  = new THREE.MeshLambertMaterial({ color: 0xf9c74f });
+  const cheekMat = new THREE.MeshLambertMaterial({ color: 0xff8a80 });
+
+  const legGeo = new THREE.BoxGeometry(0.32, 0.85, 0.32);
+  const legL = new THREE.Mesh(legGeo, darkMat);
+  legL.position.set(-0.26, 0.42, 0);
+  legL.castShadow = true;
+  g.add(legL);
+  const legR = legL.clone();
+  legR.position.x = 0.26;
+  g.add(legR);
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.2, 0.68), redMat);
+  body.position.y = 1.45;
+  body.castShadow = true;
+  g.add(body);
+
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.16, 0.74), goldMat);
+  trim.position.y = 1.02;
+  g.add(trim);
+
+  const armGeo = new THREE.BoxGeometry(0.26, 1.0, 0.26);
+  const armL = new THREE.Mesh(armGeo, redMat);
+  armL.position.set(-0.68, 1.5, 0);
+  armL.castShadow = true;
+  g.add(armL);
+  const armR = armL.clone();
+  armR.position.x = 0.68;
+  g.add(armR);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.52, 20, 16), skinMat);
+  head.position.y = 2.4;
+  head.castShadow = true;
+  g.add(head);
+
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.545, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    darkMat
+  );
+  hair.position.y = 2.42;
+  g.add(hair);
+
+  const eyeGeo = new THREE.SphereGeometry(0.085, 10, 8);
+  const eyeL = new THREE.Mesh(eyeGeo, darkMat);
+  eyeL.position.set(-0.19, 2.45, 0.47);
+  g.add(eyeL);
+  const eyeR = eyeL.clone();
+  eyeR.position.x = 0.19;
+  g.add(eyeR);
+
+  const cheekGeo = new THREE.SphereGeometry(0.1, 8, 8);
+  const cL = new THREE.Mesh(cheekGeo, cheekMat);
+  cL.position.set(-0.33, 2.28, 0.4);
+  cL.scale.set(1, 0.6, 0.45);
+  g.add(cL);
+  const cR = cL.clone();
+  cR.position.x = 0.33;
+  g.add(cR);
+
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), goldMat);
+  pom.position.y = 2.96;
+  g.add(pom);
+
+  return g;
+}
+
+/* ------------------- ZODIAC DRAGON HELPER ------------------- */
+function createDragonHelper() {
+  const g = new THREE.Group();
+
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xf9c74f, emissive: 0x8a5200, emissiveIntensity: 0.45,
+    metalness: 0.35, roughness: 0.55
+  });
+  const darkGoldMat = new THREE.MeshStandardMaterial({
+    color: 0xc9971f, emissive: 0x5a3600, emissiveIntensity: 0.35,
+    metalness: 0.4, roughness: 0.5
+  });
+  const redMat = new THREE.MeshLambertMaterial({ color: 0xd32f2f });
+  const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const blackMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+  const whiskerMat = new THREE.MeshLambertMaterial({ color: 0x8b1a1a });
+
+  // Body
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), goldMat);
+  body.scale.set(1.2, 0.9, 0.95);
+  body.castShadow = true;
+  g.add(body);
+
+  // Head
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), goldMat);
+  head.position.set(0, 0.5, 0.28);
+  head.castShadow = true;
+  g.add(head);
+
+  // Snout
+  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), goldMat);
+  snout.position.set(0, 0.36, 0.78);
+  snout.scale.set(1, 0.72, 0.9);
+  g.add(snout);
+
+  // Nose
+  const noseL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), blackMat);
+  noseL.position.set(-0.1, 0.42, 0.98);
+  g.add(noseL);
+  const noseR = noseL.clone(); noseR.position.x = 0.1; g.add(noseR);
+
+  // Eyes
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), whiteMat);
+  eyeL.position.set(-0.2, 0.62, 0.6);
+  g.add(eyeL);
+  const eyeR = eyeL.clone(); eyeR.position.x = 0.2; g.add(eyeR);
+
+  const pupilL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), blackMat);
+  pupilL.position.set(-0.2, 0.62, 0.7);
+  g.add(pupilL);
+  const pupilR = pupilL.clone(); pupilR.position.x = 0.2; g.add(pupilR);
+
+  // Horns
+  const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.35, 8), darkGoldMat);
+  hornL.position.set(-0.22, 0.98, 0.15);
+  hornL.rotation.z = 0.25;
+  g.add(hornL);
+  const hornR = hornL.clone(); hornR.position.x = 0.22; hornR.rotation.z = -0.25; g.add(hornR);
+
+  // Ears
+  const earL = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), redMat);
+  earL.position.set(-0.4, 0.82, 0.1);
+  earL.scale.set(1, 0.5, 0.8);
+  g.add(earL);
+  const earR = earL.clone(); earR.position.x = 0.4; g.add(earR);
+
+  // Whiskers
+  const wL = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.85, 4), whiskerMat);
+  wL.rotation.z = Math.PI / 2;
+  wL.position.set(-0.55, 0.4, 0.8);
+  g.add(wL);
+  const wR = wL.clone(); wR.position.x = 0.55; g.add(wR);
+
+  // Tail
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.75, 10), redMat);
+  tail.position.set(0, 0.0, -0.78);
+  tail.rotation.x = -Math.PI / 2.4;
+  g.add(tail);
+
+  // Forehead dot
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), redMat);
+  dot.position.set(0, 0.86, 0.55);
+  g.add(dot);
+
+  // Little paws
+  const pawL = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), darkGoldMat);
+  pawL.position.set(-0.35, -0.35, 0.5);
+  g.add(pawL);
+  const pawR = pawL.clone(); pawR.position.x = 0.35; g.add(pawR);
+
+  return g;
+}
+
+/* ------------------- FENCE ------------------- */
+function addFenceLine(x1, z1, x2, z2, postColor, railColor) {
+  const postMat = new THREE.MeshLambertMaterial({ color: postColor });
+  const railMat = new THREE.MeshLambertMaterial({ color: railColor });
+
+  const dx = x2 - x1, dz = z2 - z1;
+  const len = Math.sqrt(dx * dx + dz * dz);
+  const n = Math.max(2, Math.round(len / 3));
+
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const x = x1 + dx * t;
+    const z = z1 + dz * t;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 1.7, 8), postMat);
+    post.position.set(x, 0.85, z);
+    post.castShadow = true;
+    worldGroup.add(post);
+  }
+
+  [0.6, 1.25].forEach(function (h) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 0.1), railMat);
+    rail.position.set((x1 + x2) / 2, h, (z1 + z2) / 2);
+    rail.rotation.y = -Math.atan2(dz, dx);
+    rail.castShadow = true;
+    worldGroup.add(rail);
+  });
+}
+
+/* ------------------- WORLD ------------------- */
+function clearWorld() {
+  if (worldGroup) {
+    disposeGroup(worldGroup);
+    scene.remove(worldGroup);
+    worldGroup = null;
+  }
+  lanterns = [];
+  glowLights = [];
+}
+
+function buildWorld(cfg) {
+  clearWorld();
+
+  scene.background = new THREE.Color(cfg.sky);
+  scene.fog = new THREE.Fog(cfg.fog, 65, 150);
+
+  worldGroup = new THREE.Group();
+  scene.add(worldGroup);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(320, 320),
+    new THREE.MeshLambertMaterial({ color: cfg.ground })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  worldGroup.add(ground);
+
+  const path = new THREE.Mesh(
+    new THREE.PlaneGeometry(34, 110),
+    new THREE.MeshLambertMaterial({ color: cfg.path })
+  );
+  path.rotation.x = -Math.PI / 2;
+  path.position.set(0, 0.02, -22);
+  path.receiveShadow = true;
+  worldGroup.add(path);
+
+  addFenceLine(-14.5, 15.5, 14.5, 15.5, cfg.fencePost, cfg.fenceRail);
+  addFenceLine(-14.5, -9.5, -14.5, 15.5, cfg.fencePost, cfg.fenceRail);
+  addFenceLine(14.5, -9.5, 14.5, 15.5, cfg.fencePost, cfg.fenceRail);
+  addFenceLine(-14.5, -9.5, 14.5, -9.5, cfg.fencePost, cfg.fenceRail);
+
+  // Glowing lanterns + warm point lights
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x5d4037 });
+  cfg.lanternSpots.forEach(function (p, i) {
+    const x = p[0], z = p[1];
+    const side = x < 0 ? 1 : -1;
+
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 6.6, 8), poleMat);
+    pole.position.set(x, 3.3, z);
+    pole.castShadow = true;
+    worldGroup.add(pole);
+
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.16, 0.16), poleMat);
+    arm.position.set(x + side * 0.85, 6.35, z);
+    worldGroup.add(arm);
+
+    const lan = makeLantern();
+    lan.position.set(x + side * 1.55, 5.45, z);
+    worldGroup.add(lan);
+    lanterns.push({ obj: lan, phase: i * 0.85, baseY: lan.position.y });
+
+    // Warm glow (no shadows → cheap)
+    const glow = new THREE.PointLight(0xffaa44, 0.55, 9, 2);
+    glow.position.set(x + side * 1.55, 5.45, z);
+    worldGroup.add(glow);
+    glowLights.push({ light: glow, phase: i * 0.9, base: 0.55 });
+  });
+
+  // Houses
+  cfg.houses.forEach(function (h, i) {
+    const wall = cfg.houseWalls[i % cfg.houseWalls.length];
+    worldGroup.add(createHouse(h[0], h[1], h[2], 8, 6, 8, wall));
+  });
+
+  // Trees
+  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6d4c41 });
+  const leafMat  = new THREE.MeshLambertMaterial({ color: 0x4e8a3c });
+  cfg.trees.forEach(function (t) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2.2, 8), trunkMat);
+    trunk.position.set(t[0], 1.1, t[1]);
+    trunk.castShadow = true;
+    worldGroup.add(trunk);
+
+    const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.8, 3.6, 8), leafMat);
+    leaves.position.set(t[0], 3.4, t[1]);
+    leaves.castShadow = true;
+    worldGroup.add(leaves);
+  });
+}
+
+/* ------------------- GATES CLEANUP ------------------- */
+function clearGates() {
+  for (let i = 0; i < gates.length; i++) {
+    disposeGroup(gates[i]);
+    scene.remove(gates[i]);
+  }
+  gates = [];
+}
+
+/* ------------------- INIT ------------------- */
+function init() {
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+
+  clock = new THREE.Clock();
+
+  scene.add(new THREE.HemisphereLight(0xffe6c0, 0x6b8f4e, 0.9));
+
+  const sun = new THREE.DirectionalLight(0xfff1d0, 0.9);
+  sun.position.set(22, 42, 20);
+  sun.castShadow = true;
+  sun.shadow.mapSize.width = 1024;
+  sun.shadow.mapSize.height = 1024;
+  sun.shadow.camera.left = -45;
+  sun.shadow.camera.right = 45;
+  sun.shadow.camera.top = 45;
+  sun.shadow.camera.bottom = -45;
+  sun.shadow.camera.far = 140;
+  scene.add(sun);
+
+  // Player
+  player = new THREE.Group();
+  charGroup = createCharacter();
+  player.add(charGroup);
+  player.position.copy(START_POS);
+  player.rotation.y = Math.PI;
+  scene.add(player);
+
+  // Zodiac dragon helper (persists across levels)
+  dragonHelper = createDragonHelper();
+  dragonHelper.position.set(player.position.x + 2.8, 3.4, player.position.z + 0.5);
+  scene.add(dragonHelper);
+
+  // First world (shown behind the start screen)
+  buildWorld(LEVELS[0]);
+
+  camera.position.set(player.position.x, player.position.y + 7, player.position.z + 10);
+  camera.lookAt(player.position.x, player.position.y + 2, player.position.z - 4);
+
+  window.addEventListener("resize", onResize);
+
+  bindKeys();
+  bindButtons();
+  buildFactsList();
+  updateMapStars();
+  syncMusicButtons();
+
+  animate();
+}
+
+function onResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+/* ------------------- FACTS LIST ------------------- */
+function buildFactsList() {
+  const panel = document.getElementById("factsPanel");
+  let html = "";
+  for (let i = 0; i < QUESTIONS.length; i++) {
+    const q = QUESTIONS[i];
+    let right = q.answers[0];
+    for (let j = 0; j < q.answers.length; j++) {
+      if (q.answers[j].correct) right = q.answers[j];
+    }
+    html +=
+      '<div class="fact-item">' +
+        '<div class="fact-num">' + (i + 1) + '</div>' +
+        '<div class="fact-body">' +
+          '<div class="fact-q">' + q.display + '</div>' +
+          '<div class="fact-text">' + q.spoken + '</div>' +
+          '<div class="fact-ans">✅ ' + right.emoji + ' ' + right.en + ' · ' + right.zh + '</div>' +
+        '</div>' +
+      '</div>';
+  }
+  panel.innerHTML = html;
+}
+
+function updateMapStars() {
+  for (let i = 0; i < LEVELS.length; i++) {
+    const el = document.getElementById("lvlStars" + i);
+    if (el) el.textContent = "⭐ " + bestScores[i] + " / " + LEVELS[i].numQ;
+  }
+}
+
+/* ------------------- SPEECH ------------------- */
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.rate = 0.85;
+    u.pitch = 1.15;
+    window.speechSynthesis.speak(u);
+  } catch (e) { /* ignore */ }
+}
+
+/* ------------------- INPUT ------------------- */
+function bindKeys() {
+  window.addEventListener("keydown", function (e) {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].indexOf(e.code) !== -1) {
+      e.preventDefault();
+    }
+    keys[e.code] = true;
+  });
+  window.addEventListener("keyup", function (e) { keys[e.code] = false; });
+}
+
+function bindHold(el, key) {
+  function on(e) {
+    e.preventDefault();
+    touchKeys[key] = true;
+    el.classList.add("active");
+  }
+  function off(e) {
+    if (e) e.preventDefault();
+    touchKeys[key] = false;
+    el.classList.remove("active");
+  }
+  el.addEventListener("pointerdown", on);
+  el.addEventListener("pointerup", off);
+  el.addEventListener("pointercancel", off);
+  el.addEventListener("pointerleave", off);
+  el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+}
+
+function bindButtons() {
+  bindHold(document.getElementById("btnUp"), "up");
+  bindHold(document.getElementById("btnDown"), "down");
+  bindHold(document.getElementById("btnLeft"), "left");
+  bindHold(document.getElementById("btnRight"), "right");
+
+  document.getElementById("playBtn").addEventListener("click", function () {
+    initAudio();
+    showMap();
+  });
+
+  document.getElementById("mapBackBtn").addEventListener("click", function () {
+    document.getElementById("mapScreen").classList.add("hidden");
+    document.getElementById("startScreen").classList.remove("hidden");
+    state = "start";
+  });
+
+  const lanternButtons = document.querySelectorAll(".lantern-btn");
+  for (let i = 0; i < lanternButtons.length; i++) {
+    lanternButtons[i].addEventListener("click", function () {
+      initAudio();
+      startLevel(parseInt(this.getAttribute("data-level"), 10));
+    });
+  }
+
+  document.getElementById("againBtn").addEventListener("click", function () {
+    initAudio();
+    startLevel(levelIndex);
+  });
+
+  document.getElementById("mapBtn").addEventListener("click", function () {
+    showMap();
+  });
+
+  document.getElementById("factsBtn").addEventListener("click", function () {
+    document.getElementById("startScreen").classList.add("hidden");
+    document.getElementById("factsScreen").classList.remove("hidden");
+  });
+  document.getElementById("factsCloseBtn").addEventListener("click", function () {
+    document.getElementById("factsScreen").classList.add("hidden");
+    document.getElementById("startScreen").classList.remove("hidden");
+  });
+
+  document.getElementById("aboutBtn").addEventListener("click", function () {
+    document.getElementById("startScreen").classList.add("hidden");
+    document.getElementById("aboutScreen").classList.remove("hidden");
+  });
+  document.getElementById("aboutCloseBtn").addEventListener("click", function () {
+    document.getElementById("aboutScreen").classList.add("hidden");
+    document.getElementById("startScreen").classList.remove("hidden");
+  });
+
+  document.getElementById("musicBtn").addEventListener("click", toggleMusic);
+  document.getElementById("musicBtnStart").addEventListener("click", toggleMusic);
+
+  document.getElementById("speakBtn").addEventListener("click", function () {
+    initAudio();
+    if (levelQuestions[currentQ]) speak(levelQuestions[currentQ].spoken);
+  });
+}
+
+/* ------------------- SCREEN FLOW ------------------- */
+function showMap() {
+  document.getElementById("startScreen").classList.add("hidden");
+  document.getElementById("factsScreen").classList.add("hidden");
+  document.getElementById("aboutScreen").classList.add("hidden");
+  document.getElementById("endScreen").classList.add("hidden");
+  document.getElementById("hud").style.display = "none";
+  document.getElementById("mapScreen").classList.remove("hidden");
+  updateMapStars();
+  state = "map";
+}
+
+function startLevel(li) {
+  levelIndex = li;
+  const cfg = LEVELS[li];
+
+  clearGates();
+  clearAllStars();
+  buildWorld(cfg);
+
+  const pool = shuffle(QUESTIONS.slice());
+  levelQuestions = pool.slice(0, Math.min(cfg.numQ, pool.length));
+
+  currentQ = 0;
+  score = 0;
+  document.getElementById("scoreLbl").textContent = "⭐ 0";
+  document.getElementById("roundLbl").textContent = "1 / " + levelQuestions.length;
+
+  document.getElementById("mapScreen").classList.add("hidden");
+  document.getElementById("startScreen").classList.add("hidden");
+  document.getElementById("factsScreen").classList.add("hidden");
+  document.getElementById("aboutScreen").classList.add("hidden");
+  document.getElementById("endScreen").classList.add("hidden");
+  document.getElementById("hud").style.display = "block";
+
+  state = "playing";
+  startRound(0);
+}
+
+function startRound(index) {
+  clearGates();
+  clearAllStars();
+
+  const q = levelQuestions[index];
+  const cfg = LEVELS[levelIndex];
+
+  document.getElementById("roundLbl").textContent = (index + 1) + " / " + levelQuestions.length;
+  document.getElementById("qtext").textContent = q.display;
+
+  const positions = gatePositions(cfg.gateCount);
+  const answerSet = buildGateAnswers(q, cfg.gateCount);
+
+  for (let i = 0; i < answerSet.length; i++) {
+    const a = answerSet[i];
+    const gate = createGate(positions[i], GATE_Z, a, a.correct, cfg.gateScale);
+    scene.add(gate);
+    gates.push(gate);
+  }
+
+  resetPlayer();
+  hideMessage();
+
+  state = "playing";
+
+  window.setTimeout(function () {
+    if (state === "playing") speak(q.spoken);
+  }, 350);
+}
+
+function resetPlayer() {
+  player.position.copy(START_POS);
+  charGroup.position.y = 0;
+  faceAngle = Math.PI;
+  player.rotation.y = Math.PI;
+  walkPhase = 0;
+  jumpTimer = 0;
+
+  camera.position.set(player.position.x, player.position.y + 7, player.position.z + 10);
+  camera.lookAt(player.position.x, player.position.y + 2, player.position.z - 4);
+}
+
+function pulseScore() {
+  const el = document.getElementById("scoreLbl");
+  el.classList.remove("pulse");
+  void el.offsetWidth;
+  el.classList.add("pulse");
+}
+
+function onChoose(gateIndex) {
+  const gate = gates[gateIndex];
+  const q = levelQuestions[currentQ];
+  state = "feedback";
+
+  if (gate.userData.correct) {
+    score++;
+    document.getElementById("scoreLbl").textContent = "⭐ " + score;
+    pulseScore();
+
+    const happy = HAPPY_WORDS[Math.floor(Math.random() * HAPPY_WORDS.length)];
+    showMessage(happy + " " + gate.userData.emoji + " " + gate.userData.en + "!", "#2e7d32");
+    speak(happy + " " + gate.userData.en + "!");
+
+    spawnBigStar(player.position.x, 2.4, player.position.z);
+    spawnBurstStars(player.position.x, 2.0, player.position.z, 10);
+
+    jumpTimer = JUMP_DUR;
+    dragonCheerTimer = DRAGON_CHEER_DUR;
+    playChime();
+  } else {
+    let right = q.answers[0];
+    for (let i = 0; i < q.answers.length; i++) {
+      if (q.answers[i].correct) right = q.answers[i];
+    }
+    showMessage("💛 " + right.emoji + " " + right.en + "!", "#e65100");
+    speak("Good try! Look for " + right.en + ".");
+  }
+
+  window.setTimeout(function () {
+    currentQ++;
+    if (currentQ >= levelQuestions.length) {
+      endGame();
+    } else {
+      startRound(currentQ);
+    }
+  }, 2600);
+}
+
+/* ------------------- END CELEBRATION ------------------- */
+function spawnConfetti() {
+  const layer = document.getElementById("confettiLayer");
+  if (!layer) return;
+  const emojis = ["🎉","🎊","⭐","🧧","🏮","✨","🌟","🎈","🧨","🍊"];
+  for (let i = 0; i < 34; i++) {
+    const el = document.createElement("div");
+    el.className = "confetti-piece";
+    el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    el.style.left = (Math.random() * 100) + "%";
+    el.style.fontSize = (20 + Math.random() * 22) + "px";
+    el.style.animationDuration = (2.6 + Math.random() * 2.2) + "s";
+    el.style.animationDelay = (Math.random() * 0.9) + "s";
+    layer.appendChild(el);
+    window.setTimeout(function () { el.remove(); }, 6500);
+  }
+}
+
+function endGame() {
+  state = "end";
+  document.getElementById("hud").style.display = "none";
+  document.getElementById("endScreen").classList.remove("hidden");
+
+  const stage = document.getElementById("envelopeStage");
+  stage.classList.remove("open");
+
+  const total = levelQuestions.length;
+
+  const starRow = document.getElementById("starRow");
+  let starsHtml = "";
+  for (let i = 0; i < total; i++) {
+    starsHtml += (i < score) ? '<span class="earned">⭐</span>' : '<span class="empty">☆</span>';
+  }
+  starRow.innerHTML = starsHtml;
+
+  document.getElementById("endTitle").textContent =
+    "Level " + (levelIndex + 1) + " — " + LEVELS[levelIndex].name + "!";
+  document.getElementById("finalScore").textContent = "⭐ " + score + " / " + total;
+
+  let msg = "";
+  if (score === total) {
+    msg = "🎉 Perfect! 恭喜发财 — Happy New Year!";
+  } else if (score >= Math.ceil(total * 0.7)) {
+    msg = "👍 Wonderful! You know your feelings so well!";
+  } else if (score >= Math.ceil(total * 0.4)) {
+    msg = "🌟 Great job! You are learning your feelings!";
+  } else {
+    msg = "🌈 Nice try! Let's play again together!";
+  }
+  document.getElementById("endMsg").textContent = msg;
+
+  if (score > bestScores[levelIndex]) bestScores[levelIndex] = score;
+  updateMapStars();
+
+  window.setTimeout(function () {
+    stage.classList.add("open");
+    playChime();
+    spawnConfetti();
+  }, 650);
+
+  speak("Well done! You got " + score + " stars!");
+}
+
+/* ------------------- MESSAGE ------------------- */
+let msgTimer = null;
+function showMessage(text, color) {
+  const el = document.getElementById("msg");
+  el.textContent = text;
+  el.style.color = color;
+  el.style.opacity = "1";
+  el.classList.remove("show");
+  void el.offsetWidth;
+  el.classList.add("show");
+  if (msgTimer) window.clearTimeout(msgTimer);
+  msgTimer = window.setTimeout(function () { el.style.opacity = "0"; }, 2000);
+}
+function hideMessage() {
+  const el = document.getElementById("msg");
+  el.style.opacity = "0";
+  if (msgTimer) window.clearTimeout(msgTimer);
+}
+
+/* ------------------- UPDATE ------------------- */
+function updatePlayer(dt) {
+  let dx = 0, dz = 0;
+  if (state === "playing") {
+    if (keys["ArrowUp"] || keys["KeyW"] || touchKeys.up)      dz -= 1;
+    if (keys["ArrowDown"] || keys["KeyS"] || touchKeys.down)  dz += 1;
+    if (keys["ArrowLeft"] || keys["KeyA"] || touchKeys.left)  dx -= 1;
+    if (keys["ArrowRight"] || keys["KeyD"] || touchKeys.right) dx += 1;
+  }
+
+  const isMoving = (dx !== 0 || dz !== 0);
+
+  if (isMoving) {
+    const len = Math.sqrt(dx * dx + dz * dz);
+    dx /= len; dz /= len;
+
+    const prevZ = player.position.z;
+    player.position.x += dx * SPEED * dt;
+    player.position.z += dz * SPEED * dt;
+
+    if (player.position.x > X_LIMIT)  player.position.x = X_LIMIT;
+    if (player.position.x < -X_LIMIT) player.position.x = -X_LIMIT;
+    if (player.position.z > Z_MAX)    player.position.z = Z_MAX;
+    if (player.position.z < Z_MIN)    player.position.z = Z_MIN;
+
+    const targetAngle = Math.atan2(dx, dz);
+    let diff = targetAngle - faceAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    faceAngle += diff * Math.min(1, dt * 12);
+    player.rotation.y = faceAngle;
+
+    walkPhase += dt * 9;
+
+    if (state === "playing") checkCrossing(prevZ);
+  } else {
+    walkPhase = 0;
+  }
+
+  if (jumpTimer > 0) jumpTimer = Math.max(0, jumpTimer - dt);
+  let jumpOffset = 0;
+  if (jumpTimer > 0) {
+    const jt = 1 - jumpTimer / JUMP_DUR;
+    jumpOffset = Math.sin(jt * Math.PI) * 0.9;
+  }
+
+  const walkBob = isMoving ? Math.abs(Math.sin(walkPhase)) * 0.12 : 0;
+  charGroup.position.y = walkBob + jumpOffset;
+}
+
+function checkCrossing(prevZ) {
+  if (prevZ > GATE_Z && player.position.z <= GATE_Z) {
+    let bestIndex = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < gates.length; i++) {
+      const d = Math.abs(player.position.x - gates[i].position.x);
+      if (d < bestDist) { bestDist = d; bestIndex = i; }
+    }
+    onChoose(bestIndex);
+  }
+}
+
+function updateCamera(dt) {
+  const targetX = player.position.x;
+  const targetY = player.position.y + 7;
+  const targetZ = player.position.z + 10;
+
+  const t = 1 - Math.pow(0.0025, dt);
+  camera.position.x += (targetX - camera.position.x) * t;
+  camera.position.y += (targetY - camera.position.y) * t;
+  camera.position.z += (targetZ - camera.position.z) * t;
+
+  camera.lookAt(player.position.x, player.position.y + 2.2, player.position.z - 4);
+}
+
+function updateDragonHelper(dt, time) {
+  if (!dragonHelper) return;
+
+  const baseY = 3.3 + Math.sin(time * 2.2) * 0.25;
+  let hopY = 0;
+
+  if (dragonCheerTimer > 0) {
+    dragonCheerTimer = Math.max(0, dragonCheerTimer - dt);
+    const ct = 1 - dragonCheerTimer / DRAGON_CHEER_DUR;
+    hopY = Math.sin(ct * Math.PI) * 1.5;
+    dragonHelper.rotation.y += dt * 16;
+    dragonHelper.scale.setScalar(1 + Math.sin(ct * Math.PI) * 0.25);
+  } else {
+    dragonHelper.scale.setScalar(1);
+  }
+
+  const targetX = player.position.x + 2.8;
+  const targetZ = player.position.z + 0.5;
+  const targetY = baseY + hopY;
+
+  const t = 1 - Math.pow(0.001, dt);
+  dragonHelper.position.x += (targetX - dragonHelper.position.x) * t;
+  dragonHelper.position.y += (targetY - dragonHelper.position.y) * t;
+  dragonHelper.position.z += (targetZ - dragonHelper.position.z) * t;
+
+  if (dragonCheerTimer <= 0) {
+    const dx = player.position.x - dragonHelper.position.x;
+    const dz = player.position.z - dragonHelper.position.z;
+    const desiredRotY = Math.atan2(dx, dz);
+    let diff = desiredRotY - dragonHelper.rotation.y;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    dragonHelper.rotation.y += diff * Math.min(1, dt * 4);
+  }
+}
+
+function updateHelpers(time) {
+  for (let i = 0; i < lanterns.length; i++) {
+    const l = lanterns[i];
+    l.obj.position.y = l.baseY + Math.sin(time * 1.4 + l.phase) * 0.16;
+    l.obj.rotation.z = Math.sin(time * 1.1 + l.phase) * 0.07;
+  }
+  for (let i = 0; i < glowLights.length; i++) {
+    const gl = glowLights[i];
+    gl.light.intensity = gl.base + Math.sin(time * 2.0 + gl.phase) * 0.12;
+  }
+  for (let i = 0; i < gates.length; i++) {
+    gates[i].userData.arrow.position.y = 8.9 + Math.sin(time * 3 + i * 1.3) * 0.3;
+  }
+}
+
+/* ------------------- LOOP ------------------- */
+function animate() {
+  requestAnimationFrame(animate);
+
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const time = clock.getElapsedTime();
+
+  if (state === "playing" || state === "feedback") updatePlayer(dt);
+
+  updateStars(dt);
+  updateDragonHelper(dt, time);
+  updateCamera(dt);
+  updateHelpers(time);
+
+  renderer.render(scene, camera);
+}
+
+/* ------------------- GO ------------------- */
+init();
+</script>
+</body>
+</html>

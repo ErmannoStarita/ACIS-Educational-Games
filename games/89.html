@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moon Lantern Gates</title>
+<meta name="claude:search" content="A third-person 3D science game for Grades 4 to 6 about the Moon and the lunar calendar. Walk a lantern-carrying character through the gate with the right answer in five rounds. Daytime cherry blossom garden with swaying Chinese New Year lanterns, houses and floating sky lanterns. A goat helper cheers you on, with optional festive music. Made by Connor (G11 DM), ACIS. Jump for coins and red packets, with fireworks and sounds.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--panel:#fff3d6;--ink:#6e0f14;--red:#c8102e;--gold:#f5c542;--night:#14123a;box-sizing:border-box}
+@media (prefers-color-scheme:dark){:root{--panel:#2a1018;--ink:#ffe7a8;--red:#e0344b;--gold:#f5c542;--night:#0b0a24}}
+:root[data-theme="dark"]{--panel:#2a1018;--ink:#ffe7a8}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--night);overflow:hidden;font-family:"Trebuchet MS","Segoe UI",Arial,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#game{position:fixed;inset:0}
+#game canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top,0px)) 62px 0;pointer-events:none;text-align:center}
+#q{display:inline-block;max-width:760px;background:linear-gradient(#c8102e,#98091f);color:#fff3c4;border:3px solid var(--gold);border-radius:14px;padding:10px 16px;box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 0 0 2px var(--red);font-size:clamp(15px,2.6vw,22px);font-weight:700;line-height:1.3}
+#info{margin-top:6px;color:#fff;font-weight:700;text-shadow:0 1px 3px #000;font-size:15px}
+#msg{position:fixed;left:50%;top:68%;transform:translate(-50%,-50%);max-width:min(90vw,520px);background:var(--panel);color:var(--ink);border:4px solid var(--gold);border-radius:16px;padding:14px 18px;text-align:center;font-size:clamp(16px,3vw,22px);font-weight:700;pointer-events:none}
+#msg.ok{border-color:#2e9e4f}#msg.no{border-color:var(--red)}
+#pad button{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:78px;height:78px;border-radius:50%;border:4px solid var(--gold);background:rgba(200,16,46,.85);color:#fff;font-size:34px;touch-action:none}
+#pad button:active,#pad button.on{background:#ff4a63}
+#bu{left:18px;bottom:calc(104px + env(safe-area-inset-bottom,0px))!important}#bd{left:18px}
+#bl{right:108px}#br{right:18px}
+#bj{right:18px;bottom:calc(104px + env(safe-area-inset-bottom,0px))!important;background:rgba(245,197,66,.92)!important;color:#6e0f14;font-size:16px!important;font-weight:800}
+.sw{width:46px;height:46px;border-radius:50%;border:3px solid #fff;margin:4px;cursor:pointer}.sw.sel{outline:4px solid var(--gold)}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(ellipse at center,rgba(200,16,46,.45),rgba(90,6,20,.82));color:#fff}
+.screen[hidden],#hud[hidden],#pad[hidden],#msg[hidden]{display:none}
+h1{font-size:clamp(34px,8vw,68px);margin:0 0 6px;color:var(--gold);text-shadow:0 4px 0 var(--red),0 8px 18px #000;letter-spacing:1px}
+.screen p{max-width:520px;font-size:clamp(15px,2.8vw,20px);line-height:1.45;margin:8px 0}
+.go{margin-top:16px;font:700 26px "Trebuchet MS",Arial,sans-serif;padding:14px 44px;border-radius:40px;border:4px solid var(--gold);background:var(--red);color:#fff;cursor:pointer;box-shadow:0 6px 0 #7d0a1c,0 10px 20px rgba(0,0,0,.5)}
+.go:hover,.go:focus-visible{background:#e0344b;outline:3px solid #fff}
+.big{font-size:clamp(44px,12vw,90px);color:var(--gold);font-weight:800}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(.6)}70%{transform:translate(-50%,-50%) scale(1.08)}100%{transform:translate(-50%,-50%) scale(1)}}
+#msg:not([hidden]){animation:pop .4s}
+@media (prefers-reduced-motion:reduce){#msg:not([hidden]){animation:none}}
+#end{overflow:auto}
+.zh{font-family:"KaiTi","STKaiti","Noto Serif CJK SC","Songti SC","SimSun",serif;font-size:clamp(30px,7vw,54px);font-weight:700;color:#fff3c4;text-shadow:0 3px 0 #8a0a1e,0 6px 14px #000;margin-bottom:6px}
+.go.sec{font-size:18px;padding:8px 28px;background:transparent;margin-top:10px;box-shadow:none;color:var(--gold)}
+#mus{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:10px;width:46px;height:46px;border-radius:50%;border:3px solid var(--gold);background:var(--red);font-size:22px;line-height:1;cursor:pointer;z-index:30;padding:0}
+#say{position:fixed;left:10px;top:34%;max-width:min(40vw,240px);background:#fff3c4;color:#8a0a1e;border:3px solid var(--gold);border-radius:18px;padding:8px 12px;font-weight:800;font-size:clamp(13px,2.6vw,18px);text-align:center;pointer-events:none;z-index:5}
+#say[hidden]{display:none}
+#say::before{content:"🐐 "}
+#env{position:relative;width:min(78vw,300px);height:min(48vw,190px);margin:84px 0 10px;perspective:900px}
+#env>div{position:absolute}
+#back,#front,#flap{left:0;width:100%}
+#back{top:0;height:100%;background:#7d0a1c;border-radius:10px;z-index:1;box-shadow:0 12px 26px rgba(0,0,0,.5)}
+#front{top:0;height:100%;z-index:3;background:linear-gradient(#e0263b,#a30f22);border-radius:10px;clip-path:polygon(0 0,50% 55%,100% 0,100% 100%,0 100%)}
+#front::after{content:"福";position:absolute;left:50%;top:66%;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;background:var(--gold);color:var(--red);font:700 30px/54px serif;text-align:center}
+#flap{top:0;height:55%;z-index:4;background:linear-gradient(#ff4a63,#c8102e);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;transition:transform .7s,z-index 0s .3s}
+#env.open>#flap{transform:rotateX(180deg);z-index:1}
+#env>#card{left:8%;width:84%;top:10%;height:82%;z-index:2;background:#fff3d6;color:#6e0f14;border:3px solid var(--gold);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .9s cubic-bezier(.2,.9,.3,1.15) .6s}
+#env.open>#card{transform:translateY(-68%)}
+#card .big{color:var(--red);font-size:clamp(26px,7.5vw,40px)}
+#stars{font-size:clamp(20px,5.5vw,28px);letter-spacing:2px}
+#card small{font-weight:700}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<button id="mus" aria-label="Music on or off" title="Music on/off">🔇</button>
+<div id="hud" hidden><div id="q"></div><div id="info"></div></div>
+<div id="msg" hidden></div><div id="say" hidden></div>
+<div id="pad" hidden>
+<button id="bu" aria-label="Forward">▲</button><button id="bd" aria-label="Back">▼</button>
+<button id="bl" aria-label="Turn left">◀</button><button id="br" aria-label="Turn right">▶</button><button id="bj" aria-label="Jump">JUMP</button>
+</div>
+<div id="start" class="screen">
+<h1>Moon Lantern Gates</h1><div class="zh">月亮灯笼门</div>
+<p>🏮 Chinese New Year follows the Moon! Walk through the gate with the right answer.</p>
+<p>Arrow keys or WASD to move, Space to jump. Grab 🪙 coins and red packets, and set off fireworks!</p><p>Tap 🎵 (top right) for music. Pick your outfit:</p><div id="sws"><button class="sw sel" data-c="#d81e32" aria-label="Red"></button><button class="sw" data-c="#2a7de1" aria-label="Blue"></button><button class="sw" data-c="#2eb85c" aria-label="Green"></button><button class="sw" data-c="#9b4de0" aria-label="Purple"></button><button class="sw" data-c="#ff8a1f" aria-label="Orange"></button></div>
+<button class="go" id="play">Play</button><button class="go sec" id="aboutb">About</button>
+</div>
+<div id="about" class="screen" hidden><h1>About</h1><div class="zh">关于</div><p>Made by Connor (G11 DM), ACIS</p><p>For Grade 4 to Grade 6</p><p>Subject: Science</p><button class="go" id="back">Back</button></div>
+<div id="end" class="screen" hidden>
+<h1>Happy New Year!</h1><div class="zh">新年快乐！</div>
+<div id="env"><div id="back"></div><div id="card"><div class="big" id="score"></div><div id="stars"></div><small id="sn"></small></div><div id="front"></div><div id="flap"></div></div>
+<p id="endtxt"></p>
+<button class="go" id="again">Play again</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const Q=[
+{q:"Chinese New Year is day 1 of the lunar calendar. Which Moon phase is that?",a:["New Moon","Full Moon","First Quarter"],c:0,e:"Each lunar month begins at the New Moon."},
+{q:"The Lantern Festival is on day 15 of the first month. What does the Moon look like?",a:["Thin crescent","Full Moon","New Moon"],c:1,e:"Around day 15 the whole sunlit side faces us: a Full Moon."},
+{q:"About how many days pass from one New Moon to the next?",a:["About 7 days","About 29.5 days","About 365 days"],c:1,e:"One lunar month is about 29.5 days."},
+{q:"What causes the Moon’s phases?",a:["We see different amounts of its sunlit side","Earth’s shadow covers part of it","Clouds hide part of it"],c:0,e:"As the Moon orbits Earth, we see more or less of its sunlit half."},
+{q:"After the New Moon, the lit part grows bigger each night. What is this called?",a:["Waning","Waxing","Eclipse"],c:1,e:"Waxing means the lit part is growing."}
+];
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x14123a);
+scene.fog=new THREE.Fog(0xd6ecff,50,150);
+const camera=new THREE.PerspectiveCamera(60,1,0.1,200);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+$("game").appendChild(renderer.domElement);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+scene.add(new THREE.HemisphereLight(0xffffff,0x88aa66,0.95));
+const sun=new THREE.DirectionalLight(0xfff2d8,0.95);sun.position.set(-15,30,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,near:5,far:90});scene.add(sun);
+const M=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0x000000});
+function mesh(g,m,x,y,z,p){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o}
+
+// world
+function ctex(w,h,fn,rx,ry){const c=document.createElement("canvas");c.width=w;c.height=h;fn(c.getContext("2d"),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);return t}
+const glowTex=ctex(64,64,(x)=>{const gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,"rgba(255,190,90,.95)");gr.addColorStop(.4,"rgba(255,90,40,.35)");gr.addColorStop(1,"rgba(255,60,30,0)");x.fillStyle=gr;x.fillRect(0,0,64,64)},1,1);
+const glowMat=new THREE.SpriteMaterial({map:glowTex,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
+const skyT=ctex(8,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,"#3f86e0");g.addColorStop(.35,"#7ab8f0");g.addColorStop(.5,"#d6ecff");g.addColorStop(1,"#d6ecff");x.fillStyle=g;x.fillRect(0,0,w,h)},1,1);
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(150,24,16),new THREE.MeshBasicMaterial({map:skyT,side:THREE.BackSide,fog:false,depthWrite:false})));
+const gT=ctex(256,256,(x,w,h)=>{x.fillStyle="#5fae4a";x.fillRect(0,0,w,h);for(let i=0;i<500;i++){x.fillStyle=Math.random()<.5?"#6cbd55":"#4f9a3d";x.fillRect(Math.random()*w,Math.random()*h,3+Math.random()*6,3+Math.random()*6)}x.strokeStyle="#5fae4a";x.lineWidth=3;x.strokeRect(0,0,w,h)},40,40);
+mesh(new THREE.BoxGeometry(400,1,400),new THREE.MeshLambertMaterial({map:gT}),0,-0.5,0);
+mesh(new THREE.BoxGeometry(16,0.1,120),new THREE.MeshLambertMaterial({map:ctex(256,256,(x,w,h)=>{x.fillStyle="#a31f2c";x.fillRect(0,0,w,h);x.strokeStyle="#f5c542";x.lineWidth=6;x.strokeRect(6,6,w-12,h-12);x.lineWidth=4;x.beginPath();x.moveTo(w/2,30);x.lineTo(w-40,h/2);x.lineTo(w/2,h-30);x.lineTo(40,h/2);x.closePath();x.stroke();x.fillStyle="#f5c542";x.beginPath();x.arc(w/2,h/2,14,0,7);x.fill()},1,8)}),0,0.02,0);
+const moon=mesh(new THREE.SphereGeometry(7,24,24),new THREE.MeshBasicMaterial({color:0xf2f2ff,fog:false}),-30,34,-75);
+const mg=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xdde8ff,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,fog:false}));mg.scale.set(22,22,1);mg.position.copy(moon.position);scene.add(mg);
+const sp=[];for(let i=0;i<250;i++)sp.push((Math.random()-.5)*190,18+Math.random()*50,-20-Math.random()*90);
+const sg=new THREE.BufferGeometry();sg.setAttribute("position",new THREE.Float32BufferAttribute(sp,3));
+
+function house(x,z,s){
+ mesh(new THREE.BoxGeometry(6*s,4*s,5*s),M(0xf3e3c3),x,2*s,z);
+ const r=mesh(new THREE.ConeGeometry(5.6*s,2*s,4),M(0x9a1b1b),x,4.9*s,z);r.rotation.y=Math.PI/4;
+ const r2=mesh(new THREE.ConeGeometry(3*s,1.8*s,4),M(0xb32222),x,6.6*s,z);r2.rotation.y=Math.PI/4;
+ mesh(new THREE.SphereGeometry(.3*s,10,10),M(0xf5c542,0x6a4a00),x,7.7*s,z);
+ for(const dx of[-1.9,1.9])mesh(new THREE.BoxGeometry(1*s,1.1*s,.1),M(0xffd36a,0xffb030),x+dx*s,2.4*s,z+2.52*s);
+ mesh(new THREE.BoxGeometry(1.4*s,2.2*s,0.2),M(0xd4a017),x,1.1*s,z+2.55*s);
+ for(const dx of[-1.9,1.9])lantern(x+dx*s,3.2*s,z+2.8*s,0.45);
+}
+let lastL;const SW=[];function lantern(x,y,z,r){
+ const g=new THREE.Group();g.position.set(x,y,z);scene.add(g);lastL=g;SW.push(g);g.userData.ph=Math.random()*6;for(let k=0;k<3;k++){const rb=mesh(new THREE.TorusGeometry(r*1.01,r*.035,6,24),M(0xf5c542,0x6a4a00),0,0,0,g);rb.rotation.y=k*Math.PI/3;rb.scale.y=.85}const gl=new THREE.Sprite(glowMat);gl.scale.set(r*3.2,r*3.2,1);g.add(gl);
+ const b=mesh(new THREE.SphereGeometry(r,14,12),M(0xe01b2f,0xaa1020),0,0,0,g);b.scale.y=0.85;
+ mesh(new THREE.CylinderGeometry(r*.5,r*.5,r*.25,10),M(0xf5c542),0,r*.85,0,g);
+ mesh(new THREE.CylinderGeometry(r*.5,r*.5,r*.25,10),M(0xf5c542),0,-r*.85,0,g);
+ mesh(new THREE.CylinderGeometry(r*.05,r*.05,r*1.2,6),M(0xf5c542),0,-r*1.6,0,g);
+}
+[[-26,-6,1.2],[-26,8,1],[26,-8,1.2],[26,6,1],[-24,-26,1.3],[24,-26,1.3],[-40,-14,1.5],[40,-14,1.5]].forEach(h=>house(h[0],h[1],h[2]));
+
+function tree(x,z,s){
+ mesh(new THREE.CylinderGeometry(.35*s,.55*s,4*s,8),M(0x6b4a3a),x,2*s,z);
+ const cs=[0xffb7d1,0xff9ec4,0xffd0e0];
+ for(let i=0;i<7;i++){const a=i*2.4,k=i>0?1.6*s:0;mesh(new THREE.SphereGeometry((1.9-(i%3)*.3)*s,12,10),M(cs[i%3],0x331020),x+Math.cos(a)*k,(5+(i%3)*.7+(i===0?.8:0))*s,z+Math.sin(a)*k)}
+ const pc=mesh(new THREE.CircleGeometry(4*s,18),M(0xffc9dc),x,.04,z);pc.rotation.x=-Math.PI/2}
+[[-17,-22],[-17,-2],[-17,12],[17,-22],[17,-2],[17,12],[-21,-12],[21,-12],[-33,-20],[33,-22],[-33,12],[33,14],[-14,-30],[14,-30]].forEach((p,i)=>tree(p[0],p[1],1.1+(i%3)*.15));
+for(let z=-22;z<=16;z+=14)for(const x of[-10,10]){
+ mesh(new THREE.CylinderGeometry(0.12,0.12,3.6,8),M(0x5a2a1a),x,1.8,z);
+ lantern(x,4.2,z,0.7);
+}
+
+// player
+const player=new THREE.Group();scene.add(player);
+const legs=[];
+const outfit=M(0xd81e32);
+mesh(new THREE.BoxGeometry(1,1.2,0.6),outfit,0,1.5,0,player);
+mesh(new THREE.BoxGeometry(1.05,0.2,0.65),M(0xf5c542),0,1.05,0,player);
+mesh(new THREE.SphereGeometry(0.45,16,14),M(0xffd9b0),0,2.5,0,player);
+mesh(new THREE.CylinderGeometry(0.3,0.5,0.35,12),M(0xf5c542),0,3,0,player);
+mesh(new THREE.SphereGeometry(0.08,8,8),M(0x222222),-0.17,2.55,-0.4,player);
+mesh(new THREE.SphereGeometry(0.08,8,8),M(0x222222),0.17,2.55,-0.4,player);
+for(const s of[-1,1]){
+ const l=mesh(new THREE.BoxGeometry(0.4,0.9,0.45),M(0x2a2a5a),s*0.27,0.45,0,player);legs.push(l);
+ mesh(new THREE.BoxGeometry(0.28,0.9,0.3),outfit,s*0.68,1.6,0,player);
+}
+player.children.forEach(c=>c.visible=false);legs.length=0;
+const SK=M(0xffd9b0),HR=M(0x1a1a2e),GD=M(0xf5c542,0x6a4a00);
+mesh(new THREE.CylinderGeometry(.5,.62,1.3,16),outfit,0,1.45,0,player);
+for(const[r,y]of[[.52,2.08],[.63,.83]]){const o=mesh(new THREE.TorusGeometry(r,.07,8,24),GD,0,y,0,player);o.rotation.x=Math.PI/2}
+for(let i=0;i<3;i++)mesh(new THREE.SphereGeometry(.07,8,8),GD,0,1.8-i*.3,-.56+i*.03,player);
+mesh(new THREE.SphereGeometry(.62,20,16),SK,0,2.7,0,player);
+const hr=mesh(new THREE.SphereGeometry(.66,20,16),HR,0,2.82,.1,player);hr.scale.set(1,.85,1);
+for(const s of[-1,1]){
+ mesh(new THREE.SphereGeometry(.24,12,10),HR,s*.5,3.3,.1,player);mesh(new THREE.SphereGeometry(.07,8,8),M(0xe01b2f),s*.5,3.08,.1,player);
+ mesh(new THREE.SphereGeometry(.1,10,10),HR,s*.22,2.7,-.55,player);mesh(new THREE.SphereGeometry(.035,8,8),M(0xffffff),s*.22+.03,2.74,-.63,player);
+ const ch=mesh(new THREE.SphereGeometry(.12,10,8),M(0xff8fa3),s*.36,2.52,-.5,player);ch.scale.z=.4;
+ const a=new THREE.Group();a.position.set(s*.7,1.95,0);a.rotation.z=s*.3;player.add(a);
+ mesh(new THREE.CylinderGeometry(.15,.13,.85,10),outfit,0,-.4,0,a);mesh(new THREE.SphereGeometry(.15,10,10),SK,0,-.88,0,a);
+ const l=new THREE.Group();l.position.set(s*.26,.85,0);player.add(l);
+ mesh(new THREE.CylinderGeometry(.17,.17,.6,10),M(0x2a2a5a),0,-.3,0,l);const sh=mesh(new THREE.SphereGeometry(.24,10,8),GD,0,-.72,-.08,l);sh.scale.set(1,.55,1.5);legs.push(l)}
+player.children.forEach(c=>c.visible=false);legs.length=0;
+const S2=M(0xffdcc0),H2=M(0x2b1b2e),G2=M(0xf5c542,0x6a4a00),P2=M(0xff9ec4,0x401020),E2=M(0x1b1230),W2=M(0xffffff);
+const hd=mesh(new THREE.SphereGeometry(.85,28,22),S2,0,2.9,0,player);hd.scale.set(1,.95,.95);
+const hb=mesh(new THREE.SphereGeometry(.9,28,22),H2,0,3.02,.15,player);hb.scale.set(1,.95,.95);
+const fr=mesh(new THREE.SphereGeometry(.55,20,14),H2,0,3.4,-.45,player);fr.scale.set(1.45,.5,.6);
+const mo=mesh(new THREE.TorusGeometry(.09,.022,6,12,Math.PI),E2,0,2.62,-.76,player);mo.rotation.z=Math.PI;
+mesh(new THREE.CylinderGeometry(.42,.75,1.25,24),outfit,0,1.35,0,player);
+const hem=mesh(new THREE.TorusGeometry(.75,.06,8,28),G2,0,.76,0,player);hem.rotation.x=Math.PI/2;
+const sash=mesh(new THREE.TorusGeometry(.48,.1,8,24),P2,0,1.7,0,player);sash.rotation.x=Math.PI/2;
+const col=mesh(new THREE.TorusGeometry(.38,.06,8,20),W2,0,1.98,0,player);col.rotation.x=Math.PI/2;
+for(const s of[-1,1]){
+ mesh(new THREE.SphereGeometry(.32,14,12),H2,s*.68,3.6,.1,player);mesh(new THREE.SphereGeometry(.1,8,8),P2,s*.66,3.64,-.2,player);mesh(new THREE.SphereGeometry(.07,8,8),G2,s*.78,3.5,-.18,player);
+ const e=mesh(new THREE.SphereGeometry(.17,14,12),E2,s*.3,2.85,-.76,player);e.scale.set(1,1.3,.5);
+ mesh(new THREE.SphereGeometry(.055,8,8),W2,s*.3+.05,2.93,-.84,player);mesh(new THREE.SphereGeometry(.03,8,8),W2,s*.3-.05,2.78,-.84,player);
+ const ck=mesh(new THREE.SphereGeometry(.14,10,8),P2,s*.52,2.6,-.64,player);ck.scale.z=.35;
+ mesh(new THREE.SphereGeometry(.14,10,10),P2,s*.14,1.7,-.5,player);
+ const a=new THREE.Group();a.position.set(s*.5,1.85,0);a.rotation.z=s*.35;player.add(a);
+ mesh(new THREE.CylinderGeometry(.16,.28,.75,14),outfit,0,-.4,0,a);mesh(new THREE.SphereGeometry(.16,10,10),S2,0,-.82,0,a);
+ const l=new THREE.Group();l.position.set(s*.25,.75,0);player.add(l);
+ mesh(new THREE.CylinderGeometry(.13,.13,.5,10),W2,0,-.25,0,l);const sh=mesh(new THREE.SphereGeometry(.24,12,10),G2,0,-.58,-.08,l);sh.scale.set(1,.6,1.5);legs.push(l)}
+lantern(0,0,0,.3);lastL.position.set(.95,1.0,-.45);player.add(lastL);
+const goat=new THREE.Group();goat.position.set(2.4,0,10);goat.scale.setScalar(.95);scene.add(goat);
+const gW=M(0xfff8ee),gD=M(0x3a2a2a),gG=M(0xf5c542,0x6a4a00),gP=M(0xff9ec4),gR=M(0xd81e32,0x550a10);
+const gb=mesh(new THREE.SphereGeometry(.7,18,14),gW,0,1.1,0,goat);gb.scale.set(1,.85,1.35);
+const gh=new THREE.Group();gh.position.set(0,1.75,-.85);goat.add(gh);
+mesh(new THREE.SphereGeometry(.5,18,14),gW,0,0,0,gh);
+const gs=mesh(new THREE.SphereGeometry(.3,12,10),gW,0,-.12,-.4,gh);gs.scale.set(1,.8,1.1);
+mesh(new THREE.SphereGeometry(.08,8,8),gD,0,-.06,-.7,gh);
+const gbd=mesh(new THREE.ConeGeometry(.1,.4,8),gW,0,-.5,-.35,gh);gbd.rotation.x=Math.PI;
+mesh(new THREE.SphereGeometry(.15,10,8),gW,0,1.4,.95,goat);
+const gsc=mesh(new THREE.TorusGeometry(.42,.1,8,18),gR,0,1.55,-.55,goat);gsc.rotation.x=Math.PI/2.4;
+mesh(new THREE.SphereGeometry(.12,10,10),gG,0,1.28,-.95,goat);
+for(const s of[-1,1]){
+ mesh(new THREE.SphereGeometry(.09,8,8),gD,s*.2,.1,-.42,gh);
+ const gc=mesh(new THREE.SphereGeometry(.1,8,8),gP,s*.32,-.1,-.36,gh);gc.scale.z=.4;
+ const ge=mesh(new THREE.SphereGeometry(.2,10,8),gW,s*.55,.02,0,gh);ge.scale.set(1.5,.4,.8);ge.rotation.z=-s*.4;
+ const gn=mesh(new THREE.ConeGeometry(.1,.55,8),gG,s*.22,.55,.05,gh);gn.rotation.z=-s*.35;
+ for(const z2 of[-.5,.5])mesh(new THREE.CylinderGeometry(.1,.09,.65,8),gD,s*.35,.33,z2,goat)}
+let cheer=0,sayT=null;const CH=["Great job! 太棒了!","Hooray! 恭喜发财!","You’re a star! 真棒!","Wow! 加油加油!","Yes! Gong xi fa cai!"];
+function say(s,ms){const e=$("say");e.textContent=s;e.hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{e.hidden=true},ms||2800)}
+
+// gates
+const gates=[];
+function makeSign(t){
+ const c=document.createElement("canvas");c.width=512;c.height=256;const x=c.getContext("2d");
+ const bg=x.createLinearGradient(0,0,0,256);bg.addColorStop(0,"#fffbe8");bg.addColorStop(1,"#ffe2a8");x.fillStyle=bg;x.fillRect(0,0,512,256);
+ x.lineWidth=14;x.strokeStyle="#c8102e";x.strokeRect(7,7,498,242);
+ x.lineWidth=4;x.strokeStyle="#f5c542";x.strokeRect(22,22,468,212);
+ x.fillStyle="#f5c542";for(const[cx,cy]of[[22,22],[490,22],[22,234],[490,234]]){x.beginPath();x.arc(cx,cy,12,0,7);x.fill()}
+ x.fillStyle="#6e0f14";x.textAlign="center";x.textBaseline="middle";
+ let fs=62,lines;
+ for(;fs>20;fs-=2){
+  x.font="bold "+fs+"px 'Trebuchet MS',Arial,sans-serif";
+  lines=[];let cur="";
+  for(const w of t.split(" ")){const tt=cur?cur+" "+w:w;if(x.measureText(tt).width>420&&cur){lines.push(cur);cur=w}else cur=tt}
+  lines.push(cur);
+  if(lines.length*fs*1.2<=200)break;
+ }
+ lines.forEach((l,i)=>x.fillText(l,256,128+(i-(lines.length-1)/2)*fs*1.2));
+ const tex=new THREE.CanvasTexture(c);return tex;
+}
+[-9,0,9].forEach(gx=>{
+ const g=new THREE.Group();g.position.set(gx,0,-16);scene.add(g);
+ for(const s of[-1,1]){
+  mesh(new THREE.CylinderGeometry(0.35,0.35,4.4,12),M(0xc8102e),s*2,2.2,0,g);
+  mesh(new THREE.CylinderGeometry(0.5,0.5,0.3,12),M(0xf5c542),s*2,0.15,0,g);
+ }
+ mesh(new THREE.BoxGeometry(4.9,0.5,0.7),M(0xc8102e),0,4.4,0,g);
+ mesh(new THREE.BoxGeometry(5.3,0.2,0.9),M(0xf5c542),0,4.75,0,g);
+ mesh(new THREE.BoxGeometry(5.1,2.7,.15),M(0xf5c542,0x6a4a00),0,6.2,-.02,g);
+ for(const s of[-1,1]){lantern(0,0,0,.42);lastL.position.set(s*2.6,3.5,.5);g.add(lastL)}
+ const sign=mesh(new THREE.PlaneGeometry(4.8,2.4),new THREE.MeshBasicMaterial({color:0xffffff}),0,6.2,0.1,g);
+ g.userData={sign,x:gx,idx:0};gates.push(g);
+});
+
+// game state
+const HAPPY=["🎉 Hooray! You got it!","🌟 Fantastic! Gong xi fa cai!","🧧 Amazing work!","🏮 Wonderful! You’re a Moon star!","🎊 Super! That’s right!"];
+const HINTS=["Think of a fresh start. On this night the Moon looks dark and almost hidden.","Day 15 is the middle of the month. The Moon looks like a big round lantern.","A lunar month is a little shorter or a little longer than 30 days.","The Sun always lights half of the Moon. What changes is how much of that bright half we can see.","Picture the crescent getting fatter and bigger every night."];
+let star=null;
+function mkStar(){const sh=new THREE.Shape();for(let i=0;i<10;i++){const r=i%2?.45:1,a=Math.PI/2+i*Math.PI/5,x=Math.cos(a)*r,y=Math.sin(a)*r;i?sh.lineTo(x,y):sh.moveTo(x,y)}sh.closePath();
+ const g=new THREE.ExtrudeGeometry(sh,{depth:.3,bevelEnabled:true,bevelThickness:.1,bevelSize:.08,bevelSegments:2});g.center();
+ return new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0xffd23c,emissive:0x8a6000,specular:0xffffff,shininess:90}))}
+let state="menu",round=0,score=0,yaw=0,t=0,cd=0,coins=0,streak=0,py=0,vy=0;
+const parts=[],coinsL=[],pg=new THREE.SphereGeometry(.14,6,6);
+let ac;
+function beep(f,d,type){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type||"square";o.frequency.value=f;g.gain.value=.07;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function burst(p,n,cols,sp){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:cols[i%cols.length]}));m.position.copy(p);m.userData={v:new THREE.Vector3((Math.random()-.5)*sp,Math.random()*sp*.7+2,(Math.random()-.5)*sp),l:1.4};scene.add(m);parts.push(m)}}
+function spawnCoins(){coinsL.forEach(c=>scene.remove(c.g));coinsL.length=0;
+ for(let i=0;i<15;i++){const hi=i%3===0,big=i===14,g=new THREE.Group();
+  if(big){mesh(new THREE.BoxGeometry(.8,1.1,.15),M(0xe01b2f,0x880a14),0,0,0,g);mesh(new THREE.SphereGeometry(.2,10,10),M(0xf5c542,0x8a6a00),0,.1,.1,g)}
+  else{const b=mesh(new THREE.SphereGeometry(.38,14,12),M(0xe01b2f,0xaa1020),0,0,0,g);b.scale.y=.85;mesh(new THREE.CylinderGeometry(.18,.18,.1,10),M(0xf5c542,0x8a6a00),0,.35,0,g);mesh(new THREE.CylinderGeometry(.18,.18,.1,10),M(0xf5c542,0x8a6a00),0,-.35,0,g);mesh(new THREE.CylinderGeometry(.02,.02,.35,6),M(0xf5c542),0,-.55,0,g)}
+  const y=big?2:hi?4.2:1.4;g.position.set((Math.random()-.5)*40,y,-10+Math.random()*18);scene.add(g);coinsL.push({g,y,v:big?5:1})}}
+function celebrate(g){const cols=[0xff3b5c,0xf5c542,0x4de0a0,0x5aa9ff,0xffffff];
+ [0,250,500,750,1000].forEach(d=>setTimeout(()=>burst(new THREE.Vector3(g.userData.x+(Math.random()-.5)*12,8+Math.random()*5,-16),45,cols,15),d));
+ burst(player.position.clone().setY(2),30,cols,9);
+ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.18,"triangle"),i*110))}
+function wrong(g){g.userData.sh=1;beep(150,.4,"sawtooth");
+ gates.forEach(x=>{if(x.userData.idx===Q[round].c)burst(new THREE.Vector3(x.userData.x,5,-16),40,[0x4de0a0,0xf5c542],12)})}
+const dragon=[];for(let i=0;i<7;i++){lantern(0,15,-38,1.1);dragon.push(lastL)}
+const snowG=new THREE.BufferGeometry(),sp2=[];for(let i=0;i<300;i++)sp2.push((Math.random()-.5)*80,Math.random()*26,-30+Math.random()*55);
+snowG.setAttribute("position",new THREE.Float32BufferAttribute(sp2,3));
+const snow=new THREE.Points(snowG,new THREE.PointsMaterial({color:0xffc2d9,size:.55,transparent:true,opacity:.85}));scene.add(snow);
+function fun(dt){
+ if(star&&state!=="fb"){scene.remove(star);star=null}
+ if(star){const u=star.userData,f=fwd(),p=player.position;u.a+=dt;star.rotation.y+=dt*4;star.scale.setScalar(1.7*Math.min(1,u.a*4));star.position.set(p.x+f.x*3,4+Math.sin(t*4)*.2,p.z+f.z*3)}
+ SW.forEach(g=>{g.rotation.z=Math.sin(t*1.6+g.userData.ph)*.14});
+ {const f=fwd(),p=player.position,k=Math.min(1,dt*4),tx=p.x+Math.cos(yaw)*2.4-f.x*.6,tz=p.z-Math.sin(yaw)*2.4-f.z*.6;
+ goat.position.x+=(tx-goat.position.x)*k;goat.position.z+=(tz-goat.position.z)*k;
+ const mv=Math.hypot(tx-goat.position.x,tz-goat.position.z)>.3;cheer=Math.max(0,cheer-dt);
+ goat.position.y=cheer>0?Math.abs(Math.sin(t*9))*1.1:(mv?Math.abs(Math.sin(t*10))*.12:0);
+ goat.rotation.y=yaw+(cheer>0?Math.sin(t*6)*.5:0);gh.rotation.z=cheer>0?Math.sin(t*12)*.25:0}
+ const sa=snowG.attributes.position;for(let i=0;i<sa.count;i++){let y=sa.getY(i)-dt*(1.2+(i%5)*.3);if(y<0)y=26;sa.setY(i,y);sa.setX(i,sa.getX(i)+Math.sin(t+i)*dt*.6)}sa.needsUpdate=true;
+ for(let i=parts.length-1;i>=0;i--){const m=parts[i],u=m.userData;u.v.y-=9*dt;m.position.addScaledVector(u.v,dt);u.l-=dt;m.scale.setScalar(Math.max(u.l,.01));if(u.l<=0){scene.remove(m);m.material.dispose();parts.splice(i,1)}}
+ dragon.forEach((d,i)=>{const a=t*.12+i*.9;d.position.set(Math.sin(a)*34,14+Math.sin(t*.8+i)*1.5,-38+Math.cos(a)*14)});
+ for(let i=coinsL.length-1;i>=0;i--){const c=coinsL[i];c.g.rotation.y=t*3;c.g.position.y=c.y+Math.sin(t*3+i)*.15;
+  if(state==="play"){const dx=c.g.position.x-player.position.x,dz=c.g.position.z-player.position.z;
+   if(dx*dx+dz*dz<1.7&&Math.abs(c.y-(py+1.6))<1.4){coins+=c.v;beep(c.v>1?988:1319,.12);burst(c.g.position,c.v>1?18:8,[0xf5c542,0xfff2b0],5);scene.remove(c.g);coinsL.splice(i,1)}}}
+ gates.forEach(g=>{const s=g.userData.sh||0;g.rotation.z=Math.sin(t*50)*.07*s;if(s>0)g.userData.sh=Math.max(0,s-dt)})}
+const keys={};
+const fwd=()=>new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+function setRound(){
+ const q=Q[round];
+ const order=[0,1,2].sort(()=>Math.random()-.5);
+ gates.forEach((g,i)=>{
+  const k=order[i];g.userData.idx=k;
+  const m=g.userData.sign.material;if(m.map)m.map.dispose();
+  m.map=makeSign(q.a[k]);m.needsUpdate=true;
+ });
+ player.position.set(0,0,10);yaw=0;spawnCoins();
+ $("q").textContent=q.q;
+ $("info").textContent="Round "+(round+1)+" of "+Q.length+"   ⭐ Score: "+score;
+ $("msg").hidden=true;state="play";say("Round "+(round+1)+": 加油! You can do it!",2600);
+}
+function pick(g){
+ const q=Q[round],ok=g.userData.idx===q.c;
+ if(ok){score++;streak++;coins+=10;celebrate(g);cheer=3.2;say(CH[round%CH.length],3200);star=mkStar();star.userData.a=0;star.scale.setScalar(.01);scene.add(star)}else{streak=0;wrong(g);cheer=1.2;say("Almost! You can do it! 加油!",3600)}
+ const m=$("msg");m.className=ok?"ok":"no";
+ m.textContent=ok?HAPPY[round%HAPPY.length]+" "+q.e:"💪 Good try! 💡 Hint: "+HINTS[round]+" "+q.e;m.hidden=false;
+ $("info").textContent="Round "+(round+1)+" of "+Q.length+"   ⭐ Score: "+score;
+ state="fb";cd=ok?3.2:4.8;
+}
+function next(){
+ round++;
+ if(round>=Q.length){
+  state="end";$("hud").hidden=true;$("pad").hidden=true;$("msg").hidden=true;
+  $("score").textContent=score+" / "+Q.length+"  🪙"+coins;
+  $("stars").textContent="⭐".repeat(score)+"☆".repeat(Q.length-score);$("sn").textContent="Stars earned: "+score;$("env").classList.remove("open");
+  $("endtxt").textContent=score===5?"Perfect! You are a Moon expert!":score>=3?"Great job! Play again to get them all.":"Good try! Play again to learn the Moon’s phases.";
+  $("end").hidden=false;cheer=6;say("恭喜! Happy New Year! 新年快乐!",5000);setTimeout(()=>$("env").classList.add("open"),700);
+  [0,500,1000,1500,2000].forEach(d=>setTimeout(()=>burst(new THREE.Vector3((Math.random()-.5)*34,9+Math.random()*8,-8),50,[0xff3b5c,0xf5c542,0x4de0a0,0x5aa9ff,0xffffff],16),d));
+  [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>beep(f,.2,"triangle"),i*130));
+ }else setRound();
+}
+function begin(){
+ round=0;score=0;coins=0;streak=0;py=0;vy=0;$("start").hidden=true;$("end").hidden=true;
+ $("hud").hidden=false;$("pad").hidden=false;setRound();
+}
+$("play").onclick=begin;$("again").onclick=begin;
+$("aboutb").onclick=()=>{$("start").hidden=true;$("about").hidden=false};
+$("back").onclick=()=>{$("about").hidden=true;$("start").hidden=false};
+const MEL=[0,-3,0,2,4,2,0,-3,-3,-5,-3,0,-3,-5,-8,null],BASS=[0,0,-5,-3];
+let musOn=false,musTimer=null,nextT=0,stp=0;
+function AC(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume();return ac}
+function nt(f,tm,d,v,ty){const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.setValueAtTime(f,tm);g.gain.setValueAtTime(v,tm);g.gain.exponentialRampToValueAtTime(.001,tm+d);o.connect(g);g.connect(ac.destination);o.start(tm);o.stop(tm+d+.02)}
+function mstep(i,tm){const m=MEL[i%16];if(m!==null){nt(523.25*2**(m/12),tm,.3,.07,"triangle");nt(1046.5*2**(m/12),tm,.12,.02,"sine")}
+ if(i%4===0){nt(130.8*2**(BASS[(i%16)/4]/12),tm,.55,.1,"sine");nt(160,tm,.12,.14,"sine")}
+ if(i%2===1)nt(7000,tm,.03,.012,"square")}
+function mtick(){AC();while(nextT<ac.currentTime+.35){mstep(stp,nextT);nextT+=.24;stp++}}
+$("mus").onclick=()=>{musOn=!musOn;$("mus").textContent=musOn?"🎵":"🔇";if(musOn){AC();nextT=ac.currentTime+.1;stp=0;musTimer=setInterval(mtick,100)}else clearInterval(musTimer)};
+setTimeout(()=>say("新年快乐! Press Play!",4000),600);
+document.querySelectorAll(".sw").forEach(b=>{b.style.background=b.dataset.c;b.onclick=()=>{outfit.color.set(b.dataset.c);document.querySelectorAll(".sw").forEach(x=>x.classList.remove("sel"));b.classList.add("sel");beep(660,.08)}});
+
+// controls
+const map={ArrowUp:"u",w:"u",W:"u",ArrowDown:"d",s:"d",S:"d",ArrowLeft:"l",a:"l",A:"l",ArrowRight:"r",d:"r",D:"r"," ":"j"};
+addEventListener("keydown",e=>{const k=map[e.key];if(k){keys[k]=1;e.preventDefault()}});
+addEventListener("keyup",e=>{const k=map[e.key];if(k)keys[k]=0});
+[["bu","u"],["bd","d"],["bl","l"],["br","r"],["bj","j"]].forEach(([id,k])=>{
+ const b=$(id);
+ b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=1;b.classList.add("on")});
+ for(const ev of["pointerup","pointerleave","pointercancel"])b.addEventListener(ev,()=>{keys[k]=0;b.classList.remove("on")});
+ b.addEventListener("contextmenu",e=>e.preventDefault());
+});
+
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+addEventListener("resize",resize);resize();
+camera.position.set(0,6,16);
+
+const clock=new THREE.Clock();
+function loop(){
+ requestAnimationFrame(loop);
+ const dt=Math.min(clock.getDelta(),0.05);t+=dt;fun(dt);
+ let moving=false;
+ if(state==="play"||state==="fb"){$("info").textContent="Round "+(round+1)+"/"+Q.length+"   ⭐ "+score+"   🪙 "+coins+(streak>1?"   🔥 x"+streak:"");
+  if(state==="play"){
+   if(keys.l)yaw+=2.2*dt;
+   if(keys.r)yaw-=2.2*dt;
+   const v=(keys.u?1:0)-(keys.d?1:0);
+   if(v){moving=true;player.position.addScaledVector(fwd(),v*(v>0?7:4)*dt)}
+   player.position.x=Math.max(-24,Math.min(24,player.position.x));
+   player.position.z=Math.max(-22,Math.min(16,player.position.z));
+   for(const g of gates)
+    if(Math.abs(player.position.x-g.userData.x)<1.7&&Math.abs(player.position.z+16)<1.1){pick(g);break}
+  }else{cd-=dt;if(cd<=0)next()}
+  player.rotation.y=yaw;
+  if(state==="play"&&keys.j&&py<=0){vy=11;beep(520,.12,"triangle")}
+  vy-=24*dt;py+=vy*dt;if(py<0){py=0;vy=0}
+  player.position.y=py+(moving&&py===0?Math.abs(Math.sin(t*10))*0.12:0);
+  legs.forEach((l,i)=>l.rotation.x=moving?Math.sin(t*10+i*Math.PI)*0.7:0);
+  const p=player.position,f=fwd();
+  const target=new THREE.Vector3(p.x-f.x*7,5.5,p.z-f.z*7);
+  camera.position.lerp(target,1-Math.exp(-6*dt));
+  camera.lookAt(p.x+f.x*4,1.8,p.z+f.z*4);
+ }else{
+  player.position.set(0,0,10);player.rotation.y=0;
+  camera.position.set(Math.sin(t*0.2)*10,7,22);camera.lookAt(0,3,-10);
+ }
+ renderer.render(scene,camera);
+}
+loop();
+</script>
+</body>
+</html>

@@ -1,0 +1,3678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Skyward Lanterns: Kite Aerodynamics | 天灯飞鸢：风筝空气动力学</title>
+  <!-- Only external file allowed: Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #260408;
+      color: #fff8e7;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #game-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Floating Music Toggle Button (Always accessible, OFF at start) */
+    #music-toggle-btn {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 35;
+      background: linear-gradient(180deg, rgba(145, 14, 22, 0.94), rgba(82, 6, 12, 0.96));
+      border: 2px solid #f6c945;
+      border-radius: 999px;
+      padding: 8px 16px;
+      color: #ffe07d;
+      font-size: 0.86rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    #music-toggle-btn:hover {
+      transform: scale(1.04);
+    }
+
+    #music-toggle-btn.playing {
+      background: linear-gradient(180deg, #ffd859 0%, #e5a91a 100%);
+      color: #4d0509;
+      border-color: #fff2b2;
+    }
+
+    /* HUD Overlay during gameplay */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .status-pills {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      width: 100%;
+      max-width: 820px;
+      gap: 8px;
+    }
+
+    .pill {
+      background: rgba(128, 12, 20, 0.92);
+      border: 2px solid #f6c945;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: #ffdf78;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .pill.timer-warning {
+      background: rgba(185, 28, 28, 0.96);
+      border-color: #fca5a5;
+      color: #ffffff;
+      animation: pulseWarn 0.65s infinite alternate;
+    }
+
+    @keyframes pulseWarn {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    /* Active Power-Up Small Icons Strip on HUD */
+    #powerup-hud-strip {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 2px;
+    }
+
+    /* Individual Active Power-Up Icon Badge */
+    .powerup-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+      animation: powerupPop 0.25s ease-out;
+    }
+
+    /* Hint Power-Up Badge Theme */
+    .powerup-badge.hint {
+      background: linear-gradient(180deg, rgba(14, 116, 144, 0.95), rgba(21, 94, 117, 0.96));
+      border: 2px solid #67e8f9;
+      color: #ecfeff;
+    }
+
+    /* Double Stars Power-Up Badge Theme */
+    .powerup-badge.double {
+      background: linear-gradient(180deg, rgba(180, 83, 9, 0.95), rgba(120, 53, 15, 0.96));
+      border: 2px solid #fde047;
+      color: #fef9c3;
+    }
+
+    /* Second Chance Power-Up Badge Theme */
+    .powerup-badge.chance {
+      background: linear-gradient(180deg, rgba(16, 122, 68, 0.95), rgba(6, 78, 43, 0.96));
+      border: 2px solid #6ee7b7;
+      color: #ecfdf5;
+    }
+
+    @keyframes powerupPop {
+      from { transform: scale(0.75); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    /* Live Hint Banner inside Question Card when Hint Power-Up is Active */
+    #live-powerup-hint {
+      margin-top: 7px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: rgba(14, 116, 144, 0.42);
+      border: 1px solid #67e8f9;
+      color: #cffafe;
+      font-size: 0.86rem;
+      font-weight: 700;
+      display: none;
+    }
+
+    .question-card {
+      background: linear-gradient(145deg, rgba(138, 14, 24, 0.95), rgba(82, 7, 14, 0.96));
+      border: 2px solid #f6c945;
+      border-radius: 16px;
+      padding: 14px 20px;
+      width: 100%;
+      max-width: 820px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    }
+
+    .question-text {
+      font-size: clamp(1rem, 2.3vw, 1.3rem);
+      font-weight: 700;
+      line-height: 1.35;
+      color: #fff9eb;
+    }
+
+    .hint-subtext {
+      margin-top: 5px;
+      font-size: 0.82rem;
+      color: #ffd76a;
+      opacity: 0.92;
+    }
+
+    /* Supavision Guide Subtitle Box Styling */
+    #supavision-subtitle-box {
+      align-self: center;
+      background: linear-gradient(145deg, rgba(138, 14, 24, 0.95), rgba(76, 7, 14, 0.97));
+      border: 2px solid #f6c945;
+      border-radius: 14px;
+      padding: 9px 18px;
+      max-width: 720px;
+      width: 100%;
+      text-align: center;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #fff8e7;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6);
+      display: none;
+    }
+
+    /* Supavision Name Tag Styling */
+    .supavision-name-tag {
+      color: #ffd859;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* Post-Answer Kind Feedback & Explanation Card */
+    #explanation-panel {
+      pointer-events: auto;
+      align-self: center;
+      width: 100%;
+      max-width: 680px;
+      border-radius: 18px;
+      padding: 20px 24px;
+      text-align: center;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
+    }
+
+    #explanation-panel.visible {
+      display: flex;
+    }
+
+    #explanation-panel.correct {
+      background: linear-gradient(155deg, rgba(14, 88, 46, 0.95), rgba(9, 58, 30, 0.97));
+      border: 2px solid #6ee7b7;
+      color: #ecfdf5;
+    }
+
+    #explanation-panel.wrong {
+      background: linear-gradient(155deg, rgba(120, 42, 14, 0.96), rgba(76, 24, 10, 0.98));
+      border: 2px solid #fcd34d;
+      color: #fffbeb;
+    }
+
+    .exp-badge {
+      font-size: 0.85rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    .exp-title {
+      font-size: clamp(1.1rem, 2.4vw, 1.35rem);
+      font-weight: 800;
+    }
+
+    .exp-hint-box {
+      background: rgba(255, 224, 125, 0.14);
+      border: 1px solid rgba(252, 211, 77, 0.55);
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-size: 0.94rem;
+      color: #fde68a;
+      font-weight: 600;
+      width: 100%;
+    }
+
+    .exp-body {
+      font-size: 0.96rem;
+      line-height: 1.5;
+      color: #fffbeb;
+    }
+
+    .next-btn {
+      margin-top: 4px;
+      background: linear-gradient(180deg, #ffd859 0%, #e5a91a 100%);
+      color: #4d0509;
+      border: 2px solid #fff2b2;
+      border-radius: 999px;
+      padding: 10px 28px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease;
+    }
+
+    .next-btn:hover {
+      transform: scale(1.04);
+    }
+
+    /* Bottom Touch & Desktop Control Pad */
+    .bottom-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding-bottom: 34px;
+    }
+
+    .dpad-group {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(3, 64px);
+      grid-template-rows: repeat(2, 64px);
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      background: linear-gradient(180deg, rgba(168, 22, 30, 0.88), rgba(102, 10, 16, 0.92));
+      border: 2px solid #f6c945;
+      border-radius: 16px;
+      color: #ffe384;
+      font-size: 1.5rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.5);
+      transition: transform 0.08s ease, background 0.1s ease;
+      touch-action: none;
+    }
+
+    .ctrl-btn:active, .ctrl-btn.active {
+      transform: scale(0.93);
+      background: #f6c945;
+      color: #5c080d;
+    }
+
+    #btn-up { grid-column: 2; grid-row: 1; }
+    #btn-left { grid-column: 1; grid-row: 2; }
+    #btn-down { grid-column: 2; grid-row: 2; }
+    #btn-right { grid-column: 3; grid-row: 2; }
+
+    .look-hint-box {
+      background: rgba(58, 8, 14, 0.84);
+      border: 1px solid rgba(246, 201, 69, 0.65);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 0.8rem;
+      color: #f8dfa0;
+      max-width: 255px;
+      text-align: right;
+    }
+
+    /* Fullscreen Modal Overlays (Start, Level Map, Facts Checker, About & Celebration End Screens) */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: radial-gradient(circle at center, rgba(138, 14, 24, 0.91) 0%, rgba(34, 4, 9, 0.96) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .modal-card {
+      background: linear-gradient(160deg, #7d0c15 0%, #42040a 100%);
+      border: 3px solid #f6c945;
+      border-radius: 24px;
+      padding: 26px 26px;
+      max-width: 670px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.82), inset 0 0 28px rgba(246, 201, 69, 0.22);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .chinese-title {
+      font-size: clamp(1.35rem, 3.2vw, 1.85rem);
+      font-weight: 900;
+      color: #ffd859;
+      letter-spacing: 0.1em;
+      margin-bottom: 10px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    /* About Screen Box */
+    .about-details-box {
+      background: rgba(0, 0, 0, 0.36);
+      border: 2px solid rgba(246, 201, 69, 0.65);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin: 14px 0 20px;
+      font-size: 1.08rem;
+      line-height: 1.75;
+      color: #fff8e7;
+      font-weight: 700;
+    }
+
+    /* 4-Lantern Level Map Styling */
+    .level-map-card {
+      max-width: 920px;
+    }
+
+    .mode-toggle-bar {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.38);
+      border: 1px solid rgba(246, 201, 69, 0.55);
+      border-radius: 999px;
+      padding: 4px;
+      margin-bottom: 18px;
+      gap: 4px;
+    }
+
+    .mode-chip {
+      border: none;
+      border-radius: 999px;
+      padding: 7px 16px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      cursor: pointer;
+      background: transparent;
+      color: #ffd76a;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .mode-chip.active {
+      background: #f6c945;
+      color: #4d0509;
+    }
+
+    .lantern-map-track {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin: 12px 0 20px;
+      padding-top: 10px;
+    }
+
+    .lantern-map-track::before {
+      content: "";
+      position: absolute;
+      top: 46px;
+      left: 12%;
+      right: 12%;
+      height: 4px;
+      background: linear-gradient(90deg, #f6c945, #ff9f1c, #f6c945);
+      border-radius: 4px;
+      box-shadow: 0 0 10px rgba(246, 201, 69, 0.65);
+      z-index: 1;
+    }
+
+    .lantern-node {
+      position: relative;
+      z-index: 2;
+      background: rgba(48, 5, 10, 0.82);
+      border: 2px solid rgba(246, 201, 69, 0.55);
+      border-radius: 18px;
+      padding: 14px 10px 16px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .lantern-node:hover {
+      transform: translateY(-5px);
+      border-color: #ffe07d;
+      box-shadow: 0 12px 26px rgba(246, 201, 69, 0.35);
+    }
+
+    .lantern-node.selected {
+      border-color: #ffd859;
+      background: rgba(112, 14, 22, 0.85);
+      box-shadow: 0 0 24px rgba(255, 216, 89, 0.45);
+    }
+
+    .red-lantern-graphic {
+      width: 64px;
+      height: 76px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 10px;
+      animation: lanternSway 3.2s ease-in-out infinite;
+    }
+
+    .lantern-node:nth-child(2) .red-lantern-graphic {
+      animation-delay: 0.7s;
+    }
+
+    .lantern-node:nth-child(3) .red-lantern-graphic {
+      animation-delay: 1.4s;
+    }
+
+    /* Stagger sway animation for 4th lantern node */
+    .lantern-node:nth-child(4) .red-lantern-graphic {
+      animation-delay: 2.1s;
+    }
+
+    @keyframes lanternSway {
+      0%, 100% { transform: rotate(-3deg); }
+      50% { transform: rotate(3deg); }
+    }
+
+    .rl-cap-top, .rl-cap-bot {
+      width: 28px;
+      height: 7px;
+      background: linear-gradient(90deg, #d97706, #fde047, #d97706);
+      border-radius: 3px;
+    }
+
+    .rl-body {
+      width: 58px;
+      height: 46px;
+      border-radius: 26px;
+      background: radial-gradient(circle at 35% 30%, #ff4d4d, #b91c1c 68%, #7f1d1d);
+      border: 2px solid #f6c945;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #ffe07d;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.7);
+    }
+
+    .rl-tassel {
+      width: 4px;
+      height: 15px;
+      background: linear-gradient(180deg, #fde047, #ef4444);
+      border-radius: 0 0 3px 3px;
+    }
+
+    .level-title {
+      font-size: 1.05rem;
+      font-weight: 900;
+      color: #ffe07d;
+      margin-bottom: 2px;
+    }
+
+    .level-diff {
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .diff-easy {
+      background: rgba(16, 185, 129, 0.22);
+      color: #6ee7b7;
+      border: 1px solid rgba(110, 231, 183, 0.45);
+    }
+
+    .diff-harder {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fcd34d;
+      border: 1px solid rgba(252, 211, 77, 0.45);
+    }
+
+    .diff-hardest {
+      background: rgba(239, 68, 68, 0.25);
+      color: #fca5a5;
+      border: 1px solid rgba(252, 165, 165, 0.45);
+    }
+
+    /* Master badge styling for Level 4 */
+    .diff-master {
+      background: rgba(56, 189, 248, 0.22);
+      color: #7dd3fc;
+      border: 1px solid rgba(125, 211, 252, 0.5);
+    }
+
+    .level-area-name {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #fff8e7;
+      margin-bottom: 3px;
+    }
+
+    .level-desc {
+      font-size: 0.76rem;
+      color: #f8dfa0;
+      line-height: 1.35;
+    }
+
+    .level-stars-badge {
+      margin-top: 7px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #ffd859;
+    }
+
+    .facts-modal-card {
+      max-width: 780px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      padding: 24px;
+    }
+
+    .facts-header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .facts-list {
+      overflow-y: auto;
+      padding-right: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 18px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .fact-level-heading {
+      font-size: 0.92rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #ffd859;
+      padding: 6px 10px;
+      background: rgba(246, 201, 69, 0.14);
+      border-left: 4px solid #f6c945;
+      border-radius: 6px;
+    }
+
+    .fact-item-card {
+      background: rgba(0, 0, 0, 0.36);
+      border: 1px solid rgba(246, 201, 69, 0.45);
+      border-radius: 14px;
+      padding: 12px 16px;
+    }
+
+    .fact-q {
+      font-weight: 700;
+      color: #fff8e7;
+      font-size: 0.96rem;
+      margin-bottom: 6px;
+    }
+
+    .fact-a {
+      font-weight: 800;
+      color: #6ee7b7;
+      font-size: 0.93rem;
+      margin-bottom: 4px;
+    }
+
+    .fact-exp {
+      font-size: 0.86rem;
+      color: #f8dfa0;
+      line-height: 1.4;
+    }
+
+    .lantern-badge {
+      display: inline-block;
+      background: #f6c945;
+      color: #5a070c;
+      font-weight: 800;
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: clamp(1.65rem, 3.8vw, 2.35rem);
+      color: #ffe07d;
+      margin-bottom: 6px;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+      line-height: 1.15;
+    }
+
+    .subtitle {
+      font-size: 0.96rem;
+      line-height: 1.5;
+      color: #f9ebd2;
+      margin-bottom: 14px;
+    }
+
+    .controls-summary {
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(246, 201, 69, 0.45);
+      border-radius: 14px;
+      padding: 11px 16px;
+      margin-bottom: 18px;
+      font-size: 0.88rem;
+      color: #ffd97d;
+      line-height: 1.5;
+    }
+
+    .mode-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .primary-btn {
+      background: linear-gradient(180deg, #ffd859 0%, #e5a91a 100%);
+      color: #4d0509;
+      border: 2px solid #fff2b2;
+      border-radius: 999px;
+      padding: 11px 22px;
+      font-size: 0.98rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(229, 169, 26, 0.45);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 12px 26px rgba(229, 169, 26, 0.6);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .challenge-btn {
+      background: linear-gradient(180deg, #ff6b35 0%, #c82333 100%);
+      color: #fff9eb;
+      border: 2px solid #ffd859;
+      box-shadow: 0 8px 20px rgba(200, 35, 51, 0.5);
+    }
+
+    .challenge-btn:hover {
+      box-shadow: 0 12px 26px rgba(255, 107, 53, 0.65);
+    }
+
+    .secondary-btn {
+      background: rgba(68, 7, 14, 0.88);
+      color: #ffe07d;
+      border: 2px solid #f6c945;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .secondary-btn:hover {
+      background: rgba(118, 14, 24, 0.95);
+      box-shadow: 0 10px 22px rgba(246, 201, 69, 0.35);
+    }
+
+    /* Red Envelope Celebration & Stars Display */
+    .red-envelope-stage {
+      margin: 8px auto 14px;
+      width: 210px;
+      height: 155px;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      perspective: 700px;
+    }
+
+    .envelope-back {
+      width: 170px;
+      height: 112px;
+      background: linear-gradient(180deg, #b91c1c, #7f1d1d);
+      border: 2px solid #f6c945;
+      border-radius: 10px;
+      position: relative;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+    }
+
+    .envelope-flap {
+      position: absolute;
+      top: 0;
+      left: -2px;
+      width: 170px;
+      height: 58px;
+      background: linear-gradient(180deg, #dc2626, #991b1b);
+      border: 2px solid #f6c945;
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      transform-origin: top center;
+      transform: rotateX(0deg);
+      transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 4;
+    }
+
+    .red-envelope-stage.open .envelope-flap {
+      transform: rotateX(180deg);
+      z-index: 1;
+    }
+
+    .envelope-card {
+      position: absolute;
+      bottom: 14px;
+      left: 13px;
+      width: 140px;
+      height: 92px;
+      background: linear-gradient(180deg, #fffbeb, #fde68a);
+      border: 2px solid #d97706;
+      border-radius: 10px;
+      color: #7c2d12;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      transform: translateY(0px);
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.25s;
+      z-index: 2;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    .red-envelope-stage.open .envelope-card {
+      transform: translateY(-48px);
+    }
+
+    .envelope-card-blessing {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #991b1b;
+    }
+
+    .envelope-card-stars {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #b45309;
+      margin-top: 2px;
+    }
+
+    .envelope-front {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 78px;
+      background: linear-gradient(180deg, #dc2626, #991b1b);
+      border-top: 2px solid #f6c945;
+      border-radius: 0 0 8px 8px;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .envelope-seal {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fde047, #eab308);
+      border: 2px solid #fffbeb;
+      color: #7f1d1d;
+      font-weight: 900;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .stars-earned-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0 12px;
+      font-size: 1.45rem;
+    }
+
+    .star-icon {
+      transition: transform 0.35s ease;
+    }
+
+    .star-icon.earned {
+      color: #ffd859;
+      text-shadow: 0 0 10px rgba(255, 216, 89, 0.85);
+    }
+
+    .star-icon.unearned {
+      color: rgba(255, 248, 231, 0.24);
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .stat-box {
+      background: rgba(0, 0, 0, 0.36);
+      border: 1px solid rgba(246, 201, 69, 0.45);
+      border-radius: 16px;
+      padding: 12px 8px;
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #ffd76a;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 1.85rem;
+      font-weight: 900;
+      color: #ffe07d;
+      text-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+    }
+
+    .mode-tag {
+      font-size: 0.85rem;
+      color: #ffcf56;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    @media (max-width: 780px) {
+      .lantern-map-track {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      .lantern-map-track::before {
+        display: none;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .lantern-map-track {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .lantern-map-track::before {
+        display: none;
+      }
+      .dpad-group {
+        grid-template-columns: repeat(3, 58px);
+        grid-template-rows: repeat(2, 58px);
+      }
+      .look-hint-box {
+        display: none;
+      }
+      .bottom-controls {
+        justify-content: center;
+      }
+      .stat-value {
+        font-size: 1.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Three.js WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Music On/Off Toggle Button (Starts OFF) -->
+  <button id="music-toggle-btn" type="button" aria-label="Toggle Festival Music">Music: OFF</button>
+
+  <!-- Start Screen Overlay -->
+  <div id="start-screen" class="overlay-screen">
+    <div class="modal-card">
+      <div class="lantern-badge">Grade 9–12 STEM • Chinese New Year</div>
+      <h1>Skyward Lanterns:<br/>Kite Aerodynamics</h1>
+      <div class="chinese-title">天灯飞鸢：风筝空气动力学</div>
+      <p class="subtitle">
+        Explore 4 festive red-and-gold Lunar New Year locations in first-person across 4 progressive engineering levels, guided by your bald eagle companion Supavision!
+      </p>
+      <div class="controls-summary">
+        <strong>Controls:</strong> Move with <b>W A S D</b>, <b>Arrow Keys</b>, or the on-screen touch arrows.<br/>
+        <b>Click & drag</b> (or swipe / use <b>Q / E</b>) to smoothly rotate the camera.
+      </div>
+      <div class="mode-buttons">
+        <button id="play-standard-btn" type="button" class="primary-btn">Standard Mode</button>
+        <button id="play-challenge-btn" type="button" class="primary-btn challenge-btn">Challenge Mode (20s Timer)</button>
+        <button id="check-facts-btn" type="button" class="primary-btn secondary-btn">Check my facts</button>
+        <button id="about-btn" type="button" class="primary-btn secondary-btn">About</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- About Screen Overlay -->
+  <div id="about-screen" class="overlay-screen" style="display: none;">
+    <div class="modal-card">
+      <div class="lantern-badge">About This Project • 关于本作品</div>
+      <h1>Skyward Lanterns:<br/>Kite Aerodynamics</h1>
+      <div class="chinese-title">天灯飞鸢：风筝空气动力学</div>
+      <div class="about-details-box">
+        Made by Htoo (G8F), ACIS.<br/>
+        For Grade 9 to Grade 12.<br/>
+        Subject: STEM.
+      </div>
+      <div class="mode-buttons">
+        <button id="close-about-btn" type="button" class="primary-btn">Back to Start Screen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4-Lantern Level Map Screen Overlay -->
+  <div id="level-map-screen" class="overlay-screen" style="display: none;">
+    <div class="modal-card level-map-card">
+      <div class="lantern-badge">Festival Level Map • Choose a Lantern</div>
+      <h1 style="font-size: 1.9rem; margin-bottom: 6px;">Select Your Aerodynamics Stage</h1>
+      <p class="subtitle" style="margin-bottom: 12px;">
+        Click any red lantern to enter its 3D festival area. Questions and gate placements shuffle randomly every run!
+      </p>
+
+      <div class="mode-toggle-bar" role="group" aria-label="Game Mode">
+        <button id="map-mode-standard" type="button" class="mode-chip active">Standard Mode</button>
+        <button id="map-mode-challenge" type="button" class="mode-chip">Challenge Mode (20s)</button>
+      </div>
+
+      <div class="lantern-map-track">
+        <!-- Level 1 Lantern -->
+        <div class="lantern-node" id="lantern-btn-0" role="button" tabindex="0">
+          <div class="red-lantern-graphic">
+            <div class="rl-cap-top"></div>
+            <div class="rl-body">1</div>
+            <div class="rl-cap-bot"></div>
+            <div class="rl-tassel"></div>
+          </div>
+          <div class="level-title">Level 1</div>
+          <span class="level-diff diff-easy">Easy</span>
+          <div class="level-area-name">Crimson Courtyard</div>
+          <div class="level-desc">Core lift, weight, drag & equilibrium fundamentals</div>
+          <div class="level-stars-badge" id="lvl-best-0">Best: 0 / 6 ★</div>
+        </div>
+
+        <!-- Level 2 Lantern -->
+        <div class="lantern-node" id="lantern-btn-1" role="button" tabindex="0">
+          <div class="red-lantern-graphic">
+            <div class="rl-cap-top"></div>
+            <div class="rl-body">2</div>
+            <div class="rl-cap-bot"></div>
+            <div class="rl-tassel"></div>
+          </div>
+          <div class="level-title">Level 2</div>
+          <span class="level-diff diff-harder">Harder</span>
+          <div class="level-area-name">Golden Lantern Terrace</div>
+          <div class="level-desc">Camber, dihedral roll stability & bridle angle of attack</div>
+          <div class="level-stars-badge" id="lvl-best-1">Best: 0 / 7 ★</div>
+        </div>
+
+        <!-- Level 3 Lantern -->
+        <div class="lantern-node" id="lantern-btn-2" role="button" tabindex="0">
+          <div class="red-lantern-graphic">
+            <div class="rl-cap-top"></div>
+            <div class="rl-body">3</div>
+            <div class="rl-cap-bot"></div>
+            <div class="rl-tassel"></div>
+          </div>
+          <div class="level-title">Level 3</div>
+          <span class="level-diff diff-hardest">Hardest</span>
+          <div class="level-area-name">Imperial Sky Pagoda</div>
+          <div class="level-desc">Induced drag, aspect ratio, stall & composite structures</div>
+          <div class="level-stars-badge" id="lvl-best-2">Best: 0 / 7 ★</div>
+        </div>
+
+        <!-- Level 4 Lantern: Dragon Boat River -->
+        <div class="lantern-node" id="lantern-btn-3" role="button" tabindex="0">
+          <div class="red-lantern-graphic">
+            <div class="rl-cap-top"></div>
+            <div class="rl-body">4</div>
+            <div class="rl-cap-bot"></div>
+            <div class="rl-tassel"></div>
+          </div>
+          <div class="level-title">Level 4</div>
+          <span class="level-diff diff-master">Master</span>
+          <div class="level-area-name">Dragon Boat River</div>
+          <div class="level-desc">Apparent wind vectors, line catenary & dynamic flight</div>
+          <div class="level-stars-badge" id="lvl-best-3">Best: 0 / 5 ★</div>
+        </div>
+      </div>
+
+      <div class="mode-buttons">
+        <button id="back-to-start-btn" type="button" class="primary-btn secondary-btn">Back to Title</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Teacher & Student Fact Verification Screen Overlay -->
+  <div id="facts-screen" class="overlay-screen" style="display: none;">
+    <div class="modal-card facts-modal-card">
+      <div class="facts-header">
+        <div class="lantern-badge">Grade 9–12 STEM Reference • 25 Items Across 4 Levels</div>
+        <h1 style="font-size: 1.75rem; margin-bottom: 4px;">Kite Design & Lift Fact Sheet</h1>
+        <p style="font-size: 0.9rem; color: #f9ebd2;">
+          Review all 25 aerodynamic engineering questions, verified answers, and physical explanations.
+        </p>
+      </div>
+      <div class="facts-list" id="facts-list-container"></div>
+      <div class="mode-buttons">
+        <button id="close-facts-btn" type="button" class="primary-btn">Back to Start Screen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Game First-Person HUD -->
+  <div id="hud">
+    <div class="top-bar">
+      <div class="status-pills">
+        <div class="pill" id="level-pill">Level 1 • Crimson Courtyard</div>
+        <div class="pill" id="round-pill">Round 1 / 6</div>
+        <div class="pill" id="timer-pill" style="display: none;">Time: 20.0s</div>
+        <div class="pill" id="score-pill">Stars: 0 ★</div>
+      </div>
+      <!-- Active Power-Up Icons Bar (10s duration timers) -->
+      <div id="powerup-hud-strip" aria-live="polite"></div>
+      <div class="question-card">
+        <div class="question-text" id="question-text">Loading question...</div>
+        <div class="hint-subtext">Walk straight through the Chinese New Year gate with the matching sign!</div>
+        <!-- Live Hint Display when Hint Power-Up is Active -->
+        <div id="live-powerup-hint"></div>
+      </div>
+      <!-- Supavision Guide Subtitle Caption Box -->
+      <div id="supavision-subtitle-box" role="status" aria-live="polite">
+        <span class="supavision-name-tag">Supavision:</span>
+        <span id="supavision-subtitle-text">Greetings! I am Supavision, your bald eagle guide!</span>
+      </div>
+    </div>
+
+    <!-- Kind Feedback & Explanation Card Shown After Every Answer -->
+    <div id="explanation-panel">
+      <div class="exp-badge" id="exp-badge">Result</div>
+      <div class="exp-title" id="exp-title">Wonderful job!</div>
+      <div class="exp-hint-box" id="exp-hint" style="display: none;"></div>
+      <div class="exp-body" id="exp-body">Aerodynamic explanation goes here.</div>
+      <button class="next-btn" id="next-round-btn" type="button">Next Question</button>
+    </div>
+
+    <div class="bottom-controls">
+      <div class="dpad-group" aria-label="Movement Controls">
+        <button class="ctrl-btn" id="btn-up" type="button" aria-label="Forward">▲</button>
+        <button class="ctrl-btn" id="btn-left" type="button" aria-label="Turn Left">◀</button>
+        <button class="ctrl-btn" id="btn-down" type="button" aria-label="Backward">▼</button>
+        <button class="ctrl-btn" id="btn-right" type="button" aria-label="Turn Right">▶</button>
+      </div>
+      <div class="look-hint-box">
+        Tip: Click & drag on the 3D scene to look around smoothly; use WASD or Arrows to walk.
+      </div>
+    </div>
+  </div>
+
+  <!-- Celebration Results Screen Overlay with Opening Red Envelope & Stars Earned -->
+  <div id="end-screen" class="overlay-screen" style="display: none;">
+    <div class="modal-card">
+      <div class="lantern-badge" id="end-level-badge">Level 1 Celebration</div>
+      <h1>Festival Celebration!</h1>
+
+      <!-- Opening Red Envelope (Hongbao) -->
+      <div class="red-envelope-stage" id="red-envelope-stage">
+        <div class="envelope-back">
+          <div class="envelope-flap"></div>
+          <div class="envelope-card">
+            <div class="envelope-card-blessing">Lucky Blessing</div>
+            <div class="envelope-card-stars" id="envelope-stars-text">0 ★</div>
+          </div>
+          <div class="envelope-front">
+            <div class="envelope-seal">福</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visual Row of Stars Earned -->
+      <div class="stars-earned-row" id="stars-earned-row" aria-label="Stars Earned"></div>
+
+      <div class="results-grid">
+        <div class="stat-box">
+          <div class="stat-label">Stars Earned</div>
+          <div class="stat-value" id="final-stars">0 ★</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Questions Correct</div>
+          <div class="stat-value" id="final-score">0 / 6</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Percentage</div>
+          <div class="stat-value" id="final-percent">0%</div>
+        </div>
+      </div>
+      <div class="mode-tag" id="result-mode-tag">Level 1 • Mode: Standard</div>
+      <p class="subtitle" id="end-message">
+        Celebrating your aerodynamic curiosity and kite engineering journey!
+      </p>
+      <div class="mode-buttons">
+        <button id="next-level-btn" type="button" class="primary-btn">Next Lantern Level</button>
+        <button id="open-map-btn" type="button" class="primary-btn secondary-btn">Lantern Level Map</button>
+        <button id="replay-level-btn" type="button" class="primary-btn challenge-btn">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 4 Progressive Levels (25 Total Grade 9–12 STEM Items on Kite Design, Lift, Forces & Engineering)
+     * Level 4 is set at Dragon Boat River with 5 questions and 6+ custom 3D primitive objects.
+     */
+    const LEVELS = [
+      {
+        id: 0,
+        number: 1,
+        name: "Level 1",
+        difficulty: "Easy",
+        areaName: "Crimson Courtyard",
+        skyHex: 0x2e060c,
+        fogHex: 0x2e060c,
+        runnerHex: 0xa6111c,
+        trimHex: 0xf6c945,
+        pillarHex: 0xc41420,
+        roofHex: 0x8a0d16,
+        lanternHex: 0xef1a24,
+        lanternEmissive: 0xb01018,
+        glowHex: 0xff8c24,
+        questions: [
+          {
+            question: "In steady-state equilibrium flight at line angle θ to the horizontal, how do forces balance?",
+            choices: [
+              "Lift = Weight + T·sin(θ), and Drag = T·cos(θ)",
+              "Lift = Drag + T·cos(θ), and Weight = T·sin(θ)",
+              "Lift = Weight, and Thrust = Drag + T·sin(θ)"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Split the diagonal bridle tension T into vertical (T·sin θ) and horizontal (T·cos θ) components—both pull downward and upwind against Lift and Drag.",
+            explanation: "In static equilibrium, upward aerodynamic Lift supports both gravity (Weight) and the downward vertical component of line tension (T·sin θ), while Drag balances the horizontal tension component (T·cos θ)."
+          },
+          {
+            question: "According to the aerodynamic lift equation L = ½ρv²SCL, doubling relative wind speed v changes lift by:",
+            choices: [
+              "A factor of 4 (quadruples aerodynamic lift)",
+              "A factor of 2 (doubles aerodynamic lift)",
+              "A factor of √2 (increases lift by 41%)"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Notice the exponent on velocity v in L = ½ρv²SCL—squaring 2 gives the multiplier for lift.",
+            explanation: "Dynamic pressure (q = ½ρv²) scales with the square of relative airspeed (v²). Doubling wind velocity quadruples dynamic pressure and aerodynamic lift at a constant angle of attack."
+          },
+          {
+            question: "How does a flexible ribbon tail improve dynamic stability without adding heavy structural ballast?",
+            choices: [
+              "Adds aft damping drag below the CG to counter pitch and yaw oscillations",
+              "Generates 40% of total lift to shift the center of pressure forward",
+              "Increases wing loading (W/S) so the kite exceeds critical stall speed"
+            ],
+            correctIndex: 0,
+            hint: "Hint: A light ribbon trailing behind the kite acts like a feather on an arrow, using air resistance (drag) to steady wobbles.",
+            explanation: "A lightweight ribbon tail adds aerodynamic drag well behind and below the center of gravity (CG), creating a restoring damping torque whenever the kite pitches or yaws."
+          },
+          // True or False Question 1 (Level 1) — Etymology from kite bird in Accipitridae
+          {
+            question: "True or False: The kites we all fly are named after the kite bird, a bird of prey in the family Accipitridae.",
+            choices: [
+              "True",
+              "False"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Think about graceful soaring raptors related to eagles and hawks in the family Accipitridae.",
+            explanation: "True! Tethered flying kites get their English name from the kite bird, a soaring bird of prey in the hawk and eagle family Accipitridae."
+          },
+          // True or False Question 2 (Level 1) — Thrust vs. Tether Tension
+          {
+            question: "True or False: Unlike a powered airplane with propellers or jet engines, a tethered kite relies on tension from its flying line rather than onboard thrust to resist wind drag.",
+            choices: [
+              "True",
+              "False"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Without an onboard engine, ask yourself what holds the kite stationary against the push of the wind.",
+            explanation: "True! A kite has no onboard engine; the horizontal component of tension in the tether anchors it against aerodynamic drag so air keeps flowing over its sail."
+          },
+          // True or False Question 3 (Level 1) — Air Density and Altitude
+          {
+            question: "True or False: Because air density ρ decreases at higher altitudes, a kite flying in thinner mountain air generates more lift at the exact same wind speed and angle of attack.",
+            choices: [
+              "True",
+              "False"
+            ],
+            correctIndex: 1,
+            hint: "Hint: Look closely at how air density ρ appears in the lift formula L = ½ρv²SCL.",
+            explanation: "False! Lift is directly proportional to air density ρ (L = ½ρv²SCL), so lower air density at high altitudes reduces aerodynamic lift for a given wind speed."
+          }
+        ]
+      },
+      {
+        id: 1,
+        number: 2,
+        name: "Level 2",
+        difficulty: "Harder",
+        areaName: "Golden Lantern Terrace",
+        skyHex: 0x38090c,
+        fogHex: 0x38090c,
+        runnerHex: 0xb91c1c,
+        trimHex: 0xfde047,
+        pillarHex: 0xd97706,
+        roofHex: 0x991b1b,
+        lanternHex: 0xff2a2a,
+        lanternEmissive: 0xc21818,
+        glowHex: 0xffb703,
+        questions: [
+          {
+            question: "How does a positively cambered (curved) kite sail generate upward lift even at low angles of attack?",
+            choices: [
+              "Upper airflow accelerates (lowering pressure) and air deflects downward",
+              "Stagnant air pockets above the spar create a vacuum suction lift",
+              "Viscous skin friction pulls the leading edge upward into the wind"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Think about Bernoulli's principle (faster air = lower pressure) paired with Newton's third law (air pushed down pushes the kite up).",
+            explanation: "Sail camber accelerates airflow over the upper surface—lowering static pressure via Bernoulli's principle—while turning the airstream downward to create an upward Newtonian reaction force."
+          },
+          {
+            question: "Moving the bridle tow-point forward toward the kite's nose in strong winds stabilizes flight because it:",
+            choices: [
+              "Reduces angle of attack α, lowering CL, CD, and line tension",
+              "Increases angle of attack α past stall to maximize vertical drag",
+              "Shifts the center of gravity aft of the center of pressure"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Pulling closer to the nose tilts the leading edge down into the wind, making the sail slice flatter through strong gusts.",
+            explanation: "A forward tow-point pitches the nose down into the relative wind, decreasing the angle of attack (α). Lowering α reduces both lift and drag coefficients, preventing structural overload in high winds."
+          },
+          {
+            question: "[Dihedral Angle] Why do engineers bow a kite's cross-spar upward into a V-shaped dihedral angle?",
+            choices: [
+              "Provides passive roll stability by generating a restoring lift differential",
+              "Increases total sail surface area to double maximum payload weight",
+              "Eliminates induced drag completely at high angles of attack"
+            ],
+            correctIndex: 0,
+            hint: "Hint: When a V-shaped kite tilts to one side, the lower wing catches the wind more squarely, lifting itself back to level.",
+            explanation: "A positive dihedral angle gives a kite passive lateral (roll) stability: if gusting wind rolls the kite, the lower wing presents a higher effective angle of attack to the sideslip, producing extra lift that levels the kite."
+          },
+          // True or False Question 4 (Level 2) — Wing Loading and Light Wind
+          {
+            question: "True or False: Lowering a kite's wing loading (W/S) by using ultra-lightweight ripstop nylon and thin spars reduces the minimum wind speed required for sustained flight.",
+            choices: [
+              "True",
+              "False"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Lighter weight W spread over a generous sail area S means less dynamic pressure ½ρv² is needed to balance gravity.",
+            explanation: "True! A lower wing loading (weight divided by sail area, W/S) allows the kite to achieve equilibrium lift at much lower wind velocities."
+          },
+          // True or False Question 5 (Level 2) — Anhedral vs Dihedral Roll Stability
+          {
+            question: "True or False: Bowing a kite's wings downward into a negative anhedral angle increases passive roll stability compared to a positive V-shaped dihedral angle.",
+            choices: [
+              "True",
+              "False"
+            ],
+            correctIndex: 1,
+            hint: "Hint: Consider what happens when a kite with downward-drooping wings rolls to one side in a crosswind.",
+            explanation: "False! Negative anhedral makes a kite roll-unstable because the lowered wing meets sideslip air at a smaller effective angle of attack, whereas positive V-shaped dihedral restores level flight."
+          },
+          // True or False Question 6 (Level 2) — Sail Porosity and Lift
+          {
+            question: "True or False: Using a loosely woven, highly porous fabric sail increases maximum lift by allowing high-pressure air beneath the kite to pass freely through to the top.",
+            choices: [
+              "True",
+              "False"
+            ],
+            correctIndex: 1,
+            hint: "Hint: Lift depends on maintaining a clear pressure difference between the lower and upper surfaces of the sail.",
+            explanation: "False! High sail porosity leaks air from the high-pressure lower surface to the low-pressure upper surface, collapsing the pressure differential and sharply reducing lift."
+          },
+          // True or False Question 7 (Level 2) — Dynamic Pressure and Wind Speed
+          {
+            question: "True or False: Dynamic pressure q = ½ρv² is the kinetic energy per unit volume of the moving air stream and directly scales both aerodynamic lift and drag forces.",
+            choices: [
+              "True",
+              "False"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Compare the lift equation L = q·S·CL and the drag equation D = q·S·CD.",
+            explanation: "True! Both aerodynamic lift (L = qSCL) and drag (D = qSCD) are directly proportional to dynamic pressure q = ½ρv² and reference sail area S."
+          }
+        ]
+      },
+      {
+        id: 2,
+        number: 3,
+        name: "Level 3",
+        difficulty: "Hardest",
+        areaName: "Imperial Sky Pagoda",
+        skyHex: 0x24040a,
+        fogHex: 0x24040a,
+        runnerHex: 0x880d1e,
+        trimHex: 0xffd700,
+        pillarHex: 0xb45309,
+        roofHex: 0x7f1d1d,
+        lanternHex: 0xff1e27,
+        lanternEmissive: 0xb91c1c,
+        glowHex: 0xfacc15,
+        questions: [
+          {
+            question: "Since induced drag scales inversely with Aspect Ratio (AR = b²/S), why do high-AR delta kites fly at steep angles?",
+            choices: [
+              "Longer wingspans weaken tip vortices, raising the Lift-to-Drag (L/D) ratio",
+              "Higher AR increases frontal area, maximizing parasitic form drag",
+              "Shorter chords eliminate boundary-layer separation at all wind speeds"
+            ],
+            correctIndex: 0,
+            hint: "Hint: A wider wingspan (b) spreads lift out and reduces swirling air leaks at the wingtips, cutting induced drag.",
+            explanation: "High-aspect-ratio wings spread lift across a wider span (b), weakening energy-draining wingtip vortices. Lower induced drag yields a higher Lift-to-Drag (L/D) ratio and steeper line angles."
+          },
+          {
+            question: "What occurs aerodynamically if a kite's angle of attack α exceeds its critical stall angle?",
+            choices: [
+              "Smooth airflow separates from the upper sail, dropping lift and spiking drag",
+              "Laminar flow accelerates across the trailing edge, doubling lift-to-drag",
+              "Line tension drops to zero while the kite climbs vertically"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Just like an airplane wing pitched too steeply, air can no longer hug the top surface smoothly and breaks into turbulence.",
+            explanation: "Beyond the critical angle of attack, the boundary layer can no longer follow the upper sail contour and separates into turbulent eddies, causing a sudden loss of lift (stall) and a sharp rise in pressure drag."
+          },
+          {
+            question: "For longitudinal pitch stability, where must the Center of Gravity (CG) sit relative to the Center of Pressure (CP)?",
+            choices: [
+              "CG forward of CP so nose-up gusts create a restoring nose-down torque",
+              "CG directly behind CP so tail weight pitches the nose upward",
+              "CG and CP must coincide at the trailing edge tip"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Think of a weathervane or dart—having weight (CG) ahead of the aerodynamic lifting point (CP) keeps the nose pointed into the wind.",
+            explanation: "Placing the Center of Gravity (CG) ahead of the aerodynamic Center of Pressure (CP) ensures positive static pitch stability: an upward gust increases lift at the aft CP, generating a nose-down restoring moment."
+          },
+          {
+            question: "Why do kite engineers select high-modulus carbon fiber tubes over solid wood dowels for high-wind frames?",
+            choices: [
+              "Superior stiffness-to-weight ratio resists spar bending and sail distortion",
+              "Higher mass density lowers wing loading for zero-wind indoor flight",
+              "Greater thermal conductivity prevents static electricity buildup"
+            ],
+            correctIndex: 0,
+            hint: "Hint: High-wind frames must stay rigid so the airfoil shape doesn't deform, while remaining light enough to launch easily.",
+            explanation: "Carbon-fiber composites offer an exceptional strength-to-weight and stiffness-to-weight ratio, preventing excessive spar flex under high aerodynamic loads while keeping total kite weight low."
+          },
+          // True or False Question 8 (Level 3) — Reynolds Number Scaling
+          {
+            question: "True or False: Because kites operate at much lower Reynolds numbers (Re = ρvL/μ) than full-scale airliners, viscous boundary-layer effects and laminar separation bubbles play a larger role in kite airfoil performance.",
+            choices: [
+              "True",
+              "False"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Small chord lengths L and low wind speeds v produce small Reynolds numbers where air viscosity μ strongly influences flow attachment.",
+            explanation: "True! Kites fly at low Reynolds numbers (typically 10⁴ to 10⁵), making thin cambered membranes outperform thick airplane airfoils that suffer laminar separation at low Re."
+          },
+          // True or False Question 9 (Level 3) — Lift-to-Drag Ratio and Line Angle
+          {
+            question: "True or False: For a nearly weightless kite in steady wind, increasing the aerodynamic Lift-to-Drag ratio (L/D) allows the kite to fly at a steeper elevation angle closer to directly overhead.",
+            choices: [
+              "True",
+              "False"
+            ],
+            correctIndex: 0,
+            hint: "Hint: In steady equilibrium when Weight is small, tan(θ) ≈ Lift / Drag.",
+            explanation: "True! When kite weight is small compared to aerodynamic forces, the tangent of the flying line's elevation angle equals L/D, so higher L/D yields a steeper flight angle."
+          },
+          // True or False Question 10 (Level 3) — Parafoil Ram-Air Cells
+          {
+            question: "True or False: Ram-air parafoil kites maintain their three-dimensional airfoil shape without any rigid spars by capturing stagnation pressure inside open leading-edge intake cells.",
+            choices: [
+              "True",
+              "False"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Think about how a soft fabric parafoil inflates into a firm wing as soon as wind enters its front vents.",
+            explanation: "True! Ram-air parafoils use open leading-edge vents to trap dynamic wind pressure inside internal fabric ribs, inflating the wing into a rigid aerodynamic profile with zero solid spars."
+          }
+        ]
+      },
+      // Level 4: Dragon Boat River (5 Advanced Aerodynamics & Kite Flight Questions)
+      {
+        id: 3,
+        number: 4,
+        name: "Level 4",
+        difficulty: "Master",
+        areaName: "Dragon Boat River",
+        skyHex: 0x101c36,
+        fogHex: 0x101c36,
+        runnerHex: 0x991b1b,
+        trimHex: 0xf6c945,
+        pillarHex: 0xb91c1c,
+        roofHex: 0x7f1d1d,
+        lanternHex: 0xff2a2a,
+        lanternEmissive: 0xb91c1c,
+        glowHex: 0x38bdf8,
+        questions: [
+          {
+            question: "When a flyer walks upwind at 2 m/s into a steady 6 m/s river breeze, what apparent wind speed v_app acts on the kite?",
+            choices: [
+              "8 m/s, increasing dynamic pressure q = ½ρv² by a factor of (8/6)² ≈ 1.78",
+              "4 m/s, reducing dynamic pressure q = ½ρv² by more than half",
+              "6 m/s, because ground motion does not change relative air velocity"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Walking directly into the wind adds your walking velocity vector to the ambient wind velocity vector.",
+            explanation: "Relative airspeed is the vector sum of ambient wind and flyer motion. Walking upwind at 2 m/s into a 6 m/s breeze raises apparent airspeed to 8 m/s, boosting dynamic pressure and lift by (8/6)² ≈ 1.78×."
+          },
+          {
+            question: "Why does a long flying line curve downward into a sagged catenary arc instead of forming a straight line to the kite?",
+            choices: [
+              "Distributed gravity and aerodynamic drag act along the line's length",
+              "Bernoulli suction beneath the kite pulls the midpoint of the string down",
+              "Atmospheric pressure increases linearly with altitude along the tether"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Every meter of flying string has its own weight and experiences wind drag as air flows past it.",
+            explanation: "A long tether has distributed mass and aerodynamic profile drag along its span. These continuous transverse loads cause the line to hang in a curved catenary profile, reducing the effective elevation angle at the kite."
+          },
+          {
+            question: "Why do kite flyers use thin, low-diameter braided Dyneema/Spectra lines instead of thick cotton twine for high-altitude flight?",
+            choices: [
+              "Smaller frontal diameter cuts parasitic line drag and line weight",
+              "Thicker lines generate turbulent lift that destabilizes the bridle",
+              "Braided polyethylene eliminates induced wingtip vortices"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Line drag scales directly with the string's frontal area (diameter × length), which pulls the kite downwind.",
+            explanation: "High-modulus polyethylene lines (like Dyneema) carry high tension at a tiny diameter, dramatically reducing both line weight and parasitic drag so the kite climbs higher and responds crisply."
+          },
+          {
+            question: "True or False: In dual-line sport stunt kites, pulling the left control line while slackening the right increases the left wing's angle of attack, creating asymmetric drag and lift that turns the kite left.",
+            choices: [
+              "True",
+              "False"
+            ],
+            correctIndex: 0,
+            hint: "Hint: Think about how tilting one side of the sail more steeply into the wind creates extra drag on that wing.",
+            explanation: "True! Pulling one line rotates that wing into a higher angle of attack, increasing its local drag and shifting lift so the kite pivots cleanly toward the pulled side."
+          },
+          {
+            question: "True or False: Wind gradient over an open river means wind speed typically decreases with altitude above the water surface due to surface friction.",
+            choices: [
+              "True",
+              "False"
+            ],
+            correctIndex: 1,
+            hint: "Hint: Friction slows moving air right near the water or ground, whereas air higher up flows more freely.",
+            explanation: "False! Due to boundary-layer surface friction near the water, wind speed increases with height above the river—allowing a kite to reach stronger, smoother airflow once launched."
+          }
+        ]
+      }
+    ];
+
+    const HAPPY_MESSAGES = [
+      "Brilliant aerodynamic thinking! You earned a gold star!",
+      "Spot on! Your kite engineering instincts are soaring!",
+      "Fantastic work! That's a gold star for precision STEM reasoning!",
+      "Wonderful job! You nailed the physics of flight!",
+      "Superb! Your mastery of kite forces just earned a gold star!"
+    ];
+
+    /**
+     * Web Audio API Chinese New Year Pentatonic Music Synthesizer (Starts OFF)
+     */
+    const FestivalMusic = {
+      ctx: null,
+      isPlaying: false,
+      timerId: null,
+      stepIndex: 0,
+      notes: [
+        523.25, 659.25, 783.99, 880.00, 783.99, 659.25, 587.33, 659.25,
+        783.99, 1046.50, 880.00, 783.99, 659.25, 587.33, 523.25, 0
+      ],
+      toggle() {
+        if (this.isPlaying) {
+          this.stop();
+        } else {
+          this.start();
+        }
+        return this.isPlaying;
+      },
+      start() {
+        if (this.isPlaying) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!this.ctx) {
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+        this.isPlaying = true;
+        this.stepIndex = 0;
+        this.playStep();
+        this.timerId = setInterval(() => this.playStep(), 340);
+      },
+      stop() {
+        this.isPlaying = false;
+        if (this.timerId) {
+          clearInterval(this.timerId);
+          this.timerId = null;
+        }
+      },
+      playStep() {
+        if (!this.isPlaying || !this.ctx) return;
+        const freq = this.notes[this.stepIndex % this.notes.length];
+        this.stepIndex++;
+        if (!freq) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.31);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.32);
+      },
+      playCheerChime() {
+        if (!this.isPlaying || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, now + idx * 0.07);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.07);
+          gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.07 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.35);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.07);
+          osc.stop(now + idx * 0.07 + 0.36);
+        });
+      }
+    };
+
+    // Game & Level State
+    const CHALLENGE_TIME_LIMIT = 20.0;
+    let currentLevelIndex = 0;
+    let activeLevelQuestions = [];
+    let currentRound = 0;
+    let score = 0;
+    let isPlaying = false;
+    let roundLocked = false;
+    let isChallengeMode = false;
+    let roundTimeRemaining = CHALLENGE_TIME_LIMIT;
+    let envelopeOpenTimeoutId = null;
+    // Track best stars across all 4 levels
+    const bestStarsPerLevel = [0, 0, 0, 0];
+
+    // Power-Up System State (Each lasts 10 seconds)
+    const POWERUP_DURATION = 10.0;
+    const activePowerUps = {
+      hint: 0,
+      doubleStars: 0,
+      secondChance: 0
+    };
+    const worldPowerUps = [];
+
+    // Smooth First-Person Camera & Movement State
+    const player = {
+      x: 0,
+      y: 1.75,
+      z: 11.5,
+      vx: 0,
+      vz: 0,
+      yaw: 0,
+      pitch: 0.06,
+      targetYaw: 0,
+      targetPitch: 0.06,
+      speed: 7.8,
+      turnSpeed: 2.2
+    };
+
+    // Input Tracking
+    const keys = {
+      forward: false,
+      backward: false,
+      turnLeft: false,
+      turnRight: false,
+      strafeLeft: false,
+      strafeRight: false
+    };
+
+    // Three.js Core Objects & Supavision Bald Eagle Guide
+    let scene, camera, renderer, clock;
+    let rewardStarGroup = null;
+    // Supavision Bald Eagle Guide State Variables
+    let supavisionGuide = null;
+    let supavisionWaveTimer = 0;
+    let supavisionSubtitleTimer = 0;
+    let supavisionHasWelcomed = false;
+    let plazaGlowLight = null;
+    let runnerMat = null;
+    let trimMat = null;
+    let pavilionPillarMat = null;
+    let pavilionRoofMat = null;
+    let lanternBodyMat = null;
+    const levelLandmarkGroups = [];
+    // Animated dragon boats for Level 4 Dragon Boat River
+    const riverDragonBoats = [];
+    const animatedLanterns = [];
+    const flyingKites = [];
+    const activeGates = [];
+    const colliders = [];
+
+// DOM Elements
+    const canvas = document.getElementById("game-canvas");
+    const musicToggleBtn = document.getElementById("music-toggle-btn");
+    const startScreen = document.getElementById("start-screen");
+    const aboutScreen = document.getElementById("about-screen");
+    const levelMapScreen = document.getElementById("level-map-screen");
+    const factsScreen = document.getElementById("facts-screen");
+    const factsListContainer = document.getElementById("facts-list-container");
+    const endScreen = document.getElementById("end-screen");
+    const hud = document.getElementById("hud");
+    const levelPill = document.getElementById("level-pill");
+    const roundPill = document.getElementById("round-pill");
+    const timerPill = document.getElementById("timer-pill");
+    const scorePill = document.getElementById("score-pill");
+    // Power-Up HUD DOM References
+    const powerupHudStrip = document.getElementById("powerup-hud-strip");
+    const livePowerupHint = document.getElementById("live-powerup-hint");
+    const questionText = document.getElementById("question-text");
+    // Supavision Subtitle DOM References
+    const supavisionSubtitleBox = document.getElementById("supavision-subtitle-box");
+    const supavisionSubtitleText = document.getElementById("supavision-subtitle-text");
+    const explanationPanel = document.getElementById("explanation-panel");
+    const expBadge = document.getElementById("exp-badge");
+    const expTitle = document.getElementById("exp-title");
+    const expHint = document.getElementById("exp-hint");
+    const expBody = document.getElementById("exp-body");
+    const nextRoundBtn = document.getElementById("next-round-btn");
+    const endLevelBadge = document.getElementById("end-level-badge");
+    const finalStarsEl = document.getElementById("final-stars");
+    const finalScoreEl = document.getElementById("final-score");
+    const finalPercentEl = document.getElementById("final-percent");
+    const resultModeTag = document.getElementById("result-mode-tag");
+    const endMessageEl = document.getElementById("end-message");
+    const redEnvelopeStage = document.getElementById("red-envelope-stage");
+    const envelopeStarsText = document.getElementById("envelope-stars-text");
+    const starsEarnedRow = document.getElementById("stars-earned-row");
+    const mapModeStandardBtn = document.getElementById("map-mode-standard");
+    const mapModeChallengeBtn = document.getElementById("map-mode-challenge");
+    const nextLevelBtn = document.getElementById("next-level-btn");
+
+    function resetAllInputs() {
+      keys.forward = false;
+      keys.backward = false;
+      keys.turnLeft = false;
+      keys.turnRight = false;
+      keys.strafeLeft = false;
+      keys.strafeRight = false;
+      ["btn-up", "btn-down", "btn-left", "btn-right"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove("active");
+      });
+    }
+
+    function clearRoundGates() {
+      while (activeGates.length > 0) {
+        const g = activeGates.pop();
+        scene.remove(g.group);
+        g.group.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (obj.material.map) obj.material.map.dispose();
+            obj.material.dispose();
+          }
+        });
+      }
+    }
+
+    // Remove all floating power-up pickups from the 3D scene
+    function clearWorldPowerUps() {
+      while (worldPowerUps.length > 0) {
+        const p = worldPowerUps.pop();
+        scene.remove(p.group);
+        p.group.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (obj.material.map) obj.material.map.dispose();
+            obj.material.dispose();
+          }
+        });
+      }
+    }
+
+    // Reset all active 10-second power-up timers and hide HUD icons
+    function resetActivePowerUps() {
+      activePowerUps.hint = 0;
+      activePowerUps.doubleStars = 0;
+      activePowerUps.secondChance = 0;
+      updatePowerUpHUD();
+    }
+
+    // Create a crisp canvas icon texture for a floating 3D power-up orb
+    function createPowerUpTexture(symbolText, titleText, bgTop, bgBot, borderHex) {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, bgTop);
+      grad.addColorStop(1, bgBot);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(128, 128, 118, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = borderHex;
+      ctx.lineWidth = 12;
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 92px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(symbolText, 128, 108);
+
+      ctx.font = "bold 30px sans-serif";
+      ctx.fillText(titleText, 128, 186);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // Spawn the 3 floating, spinning power-ups (Hint, Double Stars, Second Chance) in the courtyard
+    function spawnRoundPowerUps() {
+      clearWorldPowerUps();
+
+      const specs = [
+        {
+          type: "hint",
+          x: -5.4,
+          z: 3.2,
+          color: 0x06b6d4,
+          emissive: 0x0e7490,
+          symbol: "?",
+          label: "HINT",
+          bgTop: "#0891b2",
+          bgBot: "#164e63",
+          border: "#67e8f9"
+        },
+        {
+          type: "doubleStars",
+          x: 0.0,
+          z: 1.8,
+          color: 0xfacc15,
+          emissive: 0xb45309,
+          symbol: "2x★",
+          label: "DOUBLE",
+          bgTop: "#d97706",
+          bgBot: "#78350f",
+          border: "#fef08a"
+        },
+        {
+          type: "secondChance",
+          x: 5.4,
+          z: 3.2,
+          color: 0x10b981,
+          emissive: 0x047857,
+          symbol: "+1↺",
+          label: "2ND TRY",
+          bgTop: "#059669",
+          bgBot: "#064e3b",
+          border: "#6ee7b7"
+        }
+      ];
+
+      specs.forEach((spec, idx) => {
+        const group = new THREE.Group();
+        group.position.set(spec.x, 1.55, spec.z);
+
+        const ringMat = new THREE.MeshStandardMaterial({
+          color: spec.color,
+          emissive: spec.emissive,
+          emissiveIntensity: 0.65,
+          metalness: 0.5,
+          roughness: 0.25
+        });
+        const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.06, 10, 24), ringMat);
+        group.add(outerRing);
+
+        const tex = createPowerUpTexture(spec.symbol, spec.label, spec.bgTop, spec.bgBot, spec.border);
+        const discMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+        const badgeDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.1, 20), discMat);
+        badgeDisc.rotation.x = Math.PI / 2;
+        group.add(badgeDisc);
+
+        scene.add(group);
+        worldPowerUps.push({
+          type: spec.type,
+          group: group,
+          x: spec.x,
+          z: spec.z,
+          baseY: 1.55,
+          phase: idx * 1.3,
+          collected: false
+        });
+      });
+    }
+
+    // Activate a collected power-up for 10 seconds
+    function activatePowerUp(type) {
+      activePowerUps[type] = POWERUP_DURATION;
+      FestivalMusic.playCheerChime();
+
+      if (type === "hint") {
+        showSupavisionSubtitle("Hint Power-Up active for 10s! Check the cyan clue below the question!", 3.2);
+      } else if (type === "doubleStars") {
+        showSupavisionSubtitle("Double Stars Power-Up active for 10s! Answer now for 2 gold stars!", 3.2);
+      } else if (type === "secondChance") {
+        showSupavisionSubtitle("Second Chance Shield active for 10s! One wrong gate won't end your turn!", 3.2);
+      }
+
+      updatePowerUpHUD();
+    }
+
+    // Update the small on-screen power-up icons and live Hint box
+    function updatePowerUpHUD() {
+      if (!powerupHudStrip) return;
+      powerupHudStrip.innerHTML = "";
+
+      if (activePowerUps.hint > 0) {
+        const badge = document.createElement("div");
+        badge.className = "powerup-badge hint";
+        badge.textContent = `💡 Hint: ${activePowerUps.hint.toFixed(1)}s`;
+        powerupHudStrip.appendChild(badge);
+      }
+
+      if (activePowerUps.doubleStars > 0) {
+        const badge = document.createElement("div");
+        badge.className = "powerup-badge double";
+        badge.textContent = `★ 2x Stars: ${activePowerUps.doubleStars.toFixed(1)}s`;
+        powerupHudStrip.appendChild(badge);
+      }
+
+      if (activePowerUps.secondChance > 0) {
+        const badge = document.createElement("div");
+        badge.className = "powerup-badge chance";
+        badge.textContent = `🛡️ 2nd Chance: ${activePowerUps.secondChance.toFixed(1)}s`;
+        powerupHudStrip.appendChild(badge);
+      }
+
+      if (livePowerupHint) {
+        if (activePowerUps.hint > 0 && isPlaying && !roundLocked && activeLevelQuestions[currentRound]) {
+          livePowerupHint.textContent = activeLevelQuestions[currentRound].hint;
+          livePowerupHint.style.display = "block";
+        } else {
+          livePowerupHint.style.display = "none";
+        }
+      }
+    }
+
+    /**
+     * Fisher-Yates shuffle helper to randomize question order and gate choice positions
+     */
+    function shuffleArray(arr) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function prepareShuffledLevelQuestions(levelObj) {
+      const shuffledItems = shuffleArray(levelObj.questions);
+      return shuffledItems.map((item) => {
+        const indexedChoices = item.choices.map((text, idx) => ({
+          text,
+          isCorrect: idx === item.correctIndex
+        }));
+        const shuffledChoices = shuffleArray(indexedChoices);
+        return {
+          question: item.question,
+          choices: shuffledChoices.map((c) => c.text),
+          correctIndex: shuffledChoices.findIndex((c) => c.isCorrect),
+          hint: item.hint,
+          explanation: item.explanation
+        };
+      });
+    }
+
+    function populateFactSheet() {
+      factsListContainer.innerHTML = "";
+      let globalIdx = 1;
+      LEVELS.forEach((lvl) => {
+        const heading = document.createElement("div");
+        heading.className = "fact-level-heading";
+        heading.textContent = `${lvl.name} (${lvl.difficulty}) — ${lvl.areaName}`;
+        factsListContainer.appendChild(heading);
+
+        lvl.questions.forEach((item) => {
+          const card = document.createElement("div");
+          card.className = "fact-item-card";
+
+          const qDiv = document.createElement("div");
+          qDiv.className = "fact-q";
+          qDiv.textContent = `${globalIdx++}. ${item.question}`;
+
+          const aDiv = document.createElement("div");
+          aDiv.className = "fact-a";
+          aDiv.textContent = `Right Answer: ${item.choices[item.correctIndex]}`;
+
+          const expDiv = document.createElement("div");
+          expDiv.className = "fact-exp";
+          expDiv.textContent = item.explanation;
+
+          card.appendChild(qDiv);
+          card.appendChild(aDiv);
+          card.appendChild(expDiv);
+          factsListContainer.appendChild(card);
+        });
+      });
+    }
+
+    /**
+     * Initialize Three.js Scene, Lighting, Chinese New Year Plaza & Supavision Bald Eagle Guide
+     */
+    function init3DWorld() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(LEVELS[0].skyHex);
+      scene.fog = new THREE.FogExp2(LEVELS[0].fogHex, 0.014);
+
+      camera = new THREE.PerspectiveCamera(
+        68,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        160
+      );
+      camera.rotation.order = "YXZ";
+
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+
+      clock = new THREE.Clock();
+
+      setupLighting();
+      buildCourtyardGround();
+      buildChinesePavilionsAndWalls();
+      buildLevelAreaLandmarks();
+      buildHangingLanterns();
+      buildSupavisionGuide();
+      buildFlyingKites();
+      buildSpinningGoldStar();
+      populateFactSheet();
+      applyLevelEnvironment(0);
+
+      window.addEventListener("resize", onWindowResize);
+      setupInputs();
+    }
+
+    function setupLighting() {
+      const ambient = new THREE.AmbientLight(0xffd7a8, 0.85);
+      scene.add(ambient);
+
+      const dirLight = new THREE.DirectionalLight(0xffe6b3, 0.9);
+      dirLight.position.set(18, 32, 20);
+      scene.add(dirLight);
+
+      plazaGlowLight = new THREE.PointLight(0xff8c24, 1.45, 50);
+      plazaGlowLight.position.set(0, 7, 2);
+      scene.add(plazaGlowLight);
+    }
+
+    /**
+     * Build Supavision: Realistic Bald Eagle Guide made from simple 3D primitive shapes
+     */
+    function buildSupavisionGuide() {
+      const group = new THREE.Group();
+      group.position.set(2.3, 0, 8.6);
+
+      // Realistic bald eagle plumage, pure white head/tail feathers, yellow beak/legs, and dark eyes
+      const brownFeatherMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.78 });
+      const darkWingMat = new THREE.MeshStandardMaterial({ color: 0x29170c, roughness: 0.82 });
+      const whiteFeatherMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.68 });
+      const yellowBeakMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+      const darkEyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+
+      // Feathered brown torso
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 14), brownFeatherMat);
+      torso.scale.set(0.95, 1.32, 0.88);
+      torso.position.y = 0.96;
+      group.add(torso);
+
+      const breastPlumage = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), brownFeatherMat);
+      breastPlumage.scale.set(0.92, 1.1, 0.75);
+      breastPlumage.position.set(0, 1.02, 0.16);
+      group.add(breastPlumage);
+
+      // Pure white bald eagle tail feathers
+      const tailFan = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.62, 8), whiteFeatherMat);
+      tailFan.scale.set(1.2, 1.0, 0.35);
+      tailFan.rotation.x = -2.35;
+      tailFan.position.set(0, 0.56, -0.44);
+      group.add(tailFan);
+
+      // Pure white feathered bald eagle head, brow ridge, yellow eyes, and hooked yellow beak
+      const headPivot = new THREE.Group();
+      headPivot.position.set(0, 1.56, 0.06);
+      group.add(headPivot);
+
+      const neckPlumage = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.32, 14), whiteFeatherMat);
+      neckPlumage.position.set(0, -0.1, 0);
+      headPivot.add(neckPlumage);
+
+      const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), whiteFeatherMat);
+      headSphere.scale.set(0.96, 1.0, 1.08);
+      headSphere.position.set(0, 0.08, 0.02);
+      headPivot.add(headSphere);
+
+      [-0.14, 0.14].forEach((ex) => {
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.045, 0.12), whiteFeatherMat);
+        brow.position.set(ex, 0.15, 0.25);
+        brow.rotation.z = ex > 0 ? -0.18 : 0.18;
+        headPivot.add(brow);
+
+        const eyeIris = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), yellowBeakMat);
+        eyeIris.position.set(ex, 0.1, 0.26);
+        headPivot.add(eyeIris);
+
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), darkEyeMat);
+        pupil.position.set(ex, 0.1, 0.295);
+        headPivot.add(pupil);
+      });
+
+      const upperBeak = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 10), yellowBeakMat);
+      upperBeak.scale.set(0.85, 1.0, 1.15);
+      upperBeak.rotation.x = Math.PI / 2 + 0.12;
+      upperBeak.position.set(0, 0.04, 0.38);
+      headPivot.add(upperBeak);
+
+      const beakHook = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 8), yellowBeakMat);
+      beakHook.rotation.x = Math.PI - 0.15;
+      beakHook.position.set(0, -0.04, 0.51);
+      headPivot.add(beakHook);
+
+      const lowerBeak = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 8), yellowBeakMat);
+      lowerBeak.rotation.x = Math.PI / 2;
+      lowerBeak.position.set(0, -0.02, 0.34);
+      headPivot.add(lowerBeak);
+
+      // Left feathered wing
+      const leftWingPivot = new THREE.Group();
+      leftWingPivot.position.set(-0.38, 1.24, 0);
+      const leftInnerWing = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.38), brownFeatherMat);
+      leftInnerWing.position.set(-0.28, 0, -0.02);
+      leftWingPivot.add(leftInnerWing);
+      const leftOuterWing = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.58, 6), darkWingMat);
+      leftOuterWing.scale.set(0.35, 1.0, 1.2);
+      leftOuterWing.rotation.z = Math.PI / 2;
+      leftOuterWing.position.set(-0.78, 0, -0.04);
+      leftWingPivot.add(leftOuterWing);
+      group.add(leftWingPivot);
+
+      // Right feathered wing (waves to greet the player)
+      const rightWingPivot = new THREE.Group();
+      rightWingPivot.position.set(0.38, 1.24, 0);
+      const rightInnerWing = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.38), brownFeatherMat);
+      rightInnerWing.position.set(0.28, 0, -0.02);
+      rightWingPivot.add(rightInnerWing);
+      const rightOuterWing = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.58, 6), darkWingMat);
+      rightOuterWing.scale.set(0.35, 1.0, 1.2);
+      rightOuterWing.rotation.z = -Math.PI / 2;
+      rightOuterWing.position.set(0.78, 0, -0.04);
+      rightWingPivot.add(rightOuterWing);
+      group.add(rightWingPivot);
+
+      // Feathered thighs, yellow eagle legs, and curved talons
+      const leftLegPivot = new THREE.Group();
+      leftLegPivot.position.set(-0.17, 0.48, 0);
+      const leftThigh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.2, 8), brownFeatherMat);
+      leftThigh.position.y = -0.08;
+      leftLegPivot.add(leftThigh);
+      const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.28, 8), yellowBeakMat);
+      leftLeg.position.y = -0.28;
+      leftLegPivot.add(leftLeg);
+      const leftTalon = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.28), yellowBeakMat);
+      leftTalon.position.set(0, -0.44, 0.06);
+      leftLegPivot.add(leftTalon);
+      group.add(leftLegPivot);
+
+      const rightLegPivot = new THREE.Group();
+      rightLegPivot.position.set(0.17, 0.48, 0);
+      const rightThigh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.2, 8), brownFeatherMat);
+      rightThigh.position.y = -0.08;
+      rightLegPivot.add(rightThigh);
+      const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.28, 8), yellowBeakMat);
+      rightLeg.position.y = -0.28;
+      rightLegPivot.add(rightLeg);
+      const rightTalon = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.28), yellowBeakMat);
+      rightTalon.position.set(0, -0.44, 0.06);
+      rightLegPivot.add(rightTalon);
+      group.add(rightLegPivot);
+
+      scene.add(group);
+      supavisionGuide = {
+        group,
+        headPivot,
+        leftWingPivot,
+        rightWingPivot,
+        leftLegPivot,
+        rightLegPivot,
+        x: 2.3,
+        z: 8.6
+      };
+    }
+
+    /**
+     * Show a subtitle message from Supavision for a set duration in seconds
+     */
+    function showSupavisionSubtitle(message, durationSeconds) {
+      if (!supavisionSubtitleBox || !supavisionSubtitleText) return;
+      supavisionSubtitleText.textContent = message;
+      supavisionSubtitleBox.style.display = "block";
+      supavisionSubtitleTimer = durationSeconds;
+    }
+
+    /**
+     * Trigger Supavision's waving welcome speech with subtitles at the start of the game
+     */
+    function triggerSupavisionWelcome() {
+      supavisionWaveTimer = 5.5;
+      showSupavisionSubtitle(
+        "Greetings! I am Supavision, your bald eagle guide! Walk beside me through the right lantern gate to test your kite aerodynamics!",
+        6.0
+      );
+    }
+
+    /**
+     * Extract one concise helpful tip from the current question when the player gets an answer wrong
+     */
+    function getSupavisionWrongAnswerTip(questionObj) {
+      if (!questionObj || !questionObj.hint) {
+        return "Check the aerodynamic balance of lift, drag, weight, and line tension before choosing your next gate!";
+      }
+      return questionObj.hint.replace(/^Hint:\s*/i, "");
+    }
+
+    function buildSpinningGoldStar() {
+      rewardStarGroup = new THREE.Group();
+      rewardStarGroup.visible = false;
+
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xffd700,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.45,
+        metalness: 0.65,
+        roughness: 0.22
+      });
+
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), goldMat);
+      core.scale.set(1, 1, 0.45);
+      rewardStarGroup.add(core);
+
+      const numPoints = 5;
+      for (let i = 0; i < numPoints; i++) {
+        const angle = (i * Math.PI * 2) / numPoints;
+        const pointPivot = new THREE.Group();
+        pointPivot.rotation.z = angle;
+
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.56, 4), goldMat);
+        spike.position.y = 0.42;
+        spike.scale.set(1, 1, 0.42);
+        pointPivot.add(spike);
+
+        rewardStarGroup.add(pointPivot);
+      }
+
+      scene.add(rewardStarGroup);
+    }
+
+    function showSpinningGoldStar() {
+      if (!rewardStarGroup) return;
+      const forwardX = -Math.sin(player.yaw);
+      const forwardZ = -Math.cos(player.yaw);
+      rewardStarGroup.position.set(
+        player.x + forwardX * 2.6,
+        player.y + 0.35,
+        player.z + forwardZ * 2.6
+      );
+      rewardStarGroup.rotation.set(0, 0, 0);
+      rewardStarGroup.scale.set(0.1, 0.1, 0.1);
+      rewardStarGroup.visible = true;
+    }
+
+    function hideSpinningGoldStar() {
+      if (rewardStarGroup) {
+        rewardStarGroup.visible = false;
+      }
+    }
+
+    function buildCourtyardGround() {
+      const tileCanvas = document.createElement("canvas");
+      tileCanvas.width = 256;
+      tileCanvas.height = 256;
+      const ctx = tileCanvas.getContext("2d");
+
+      ctx.fillStyle = "#473432";
+      ctx.fillRect(0, 0, 256, 256);
+
+      ctx.strokeStyle = "#2d1f1e";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, 124, 124);
+      ctx.strokeRect(130, 2, 124, 124);
+      ctx.strokeRect(2, 130, 124, 124);
+      ctx.strokeRect(130, 130, 124, 124);
+
+      ctx.fillStyle = "rgba(246, 201, 69, 0.25)";
+      ctx.fillRect(10, 10, 14, 14);
+      ctx.fillRect(138, 138, 14, 14);
+
+      const groundTex = new THREE.CanvasTexture(tileCanvas);
+      groundTex.wrapS = THREE.RepeatWrapping;
+      groundTex.wrapT = THREE.RepeatWrapping;
+      groundTex.repeat.set(24, 24);
+
+      const groundMat = new THREE.MeshStandardMaterial({
+        map: groundTex,
+        roughness: 0.85
+      });
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      scene.add(ground);
+
+      runnerMat = new THREE.MeshStandardMaterial({
+        color: 0xa6111c,
+        roughness: 0.7
+      });
+      const runner = new THREE.Mesh(new THREE.BoxGeometry(16, 0.03, 28), runnerMat);
+      runner.position.set(0, 0.015, 2);
+      scene.add(runner);
+
+      trimMat = new THREE.MeshStandardMaterial({ color: 0xf6c945, roughness: 0.4 });
+      const leftTrim = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.04, 28), trimMat);
+      leftTrim.position.set(-8.1, 0.02, 2);
+      scene.add(leftTrim);
+
+      const rightTrim = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.04, 28), trimMat);
+      rightTrim.position.set(8.1, 0.02, 2);
+      scene.add(rightTrim);
+    }
+
+    function buildChinesePavilionsAndWalls() {
+      pavilionPillarMat = new THREE.MeshStandardMaterial({ color: 0xc41420, roughness: 0.45 });
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xe6d5c1, roughness: 0.8 });
+      pavilionRoofMat = new THREE.MeshStandardMaterial({ color: 0x8a0d16, roughness: 0.5 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5c542, metalness: 0.4, roughness: 0.35 });
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x6e655f });
+
+      function createPavilion(x, z, rotY) {
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+        group.rotation.y = rotY;
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(8, 0.6, 6), baseMat);
+        base.position.y = 0.3;
+        group.add(base);
+
+        const body = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.6, 4.0), wallMat);
+        body.position.y = 2.4;
+        group.add(body);
+
+        const pillarOffsets = [
+          [-3.4, -2.4], [3.4, -2.4],
+          [-3.4, 2.4], [3.4, 2.4]
+        ];
+        pillarOffsets.forEach(([px, pz]) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 4.0, 10), pavilionPillarMat);
+          col.position.set(px, 2.5, pz);
+          group.add(col);
+        });
+
+        const lowerRoof = new THREE.Mesh(new THREE.ConeGeometry(6.2, 2.0, 4), pavilionRoofMat);
+        lowerRoof.position.y = 5.3;
+        lowerRoof.rotation.y = Math.PI / 4;
+        group.add(lowerRoof);
+
+        const upperRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 1.5, 4), pavilionRoofMat);
+        upperRoof.position.y = 6.5;
+        upperRoof.rotation.y = Math.PI / 4;
+        group.add(upperRoof);
+
+        const finial = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), goldMat);
+        finial.position.y = 7.4;
+        group.add(finial);
+
+        scene.add(group);
+        colliders.push({ minX: x - 4.3, maxX: x + 4.3, minZ: z - 4.3, maxZ: z + 4.3 });
+      }
+
+      createPavilion(-17, 6, Math.PI / 2);
+      createPavilion(17, 6, -Math.PI / 2);
+      createPavilion(-17, -10, Math.PI / 2);
+      createPavilion(17, -10, -Math.PI / 2);
+
+      const northWall = new THREE.Mesh(new THREE.BoxGeometry(46, 3.2, 1.2), wallMat);
+      northWall.position.set(0, 1.6, -22);
+      scene.add(northWall);
+
+      const northRoof = new THREE.Mesh(new THREE.BoxGeometry(47, 0.5, 1.8), pavilionRoofMat);
+      northRoof.position.set(0, 3.4, -22);
+      scene.add(northRoof);
+
+      const southWall = new THREE.Mesh(new THREE.BoxGeometry(46, 3.2, 1.2), wallMat);
+      southWall.position.set(0, 1.6, 22);
+      scene.add(southWall);
+    }
+
+    /**
+     * Build unique 3D landmarks for each of the 4 levels
+     */
+    function buildLevelAreaLandmarks() {
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf6c945, metalness: 0.5, roughness: 0.3 });
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xc81d25, roughness: 0.4 });
+
+      // --- AREA 0: Crimson Courtyard (Level 1) ---
+      const area0 = new THREE.Group();
+      const drumSkinMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 });
+      [-11.5, 11.5].forEach((dx) => {
+        const stand = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 1.6), goldMat);
+        stand.position.set(dx, 0.6, -15);
+        area0.add(stand);
+
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.4, 14), redMat);
+        drum.rotation.z = Math.PI / 2;
+        drum.position.set(dx, 1.85, -15);
+        area0.add(drum);
+
+        const skin = new THREE.Mesh(new THREE.CylinderGeometry(0.97, 0.97, 1.44, 14), drumSkinMat);
+        skin.rotation.z = Math.PI / 2;
+        skin.scale.set(0.88, 1, 0.88);
+        skin.position.set(dx, 1.85, -15);
+        area0.add(skin);
+      });
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a2c18 });
+      const blossomMat = new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0xb45309, emissiveIntensity: 0.3 });
+      [[-12.2, 13], [12.2, 13], [-12.2, -2], [12.2, -2]].forEach(([tx, tz]) => {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 2.8, 8), trunkMat);
+        trunk.position.set(tx, 1.4, tz);
+        area0.add(trunk);
+
+        const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.35, 10, 8), blossomMat);
+        canopy.position.set(tx, 3.1, tz);
+        area0.add(canopy);
+      });
+      scene.add(area0);
+      levelLandmarkGroups.push(area0);
+
+      // --- AREA 1: Golden Lantern Terrace (Level 2) ---
+      const area1 = new THREE.Group();
+      const moonRingMat = new THREE.MeshStandardMaterial({
+        color: 0xffd700,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.45,
+        roughness: 0.25
+      });
+      const moonRing = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.42, 12, 30), moonRingMat);
+      moonRing.position.set(0, 5.2, -17.5);
+      area1.add(moonRing);
+
+      const moonPedestal = new THREE.Mesh(new THREE.BoxGeometry(11, 1.2, 2.2), redMat);
+      moonPedestal.position.set(0, 0.6, -17.5);
+      area1.add(moonPedestal);
+
+      [[-12, 12], [-11.4, 12.6], [12, 12], [11.4, 12.6], [-12, -3], [12, -3]].forEach(([bx, bz]) => {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 6.2, 8), redMat);
+        pillar.position.set(bx, 3.1, bz);
+        area1.add(pillar);
+
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), goldMat);
+        cap.position.set(bx, 6.3, bz);
+        area1.add(cap);
+      });
+      area1.visible = false;
+      scene.add(area1);
+      levelLandmarkGroups.push(area1);
+
+      // --- AREA 2: Imperial Sky Pagoda (Level 3) ---
+      const area2 = new THREE.Group();
+      for (let tier = 0; tier < 3; tier++) {
+        const w = 5.4 - tier * 1.2;
+        const yBase = 1.6 + tier * 2.5;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 1.8, w * 0.72), goldMat);
+        body.position.set(0, yBase, -17.5);
+        area2.add(body);
+
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.85, 1.1, 4), redMat);
+        roof.rotation.y = Math.PI / 4;
+        roof.position.set(0, yBase + 1.35, -17.5);
+        area2.add(roof);
+      }
+      const orbMat = new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xb91c1c, emissiveIntensity: 0.7 });
+      [[-11.8, 12.5], [11.8, 12.5], [-11.8, -14.5], [11.8, -14.5]].forEach(([ox, oz]) => {
+        const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.48, 6.8, 6), goldMat);
+        obelisk.position.set(ox, 3.4, oz);
+        area2.add(obelisk);
+
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 10), orbMat);
+        orb.position.set(ox, 7.2, oz);
+        area2.add(orb);
+      });
+      area2.visible = false;
+      scene.add(area2);
+      levelLandmarkGroups.push(area2);
+
+      // --- AREA 3: Dragon Boat River (Level 4 — 7 new objects from simple 3D shapes) ---
+      const area3 = new THREE.Group();
+      const riverMat = new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        emissive: 0x0369a1,
+        emissiveIntensity: 0.35,
+        roughness: 0.25,
+        metalness: 0.4
+      });
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.75 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 });
+      const emeraldMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.45 });
+      const lotusPinkMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xbe185d, emissiveIntensity: 0.3 });
+
+      // Object 1: Shimmering River Channel crossing behind the gates
+      const riverChannel = new THREE.Mesh(new THREE.BoxGeometry(44, 0.08, 6.6), riverMat);
+      riverChannel.position.set(0, 0.04, -14.5);
+      area3.add(riverChannel);
+
+      // Object 2: White Stone Riverbank Balustrades with Gold Finials
+      [-11.0, -18.0].forEach((bz) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(44, 0.22, 0.32), stoneMat);
+        rail.position.set(0, 0.92, bz);
+        area3.add(rail);
+
+        for (let px = -14; px <= 14; px += 4) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.05, 0.38), stoneMat);
+          post.position.set(px, 0.52, bz);
+          area3.add(post);
+
+          const postCap = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), goldMat);
+          postCap.position.set(px, 1.15, bz);
+          area3.add(postCap);
+        }
+      });
+
+      // Object 3: Arched Timber & Red-Gold Footbridge spanning the river
+      const bridgeGroup = new THREE.Group();
+      bridgeGroup.position.set(0, 0.1, -14.5);
+      const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.32, 7.6), woodMat);
+      bridgeDeck.position.y = 0.75;
+      bridgeGroup.add(bridgeDeck);
+      [-2.05, 2.05].forEach((rx) => {
+        const sideRail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.75, 7.6), redMat);
+        sideRail.position.set(rx, 1.22, 0);
+        bridgeGroup.add(sideRail);
+      });
+      area3.add(bridgeGroup);
+
+      // Object 4: Two Racing Dragon Boats made from hulls, dragon heads, tails, drums, and paddles
+      [-13.0, -16.0].forEach((rz, boatIdx) => {
+        const boat = new THREE.Group();
+        const startX = boatIdx === 0 ? -9 : 9;
+        boat.position.set(startX, 0.22, rz);
+        if (boatIdx === 1) boat.rotation.y = Math.PI;
+
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.45, 0.95), boatIdx === 0 ? redMat : goldMat);
+        boat.add(hull);
+
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.15, 8), emeraldMat);
+        neck.position.set(2.95, 0.55, 0);
+        neck.rotation.z = -0.45;
+        boat.add(neck);
+
+        const dragonHead = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.9, 8), emeraldMat);
+        dragonHead.position.set(3.45, 1.05, 0);
+        dragonHead.rotation.z = -Math.PI / 2;
+        boat.add(dragonHead);
+
+        const dragonTail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.2, 6), goldMat);
+        dragonTail.position.set(-3.15, 0.75, 0);
+        dragonTail.rotation.z = 0.65;
+        boat.add(dragonTail);
+
+        const boatDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.42, 10), redMat);
+        boatDrum.position.set(1.2, 0.42, 0);
+        boat.add(boatDrum);
+
+        for (let p = -1.6; p <= 0.8; p += 0.8) {
+          [-0.65, 0.65].forEach((pz) => {
+            const paddle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.75, 0.08), woodMat);
+            paddle.position.set(p, -0.05, pz);
+            paddle.rotation.x = pz > 0 ? -0.35 : 0.35;
+            boat.add(paddle);
+          });
+        }
+
+        area3.add(boat);
+        riverDragonBoats.push({
+          mesh: boat,
+          dir: boatIdx === 0 ? 1 : -1,
+          speed: boatIdx === 0 ? 2.4 : 2.1,
+          phase: boatIdx * 1.5
+        });
+      });
+
+      // Object 5: Riverside Wooden Mooring Bollards with Gold Caps
+      [[-9.5, -10.3], [9.5, -10.3], [-5.5, -10.3], [5.5, -10.3]].forEach(([bx, bz]) => {
+        const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.95, 10), woodMat);
+        bollard.position.set(bx, 0.48, bz);
+        area3.add(bollard);
+
+        const bollardCap = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), goldMat);
+        bollardCap.position.set(bx, 0.98, bz);
+        area3.add(bollardCap);
+      });
+
+      // Object 6: Floating Lotus Blossom Lanterns on the River
+      [[-12, -14.5], [-6.5, -12.3], [6.5, -16.6], [12.5, -14.2]].forEach(([lx, lz]) => {
+        const lotusPad = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 12), emeraldMat);
+        lotusPad.position.set(lx, 0.1, lz);
+        area3.add(lotusPad);
+
+        const lotusFlower = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.42, 8), lotusPinkMat);
+        lotusFlower.position.set(lx, 0.32, lz);
+        area3.add(lotusFlower);
+      });
+
+      // Object 7: Wind-Speed Anemometer Weather Vanes along the Courtyard Edge
+      [[-11.8, 12.2], [11.8, 12.2], [-11.8, -1.5], [11.8, -1.5]].forEach(([wx, wz]) => {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 4.6, 8), redMat);
+        pole.position.set(wx, 2.3, wz);
+        area3.add(pole);
+
+        const crossArm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.08), goldMat);
+        crossArm.position.set(wx, 4.65, wz);
+        area3.add(crossArm);
+
+        [-0.7, 0.7].forEach((cx) => {
+          const cup = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), goldMat);
+          cup.position.set(wx + cx, 4.65, wz);
+          area3.add(cup);
+        });
+      });
+
+      area3.visible = false;
+      scene.add(area3);
+      levelLandmarkGroups.push(area3);
+    }
+
+    function applyLevelEnvironment(levelIndex) {
+      const lvl = LEVELS[levelIndex];
+      scene.background = new THREE.Color(lvl.skyHex);
+      scene.fog = new THREE.FogExp2(lvl.fogHex, 0.014);
+
+      if (runnerMat) runnerMat.color.setHex(lvl.runnerHex);
+      if (trimMat) trimMat.color.setHex(lvl.trimHex);
+      if (pavilionPillarMat) pavilionPillarMat.color.setHex(lvl.pillarHex);
+      if (pavilionRoofMat) pavilionRoofMat.color.setHex(lvl.roofHex);
+      if (lanternBodyMat) {
+        lanternBodyMat.color.setHex(lvl.lanternHex);
+        lanternBodyMat.emissive.setHex(lvl.lanternEmissive);
+      }
+      if (plazaGlowLight) plazaGlowLight.color.setHex(lvl.glowHex);
+
+      levelLandmarkGroups.forEach((grp, idx) => {
+        grp.visible = idx === levelIndex;
+      });
+    }
+
+    /**
+     * Build glowing 3D red & gold lanterns that sway gently in the breeze
+     */
+    function buildHangingLanterns() {
+      lanternBodyMat = new THREE.MeshStandardMaterial({
+        color: 0xef1a24,
+        emissive: 0xb01018,
+        emissiveIntensity: 0.9,
+        roughness: 0.3
+      });
+      const goldCapMat = new THREE.MeshStandardMaterial({
+        color: 0xffd24c,
+        emissive: 0x8a5a00,
+        emissiveIntensity: 0.4,
+        metalness: 0.55
+      });
+
+      const positions = [
+        [-11, 5.2, 10], [11, 5.2, 10],
+        [-11, 5.2, 2],  [11, 5.2, 2],
+        [-11, 5.2, -6], [11, 5.2, -6],
+        [-5, 6.2, 12],  [5, 6.2, 12],
+        [-8.5, 5.6, -12], [8.5, 5.6, -12]
+      ];
+
+      positions.forEach(([x, y, z], idx) => {
+        const lantern = new THREE.Group();
+        lantern.position.set(x, y, z);
+
+        const cord = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.03, 0.03, 1.6, 6),
+          goldCapMat
+        );
+        cord.position.y = 1.1;
+        lantern.add(cord);
+
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), lanternBodyMat);
+        body.scale.set(1.05, 0.88, 1.05);
+        lantern.add(body);
+
+        const rib = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.03, 6, 16), goldCapMat);
+        rib.rotation.x = Math.PI / 2;
+        lantern.add(rib);
+
+        const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 0.16, 10), goldCapMat);
+        topCap.position.y = 0.56;
+        lantern.add(topCap);
+
+        const botCap = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.35, 0.16, 10), goldCapMat);
+        botCap.position.y = -0.56;
+        lantern.add(botCap);
+
+        const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.72, 8), goldCapMat);
+        tassel.position.y = -0.96;
+        lantern.add(tassel);
+
+        scene.add(lantern);
+        animatedLanterns.push({ mesh: lantern, baseX: x, phase: idx * 0.9 });
+      });
+    }
+
+    function buildFlyingKites() {
+      const kiteColors = [0xff2a2a, 0xffd700, 0xff6b35, 0xfacc15];
+      const bowMat = new THREE.MeshStandardMaterial({ color: 0xffe066 });
+      const sparMat = new THREE.MeshStandardMaterial({ color: 0xf6c945 });
+
+      for (let i = 0; i < 4; i++) {
+        const kiteGroup = new THREE.Group();
+        const sailMat = new THREE.MeshStandardMaterial({
+          color: kiteColors[i],
+          emissive: kiteColors[i],
+          emissiveIntensity: 0.3,
+          side: THREE.DoubleSide
+        });
+
+        const upperWing = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1.2, 4), sailMat);
+        upperWing.scale.set(1.2, 1.0, 0.08);
+        upperWing.position.y = 0.6;
+        kiteGroup.add(upperWing);
+
+        const lowerWing = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1.7, 4), sailMat);
+        lowerWing.scale.set(1.2, 1.0, 0.08);
+        lowerWing.rotation.z = Math.PI;
+        lowerWing.position.y = -0.85;
+        kiteGroup.add(lowerWing);
+
+        const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.8, 6), sparMat);
+        spine.position.y = -0.25;
+        kiteGroup.add(spine);
+
+        const crossSpar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.1, 6), sparMat);
+        crossSpar.rotation.z = Math.PI / 2;
+        kiteGroup.add(crossSpar);
+
+        for (let t = 1; t <= 3; t++) {
+          const bow = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.04), bowMat);
+          bow.position.set(0, -1.7 - t * 0.65, 0);
+          kiteGroup.add(bow);
+        }
+
+        kiteGroup.rotation.x = -0.55;
+        const baseX = -12 + i * 8;
+        const baseY = 12 + (i % 2) * 3.5;
+        const baseZ = -12 - (i % 3) * 4;
+        kiteGroup.position.set(baseX, baseY, baseZ);
+
+        scene.add(kiteGroup);
+        flyingKites.push({
+          mesh: kiteGroup,
+          baseX,
+          baseY,
+          baseZ,
+          phase: i * 1.4
+        });
+      }
+    }
+
+    function createSignTexture(choiceLabel, answerText) {
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = 300;
+      const ctx = c.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+      grad.addColorStop(0, "#8a0c16");
+      grad.addColorStop(1, "#4a050b");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      ctx.strokeStyle = "#f7ca44";
+      ctx.lineWidth = 14;
+      ctx.strokeRect(10, 10, c.width - 20, c.height - 20);
+
+      ctx.strokeStyle = "#ffe999";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(24, 24, c.width - 48, c.height - 48);
+
+      ctx.fillStyle = "#f7ca44";
+      ctx.font = "bold 30px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText(choiceLabel, c.width / 2, 36);
+
+      ctx.fillStyle = "#fffdf5";
+      ctx.font = "bold 33px sans-serif";
+      const words = answerText.split(" ");
+      const lines = [];
+      let currentLine = "";
+      const maxWidth = c.width - 80;
+
+      for (let i = 0; i < words.length; i++) {
+        const testLine = currentLine ? currentLine + " " + words[i] : words[i];
+        if (ctx.measureText(testLine).width > maxWidth && currentLine) {
+          lines.push(currentLine);
+          currentLine = words[i];
+        } else {
+          currentLine = testLine;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+
+      const lineHeight = 42;
+      const startY = 92 + Math.max(0, (175 - lines.length * lineHeight) / 2);
+
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, c.width / 2, startY + idx * lineHeight);
+      });
+
+      const texture = new THREE.CanvasTexture(c);
+      texture.needsUpdate = true;
+      return texture;
+    }
+
+    // Build 2 gates for True/False rounds or 3 gates for Multiple-Choice rounds
+    function buildRoundGates(questionObj) {
+      clearRoundGates();
+
+      const isTwoGateRound = questionObj.choices.length === 2;
+      const gateXPositions = isTwoGateRound ? [-4.6, 4.6] : [-7.8, 0, 7.8];
+      const gateZ = -5.5;
+      const gateLabels = isTwoGateRound ? ["GATE A", "GATE B"] : ["GATE A", "GATE B", "GATE C"];
+
+      const lvl = LEVELS[currentLevelIndex];
+      const pillarMat = new THREE.MeshStandardMaterial({ color: lvl.pillarHex, roughness: 0.4 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf7ca44, metalness: 0.45, roughness: 0.3 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: lvl.roofHex, roughness: 0.5 });
+      const thresholdMat = new THREE.MeshBasicMaterial({ color: 0xffd54f });
+
+      questionObj.choices.forEach((choiceText, idx) => {
+        const gx = gateXPositions[idx];
+        const gateGroup = new THREE.Group();
+        gateGroup.position.set(gx, 0, gateZ);
+
+        const leftPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 4.2, 12), pillarMat);
+        leftPillar.position.set(-1.95, 2.1, 0);
+        gateGroup.add(leftPillar);
+
+        const rightPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 4.2, 12), pillarMat);
+        rightPillar.position.set(1.95, 2.1, 0);
+        gateGroup.add(rightPillar);
+
+        [-1.95, 1.95].forEach((px) => {
+          const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.45, 12), goldMat);
+          plinth.position.set(px, 0.22, 0);
+          gateGroup.add(plinth);
+        });
+
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.35, 0.45), pillarMat);
+        beam.position.set(0, 4.1, 0);
+        gateGroup.add(beam);
+
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(3.6, 0.9, 4), roofMat);
+        cap.scale.set(1.15, 1.0, 0.35);
+        cap.rotation.y = Math.PI / 4;
+        cap.position.set(0, 5.95, 0);
+        gateGroup.add(cap);
+
+        const threshold = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.05, 1.2), thresholdMat);
+        threshold.position.set(0, 0.03, 0);
+        gateGroup.add(threshold);
+
+        const signTex = createSignTexture(gateLabels[idx], choiceText);
+        const signMat = new THREE.MeshBasicMaterial({ map: signTex });
+        const signBoard = new THREE.Mesh(new THREE.BoxGeometry(4.3, 2.0, 0.16), signMat);
+        signBoard.position.set(0, 4.85, 0.08);
+        gateGroup.add(signBoard);
+
+        const signFrame = new THREE.Mesh(new THREE.BoxGeometry(4.46, 2.16, 0.12), goldMat);
+        signFrame.position.set(0, 4.85, 0.04);
+        gateGroup.add(signFrame);
+
+        scene.add(gateGroup);
+
+        activeGates.push({
+          group: gateGroup,
+          x: gx,
+          z: gateZ,
+          choiceIndex: idx,
+          isCorrect: idx === questionObj.correctIndex,
+          usedSecondChance: false
+        });
+      });
+    }
+
+    function openLevelMap(challengeMode) {
+      isChallengeMode = challengeMode;
+      isPlaying = false;
+      roundLocked = false;
+      resetAllInputs();
+      resetActivePowerUps();
+      clearWorldPowerUps();
+      hideSpinningGoldStar();
+      clearRoundGates();
+      if (envelopeOpenTimeoutId) {
+        clearTimeout(envelopeOpenTimeoutId);
+        envelopeOpenTimeoutId = null;
+      }
+
+      updateMapModeChips();
+      updateLevelMapStars();
+
+      startScreen.style.display = "none";
+      aboutScreen.style.display = "none";
+      factsScreen.style.display = "none";
+      endScreen.style.display = "none";
+      hud.style.display = "none";
+      levelMapScreen.style.display = "flex";
+    }
+
+    function updateMapModeChips() {
+      if (isChallengeMode) {
+        mapModeChallengeBtn.classList.add("active");
+        mapModeStandardBtn.classList.remove("active");
+      } else {
+        mapModeStandardBtn.classList.add("active");
+        mapModeChallengeBtn.classList.remove("active");
+      }
+    }
+
+    function updateLevelMapStars() {
+      LEVELS.forEach((lvl, idx) => {
+        const badge = document.getElementById(`lvl-best-${idx}`);
+        if (badge) {
+          badge.textContent = `Best: ${bestStarsPerLevel[idx]} / ${lvl.questions.length} ★`;
+        }
+      });
+    }
+
+    function startLevel(levelIndex) {
+      currentLevelIndex = levelIndex;
+      const lvl = LEVELS[currentLevelIndex];
+      activeLevelQuestions = prepareShuffledLevelQuestions(lvl);
+
+      currentRound = 0;
+      score = 0;
+      isPlaying = true;
+      roundLocked = false;
+      resetAllInputs();
+      resetActivePowerUps();
+
+      if (envelopeOpenTimeoutId) {
+        clearTimeout(envelopeOpenTimeoutId);
+        envelopeOpenTimeoutId = null;
+      }
+
+      applyLevelEnvironment(currentLevelIndex);
+      hideSpinningGoldStar();
+      redEnvelopeStage.classList.remove("open");
+
+      startScreen.style.display = "none";
+      aboutScreen.style.display = "none";
+      levelMapScreen.style.display = "none";
+      factsScreen.style.display = "none";
+      endScreen.style.display = "none";
+      hud.style.display = "flex";
+      explanationPanel.className = "";
+      timerPill.style.display = isChallengeMode ? "block" : "none";
+      levelPill.textContent = `${lvl.name} (${lvl.difficulty}) • ${lvl.areaName}`;
+
+      loadRound(0);
+      // Trigger Supavision's waving welcome speech when the player starts the game
+      if (!supavisionHasWelcomed) {
+        supavisionHasWelcomed = true;
+        triggerSupavisionWelcome();
+      }
+    }
+
+    function loadRound(roundIndex) {
+      roundLocked = false;
+      resetAllInputs();
+      explanationPanel.className = "";
+      expHint.style.display = "none";
+      hideSpinningGoldStar();
+      roundTimeRemaining = CHALLENGE_TIME_LIMIT;
+      updateTimerDisplay();
+
+      player.x = 0;
+      player.y = 1.75;
+      player.z = 11.5;
+      player.vx = 0;
+      player.vz = 0;
+      player.yaw = 0;
+      player.pitch = 0.06;
+      player.targetYaw = 0;
+      player.targetPitch = 0.06;
+
+      // Place Supavision beside the player at the start of the round
+      if (supavisionGuide) {
+        supavisionGuide.x = 2.3;
+        supavisionGuide.z = 8.6;
+        supavisionGuide.group.position.set(2.3, 0, 8.6);
+      }
+
+      const q = activeLevelQuestions[roundIndex];
+      roundPill.textContent = `Round ${roundIndex + 1} / ${activeLevelQuestions.length}`;
+      scorePill.textContent = `Stars: ${score} ★`;
+      questionText.textContent = `${roundIndex + 1}. ${q.question}`;
+
+      buildRoundGates(q);
+      spawnRoundPowerUps();
+      updatePowerUpHUD();
+    }
+
+    function updateTimerDisplay() {
+      if (!isChallengeMode) return;
+      const clamped = Math.max(0, roundTimeRemaining);
+      timerPill.textContent = `Time: ${clamped.toFixed(1)}s`;
+      if (clamped <= 5.0 && !roundLocked) {
+        timerPill.classList.add("timer-warning");
+      } else {
+        timerPill.classList.remove("timer-warning");
+      }
+    }
+
+    function resolveRound(status, chosenGate) {
+      if (roundLocked) return;
+
+      // Second Chance Power-Up intercepts a wrong gate once while active
+      if (status === "wrong" && activePowerUps.secondChance > 0 && chosenGate && !chosenGate.usedSecondChance) {
+        chosenGate.usedSecondChance = true;
+        chosenGate.group.visible = false;
+        activePowerUps.secondChance = 0;
+        updatePowerUpHUD();
+        player.z = 4.5;
+        player.vz = 0;
+        showSupavisionSubtitle("Second Chance Power-Up saved you! That wrong gate vanished—pick another gate!", 4.5);
+        return;
+      }
+
+      roundLocked = true;
+      resetAllInputs();
+      clearWorldPowerUps();
+      timerPill.classList.remove("timer-warning");
+
+      const q = activeLevelQuestions[currentRound];
+      const rightAnswer = q.choices[q.correctIndex];
+
+      if (status === "correct") {
+        // Award 2 stars if Double Stars Power-Up is active, otherwise 1 star
+        const starsWon = activePowerUps.doubleStars > 0 ? 2 : 1;
+        score += starsWon;
+        scorePill.textContent = `Stars: ${score} ★`;
+        const happyMsg = HAPPY_MESSAGES[(currentRound + currentLevelIndex) % HAPPY_MESSAGES.length];
+        expBadge.textContent = starsWon === 2 ? "★ DOUBLE STARS: +2 Gold Stars Earned! ★" : "★ +1 Gold Star Earned! ★";
+        expTitle.textContent = happyMsg;
+        expHint.style.display = "none";
+        explanationPanel.className = "correct visible";
+        // Supavision waves excitedly when the player answers correctly
+        supavisionWaveTimer = 2.4;
+        showSupavisionSubtitle("Spot-on flight calculations! You picked the exact right aerodynamic gate!", 3.5);
+        FestivalMusic.playCheerChime();
+        showSpinningGoldStar();
+      } else if (status === "timeout") {
+        expBadge.textContent = "Time's Up — Keep Going!";
+        expTitle.textContent = `Great effort! Here is the key concept: "${rightAnswer}"`;
+        expHint.textContent = q.hint;
+        expHint.style.display = "block";
+        explanationPanel.className = "wrong visible";
+        // Supavision shares one helpful tip when time runs out
+        showSupavisionSubtitle(getSupavisionWrongAnswerTip(q), 8.0);
+      } else {
+        expBadge.textContent = "Good Try — Helpful Hint";
+        expTitle.textContent = `Almost there! Right answer: "${rightAnswer}"`;
+        expHint.textContent = q.hint;
+        expHint.style.display = "block";
+        explanationPanel.className = "wrong visible";
+        // Supavision shares one helpful tip every time the player gets an answer wrong
+        showSupavisionSubtitle(getSupavisionWrongAnswerTip(q), 8.0);
+      }
+
+      expBody.textContent = q.explanation;
+      nextRoundBtn.textContent =
+        currentRound + 1 < activeLevelQuestions.length ? "Continue to Next Round" : "Open Celebration Envelope";
+    }
+
+    function advanceAfterExplanation() {
+      if (!roundLocked) return;
+      hideSpinningGoldStar();
+      currentRound++;
+      if (currentRound < activeLevelQuestions.length) {
+        loadRound(currentRound);
+      } else {
+        finishLevel();
+      }
+    }
+
+    function finishLevel() {
+      isPlaying = false;
+      roundLocked = false;
+      resetAllInputs();
+      resetActivePowerUps();
+      clearWorldPowerUps();
+      hideSpinningGoldStar();
+      clearRoundGates();
+      hud.style.display = "none";
+      explanationPanel.className = "";
+      endScreen.style.display = "flex";
+
+      const lvl = LEVELS[currentLevelIndex];
+      const total = activeLevelQuestions.length;
+      const percent = Math.min(100, Math.round((score / total) * 100));
+
+      if (score > bestStarsPerLevel[currentLevelIndex]) {
+        bestStarsPerLevel[currentLevelIndex] = score;
+      }
+
+      endLevelBadge.textContent = `${lvl.name} (${lvl.difficulty}) • ${lvl.areaName}`;
+      finalStarsEl.textContent = `${score} ★`;
+      finalScoreEl.textContent = `${Math.min(score, total)} / ${total}`;
+      finalPercentEl.textContent = `${percent}%`;
+      envelopeStarsText.textContent = `${score} ★`;
+
+      starsEarnedRow.innerHTML = "";
+      const displayStarsCount = Math.max(total, score);
+      for (let i = 0; i < displayStarsCount; i++) {
+        const starSpan = document.createElement("span");
+        starSpan.className = i < score ? "star-icon earned" : "star-icon unearned";
+        starSpan.textContent = "★";
+        starsEarnedRow.appendChild(starSpan);
+      }
+
+      resultModeTag.textContent = `${lvl.name} • Mode: ${isChallengeMode ? "Challenge (20s Timer)" : "Standard"}`;
+
+      if (currentLevelIndex < LEVELS.length - 1) {
+        const nextLvl = LEVELS[currentLevelIndex + 1];
+        nextLevelBtn.style.display = "inline-block";
+        nextLevelBtn.textContent = `Continue to ${nextLvl.name} (${nextLvl.difficulty})`;
+      } else {
+        nextLevelBtn.style.display = "none";
+      }
+
+      if (score >= total) {
+        endMessageEl.textContent = `${lvl.name} Mastered! You collected ${score} gold stars in ${lvl.areaName}!`;
+      } else if (score >= 4) {
+        endMessageEl.textContent = `Wonderful celebration in ${lvl.areaName}! You earned ${score} gold stars (${percent}%)!`;
+      } else {
+        endMessageEl.textContent = `Happy Lunar New Year! You earned ${score} gold star${score === 1 ? "" : "s"}—try again anytime with newly shuffled gates!`;
+      }
+
+      if (envelopeOpenTimeoutId) {
+        clearTimeout(envelopeOpenTimeoutId);
+      }
+      redEnvelopeStage.classList.remove("open");
+      requestAnimationFrame(() => {
+        envelopeOpenTimeoutId = setTimeout(() => {
+          redEnvelopeStage.classList.add("open");
+        }, 180);
+      });
+    }
+
+    function setupInputs() {
+      // Music On/Off Button
+      musicToggleBtn.addEventListener("click", () => {
+        const nowOn = FestivalMusic.toggle();
+        musicToggleBtn.textContent = nowOn ? "Music: ON" : "Music: OFF";
+        musicToggleBtn.classList.toggle("playing", nowOn);
+      });
+
+      // Start screen buttons
+      document.getElementById("play-standard-btn").addEventListener("click", () => openLevelMap(false));
+      document.getElementById("play-challenge-btn").addEventListener("click", () => openLevelMap(true));
+
+      // About screen buttons
+      document.getElementById("about-btn").addEventListener("click", () => {
+        startScreen.style.display = "none";
+        aboutScreen.style.display = "flex";
+      });
+      document.getElementById("close-about-btn").addEventListener("click", () => {
+        aboutScreen.style.display = "none";
+        startScreen.style.display = "flex";
+      });
+
+      // Level Map mode switchers & lantern nodes (Levels 1 to 4)
+      mapModeStandardBtn.addEventListener("click", () => {
+        isChallengeMode = false;
+        updateMapModeChips();
+      });
+      mapModeChallengeBtn.addEventListener("click", () => {
+        isChallengeMode = true;
+        updateMapModeChips();
+      });
+
+      [0, 1, 2, 3].forEach((idx) => {
+        const node = document.getElementById(`lantern-btn-${idx}`);
+        node.addEventListener("mouseenter", () => applyLevelEnvironment(idx));
+        node.addEventListener("click", () => startLevel(idx));
+        node.addEventListener("keydown", (e) => {
+          if (e.code === "Enter" || e.code === "Space") {
+            e.preventDefault();
+            startLevel(idx);
+          }
+        });
+      });
+
+      document.getElementById("back-to-start-btn").addEventListener("click", () => {
+        levelMapScreen.style.display = "none";
+        startScreen.style.display = "flex";
+      });
+
+      // Results screen buttons
+      nextLevelBtn.addEventListener("click", () => {
+        if (currentLevelIndex < LEVELS.length - 1) {
+          startLevel(currentLevelIndex + 1);
+        }
+      });
+      document.getElementById("open-map-btn").addEventListener("click", () => openLevelMap(isChallengeMode));
+      document.getElementById("replay-level-btn").addEventListener("click", () => startLevel(currentLevelIndex));
+
+      nextRoundBtn.addEventListener("click", advanceAfterExplanation);
+
+      document.getElementById("check-facts-btn").addEventListener("click", () => {
+        startScreen.style.display = "none";
+        factsScreen.style.display = "flex";
+      });
+
+      document.getElementById("close-facts-btn").addEventListener("click", () => {
+        factsScreen.style.display = "none";
+        startScreen.style.display = "flex";
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+          e.preventDefault();
+        }
+        if (roundLocked && (e.code === "Enter" || e.code === "Space")) {
+          e.preventDefault();
+          advanceAfterExplanation();
+          return;
+        }
+        switch (e.code) {
+          case "KeyW":
+          case "ArrowUp":
+            keys.forward = true;
+            break;
+          case "KeyS":
+          case "ArrowDown":
+            keys.backward = true;
+            break;
+          case "ArrowLeft":
+          case "KeyQ":
+            keys.turnLeft = true;
+            break;
+          case "ArrowRight":
+          case "KeyE":
+            keys.turnRight = true;
+            break;
+          case "KeyA":
+            keys.strafeLeft = true;
+            break;
+          case "KeyD":
+            keys.strafeRight = true;
+            break;
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        switch (e.code) {
+          case "KeyW":
+          case "ArrowUp":
+            keys.forward = false;
+            break;
+          case "KeyS":
+          case "ArrowDown":
+            keys.backward = false;
+            break;
+          case "ArrowLeft":
+          case "KeyQ":
+            keys.turnLeft = false;
+            break;
+          case "ArrowRight":
+          case "KeyE":
+            keys.turnRight = false;
+            break;
+          case "KeyA":
+            keys.strafeLeft = false;
+            break;
+          case "KeyD":
+            keys.strafeRight = false;
+            break;
+        }
+      });
+
+      window.addEventListener("blur", resetAllInputs);
+
+      function bindTouchButton(btnId, keyName) {
+        const btn = document.getElementById(btnId);
+        let activePointerId = null;
+
+        const startPress = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (activePointerId !== null) return;
+          activePointerId = e.pointerId !== undefined ? e.pointerId : "mouse";
+          if (btn.setPointerCapture && e.pointerId !== undefined) {
+            try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+          }
+          keys[keyName] = true;
+          btn.classList.add("active");
+        };
+
+        const endPress = (e) => {
+          e.preventDefault();
+          if (e.pointerId !== undefined && activePointerId !== null && e.pointerId !== activePointerId) {
+            return;
+          }
+          activePointerId = null;
+          keys[keyName] = false;
+          btn.classList.remove("active");
+        };
+
+        btn.addEventListener("pointerdown", startPress);
+        btn.addEventListener("pointerup", endPress);
+        btn.addEventListener("pointercancel", endPress);
+        btn.addEventListener("lostpointercapture", endPress);
+      }
+
+      bindTouchButton("btn-up", "forward");
+      bindTouchButton("btn-down", "backward");
+      bindTouchButton("btn-left", "turnLeft");
+      bindTouchButton("btn-right", "turnRight");
+
+      let isDragging = false;
+      let dragPointerId = null;
+      let prevX = 0;
+      let prevY = 0;
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (!isPlaying || isDragging) return;
+        isDragging = true;
+        dragPointerId = e.pointerId;
+        prevX = e.clientX;
+        prevY = e.clientY;
+        if (canvas.setPointerCapture && e.pointerId !== undefined) {
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!isDragging || !isPlaying) return;
+        if (dragPointerId !== null && e.pointerId !== dragPointerId) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        prevX = e.clientX;
+        prevY = e.clientY;
+
+        player.targetYaw -= dx * 0.0052;
+        player.targetPitch = Math.max(
+          -0.48,
+          Math.min(0.68, player.targetPitch - dy * 0.004)
+        );
+      });
+
+      const stopDragging = (e) => {
+        if (dragPointerId !== null && e.pointerId !== undefined && e.pointerId !== dragPointerId) return;
+        isDragging = false;
+        dragPointerId = null;
+      };
+
+      window.addEventListener("pointerup", stopDragging);
+      window.addEventListener("pointercancel", stopDragging);
+    }
+
+    function canMoveTo(nx, nz) {
+      if (nx < -13.5 || nx > 13.5 || nz < -17.5 || nz > 18.5) {
+        return false;
+      }
+      for (let i = 0; i < colliders.length; i++) {
+        const c = colliders[i];
+        if (nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function update(dt) {
+      const elapsed = clock.getElapsedTime();
+
+      // Swaying glowing 3D lanterns
+      animatedLanterns.forEach((item) => {
+        item.mesh.rotation.z = Math.sin(elapsed * 1.9 + item.phase) * 0.095;
+        item.mesh.rotation.x = Math.cos(elapsed * 1.4 + item.phase) * 0.045;
+      });
+
+      // Animate Dragon Boats gliding and bobbing on Level 4 Dragon Boat River
+      if (currentLevelIndex === 3) {
+        riverDragonBoats.forEach((b) => {
+          b.mesh.position.x += b.dir * b.speed * dt;
+          b.mesh.position.y = 0.22 + Math.sin(elapsed * 3.2 + b.phase) * 0.05;
+          if (b.dir > 0 && b.mesh.position.x > 16) {
+            b.mesh.position.x = -16;
+          } else if (b.dir < 0 && b.mesh.position.x < -16) {
+            b.mesh.position.x = 16;
+          }
+        });
+      }
+
+      // Animate floating and spinning 3D power-ups in the world
+      worldPowerUps.forEach((p) => {
+        if (p.collected) return;
+        p.group.rotation.y += 2.4 * dt;
+        p.group.position.y = p.baseY + Math.sin(elapsed * 3.2 + p.phase) * 0.18;
+      });
+
+      // Animate Supavision bald eagle walking beside the player, waving, and managing subtitles
+      if (supavisionGuide) {
+        if (supavisionSubtitleTimer > 0) {
+          supavisionSubtitleTimer -= dt;
+          if (supavisionSubtitleTimer <= 0 && supavisionSubtitleBox) {
+            supavisionSubtitleBox.style.display = "none";
+          }
+        }
+        if (supavisionWaveTimer > 0) {
+          supavisionWaveTimer -= dt;
+        }
+
+        // Compute companion target spot to the right and slightly ahead of the player
+        const rightX = Math.cos(player.yaw);
+        const rightZ = -Math.sin(player.yaw);
+        const forwardX = -Math.sin(player.yaw);
+        const forwardZ = -Math.cos(player.yaw);
+        const rawTargetX = player.x + rightX * 2.3 + forwardX * 1.4;
+        const rawTargetZ = player.z + rightZ * 2.3 + forwardZ * 1.4;
+        const targetX = Math.max(-12.5, Math.min(12.5, rawTargetX));
+        const targetZ = Math.max(-16.0, Math.min(17.0, rawTargetZ));
+
+        const moveX = targetX - supavisionGuide.x;
+        const moveZ = targetZ - supavisionGuide.z;
+        const distToTarget = Math.hypot(moveX, moveZ);
+        const walkLerp = 1 - Math.exp(-4.2 * dt);
+
+        if (distToTarget > 0.08) {
+          supavisionGuide.x += moveX * walkLerp;
+          supavisionGuide.z += moveZ * walkLerp;
+        }
+        supavisionGuide.group.position.x = supavisionGuide.x;
+        supavisionGuide.group.position.z = supavisionGuide.z;
+
+        // Walking leg stride and gentle body bob when moving alongside the player
+        const isWalking = distToTarget > 0.18;
+        const stride = isWalking ? Math.sin(elapsed * 10.5) * 0.48 : 0;
+        supavisionGuide.leftLegPivot.rotation.x = stride;
+        supavisionGuide.rightLegPivot.rotation.x = -stride;
+        supavisionGuide.group.position.y = isWalking ? Math.abs(Math.sin(elapsed * 10.5)) * 0.09 : 0;
+
+        // Wave right wing energetically during welcome or celebration, otherwise gentle hover
+        if (supavisionWaveTimer > 0) {
+          supavisionWaveTimer -= dt;
+          supavisionGuide.rightWingPivot.rotation.z = 0.85 + Math.sin(elapsed * 11.0) * 0.45;
+        } else {
+          supavisionGuide.rightWingPivot.rotation.z = -0.22 + Math.sin(elapsed * 2.4) * 0.08;
+        }
+        supavisionGuide.leftWingPivot.rotation.z = 0.22 - Math.sin(elapsed * 2.4) * 0.08;
+        supavisionGuide.headPivot.rotation.y = Math.sin(elapsed * 1.8) * 0.14;
+
+        // Turn Supavision smoothly toward the player
+        const lookDx = player.x - supavisionGuide.x;
+        const lookDz = player.z - supavisionGuide.z;
+        const facePlayerAngle = Math.atan2(lookDx, lookDz);
+        supavisionGuide.group.rotation.y += (facePlayerAngle - supavisionGuide.group.rotation.y) * (1 - Math.exp(-5 * dt));
+      }
+
+      flyingKites.forEach((k) => {
+        k.mesh.position.y = k.baseY + Math.sin(elapsed * 1.5 + k.phase) * 0.65;
+        k.mesh.position.x = k.baseX + Math.cos(elapsed * 1.1 + k.phase) * 0.8;
+        k.mesh.rotation.z = Math.sin(elapsed * 2.0 + k.phase) * 0.14;
+      });
+
+      if (rewardStarGroup && rewardStarGroup.visible) {
+        rewardStarGroup.rotation.y += 3.4 * dt;
+        const s = rewardStarGroup.scale.x + (1.0 - rewardStarGroup.scale.x) * (1 - Math.exp(-10 * dt));
+        rewardStarGroup.scale.set(s, s, s);
+        rewardStarGroup.position.y += Math.sin(elapsed * 5.0) * 0.0025;
+      }
+
+      if (isPlaying) {
+        // Count down any active 10-second power-up timers
+        let powerUpChanged = false;
+        if (activePowerUps.hint > 0) {
+          activePowerUps.hint = Math.max(0, activePowerUps.hint - dt);
+          powerUpChanged = true;
+        }
+        if (activePowerUps.doubleStars > 0) {
+          activePowerUps.doubleStars = Math.max(0, activePowerUps.doubleStars - dt);
+          powerUpChanged = true;
+        }
+        if (activePowerUps.secondChance > 0) {
+          activePowerUps.secondChance = Math.max(0, activePowerUps.secondChance - dt);
+          powerUpChanged = true;
+        }
+        if (powerUpChanged) {
+          updatePowerUpHUD();
+        }
+
+        if (isChallengeMode && !roundLocked) {
+          roundTimeRemaining -= dt;
+          if (roundTimeRemaining <= 0) {
+            roundTimeRemaining = 0;
+            updateTimerDisplay();
+            resolveRound("timeout", null);
+          } else {
+            updateTimerDisplay();
+          }
+        }
+
+        if (!roundLocked) {
+          if (keys.turnLeft) player.targetYaw += player.turnSpeed * dt;
+          if (keys.turnRight) player.targetYaw -= player.turnSpeed * dt;
+        }
+
+        const lookLerp = 1 - Math.exp(-16 * dt);
+        player.yaw += (player.targetYaw - player.yaw) * lookLerp;
+        player.pitch += (player.targetPitch - player.pitch) * lookLerp;
+
+        let inputForward = 0;
+        let inputStrafe = 0;
+        if (!roundLocked) {
+          if (keys.forward) inputForward += 1;
+          if (keys.backward) inputForward -= 1;
+          if (keys.strafeRight) inputStrafe += 1;
+          if (keys.strafeLeft) inputStrafe -= 1;
+        }
+
+        const forwardX = -Math.sin(player.yaw);
+        const forwardZ = -Math.cos(player.yaw);
+        const rightX = Math.cos(player.yaw);
+        const rightZ = -Math.sin(player.yaw);
+
+        let wishX = forwardX * inputForward + rightX * inputStrafe;
+        let wishZ = forwardZ * inputForward + rightZ * inputStrafe;
+        const wishLen = Math.hypot(wishX, wishZ);
+        if (wishLen > 0) {
+          wishX = (wishX / wishLen) * player.speed;
+          wishZ = (wishZ / wishLen) * player.speed;
+        }
+
+        const moveLerp = 1 - Math.exp(-12 * dt);
+        player.vx += (wishX - player.vx) * moveLerp;
+        player.vz += (wishZ - player.vz) * moveLerp;
+
+        const stepX = player.vx * dt;
+        const stepZ = player.vz * dt;
+        if (canMoveTo(player.x + stepX, player.z)) player.x += stepX;
+        if (canMoveTo(player.x, player.z + stepZ)) player.z += stepZ;
+
+        const horizontalSpeed = Math.hypot(player.vx, player.vz);
+        const targetEyeY =
+          horizontalSpeed > 0.35
+            ? 1.75 + Math.sin(elapsed * 11) * 0.04 * Math.min(1, horizontalSpeed / player.speed)
+            : 1.75;
+        player.y += (targetEyeY - player.y) * moveLerp;
+
+        // Check pickup collision for floating power-ups
+        if (!roundLocked) {
+          for (let i = 0; i < worldPowerUps.length; i++) {
+            const p = worldPowerUps[i];
+            if (!p.collected && Math.hypot(player.x - p.x, player.z - p.z) < 1.25) {
+              p.collected = true;
+              p.group.visible = false;
+              activatePowerUp(p.type);
+            }
+          }
+        }
+
+        if (!roundLocked) {
+          for (let i = 0; i < activeGates.length; i++) {
+            const gate = activeGates[i];
+            if (!gate.group.visible) continue;
+            const dx = Math.abs(player.x - gate.x);
+            const dz = Math.abs(player.z - gate.z);
+            if (dx < 1.65 && dz < 1.05) {
+              resolveRound(gate.isCorrect ? "correct" : "wrong", gate);
+              break;
+            }
+          }
+        }
+      } else {
+        player.x = Math.sin(elapsed * 0.3) * 2.5;
+        player.y = 1.75;
+        player.z = 13;
+        player.yaw = Math.sin(elapsed * 0.3) * 0.15;
+        player.pitch = 0.12;
+      }
+
+      camera.position.set(player.x, player.y, player.z);
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+    }
+
+    function onWindowResize() {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      update(dt);
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("load", function () {
+      init3DWorld();
+      onWindowResize();
+      animate();
+    });
+  </script>
+</body>
+</html>

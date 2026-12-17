@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Goat Year Quest - Year of the Goat</title>
+<title>Goat Year Quest (Enhanced) - Year of the Goat</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{height:100%;overflow:hidden;background:#120816;color:#ffe9b0;font-family:"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC","Apple Color Emoji","Segoe UI Emoji",sans-serif}
@@ -43,8 +43,20 @@ p{font-size:18px;line-height:1.55;margin:8px 0}
 .by{color:#ffb3a0;margin-bottom:16px;font-size:18px}
 ul{text-align:left;display:inline-block;margin:10px 0 18px;line-height:1.7;font-size:17px}
 li{margin-bottom:4px}
-.go{display:inline-block;margin-top:10px;padding:12px 30px;border-radius:30px;background:#e6b422;color:#5a0a0a;font-weight:700;font-size:20px}
+.go{display:inline-block;margin-top:10px;padding:12px 30px;border-radius:30px;background:#e6b422;color:#5a0a0a;font-weight:700;font-size:20px;cursor:pointer;border:none}
 kbd{background:#3a0a0a;border:1px solid #e6b422;border-radius:5px;padding:1px 7px}
+.name-box{margin:22px auto 10px;max-width:420px}
+.name-box label{display:block;font-size:18px;color:#ffd34d;margin-bottom:10px}
+.name-box input{
+  width:100%;padding:14px 18px;font-size:22px;text-align:center;
+  border:2px solid #e6b422;border-radius:14px;
+  background:rgba(40,8,12,.9);color:#fff2c4;
+  outline:none;font-family:inherit;
+}
+.name-box input:focus{border-color:#ffd34d;box-shadow:0 0 16px rgba(255,211,77,.35)}
+.name-box input::placeholder{color:#c9a070;opacity:.7}
+.go:hover{filter:brightness(1.08)}
+.go:disabled{opacity:.45;cursor:not-allowed}
 .facts{text-align:left;font-size:14px;line-height:1.45}
 .big{font-size:60px;color:#ffd34d;font-weight:700}
 .fact{margin:12px auto;padding:10px 16px;border:1px solid #e6b422;border-radius:12px;background:rgba(110,8,8,.6);font-size:19px;max-width:660px}
@@ -80,7 +92,7 @@ kbd{background:#3a0a0a;border:1px solid #e6b422;border-radius:5px;padding:1px 7p
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 // ====== EDIT YOUR NAME HERE ======
-const PLAYER_NAME = "Pordee G8P";
+let PLAYER_NAME = "Player";
 
 // [emoji, Chinese, pinyin, English]
 const ANIMALS = [
@@ -155,9 +167,12 @@ const LEVELS = [
 const $ = id => document.getElementById(id);
 
 // ---------- renderer / scene ----------
-const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.setSize(innerWidth,innerHeight);
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x120816);
@@ -165,28 +180,60 @@ scene.fog = new THREE.FogExp2(0x180a14, 0.014);
 const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 500);
 camera.rotation.order = 'YXZ';
 
+const std = (c, opts={}) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:0.75, metalness:0.05}, opts));
 const lam = (c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0});
 const bas = (c,o)=>new THREE.MeshBasicMaterial(Object.assign({color:c},o||{}));
 function mesh(g,m,x,y,z){const o=new THREE.Mesh(g,m);o.position.set(x||0,y||0,z||0);return o}
 
-scene.add(new THREE.AmbientLight(0x7a5a6a, 1.0));
-const playerLight = new THREE.PointLight(0xffb060, 1.5, 50); scene.add(playerLight);
+// Richer night lighting
+scene.add(new THREE.AmbientLight(0x4a3550, 0.55));
+const moonLight = new THREE.DirectionalLight(0xb0c4ff, 0.35);
+moonLight.position.set(-40, 80, -30); scene.add(moonLight);
+const playerLight = new THREE.PointLight(0xffb060, 1.8, 28, 1.5); scene.add(playerLight);
+const fillLight = new THREE.PointLight(0xff6a30, 0.6, 40); scene.add(fillLight);
 
-// sky (follows the player): stars + moon
+// sky (follows the player): denser stars + softer moon
 const sky = new THREE.Group(); scene.add(sky);
 const sp=[];
-for(let i=0;i<500;i++){const a=Math.random()*6.283,e=Math.random()*1.3+.1,r=200;
+for(let i=0;i<900;i++){const a=Math.random()*6.283,e=Math.random()*1.35+.05,r=220;
   sp.push(Math.cos(a)*Math.cos(e)*r,Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r)}
 const sg=new THREE.BufferGeometry();
 sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
-sky.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,fog:false})));
-sky.add(mesh(new THREE.SphereGeometry(6,24,16),bas(0xfff3c4,{fog:false}),-60,80,-170));
+sky.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,fog:false,transparent:true,opacity:0.9})));
+const moon = mesh(new THREE.SphereGeometry(7,32,24),bas(0xfff5d6,{fog:false}),-55,85,-160);
+sky.add(moon);
+sky.add(mesh(new THREE.SphereGeometry(11,24,16),bas(0xffe8a0,{fog:false,transparent:true,opacity:0.18}),-55,85,-160));
 
 // ---------- shared building blocks ----------
-const lanG=new THREE.SphereGeometry(.45,14,10), capG=new THREE.CylinderGeometry(.12,.12,.2,8), goodG=new THREE.SphereGeometry(.15,8,6);
-const lanMats=[bas(0xe0281c),bas(0xff8a1f)], gold=bas(0xffd34d), lineMat=bas(0x2a1a10), winMat=bas(0xffd27a);
-const stallCols=[0xc0201a,0xd9741a], wallCols=[0x8b1a1a,0x6b2a1a,0xa0522d,0x7a1f2b];
-const rnd=(a,b)=>a+Math.random()*(b-a);
+const lanBodyG = new THREE.SphereGeometry(0.42, 16, 12);
+const lanTopG  = new THREE.CylinderGeometry(0.18, 0.28, 0.22, 10);
+const lanBotG  = new THREE.CylinderGeometry(0.22, 0.12, 0.18, 10);
+const capG     = new THREE.CylinderGeometry(0.10, 0.10, 0.14, 8);
+const tasselG  = new THREE.CylinderGeometry(0.03, 0.01, 0.55, 6);
+const goodG    = new THREE.SphereGeometry(0.14, 10, 8);
+const gold     = std(0xffd34d, {emissive:0x6a4a00, emissiveIntensity:0.55, roughness:0.35, metalness:0.4});
+const goldBright = std(0xffe066, {emissive:0xaa7700, emissiveIntensity:0.8, roughness:0.3, metalness:0.45});
+const lineMat  = std(0x2a1a10, {roughness:0.9});
+const winMat   = std(0xffd27a, {emissive:0xffaa44, emissiveIntensity:0.7, roughness:0.4});
+const woodMat  = std(0x5a3a22, {roughness:0.85});
+const darkWood = std(0x3a2214, {roughness:0.9});
+const stallCols = [0xc0201a, 0xd9741a, 0xb01818];
+const wallCols  = [0x8b1a1a, 0x6b2a1a, 0xa0522d, 0x7a1f2b, 0x9a3030];
+const roofMat   = std(0x1e2e22, {roughness:0.8});
+const redPaper  = std(0xd01818, {emissive:0x500000, emissiveIntensity:0.25, roughness:0.55});
+const orangePaper = std(0xff7a20, {emissive:0x662200, emissiveIntensity:0.3, roughness:0.5});
+const lanMats   = [redPaper, orangePaper];
+const rnd = (a,b)=>a+Math.random()*(b-a);
+
+// Track a few real lantern lights (performance limited)
+const lanternLights = [];
+function addLanternLight(x, y, z, parent){
+  if(lanternLights.length >= 18) return;
+  const pl = new THREE.PointLight(0xff8a40, 1.1, 14, 1.8);
+  pl.position.set(x, y, z);
+  (parent || scene).add(pl);
+  lanternLights.push(pl);
+}
 
 function newWorld(o){const W=Object.assign({group:new THREE.Group(),obs:[],doors:[]},o);scene.add(W.group);W.group.visible=false;return W}
 function add(W,g,m,x,y,z){const o=mesh(g,m,x,y,z);W.group.add(o);return o}
@@ -202,47 +249,134 @@ function sign(text,w,h,bg,fg,px){
 }
 function putSign(W,text,w,h,px,x,y,z){const s=sign(text,w,h,'#a01818','#ffd34d',px);s.position.set(x,y,z);W.group.add(s);}
 function gate(W,half,text){
-  [-half,half].forEach(x=>add(W,new THREE.CylinderGeometry(.35,.35,6.5,12),lam(0xb01818),x,3.25,8));
-  add(W,new THREE.BoxGeometry(half*2+.4,1.8,.8),lam(0x9b1b1b),0,6.4,8);
-  putSign(W,text,8,1.6,80,0,6.4,8.42);
+  [-half,half].forEach(x=>{
+    add(W, new THREE.CylinderGeometry(0.38, 0.42, 6.8, 14), std(0xb01818, {roughness:0.65}), x, 3.4, 8);
+    add(W, new THREE.CylinderGeometry(0.5, 0.5, 0.35, 12), gold, x, 6.85, 8);
+  });
+  add(W, new THREE.BoxGeometry(half*2+0.5, 1.9, 0.9), std(0x9b1b1b, {roughness:0.7}), 0, 6.55, 8);
+  putSign(W, text, 8.2, 1.7, 82, 0, 6.55, 8.48);
+}
+function makeLantern(mat, scale=1){
+  const g = new THREE.Group();
+  const body = mesh(lanBodyG, mat, 0, 0, 0); body.scale.y = 1.15; g.add(body);
+  g.add(mesh(lanTopG, gold, 0, 0.52, 0));
+  g.add(mesh(lanBotG, gold, 0, -0.48, 0));
+  // small top knob
+  g.add(mesh(new THREE.SphereGeometry(0.08, 8, 6), goldBright, 0, 0.68, 0));
+  // tassel
+  const tas = mesh(tasselG, std(0xc01818, {roughness:0.7}), 0, -0.85, 0);
+  g.add(tas);
+  g.add(mesh(new THREE.SphereGeometry(0.05, 6, 4), gold, 0, -1.12, 0));
+  // soft outer glow sphere
+  const glow = mesh(new THREE.SphereGeometry(0.7, 12, 10), bas(0xffaa55, {transparent:true, opacity:0.12, depthWrite:false, fog:false}), 0, 0, 0);
+  g.add(glow);
+  g.scale.setScalar(scale);
+  return g;
 }
 function lanternRow(W,z,width,count){
-  add(W,new THREE.BoxGeometry(width,.05,.05),lineMat,0,6,z);
+  add(W, new THREE.BoxGeometry(width, 0.06, 0.06), lineMat, 0, 6.15, z);
   for(let i=0;i<count;i++){
-    const x=(i/(count-1)-.5)*width*.8, L=add(W,lanG,lanMats[(i+Math.round(Math.abs(z)/10))&1],x,5.3,z); L.scale.y=.85;
-    add(W,capG,gold,x,5.8,z); add(W,capG,gold,x,4.82,z);
+    const x = (i/(count-1)-.5)*width*.82;
+    const L = makeLantern(lanMats[(i + Math.round(Math.abs(z)/10)) & 1], 1.0);
+    L.position.set(x, 5.25, z);
+    W.group.add(L);
+    // hanging string
+    add(W, new THREE.CylinderGeometry(0.015, 0.015, 0.7, 4), lineMat, x, 5.85, z);
+    if(i % 2 === 0) addLanternLight(x, 5.25, z, W.group);
   }
 }
 function stall(W,x,z,c){
-  const g=new THREE.Group();
-  g.add(mesh(new THREE.BoxGeometry(3,1,1.6),lam(0x6b3a1e),0,.5,0));
-  g.add(mesh(new THREE.BoxGeometry(3.8,.25,2.4),lam(c),0,2.9,0));
-  [[-1.7,-1],[1.7,-1],[-1.7,1],[1.7,1]].forEach(p=>g.add(mesh(new THREE.CylinderGeometry(.07,.07,2.8,8),lam(0x4a2a15),p[0],1.4,p[1]*.95)));
-  for(let i=0;i<5;i++) g.add(mesh(goodG,lam(0xffd34d,0x553a00),-1.2+i*.6,1.15,0));
-  g.position.set(x,0,z); W.group.add(g); W.obs.push({x:x,z:z,hw:1.5,hd:.8});
+  const g = new THREE.Group();
+  // counter
+  g.add(mesh(new THREE.BoxGeometry(3.1, 0.9, 1.7), woodMat, 0, 0.45, 0));
+  // front apron
+  g.add(mesh(new THREE.BoxGeometry(3.15, 0.35, 0.08), std(c, {roughness:0.6}), 0, 0.75, 0.88));
+  // roof / canopy (slightly curved feel with extra board)
+  g.add(mesh(new THREE.BoxGeometry(4.0, 0.12, 2.6), std(c, {roughness:0.55}), 0, 2.95, 0));
+  g.add(mesh(new THREE.BoxGeometry(4.2, 0.08, 0.25), std(0x8a1515, {roughness:0.6}), 0, 3.05, 1.2));
+  g.add(mesh(new THREE.BoxGeometry(4.2, 0.08, 0.25), std(0x8a1515, {roughness:0.6}), 0, 3.05, -1.2));
+  // posts
+  [[-1.75,-1.05],[1.75,-1.05],[-1.75,1.05],[1.75,1.05]].forEach(p=>{
+    g.add(mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.95, 8), darkWood, p[0], 1.45, p[1]));
+  });
+  // goods on counter
+  const goodsCols = [0xffd34d, 0xe0281c, 0xff8a1f, 0xfff2c4, 0x6bbf59, 0xd4a017];
+  for(let i=0;i<6;i++){
+    const gx = -1.3 + i*0.52;
+    const gy = 1.05 + (i%2)*0.08;
+    g.add(mesh(goodG, std(goodsCols[i%goodsCols.length], {emissive:goodsCols[i%goodsCols.length], emissiveIntensity:0.15, roughness:0.45}), gx, gy, 0.15));
+  }
+  // small hanging lantern on one side
+  const smallL = makeLantern(lanMats[0], 0.45);
+  smallL.position.set(1.9, 2.4, 0);
+  g.add(smallL);
+  g.position.set(x, 0, z);
+  W.group.add(g);
+  W.obs.push({x:x, z:z, hw:1.6, hd:0.95});
 }
 function goatStatue(W,x,z){
-  add(W,new THREE.BoxGeometry(4,.8,3),lam(0x7a1818),x,.4,z); W.obs.push({x:x,z:z,hw:2,hd:1.5});
-  const g=new THREE.Group(), m=lam(0xe6b422,0x4a3300);
-  g.add(mesh(new THREE.BoxGeometry(1.6,.9,.8),m,0,1.15,0));
-  [[-.6,-.25],[-.6,.25],[.6,-.25],[.6,.25]].forEach(p=>g.add(mesh(new THREE.CylinderGeometry(.1,.1,.75,8),m,p[0],.37,p[1])));
-  g.add(mesh(new THREE.BoxGeometry(.55,.5,.45),m,1.0,1.7,0));
-  const hornG=new THREE.ConeGeometry(.07,.55,8);
-  [-.15,.15].forEach(zz=>{const h=mesh(hornG,m,.95,2.15,zz); h.rotation.z=.6; g.add(h);});
-  const beard=mesh(new THREE.ConeGeometry(.07,.3,8),m,1.2,1.4,0); beard.rotation.z=Math.PI; g.add(beard);
-  g.add(mesh(new THREE.BoxGeometry(.25,.2,.12),m,-.9,1.5,0));
-  g.rotation.y=-Math.PI/2; g.scale.setScalar(1.5); g.position.set(x,.8,z); W.group.add(g);
+  // base plinth
+  add(W, new THREE.BoxGeometry(4.2, 0.55, 3.2), std(0x6a1515, {roughness:0.7}), x, 0.28, z);
+  add(W, new THREE.BoxGeometry(3.6, 0.25, 2.6), std(0x8a2020, {roughness:0.65}), x, 0.65, z);
+  W.obs.push({x:x, z:z, hw:2.1, hd:1.6});
+
+  const g = new THREE.Group();
+  const m = std(0xe6b422, {emissive:0x4a3300, emissiveIntensity:0.35, roughness:0.4, metalness:0.25});
+  const mDark = std(0xc49a20, {emissive:0x3a2800, emissiveIntensity:0.2, roughness:0.45});
+
+  // body
+  g.add(mesh(new THREE.BoxGeometry(1.7, 0.95, 0.85), m, 0, 1.25, 0));
+  // rounded chest hint
+  g.add(mesh(new THREE.SphereGeometry(0.45, 10, 8), m, 0.55, 1.3, 0));
+  // legs
+  [[-0.55,-0.28],[-0.55,0.28],[0.55,-0.28],[0.55,0.28]].forEach(p=>{
+    g.add(mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.85, 8), mDark, p[0], 0.42, p[1]));
+  });
+  // neck + head
+  g.add(mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.55, 10), m, 0.95, 1.7, 0));
+  g.add(mesh(new THREE.BoxGeometry(0.6, 0.48, 0.48), m, 1.25, 2.05, 0));
+  // snout
+  g.add(mesh(new THREE.BoxGeometry(0.28, 0.22, 0.32), mDark, 1.55, 1.95, 0));
+  // horns (curved feeling)
+  const hornG = new THREE.ConeGeometry(0.09, 0.65, 8);
+  [-0.16, 0.16].forEach(zz=>{
+    const h = mesh(hornG, mDark, 1.15, 2.45, zz);
+    h.rotation.z = 0.55; h.rotation.x = zz * 0.4;
+    g.add(h);
+  });
+  // beard
+  const beard = mesh(new THREE.ConeGeometry(0.08, 0.38, 8), mDark, 1.55, 1.65, 0);
+  beard.rotation.z = Math.PI; g.add(beard);
+  // tail
+  g.add(mesh(new THREE.BoxGeometry(0.18, 0.18, 0.12), mDark, -0.95, 1.55, 0));
+  // eyes
+  [-0.14, 0.14].forEach(zz=>{
+    g.add(mesh(new THREE.SphereGeometry(0.05, 6, 4), bas(0x1a0a00), 1.45, 2.12, zz));
+  });
+
+  g.rotation.y = -Math.PI/2;
+  g.scale.setScalar(1.55);
+  g.position.set(x, 0.75, z);
+  W.group.add(g);
 }
 
 // =====================================================
 // doors you can click to enter buildings
 function makeDoor(grp,x,z,nx,nz,y0){
   const g=new THREE.Group();
-  g.add(mesh(new THREE.BoxGeometry(2.7,3.3,.1),lam(0xffd34d,0x6a4a00),0,1.65,0));
-  const d=mesh(new THREE.BoxGeometry(2.1,2.9,.16),lam(0xc01818,0x700f0f),0,1.45,.05); g.add(d);
-  [-.7,.7].forEach(kx=>g.add(mesh(new THREE.SphereGeometry(.09,8,6),gold,kx,1.4,.16)));
-  g.add(mesh(new THREE.SphereGeometry(.3,12,10),gold,0,3.75,.05));
-  g.position.set(x+nx*.08,y0,z+nz*.08); g.rotation.y=Math.atan2(nx,nz); grp.add(g);
+  // gold frame
+  g.add(mesh(new THREE.BoxGeometry(2.85, 3.5, 0.12), gold, 0, 1.75, 0));
+  // red door panel
+  const d=mesh(new THREE.BoxGeometry(2.2, 3.05, 0.18), std(0xb01515, {emissive:0x400808, emissiveIntensity:0.2, roughness:0.55}), 0, 1.52, 0.06); g.add(d);
+  // vertical panels
+  g.add(mesh(new THREE.BoxGeometry(0.08, 2.7, 0.05), goldBright, -0.55, 1.55, 0.16));
+  g.add(mesh(new THREE.BoxGeometry(0.08, 2.7, 0.05), goldBright, 0.55, 1.55, 0.16));
+  // handles
+  [-0.7, 0.7].forEach(kx=>g.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), goldBright, kx, 1.45, 0.2)));
+  // top ornament
+  g.add(mesh(new THREE.SphereGeometry(0.32, 14, 12), goldBright, 0, 3.85, 0.05));
+  g.add(mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.25, 8), gold, 0, 3.55, 0.05));
+  g.position.set(x+nx*.08, y0, z+nz*.08); g.rotation.y=Math.atan2(nx,nz); grp.add(g);
   return d;
 }
 function worldDoor(W,x,z,nx,nz,y0,out,kind){
@@ -257,9 +391,29 @@ function build1(){
   for(let side=-1;side<=1;side+=2){
     for(let z=6;z>-190;z-=9){
       const h=7+Math.random()*5, x=side*17.5;
-      add(W,new THREE.BoxGeometry(8,h,8),lam(wallCols[Math.floor(Math.random()*4)]),x,h/2,z);
-      const roof=add(W,new THREE.ConeGeometry(6.4,2.6,4),lam(0x24352a),x,h+1.3,z); roof.rotation.y=Math.PI/4;
-      [3,6,9].forEach(y=>{ if(y<h-1) [-2,2].forEach(dz=>add(W,new THREE.BoxGeometry(.1,1.2,1.2),winMat,side*13.45,y,z+dz)); });
+      const wallC = wallCols[Math.floor(Math.random()*wallCols.length)];
+      // main body
+      add(W, new THREE.BoxGeometry(8.2, h, 8.2), std(wallC, {roughness:0.8}), x, h/2, z);
+      // slightly protruding base
+      add(W, new THREE.BoxGeometry(8.6, 0.35, 8.6), std(0x3a1515, {roughness:0.85}), x, 0.18, z);
+      // multi-layer traditional roof
+      const roof1 = add(W, new THREE.ConeGeometry(6.8, 2.2, 4), roofMat, x, h+1.1, z); roof1.rotation.y = Math.PI/4;
+      const roof2 = add(W, new THREE.ConeGeometry(5.4, 1.5, 4), std(0x24352a, {roughness:0.75}), x, h+2.4, z); roof2.rotation.y = Math.PI/4;
+      // ridge ornament
+      add(W, new THREE.SphereGeometry(0.35, 8, 6), gold, x, h+3.3, z);
+      // glowing windows
+      [2.8, 5.5, 8.2].forEach(y=>{
+        if(y < h-1.2){
+          [-2.2, 2.2].forEach(dz=>{
+            add(W, new THREE.BoxGeometry(0.12, 1.35, 1.35), winMat, side*13.35, y, z+dz);
+            // window frame
+            add(W, new THREE.BoxGeometry(0.08, 1.5, 1.5), gold, side*13.28, y, z+dz);
+          });
+        }
+      });
+      // eaves boards
+      add(W, new THREE.BoxGeometry(9.0, 0.15, 0.4), std(0x4a2a15, {roughness:0.8}), x, h-0.1, z+4.3);
+      add(W, new THREE.BoxGeometry(9.0, 0.15, 0.4), std(0x4a2a15, {roughness:0.8}), x, h-0.1, z-4.3);
     }
   }
   add(W,new THREE.BoxGeometry(50,10,1),lam(0x5a1414),0,5,-191.5);
@@ -281,31 +435,55 @@ function build1(){
 // =====================================================
 function pagoda(W,x,z,kind){
   for(let t=0;t<3;t++){
-    const s=6-t*1.3;
-    add(W,new THREE.BoxGeometry(s,3,s),lam(0x8b1a1a),x,1.5+t*4,z);
-    const r=add(W,new THREE.ConeGeometry(s*.95,1.6,4),lam(0x24352a),x,3.8+t*4,z); r.rotation.y=Math.PI/4;
+    const s = 6.2 - t*1.35;
+    const yBase = 1.5 + t*4.1;
+    // body
+    add(W, new THREE.BoxGeometry(s, 3.1, s), std(0x8b1a1a, {roughness:0.75}), x, yBase, z);
+    // roof layer
+    const r = add(W, new THREE.ConeGeometry(s*1.05, 1.7, 4), roofMat, x, yBase + 2.0, z);
+    r.rotation.y = Math.PI/4;
+    // small ridge
+    add(W, new THREE.BoxGeometry(s*0.4, 0.18, s*0.4), gold, x, yBase + 2.85, z);
   }
-  add(W,new THREE.SphereGeometry(.5,10,8),lam(0xffd34d,0x6a4a00),x,13.4,z);
-  W.obs.push({x:x,z:z,hw:3,hd:3});
-  if(kind!==undefined)worldDoor(W,x,z+3,0,1,0,2.4,kind);
+  // top finial
+  add(W, new THREE.CylinderGeometry(0.15, 0.25, 1.2, 8), gold, x, 13.0, z);
+  add(W, new THREE.SphereGeometry(0.45, 12, 10), goldBright, x, 13.8, z);
+  W.obs.push({x:x, z:z, hw:3.1, hd:3.1});
+  if(kind!==undefined) worldDoor(W, x, z+3.1, 0, 1, 0, 2.4, kind);
 }
 function temple(W,x,z){
-  add(W,new THREE.BoxGeometry(22,1.2,18),lam(0x6a5a50),x,.6,z);
-  add(W,new THREE.BoxGeometry(16,5,12),lam(0xa01818),x,3.7,z);
-  const r1=add(W,new THREE.ConeGeometry(12,3.6,4),lam(0x24352a),x,8,z); r1.rotation.y=Math.PI/4;
-  add(W,new THREE.BoxGeometry(9,3,7),lam(0xa01818),x,7.7,z);
-  const r2=add(W,new THREE.ConeGeometry(7,3,4),lam(0x24352a),x,10.7,z); r2.rotation.y=Math.PI/4;
-  add(W,new THREE.SphereGeometry(.5,10,8),lam(0xffd34d,0x6a4a00),x,12.5,z);
-  [-6.4,-3.8,3.8,6.4].forEach(dx=>add(W,new THREE.CylinderGeometry(.4,.4,5,12),lam(0xb01818),x+dx,3.7,z+7.2));
-  add(W,new THREE.BoxGeometry(3,2.2,.1),lam(0x3a0808),x,2.3,z+6.05);
-  putSign(W,'羊年庙会',6,1.6,76,x,5.45,z+6.05);
-  W.obs.push({x:x,z:z,hw:11,hd:9});
-  worldDoor(W,x,z+6.0,0,1,1.2,4.4,3);
+  // raised platform
+  add(W, new THREE.BoxGeometry(23, 1.3, 19), std(0x6a5a50, {roughness:0.85}), x, 0.65, z);
+  add(W, new THREE.BoxGeometry(21.5, 0.25, 17.5), std(0x8a7a68, {roughness:0.8}), x, 1.35, z);
+  // main hall
+  add(W, new THREE.BoxGeometry(16.5, 5.2, 12.5), std(0xa01818, {roughness:0.7}), x, 3.9, z);
+  // lower roof
+  const r1 = add(W, new THREE.ConeGeometry(13, 3.4, 4), roofMat, x, 8.1, z); r1.rotation.y = Math.PI/4;
+  // upper hall
+  add(W, new THREE.BoxGeometry(9.5, 3.2, 7.5), std(0xa01818, {roughness:0.7}), x, 7.9, z);
+  // upper roof
+  const r2 = add(W, new THREE.ConeGeometry(7.5, 2.8, 4), roofMat, x, 11.0, z); r2.rotation.y = Math.PI/4;
+  // finial
+  add(W, new THREE.SphereGeometry(0.55, 12, 10), goldBright, x, 12.8, z);
+  add(W, new THREE.CylinderGeometry(0.12, 0.2, 0.8, 8), gold, x, 12.2, z);
+  // front columns
+  [-6.6, -3.9, 3.9, 6.6].forEach(dx=>{
+    add(W, new THREE.CylinderGeometry(0.38, 0.42, 5.2, 14), std(0xb01818, {roughness:0.65}), x+dx, 3.9, z+7.4);
+    add(W, new THREE.CylinderGeometry(0.48, 0.48, 0.3, 12), gold, x+dx, 6.55, z+7.4);
+  });
+  // dark entrance panel
+  add(W, new THREE.BoxGeometry(3.2, 2.4, 0.12), std(0x2a0808, {roughness:0.8}), x, 2.5, z+6.2);
+  putSign(W, '羊年庙会', 6.2, 1.7, 78, x, 5.6, z+6.25);
+  W.obs.push({x:x, z:z, hw:11.5, hd:9.5});
+  worldDoor(W, x, z+6.15, 0, 1, 1.3, 4.5, 3);
 }
 function pole(W,x,z){
-  add(W,new THREE.CylinderGeometry(.08,.08,5,8),lam(0x4a2a15),x,2.5,z);
-  const L=add(W,lanG,lanMats[0],x,5.2,z); L.scale.y=.85; add(W,capG,gold,x,5.7,z);
-  W.obs.push({x:x,z:z,hw:.3,hd:.3});
+  add(W, new THREE.CylinderGeometry(0.09, 0.11, 5.2, 8), darkWood, x, 2.6, z);
+  const L = makeLantern(lanMats[0], 0.85);
+  L.position.set(x, 5.15, z);
+  W.group.add(L);
+  addLanternLight(x, 5.15, z, W.group);
+  W.obs.push({x:x, z:z, hw:0.35, hd:0.35});
 }
 function build2(){
   const W=newWorld({b:{xmin:-44.5,xmax:44.5,zmin:-99.5,zmax:12},fogc:0x100c26,bg:0x0c0a22});
@@ -331,13 +509,28 @@ function build2(){
 // MAP 3: Village Market at night (houses, trees, river + bridge)
 // =====================================================
 function house(W,x,z,c,kind){
-  add(W,new THREE.BoxGeometry(7,4,6),lam(c),x,2,z);
-  const r=add(W,new THREE.ConeGeometry(5.6,2.6,4),lam(0x3a2a24),x,5.3,z); r.rotation.y=Math.PI/4;
-  add(W,new THREE.BoxGeometry(1.2,2.2,.1),lam(0xa01818),x,1.1,z+3.02);
-  [-2.2,2.2].forEach(dx=>add(W,new THREE.BoxGeometry(1.1,1.1,.1),winMat,x+dx,2.4,z+3.02));
-  const L=add(W,lanG,lanMats[0],x+1.8,3.2,z+3.5); L.scale.setScalar(.6);
-  W.obs.push({x:x,z:z,hw:3.5,hd:3});
-  if(kind!==undefined)worldDoor(W,x,z+3.02,0,1,0,2.4,kind);
+  // walls
+  add(W, new THREE.BoxGeometry(7.2, 4.2, 6.2), std(c, {roughness:0.82}), x, 2.1, z);
+  // base
+  add(W, new THREE.BoxGeometry(7.6, 0.3, 6.6), std(0x4a3a28, {roughness:0.85}), x, 0.15, z);
+  // roof
+  const r = add(W, new THREE.ConeGeometry(5.9, 2.5, 4), std(0x3a2a24, {roughness:0.75}), x, 5.45, z);
+  r.rotation.y = Math.PI/4;
+  // ridge
+  add(W, new THREE.BoxGeometry(1.2, 0.2, 1.2), std(0x2a1a14, {roughness:0.8}), x, 6.7, z);
+  // front door panel (non-interactive visual)
+  add(W, new THREE.BoxGeometry(1.4, 2.3, 0.1), std(0xa01818, {roughness:0.6}), x, 1.2, z+3.15);
+  // windows with glow
+  [-2.3, 2.3].forEach(dx=>{
+    add(W, new THREE.BoxGeometry(1.2, 1.2, 0.1), winMat, x+dx, 2.5, z+3.15);
+    add(W, new THREE.BoxGeometry(1.35, 1.35, 0.06), gold, x+dx, 2.5, z+3.12);
+  });
+  // hanging lantern
+  const L = makeLantern(lanMats[0], 0.55);
+  L.position.set(x+1.9, 3.35, z+3.6);
+  W.group.add(L);
+  W.obs.push({x:x, z:z, hw:3.6, hd:3.15});
+  if(kind!==undefined) worldDoor(W, x, z+3.15, 0, 1, 0, 2.4, kind);
 }
 function build3(){
   const W=newWorld({b:{xmin:-49,xmax:49,zmin:-127,zmax:12},fogc:0x0a1824,bg:0x07101c});
@@ -357,18 +550,25 @@ function build3(){
   hp.forEach((p,i)=>house(W,p[0],p[1],hc[Math.random()*4|0],hk[i]));
   [[-8,-20],[8,-20],[-8,-38],[8,-38],[-8,-78],[8,-78],[-8,-100],[8,-100]]
     .forEach(p=>stall(W,p[0],p[1],stallCols[Math.random()*2|0]));
-  const trunkG=new THREE.CylinderGeometry(.3,.4,2.4,8), c1=new THREE.ConeGeometry(1.9,3.6,8), c2=new THREE.ConeGeometry(1.4,3,8);
+  const trunkG=new THREE.CylinderGeometry(.28,.4,2.6,10);
+  const c1=new THREE.ConeGeometry(2.1,3.8,10), c2=new THREE.ConeGeometry(1.6,3.1,10), c3=new THREE.ConeGeometry(1.1,2.2,8);
+  const leafMat1 = std(0x1a4a28, {roughness:0.9});
+  const leafMat2 = std(0x246034, {roughness:0.85});
+  const leafMat3 = std(0x2d7040, {roughness:0.8});
   const tp=[]; let guard=0;
-  while(tp.length<26&&guard++<4000){
+  while(tp.length<28&&guard++<4000){
     const x=rnd(-46,46), z=rnd(-118,-6);
     if(Math.abs(x)<11)continue; if(z<-50&&z>-66)continue;
     if(hp.some(h=>Math.hypot(h[0]-x,h[1]-z)<8))continue;
-    if(tp.some(t=>Math.hypot(t[0]-x,t[1]-z)<5))continue;
+    if(tp.some(t=>Math.hypot(t[0]-x,t[1]-z)<5.5))continue;
     tp.push([x,z]);
   }
   tp.forEach(p=>{
-    add(W,trunkG,lam(0x4a2f1a),p[0],1.2,p[1]); add(W,c1,lam(0x1d4a2a),p[0],3.8,p[1]); add(W,c2,lam(0x246034),p[0],5.4,p[1]);
-    W.obs.push({x:p[0],z:p[1],hw:.6,hd:.6});
+    add(W, trunkG, std(0x4a2f1a, {roughness:0.95}), p[0], 1.3, p[1]);
+    add(W, c1, leafMat1, p[0], 3.9, p[1]);
+    add(W, c2, leafMat2, p[0], 5.6, p[1]);
+    add(W, c3, leafMat3, p[0], 7.0, p[1]);
+    W.obs.push({x:p[0], z:p[1], hw:0.7, hd:0.7});
   });
   [-20,-40,-76,-100].forEach(z=>lanternRow(W,z,18,5));
   goatStatue(W,0,-121);
@@ -398,7 +598,9 @@ function makeRoom(k){
     for(let i=0;i<4;i++)A(new THREE.BoxGeometry(.5,.5,.4),lam(stallCols[i&1],0x220000),cx+dx-1.1+i*.73,2.65,-6.6);
   });
   [2,-4].forEach((zz,j)=>[-5,-2.5,0,2.5,5].forEach((dx,i)=>{
-    const L=A(lanG,lanMats[(i+j+k)&1],cx+dx,3.6,zz); L.scale.y=.85; A(capG,gold,cx+dx,4.1,zz);
+    const L = makeLantern(lanMats[(i+j+k)&1], 0.75);
+    L.position.set(cx+dx, 3.55, zz);
+    g.add(L);
   }));
   const sg=sign(t.zh,5,1.4,'#a01818','#ffd34d',72); sg.position.set(cx,3.45,-6.98); g.add(sg);
   R.doorMesh=makeDoor(g,cx,7.0,0,-1,0); R.doorMesh.userData.i=-1;
@@ -411,11 +613,13 @@ let W=worlds[0], obs=W.obs; W.group.visible=true;
 const envs=[];
 for(let i=0;i<14;i++){
   const g=new THREE.Group();
-  g.add(mesh(new THREE.BoxGeometry(.55,.85,.07),lam(0xd01818,0x500000)));
-  const gm=lam(0xffd34d,0x6a4a00);
-  g.add(mesh(new THREE.BoxGeometry(.57,.16,.08),gm,0,.33,0));
-  const coin=mesh(new THREE.CylinderGeometry(.12,.12,.09,16),gm,0,-.05,0); coin.rotation.x=Math.PI/2; g.add(coin);
-  g.add(mesh(new THREE.SphereGeometry(.85,16,12),bas(0xffd34d,{transparent:true,opacity:.18,depthWrite:false})));
+  g.add(mesh(new THREE.BoxGeometry(0.55, 0.88, 0.08), std(0xd01818, {emissive:0x500000, emissiveIntensity:0.4, roughness:0.5}), 0, 0, 0));
+  const gm = goldBright;
+  g.add(mesh(new THREE.BoxGeometry(0.58, 0.18, 0.09), gm, 0, 0.35, 0));
+  const coin = mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 16), gm, 0, -0.05, 0); coin.rotation.x = Math.PI/2; g.add(coin);
+  // soft glow
+  g.add(mesh(new THREE.SphereGeometry(0.95, 16, 12), bas(0xffd34d, {transparent:true, opacity:0.2, depthWrite:false}), 0, 0, 0));
+  g.add(mesh(new THREE.SphereGeometry(1.3, 12, 10), bas(0xffaa44, {transparent:true, opacity:0.07, depthWrite:false}), 0, 0, 0));
   g.visible=false; g.userData={got:true,door:-1}; scene.add(g); envs.push(g);
 }
 function placeEnvs(n,inn){
@@ -441,18 +645,45 @@ function placeEnvs(n,inn){
 }
 
 // ---------- Nian beasts (4 meshes, used from level 2) ----------
-const nians=[], nRed=lam(0xb01010,0x400000), nGold=bas(0xffd34d), nHorn=lam(0xf0e0b0);
+const nians=[];
+const nRed = std(0xb01010, {emissive:0x400000, emissiveIntensity:0.35, roughness:0.55});
+const nRedDark = std(0x801010, {emissive:0x300000, emissiveIntensity:0.2, roughness:0.6});
+const nGold = goldBright;
+const nHorn = std(0xf0e0b0, {roughness:0.4, metalness:0.15});
+const nEye = bas(0xffee88);
 for(let i=0;i<4;i++){
   const g=new THREE.Group();
-  g.add(mesh(new THREE.BoxGeometry(1.8,1.3,1.8),nRed,0,1,0));
-  g.add(mesh(new THREE.BoxGeometry(1.2,1,1.2),nRed,0,2,.8));
-  [-.35,.35].forEach(x=>{
-    g.add(mesh(new THREE.ConeGeometry(.15,.7,8),nHorn,x,2.8,.8));
-    g.add(mesh(new THREE.SphereGeometry(.12,8,6),nGold,x,2.1,1.4));
+  // body
+  g.add(mesh(new THREE.BoxGeometry(1.9, 1.4, 1.9), nRed, 0, 1.05, 0));
+  // lower belly
+  g.add(mesh(new THREE.BoxGeometry(1.6, 0.5, 1.6), nRedDark, 0, 0.35, 0));
+  // head
+  g.add(mesh(new THREE.BoxGeometry(1.3, 1.1, 1.25), nRed, 0, 2.15, 0.75));
+  // snout
+  g.add(mesh(new THREE.BoxGeometry(0.9, 0.55, 0.7), nRedDark, 0, 1.85, 1.45));
+  // horns
+  [-0.38, 0.38].forEach(x=>{
+    const h = mesh(new THREE.ConeGeometry(0.16, 0.85, 8), nHorn, x, 2.95, 0.7);
+    h.rotation.z = x > 0 ? -0.25 : 0.25;
+    g.add(h);
   });
-  g.add(mesh(new THREE.BoxGeometry(1.4,.5,.3),nGold,0,1.4,-.95));
-  g.scale.setScalar(1.25); g.visible=false; g.userData={tx:0,tz:0};
-  scene.add(g); nians.push(g);
+  // glowing eyes
+  [-0.32, 0.32].forEach(x=>{
+    g.add(mesh(new THREE.SphereGeometry(0.13, 8, 6), nEye, x, 2.25, 1.35));
+    g.add(mesh(new THREE.SphereGeometry(0.22, 8, 6), bas(0xffaa33, {transparent:true, opacity:0.25, depthWrite:false}), x, 2.25, 1.35));
+  });
+  // gold collar / mane
+  g.add(mesh(new THREE.BoxGeometry(1.55, 0.35, 0.4), nGold, 0, 1.55, -0.95));
+  g.add(mesh(new THREE.TorusGeometry(0.7, 0.12, 8, 16), nGold, 0, 1.7, 0.9));
+  // legs hint
+  [[-0.6,-0.55],[-0.6,0.55],[0.6,-0.55],[0.6,0.55]].forEach(p=>{
+    g.add(mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.7, 8), nRedDark, p[0], 0.35, p[1]));
+  });
+  g.scale.setScalar(1.3);
+  g.visible=false;
+  g.userData={tx:0,tz:0};
+  scene.add(g);
+  nians.push(g);
 }
 function placeNians(n){
   const b=W.b;
@@ -524,17 +755,28 @@ function rewardHTML(r){
 function introHTML(n){const L=LEVELS[n];return `<h1>Level ${n+1} &middot; ${L.zh}</h1><h2>${L.name}</h2>
   <p>&#128205; <b>${L.map}</b></p>
   <p>Find <b>${L.n+L.inn}</b> red envelopes (红包 <i>hóngbāo</i>) in <b>${L.time}</b> seconds. <b>${L.inn}</b> of them are hidden inside buildings!</p><p>${L.desc}</p>`}
+function nameHTML(){return `
+  <h1>羊年探险 &middot; Goat Year Quest</h1>
+  <h2>新年快乐! Year of the Goat 羊年 <i>yáng nián</i></h2>
+  <p style="margin-top:18px">Enter your name to begin the adventure</p>
+  <div class="name-box">
+    <label for="playerName">你的名字 Your name</label>
+    <input id="playerName" type="text" maxlength="24" placeholder="Type your name here..." autocomplete="off" spellcheck="false">
+  </div>
+  <button class="go" id="nameGo" type="button">Continue 继续</button>
+  <p style="font-size:14px;margin-top:16px;opacity:.75">Press Enter after typing your name</p>`}
+
 function startHTML(){return `
   <h1>羊年探险 &middot; Goat Year Quest</h1>
   <h2>新年快乐! Year of the Goat 羊年 <i>yáng nián</i></h2>
-  <div class="by">A game by <b>${PLAYER_NAME}</b></div>
+  <div class="by">Welcome, <b>${PLAYER_NAME}</b>!</div>
   <ul>
     <li><b>Goal:</b> 3 levels on 3 different maps, 33 red envelopes in total. Each one gives you a <b>zodiac animal</b> for your collection and a true fact.</li>
     <li>Your collection stays with you from level to level. Can you collect all 12 animals?</li>
     <li>Sometimes an envelope holds a <b>RARE</b> New Year item instead (lantern, firecracker, dumpling...). Very rare: only about 1 in 12 envelopes has one!</li>
     <li><kbd>Mouse</kbd> look around &nbsp; <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk &nbsp; <kbd>Shift</kbd> run (uses stamina) &nbsp; <kbd>Esc</kbd> pause &nbsp; <kbd>Click</kbd> a door 🚪 to go in or out</li>
     <li>Score: 100 &times; level per envelope, a bonus for time left, +300 per rare item, +500 for all 12 animals.</li>
-  </ul>${introHTML(0)}<div class="go">Click to start</div>`}
+  </ul>${introHTML(0)}<div class="go" id="startGo">Click to start</div>`}
 function pauseHTML(){return `<h1>Paused</h1><h2>Level ${level+1} &middot; Score ${score} &middot; Time left ${fmt(Math.max(0,tLeft))} &middot; Envelopes ${found}/${need}</h2>${collHTML()}<div class="go">Click to resume</div>`}
 
 function loadLevel(n){
@@ -548,11 +790,45 @@ function loadLevel(n){
   $('card').style.display='none';
   $('lv').textContent=n+1; $('nd').textContent=need; renderColl(); updateHud();
 }
-showScreen(startHTML()); onClick=()=>loadLevel(0);
 
-$('screen').addEventListener('click',()=>{
-  const f=onClick; onClick=null; if(f)f();
-  const p=renderer.domElement.requestPointerLock(); if(p&&p.catch)p.catch(()=>{});
+function showNameScreen(){
+  onClick=null;
+  showScreen(nameHTML());
+  const input = $('playerName');
+  const btn = $('nameGo');
+  // prevent the screen click handler from firing while typing
+  input.addEventListener('click', e => e.stopPropagation());
+  btn.addEventListener('click', e => { e.stopPropagation(); submitName(); });
+  input.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if(e.key === 'Enter'){ e.preventDefault(); submitName(); }
+  });
+  setTimeout(() => input.focus(), 50);
+}
+function submitName(){
+  const input = $('playerName');
+  if(!input) return;
+  const name = (input.value || '').trim().slice(0, 24);
+  PLAYER_NAME = name || 'Player';
+  showStartScreen();
+}
+function showStartScreen(){
+  onClick = () => loadLevel(0);
+  showScreen(startHTML());
+}
+
+showNameScreen();
+
+$('screen').addEventListener('click', e => {
+  // ignore clicks that come from the name form controls
+  if(e.target.closest && (e.target.closest('.name-box') || e.target.id === 'nameGo' || e.target.id === 'playerName')) return;
+  if(!onClick) return;
+  const f = onClick; onClick = null; f();
+  // only lock pointer when actually starting / resuming play
+  if(state === 'menu'){
+    const p = renderer.domElement.requestPointerLock();
+    if(p && p.catch) p.catch(()=>{});
+  }
 });
 document.addEventListener('pointerlockchange',()=>{
   const locked=document.pointerLockElement===renderer.domElement;
@@ -629,7 +905,8 @@ function levelClear(lastFact,r){
   } else {
     showScreen(`<div class="big">羊年大吉!</div>
       <h2><i>yáng nián dà jí</i> &mdash; Great luck in the Year of the Goat!</h2>
-      <h2>新年快乐 <i>xīn nián kuài lè</i> &mdash; Happy New Year, ${PLAYER_NAME}!</h2>
+      <h2>新年快乐 <i>xīn nián kuài lè</i></h2>
+      <h2>Happy Chinese New Year, <b style="color:#ffd34d">${PLAYER_NAME}</b>!</h2>
       <h2>All 3 levels clear &middot; Final score <b>${score}</b></h2>
       ${rewardHTML(r)}${collHTML()}
       <p>You found all ${FACTS.length} envelopes. Here are all the fun facts you learned:</p>
@@ -747,7 +1024,7 @@ function tick(){
     move(dt); tLeft-=dt; hitCD-=dt; if(!inside)moveNians(dt,t); collect(); doorPrompt();
     if(state==='playing'){updateHud(); if(tLeft<=0)lose();}
   }
-  sky.position.set(px,0,pz); playerLight.position.set(px,4,pz);
+  sky.position.set(px,0,pz); playerLight.position.set(px,3.8,pz); fillLight.position.set(px,5,pz-4);
   camera.position.set(px,1.7,pz); camera.rotation.set(pitch,yaw,0);
   renderer.render(scene,camera);
 }

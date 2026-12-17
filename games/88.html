@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lantern Moments</title>
+<meta name="claude:search" content="Lantern Moments is a social-emotional learning game for grades 9 to 12. Players choose how to handle stress and family expectations during Chinese New Year, light lanterns, and reflect. They walk a 3D festival street with red Chinese houses to find each moment.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:#1d1b45;color:#2b1210;font:16px/1.5 Andika,system-ui,sans-serif}
+#wrap{position:relative;height:100%}
+canvas{display:block}
+#hud{position:absolute;top:8px;left:8px;right:8px;background:#fff6e3;border-radius:10px;padding:.4rem .8rem}
+#pad{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:10px}
+#pad button{width:64px;height:56px;margin:0;font-size:1.4rem;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none}
+button{display:block;width:100%;margin-top:.6rem;padding:.6rem .8rem;font:inherit;color:#2b1210;text-align:left;background:#fff;border:2px solid #d9a441;border-radius:10px;cursor:pointer}
+button.picked{background:#ffe7a8;font-weight:700}
+#box{position:absolute;inset:0;overflow:auto;padding:12px;background:#120f2ccc}
+.tr{font-weight:400;font-size:.9em;opacity:.85}
+#box.fight{top:30%;background:transparent}
+#game{max-width:34rem;margin:auto;background:#fff6e3;border-radius:14px;padding:1.2rem}
+h2{margin:0;font-size:1.25rem;color:#8f1420}
+textarea{width:100%;font:inherit;min-height:5rem}
+</style>
+</head>
+<body>
+<div id="wrap">
+<div id="hud"></div>
+<div id="pad"><button data-k="l" aria-label="Turn left">◀</button><button data-k="u" aria-label="Walk forward">▲</button><button data-k="d" aria-label="Walk back">▼</button><button data-k="r" aria-label="Turn right">▶</button></div>
+<div id="box"><div id="game" aria-live="polite"></div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const S=[
+["The grade question","At the reunion dinner, an uncle asks your exam scores in front of everyone.","A calm, short answer plus a new topic sets a boundary with respect.",[["“I’m working hard on it. Uncle, how did you make these ribs?”","You stayed respectful and steered the talk.",2],["Make up a higher score.","It ends the moment but adds worry about being found out.",0],["Shrug and look at your phone.","It avoids pressure, but people may keep asking.",1]]],
+["The cousin comparison","A relative says your cousin got into a top program. “What about you?”","Someone else’s news is not a measure of your worth.",[["Congratulate your cousin and share one thing you’re proud of.","You can be glad for them and still value yourself.",2],["Tell yourself you’ll never be good enough.","That thought is harsh. Try what you would say to a friend.",0],["Smile and excuse yourself to get tea.","A short break is a fair way to reset.",1]]],
+["Too much to do","You must clean, shop with family, and finish a school project this week.","Naming limits early helps more than pushing until you snap.",[["List the tasks and ask your family which matter most today.","Planning and asking make the load manageable.",2],["Stay up very late to do it all alone.","Losing sleep makes stress harder to handle.",0],["Do the chores and hope the project works out.","One thing gets done, but the worry stays.",1]]],
+["Rising tension","You and a parent start arguing about your future while guests arrive.","Pausing is a skill. Return to the topic when you’re both calmer.",[["“This matters to me. Can we talk about it tonight?”","You paused without dropping your view.",2],["Raise your voice to make your point.","Strong feelings are normal, but shouting blocks listening.",0],["Agree with everything to end it.","Peace for now, though your needs stay unspoken.",1]]],
+["Red envelopes","A friend posts how much lucky money they got. Yours is much less.","Notice comparison, then choose where your attention goes.",[["Put the phone down and think about who gave yours and why.","Gratitude shifts attention to the relationship.",2],["Keep scrolling through everyone’s posts.","More comparing usually feels worse.",0],["Mute the posts for a few days.","A healthy limit on what you take in.",2]]],
+["A quiet holiday","Someone your family loves can’t be there, and you feel low while others celebrate.","Mixed feelings are allowed, and telling someone helps.",[["Tell a family member you miss them.","Sharing invites support and connection.",2],["Force yourself to act cheerful all night.","Hiding feelings can be tiring.",0],["Take a short walk, then rejoin.","Space can help. Consider talking to someone too.",1]]]
+];
+const L={};`
+The grade question|คำถามเรื่องเกรด|成绩问题
+At the reunion dinner, an uncle asks your exam scores in front of everyone.|ในมื้อรวมญาติ คุณลุงถามคะแนนสอบของคุณต่อหน้าทุกคน|年夜饭上，叔叔当着大家的面问你的考试成绩。
+A calm, short answer plus a new topic sets a boundary with respect.|ตอบสั้น ๆ อย่างใจเย็นแล้วเปลี่ยนเรื่อง คือการตั้งขอบเขตอย่างสุภาพ|平静简短地回答，再换个话题，就是有礼貌地设立界限。
+“I’m working hard on it. Uncle, how did you make these ribs?”|“หนูกำลังพยายามอยู่ค่ะ คุณลุง ซี่โครงนี้ทำยังไงคะ”|“我在努力呢。叔叔，这排骨您是怎么做的？”
+You stayed respectful and steered the talk.|คุณยังสุภาพและเปลี่ยนทิศทางการคุยได้|你保持了尊重，也引导了话题。
+Make up a higher score.|แต่งคะแนนให้สูงขึ้น|编一个更高的分数。
+It ends the moment but adds worry about being found out.|จบสถานการณ์ได้ แต่ต้องกังวลว่าจะถูกจับได้|场面过去了，但会担心被发现。
+Shrug and look at your phone.|ยักไหล่แล้วก้มดูโทรศัพท์|耸耸肩，低头看手机。
+It avoids pressure, but people may keep asking.|เลี่ยงแรงกดดันได้ แต่คนอาจถามต่อ|避开了压力，但别人可能继续问。
+The cousin comparison|ถูกเปรียบเทียบกับลูกพี่ลูกน้อง|和表亲比较
+A relative says your cousin got into a top program. “What about you?”|ญาติบอกว่าลูกพี่ลูกน้องได้เข้าหลักสูตรชั้นนำ “แล้วเราล่ะ”|亲戚说你表姐考进了顶尖项目。“那你呢？”
+Someone else’s news is not a measure of your worth.|ข่าวดีของคนอื่นไม่ได้วัดคุณค่าของคุณ|别人的好消息不代表你的价值高低。
+Congratulate your cousin and share one thing you’re proud of.|แสดงความยินดีและเล่าสิ่งหนึ่งที่คุณภูมิใจ|祝贺表姐，也分享一件让你自豪的事。
+You can be glad for them and still value yourself.|คุณยินดีกับเขาได้และยังเห็นค่าตัวเอง|你可以为别人高兴，同时看重自己。
+Tell yourself you’ll never be good enough.|บอกตัวเองว่าเราไม่มีวันดีพอ|告诉自己永远都不够好。
+That thought is harsh. Try what you would say to a friend.|ความคิดนี้ใจร้ายไป ลองพูดแบบที่พูดกับเพื่อน|这个想法太苛刻了。试试像对朋友那样对自己说话。
+Smile and excuse yourself to get tea.|ยิ้มแล้วขอตัวไปรินชา|微笑着借口去倒茶。
+A short break is a fair way to reset.|พักสั้น ๆ ช่วยตั้งหลักได้|短暂离开一下是调整自己的好办法。
+Too much to do|งานเยอะเกินไป|事情太多
+You must clean, shop with family, and finish a school project this week.|สัปดาห์นี้คุณต้องทำความสะอาด ไปซื้อของกับครอบครัว และทำโครงงานให้เสร็จ|这周你要打扫、陪家人购物，还要完成学校作业。
+Naming limits early helps more than pushing until you snap.|บอกข้อจำกัดแต่เนิ่น ๆ ดีกว่าฝืนจนทนไม่ไหว|早点说出自己的极限，比硬撑到崩溃好。
+List the tasks and ask your family which matter most today.|เขียนรายการงานแล้วถามครอบครัวว่าวันนี้อะไรสำคัญที่สุด|列出任务，问家人今天哪些最重要。
+Planning and asking make the load manageable.|การวางแผนและการถามช่วยให้จัดการได้|计划和沟通让任务变得可以应付。
+Stay up very late to do it all alone.|อดนอนทำทุกอย่างคนเดียว|熬夜独自做完所有事。
+Losing sleep makes stress harder to handle.|นอนไม่พอทำให้รับมือกับความเครียดยากขึ้น|睡眠不足会让压力更难应对。
+Do the chores and hope the project works out.|ทำงานบ้านแล้วหวังว่าโครงงานจะไปได้เอง|先做家务，希望作业自己能解决。
+One thing gets done, but the worry stays.|เสร็จไปอย่างหนึ่ง แต่ยังกังวลอยู่|做完了一件事，但担心还在。
+Rising tension|บรรยากาศเริ่มตึงเครียด|气氛紧张
+You and a parent start arguing about your future while guests arrive.|คุณกับพ่อแม่เริ่มเถียงกันเรื่องอนาคตตอนที่แขกกำลังมา|客人陆续到来时，你和父母为你的未来吵了起来。
+Pausing is a skill. Return to the topic when you’re both calmer.|การหยุดพักเป็นทักษะ ค่อยกลับมาคุยเมื่อใจเย็นลง|暂停是一种能力。等双方冷静了再谈。
+“This matters to me. Can we talk about it tonight?”|“เรื่องนี้สำคัญกับหนู คืนนี้คุยกันได้ไหม”|“这件事对我很重要。我们今晚再谈好吗？”
+You paused without dropping your view.|คุณหยุดพักโดยไม่ทิ้งความคิดของตัวเอง|你暂停了争论，也没有放弃自己的看法。
+Raise your voice to make your point.|ขึ้นเสียงเพื่อให้อีกฝ่ายฟัง|提高嗓门表达观点。
+Strong feelings are normal, but shouting blocks listening.|อารมณ์แรงเป็นเรื่องปกติ แต่การตะโกนทำให้ไม่มีใครฟัง|情绪强烈很正常，但大喊会让人听不进去。
+Agree with everything to end it.|เออออตามทุกอย่างให้จบ|什么都同意，好结束争吵。
+Peace for now, though your needs stay unspoken.|สงบชั่วคราว แต่ความต้องการของคุณยังไม่ได้พูด|暂时平静了，但你的需要没说出来。
+Red envelopes|อั่งเปา|红包
+A friend posts how much lucky money they got. Yours is much less.|เพื่อนโพสต์ว่าได้อั่งเปาเท่าไร ของคุณน้อยกว่ามาก|朋友晒出收到多少压岁钱。你的少得多。
+Notice comparison, then choose where your attention goes.|รู้ตัวว่ากำลังเปรียบเทียบ แล้วเลือกว่าจะสนใจอะไร|察觉自己在比较，然后选择把注意力放在哪里。
+Put the phone down and think about who gave yours and why.|วางโทรศัพท์แล้วนึกถึงคนที่ให้และเหตุผลที่เขาให้|放下手机，想想是谁给你的红包、为什么给。
+Gratitude shifts attention to the relationship.|ความขอบคุณพาใจกลับมาที่ความสัมพันธ์|感恩让注意力回到亲情上。
+Keep scrolling through everyone’s posts.|ไถดูโพสต์ของทุกคนต่อไป|继续刷大家的动态。
+More comparing usually feels worse.|ยิ่งเปรียบเทียบมักยิ่งรู้สึกแย่|越比较通常越难受。
+Mute the posts for a few days.|ปิดการแจ้งเตือนโพสต์สักสองสามวัน|屏蔽这些动态几天。
+A healthy limit on what you take in.|เป็นการจำกัดสิ่งที่รับเข้ามาอย่างดีต่อใจ|这是对接收信息的健康限制。
+A quiet holiday|เทศกาลที่เงียบเหงา|冷清的节日
+Someone your family loves can’t be there, and you feel low while others celebrate.|คนที่ครอบครัวรักมาร่วมไม่ได้ คุณรู้สึกหม่นขณะที่คนอื่นฉลอง|家人深爱的某个人不能来，别人庆祝时你却很低落。
+Mixed feelings are allowed, and telling someone helps.|รู้สึกหลายอย่างปนกันได้ และการบอกใครสักคนช่วยได้|心情复杂没关系，说出来会有帮助。
+Tell a family member you miss them.|บอกคนในครอบครัวว่าคุณคิดถึงเขา|告诉家人你很想念那个人。
+Sharing invites support and connection.|การเล่าให้ฟังนำมาซึ่งกำลังใจและความใกล้ชิด|分享能带来支持和亲近。
+Force yourself to act cheerful all night.|ฝืนทำร่าเริงทั้งคืน|整晚强装开心。
+Hiding feelings can be tiring.|การซ่อนความรู้สึกทำให้เหนื่อย|隐藏情绪会很累。
+Take a short walk, then rejoin.|เดินเล่นสักครู่แล้วกลับมา|出去走一会儿，再回来。
+Space can help. Consider talking to someone too.|การมีพื้นที่ส่วนตัวช่วยได้ ลองคุยกับใครสักคนด้วย|独处一下有帮助，也可以找人聊聊。
+A relative asks about your grades. What sets a kind boundary?|ญาติถามเรื่องเกรด แบบไหนคือการตั้งขอบเขตอย่างสุภาพ|亲戚问你成绩。怎样友善地设立界限？
+Give a short answer and change the topic|ตอบสั้น ๆ แล้วเปลี่ยนเรื่อง|简短回答，然后换话题
+Invent a better score|แต่งคะแนนให้ดีขึ้น|编一个更好的分数
+Snap back at them|สวนกลับไปแรง ๆ|生气地顶回去
+Your heart is racing before dinner. What can help first?|ก่อนมื้อเย็นคุณใจเต้นแรง ควรทำอะไรก่อน|晚饭前你心跳很快。先做什么有帮助？
+Breathe out slowly a few times|ค่อย ๆ หายใจออกสองสามครั้ง|慢慢呼气几次
+Tell yourself to stop feeling it|สั่งตัวเองให้เลิกรู้สึก|命令自己别有这种感觉
+Scroll faster on your phone|ไถโทรศัพท์ให้เร็วขึ้น|更快地刷手机
+You have too many holiday tasks. What is a good first step?|คุณมีงานช่วงเทศกาลเยอะมาก ก้าวแรกที่ดีคืออะไร|节日任务太多了。第一步该做什么？
+List them and ask what matters most|เขียนรายการแล้วถามว่าอะไรสำคัญสุด|列出来，问哪件最重要
+Skip sleep to finish everything|อดนอนทำให้เสร็จทั้งหมด|不睡觉把事情全做完
+Wait and hope they disappear|รอแล้วหวังว่างานจะหายไป|等着，希望事情自己消失
+You keep comparing yourself to a cousin. Which thought is fairer?|คุณเปรียบตัวเองกับลูกพี่ลูกน้องอยู่เรื่อย ความคิดไหนยุติธรรมกว่า|你总拿自己和表亲比。哪个想法更公平？
+Their path is not a measure of my worth|เส้นทางของเขาไม่ได้วัดคุณค่าของฉัน|别人的道路不代表我的价值
+I will never be good enough|ฉันไม่มีวันดีพอ|我永远不够好
+Only the top score counts|มีแต่คะแนนสูงสุดเท่านั้นที่สำคัญ|只有最高分才算数
+An argument is heating up. What can you say?|การเถียงเริ่มรุนแรง คุณพูดอะไรได้|争吵越来越激烈。你可以说什么？
+Can we talk about this later tonight?|คืนนี้ค่อยคุยเรื่องนี้กันได้ไหม|我们今晚晚点再谈好吗？
+You never understand anything|ไม่เคยเข้าใจอะไรเลย|你什么都不懂
+Fine, whatever you say forever|ได้ จะว่าอะไรก็ตามนั้นตลอดไป|行，以后永远都听你的
+You miss someone during the celebration. What may help?|คุณคิดถึงใครบางคนช่วงฉลอง อะไรอาจช่วยได้|庆祝时你想念某个人。什么可能有帮助？
+Tell someone you trust|บอกคนที่คุณไว้ใจ|告诉你信任的人
+Force a smile all night|ฝืนยิ้มทั้งคืน|整晚强颜欢笑
+Decide your feelings are wrong|คิดว่าความรู้สึกของตัวเองผิด|认定自己的感受是错的
+Stress has felt too big for weeks. What should you do?|ความเครียดหนักเกินรับมาหลายสัปดาห์ ควรทำอย่างไร|几个星期以来压力大得难以承受。该怎么办？
+Talk to a trusted adult or counselor|คุยกับผู้ใหญ่ที่ไว้ใจหรือครูแนะแนว|找信任的大人或心理老师谈谈
+Keep it completely to yourself|เก็บไว้คนเดียว|完全憋在心里
+Assume it is your own fault|คิดว่าเป็นความผิดของตัวเอง|认为都是自己的错
+Which is an example of healthy self-talk?|ข้อไหนคือการพูดกับตัวเองอย่างดีต่อใจ|哪一句是健康的自我对话？
+This is hard, and I can take one step|เรื่องนี้ยาก แต่ฉันทำทีละก้าวได้|这很难，但我可以先走一步
+I always ruin everything|ฉันทำพังทุกอย่างเสมอ|我总是把一切搞砸
+Everyone else manages but me|ใคร ๆ ก็ทำได้ยกเว้นฉัน|别人都行，就我不行
+Lantern Moments|ช่วงเวลาแห่งโคมไฟ|灯笼时刻
+Holidays can be joyful and stressful. Visit six houses, choose what you would do, and learn a skill at each. Move with arrows, WASD or the buttons.|เทศกาลมีทั้งความสุขและความเครียด ไปที่บ้านหกหลัง เลือกว่าจะทำอย่างไร และเรียนรู้ทักษะในแต่ละหลัง เดินด้วยปุ่มลูกศร WASD หรือปุ่มบนจอ|节日既快乐也有压力。拜访六户人家，选择你的做法，每户学一个技巧。用方向键、WASD或屏幕按钮移动。
+Start walking|เริ่มเดิน|出发
+Lanterns lit {a} of {b}|จุดโคมแล้ว {a} จาก {b}|已点亮灯笼 {a}/{b}
+Walk to a gold gem|เดินไปที่อัญมณีสีทอง|走向金色宝石
+Skill:|ทักษะ:|技巧：
+Continue|ต่อไป|继续
+Take a breathing break|พักหายใจ|休息呼吸一下
+Breathe in for 4 counts, then out slowly for 6. Repeat three times. If counting feels uncomfortable, just notice five things you can see.|หายใจเข้านับ 4 แล้วหายใจออกช้า ๆ นับ 6 ทำสามรอบ ถ้าไม่ถนัดนับ ให้สังเกตสิ่งที่มองเห็นห้าอย่าง|吸气数4下，再慢慢呼气数6下。重复三次。如果数数不舒服，就留意你能看到的五样东西。
+I’m ready|พร้อมแล้ว|我准备好了
+You calmed the Stress Monster|คุณทำให้อสูรความเครียดสงบแล้ว|你安抚了压力怪兽
+Healthy-choice points: {a} of {b}.|คะแนนการเลือกที่ดีต่อใจ: {a} จาก {b}|健康选择得分：{a}/{b}。
+Real life has more than one good answer.|ชีวิตจริงมีคำตอบที่ดีได้มากกว่าหนึ่ง|现实生活中好答案不止一个。
+Reflect: which expectation feels heaviest for you, and who could you talk to about it?|ลองคิดดู: ความคาดหวังข้อไหนหนักใจที่สุด และคุณคุยกับใครได้|想一想：哪种期望让你压力最大？你可以和谁聊聊？
+Your note isn’t saved. If stress feels too big or lasts a while, talk with a trusted adult or school counselor.|ข้อความจะไม่ถูกบันทึก ถ้าเครียดมากหรือนาน ให้คุยกับผู้ใหญ่ที่ไว้ใจหรือครูแนะแนว|你写的内容不会保存。如果压力太大或持续很久，请找信任的大人或学校辅导老师谈谈。
+Play again|เล่นอีกครั้ง|再玩一次
+The Stress Monster appears!|อสูรความเครียดปรากฏตัว!|压力怪兽出现了！
+It will shoot questions at you. Each has a 20-second timer. Answer 5 correctly to calm it. A wrong answer or running out of time costs 1 HP, and you have 3.|มันจะยิงคำถามใส่คุณ ข้อละ 20 วินาที ตอบถูก 5 ข้อเพื่อทำให้มันสงบ ตอบผิดหรือหมดเวลาเสีย 1 HP คุณมี 3 HP|它会向你发射问题，每题限时20秒。答对5题就能安抚它。答错或超时扣1点HP，你有3点。
+Your HP {a} · Monster HP {b}/5 · ⏱ {c}s|HP คุณ {a} · HP อสูร {b}/5 · ⏱ {c} วิ|你的HP {a} · 怪兽HP {b}/5 · ⏱ {c}秒
+Correct! The monster shrinks.|ถูกต้อง! อสูรตัวเล็กลง|答对了！怪兽变小了。
+Time’s up.|หมดเวลา|时间到。
+Not quite.|ยังไม่ถูก|不太对。
+You lose 1 HP. A helpful answer: {a}.|คุณเสีย 1 HP คำตอบที่ช่วยได้: {a}|你失去1点HP。有帮助的答案：{a}。
+Take a breath and try again|หายใจลึก ๆ แล้วลองใหม่|深呼吸，再试一次
+Stress can feel big. Practicing these skills makes them easier to use.|ความเครียดอาจรู้สึกใหญ่โต ยิ่งฝึกทักษะเหล่านี้ยิ่งใช้ได้ง่าย|压力可能感觉很大。多练习这些技巧，用起来就更容易。
+Face it again|สู้อีกครั้ง|再次挑战
+`.trim().split('\n').forEach(r=>{const [en,th,zh]=r.split('|');L[en]=[th,zh]});
+const $=id=>document.getElementById(id),g=$('game'),box=$('box'),hud=$('hud'),wrap=$('wrap');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){g.textContent='This game needs 3D graphics (WebGL). Try another browser or device.';throw e}
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));wrap.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#1d1b45');scene.fog=new THREE.Fog('#1d1b45',35,75);
+const cam=new THREE.PerspectiveCamera(65,1,.1,200);
+scene.add(new THREE.HemisphereLight('#ffe9c4','#40305a',1));
+function add(geo,c,x,y,z,p=scene){const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);p.add(m);return m}
+const cube=(w,h,d)=>new THREE.BoxGeometry(w,h,d),ball=r=>new THREE.SphereGeometry(r,10,8),pole=(r,h)=>new THREE.CylinderGeometry(r,r,h,8);
+function lantern(x,y,z){const l=add(ball(.55),'#ef4444',x,y,z);l.scale.y=.8;l.material.emissive.set('#661008');add(pole(.25,1),'#facc15',x,y,z);return l}
+add(cube(60,1,80),'#4a4458',0,-.5,0);add(cube(11,.05,70),'#8b7f8f',0,.03,0);
+const spots=[];
+for(const z of [16,0,-16])for(const side of [-1,1]){
+add(cube(7,5,10),'#b91c1c',side*10,2.5,z);
+add(new THREE.ConeGeometry(8,3.5,4),'#14532d',side*10,6.7,z).rotation.y=Math.PI/4;
+add(ball(.5),'#facc15',side*10,8.6,z);
+add(cube(.2,3,2.2),'#5e0d16',side*6.45,1.5,z);
+for(const o of [-2,2]){add(cube(.15,2.8,.6),'#facc15',side*6.45,1.6,z+o);add(pole(.3,5),'#dc2626',side*6,2.5,z+o*2.3);lantern(side*5.9,3.8,z+o*1.5)}
+spots.push([side*4.5,z])}
+for(const z of [-24,-8,8,22]){add(cube(12,.06,.06),'#facc15',0,7,z);for(let x=-4;x<=4;x+=2)lantern(x,6.3,z)}
+for(const x of [-5,5])add(pole(.45,7),'#dc2626',x,3.5,-28);
+add(cube(12,.8,1),'#facc15',0,6.6,-28);add(cube(13,.4,2),'#14532d',0,7.4,-28);
+const player=new THREE.Group();scene.add(player);
+add(pole(.5,1.2),'#dc2626',0,1.4,0,player);add(ball(.45),'#f1c9a5',0,2.4,0,player);
+add(new THREE.SphereGeometry(.47,10,8,0,7,0,1.4),'#2a1a12',0,2.46,0,player);
+const legs=[-.22,.22].map(x=>add(cube(.28,.9,.3),'#1f2937',x,.5,0,player));
+const marks=spots.map(([x,z])=>{const gem=add(new THREE.OctahedronGeometry(.8),'#ffd54a',x,3,z);gem.material.emissive.set('#7a5200');return {gem,x,z,used:false}});
+let i,score,done,open,angle,keys={};
+const pos=player.position;
+function say(n,keys,v={}){n.textContent='';for(const [j,lang] of [[-1,'en'],[0,'th'],[1,'zh-CN']]){const d=document.createElement('span');d.lang=lang;d.style.display='block';if(j>=0)d.className='tr';
+d.textContent=keys.map(k=>(j<0?k:(L[k]?L[k][j]:k)).replace(/\{(\w)\}/g,(_,p)=>j>=0&&L[v[p]]?L[v[p]][j]:v[p])).join(' ');n.append(d)}}
+function el(t,x,v){const n=document.createElement(t);say(n,[].concat(x),v);g.append(n);return n}
+function show(){clearInterval(timer);box.className='';open=true;keys={};box.style.display='block';g.textContent='';box.scrollTop=0}
+function close(){open=false;keys={};box.style.display='none'}
+function status(){say(hud,['Lanterns lit {a} of {b}','Walk to a gold gem'],{a:done,b:S.length})}
+function start(){monster.visible=false;orb.visible=false;fighting=false;score=0;done=0;angle=0;pos.set(0,0,24);
+marks.forEach(m=>{m.used=false;m.gem.visible=true});status();show();
+el('h2','Lantern Moments');el('p','Holidays can be joyful and stressful. Visit six houses, choose what you would do, and learn a skill at each. Move with arrows, WASD or the buttons.');
+el('button','Start walking').onclick=close}
+function moment(m){show();m.used=true;m.gem.visible=false;
+const [title,scene_,tip,choices]=S[done];
+el('h2',title);el('p',scene_);
+const bs=choices.map(([text,feedback,pts])=>{const b=el('button',text);b.onclick=()=>{
+bs.forEach(x=>x.disabled=true);b.className='picked';score+=pts;done++;status();
+el('p',feedback);el('p',['Skill:',tip]);
+el('button','Continue').onclick=()=>done===3?breathe():done<S.length?close():boss()};return b})}
+function breathe(){show();el('h2','Take a breathing break');
+el('p','Breathe in for 4 counts, then out slowly for 6. Repeat three times. If counting feels uncomfortable, just notice five things you can see.');
+el('button','I’m ready').onclick=close}
+function end(){show();el('h2','You calmed the Stress Monster');
+el('p',['Healthy-choice points: {a} of {b}.','Real life has more than one good answer.'],{a:score,b:S.length*2});
+el('p','Reflect: which expectation feels heaviest for you, and who could you talk to about it?');
+el('textarea','').setAttribute('aria-label','Your private reflection (not saved)');
+el('p','Your note isn’t saved. If stress feels too big or lasts a while, talk with a trusted adult or school counselor.');
+el('button','Play again').onclick=start}
+// [question, right answer, wrong, wrong]
+const BQ=[
+['A relative asks about your grades. What sets a kind boundary?','Give a short answer and change the topic','Invent a better score','Snap back at them'],
+['Your heart is racing before dinner. What can help first?','Breathe out slowly a few times','Tell yourself to stop feeling it','Scroll faster on your phone'],
+['You have too many holiday tasks. What is a good first step?','List them and ask what matters most','Skip sleep to finish everything','Wait and hope they disappear'],
+['You keep comparing yourself to a cousin. Which thought is fairer?','Their path is not a measure of my worth','I will never be good enough','Only the top score counts'],
+['An argument is heating up. What can you say?','Can we talk about this later tonight?','You never understand anything','Fine, whatever you say forever'],
+['You miss someone during the celebration. What may help?','Tell someone you trust','Force a smile all night','Decide your feelings are wrong'],
+['Stress has felt too big for weeks. What should you do?','Talk to a trusted adult or counselor','Keep it completely to yourself','Assume it is your own fault'],
+['Which is an example of healthy self-talk?','This is hard, and I can take one step','I always ruin everything','Everyone else manages but me']];
+const monster=new THREE.Group();scene.add(monster);monster.position.set(0,0,-22);monster.visible=false;
+add(ball(2.8),'#6d28d9',0,3.6,0,monster);
+for(const x of [-1,1]){add(ball(.6),'#ffffff',x,4.4,2.5,monster);add(ball(.28),'#111111',x,4.4,3,monster);add(new THREE.ConeGeometry(.6,2,8),'#facc15',x*1.6,6.5,0,monster)}
+add(cube(2.4,.5,.4),'#111111',0,2.6,2.7,monster);
+const orb=add(ball(.7),'#c084fc',0,3,-19);orb.material.emissive.set('#581c87');orb.visible=false;
+let timer,fighting,hp,boss_hp,queue,shot=0;
+const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
+function boss(){fighting=true;hp=3;boss_hp=5;queue=shuffle(BQ);monster.visible=true;monster.scale.setScalar(1);pos.set(0,0,-10);angle=0;
+show();el('h2','The Stress Monster appears!');el('p','It will shoot questions at you. Each has a 20-second timer. Answer 5 correctly to calm it. A wrong answer or running out of time costs 1 HP, and you have 3.');
+el('button','I’m ready').onclick=shoot}
+function shoot(){show();box.className='fight';shot=1;
+if(!queue.length)queue=shuffle(BQ);
+const [q,right,a,b]=queue.pop();
+const bar=el('p','');el('h2',q);let left=20,answered=false;
+const draw=()=>say(bar,['Your HP {a} · Monster HP {b}/5 · ⏱ {c}s'],{a:'♥'.repeat(hp),b:boss_hp,c:left});draw();
+const answer=t=>{if(answered)return;answered=true;clearInterval(timer);
+const ok=t===right;if(ok){boss_hp--;monster.scale.setScalar(.5+boss_hp/10)}else hp--;
+bs.forEach(x=>{x.disabled=true;if(x.dataset.en===right)x.className='picked'});draw();
+el('p',ok?'Correct! The monster shrinks.':[t===null?'Time’s up.':'Not quite.','You lose 1 HP. A helpful answer: {a}.'],{a:right});
+el('button','Continue').onclick=()=>{if(!boss_hp){monster.visible=false;fighting=false;end()}else if(!hp)retry();else shoot()}};
+const bs=shuffle([right,a,b]).map(t=>{const n=el('button',t);n.dataset.en=t;n.onclick=()=>answer(t);return n});
+timer=setInterval(()=>{left--;draw();if(left<=0)answer(null)},1000)}
+function retry(){show();el('h2','Take a breath and try again');el('p','Stress can feel big. Practicing these skills makes them easier to use.');el('button','Face it again').onclick=boss}
+const map={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'};
+addEventListener('keydown',e=>{const k=map[e.code];if(k&&!open){keys[k]=1;e.preventDefault()}});
+addEventListener('keyup',e=>{delete keys[map[e.code]]});
+addEventListener('blur',()=>keys={});
+for(const b of document.querySelectorAll('#pad button')){
+b.onpointerdown=()=>{keys[b.dataset.k]=1};
+b.onpointerup=b.onpointercancel=b.onpointerleave=()=>{delete keys[b.dataset.k]};
+b.oncontextmenu=e=>e.preventDefault()}
+function size(){const w=wrap.clientWidth,h=wrap.clientHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+let last=0;
+function loop(t){const dt=Math.min((t-last)/1000,.05);last=t;
+if(!open){angle+=((keys.l?1:0)-(keys.r?1:0))*2.4*dt;
+const v=((keys.u?1:0)-(keys.d?1:0))*10*dt;
+pos.x=Math.max(-5,Math.min(5,pos.x-Math.sin(angle)*v));
+pos.z=Math.max(-27,Math.min(28,pos.z-Math.cos(angle)*v));
+const m=marks.find(m=>!m.used&&Math.hypot(pos.x-m.x,pos.z-m.z)<1.6);if(m)moment(m)}
+player.rotation.y=angle;
+const step=!open&&(keys.u||keys.d)?Math.sin(t/90)*.5:0;legs[0].rotation.x=step;legs[1].rotation.x=-step;
+marks.forEach(m=>m.gem.rotation.y=t/600);
+cam.position.set(pos.x+Math.sin(angle)*8,9.5,pos.z+Math.cos(angle)*8);cam.lookAt(pos.x,2,pos.z);
+if(fighting){cam.position.set(0,8,0);cam.lookAt(0,-3,-18);monster.position.y=Math.sin(t/300)*.3;shot-=dt;orb.visible=shot>0;orb.position.set(0,3.5-(1-shot)*1.5,-19+(1-shot)*9)}
+renderer.render(scene,cam);requestAnimationFrame(loop)}
+start();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

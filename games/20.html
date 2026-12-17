@@ -4,295 +4,170 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Year of the Goat</title>
-<link rel="icon" href="../favicon.svg" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%230a0e18' width='32' height='32'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-size='20' fill='%23e6c36a'%3E%E7%BE%8A%3C/text%3E%3C/svg%3E" />
 <style>
   :root {
-    --lacquer: #1a0c10;
-    --night: #12080e;
-    --cream: #f6edd8;
-    --cream-dim: #d9cbb0;
+    --night: #070b14;
+    --ink: #0c1220;
+    --cream: #f4efe4;
+    --cream-dim: #c8c0b0;
     --gold: #e6c36a;
-    --gold-deep: #a67c32;
+    --line: rgba(230, 195, 106, 0.5);
     --cinnabar: #b4332a;
-    --cinnabar-deep: #7d221c;
-    --ink: #14090c;
-    --line: rgba(230, 195, 106, 0.55);
-    --serif: "Iowan Old Style", Palatino, "Palatino Linotype", "Songti SC", "Noto Serif SC", "WenQuanYi Zen Hei", Georgia, serif;
-    --sans: "Avenir Next", "Segoe UI", "PingFang SC", "Noto Sans SC", "WenQuanYi Zen Hei", sans-serif;
+    --ice: #a8c4d8;
+    --serif: "Iowan Old Style", Palatino, "Palatino Linotype", "Songti SC", "Noto Serif SC", Georgia, serif;
+    --sans: "Avenir Next", "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
   }
   * { box-sizing: border-box; }
   html, body {
-    margin: 0;
-    height: 100%;
-    overflow: hidden;
-    background: var(--night);
-    color: var(--cream);
-    font-family: var(--sans);
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--night); color: var(--cream); font-family: var(--sans);
   }
-  canvas, #vignette, #crosshair, #hud, #touch { touch-action: none; }
+  canvas, #vignette, #crosshair, #hud, #touch, #chill { touch-action: none; }
   canvas { display: block; width: 100%; height: 100%; }
-  button, [role="button"] { cursor: pointer; font-family: inherit; }
-  button { border: 0; }
+  button { border: 0; cursor: pointer; font-family: inherit; }
   #vignette {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    background: radial-gradient(ellipse at center, transparent 45%, rgba(8, 2, 4, 0.62) 100%);
+    position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(ellipse at center, transparent 42%, rgba(4, 8, 16, 0.72) 100%);
+  }
+  #chill {
+    position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(ellipse at center, transparent 28%, rgba(12, 28, 48, 0.78) 100%);
+    opacity: 0;
   }
   #crosshair {
-    position: fixed;
-    left: 50%;
-    top: 50%;
-    width: 10px;
-    height: 10px;
-    margin: -5px 0 0 -5px;
-    border: 2px solid rgba(246, 237, 216, 0.9);
-    border-radius: 50%;
-    pointer-events: none;
-    display: none;
-    z-index: 3;
+    position: fixed; left: 50%; top: 50%; width: 10px; height: 10px;
+    margin: -5px 0 0 -5px; border: 2px solid rgba(244, 239, 228, 0.9);
+    border-radius: 50%; pointer-events: none; display: none; z-index: 3;
   }
-  #hud {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 4;
-    display: none;
-  }
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 4; display: none; }
   .hud-top, .hud-bot {
-    position: absolute;
-    left: 0;
-    right: 0;
-    display: flex;
-    justify-content: center;
-    gap: 10px;
-    padding: 16px;
+    position: absolute; left: 0; right: 0; display: flex; flex-wrap: wrap;
+    justify-content: center; gap: 10px; padding: 16px;
   }
   .hud-top { top: 0; }
   .hud-bot { bottom: 0; align-items: center; }
   .pill {
-    background: rgba(18, 8, 14, 0.78);
-    border: 1px solid var(--line);
-    color: var(--cream);
-    border-radius: 999px;
-    padding: 8px 14px;
-    font-size: 14px;
-    letter-spacing: 0.04em;
-    min-width: 88px;
-    text-align: center;
+    background: rgba(10, 16, 28, 0.82); border: 1px solid var(--line);
+    color: var(--cream); border-radius: 999px; padding: 8px 14px;
+    font-size: 14px; letter-spacing: 0.04em; min-width: 88px; text-align: center;
   }
   .pill strong { color: var(--gold); font-weight: 700; }
   #timer { font-variant-numeric: tabular-nums; min-width: 92px; font-size: 16px; }
   #arrow {
-    width: 0;
-    height: 0;
-    border-left: 7px solid transparent;
-    border-right: 7px solid transparent;
+    width: 0; height: 0;
+    border-left: 7px solid transparent; border-right: 7px solid transparent;
     border-bottom: 14px solid var(--gold);
     filter: drop-shadow(0 0 4px rgba(230, 195, 106, 0.8));
   }
+  #mist.warn, #weather.gust { border-color: var(--ice); color: var(--ice); }
   .overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 6;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px 16px;
-    overflow: auto;
+    position: fixed; inset: 0; z-index: 6; display: flex;
+    align-items: center; justify-content: center; padding: 20px 16px; overflow: auto;
   }
   .overlay[hidden] { display: none; }
   .card {
-    width: min(34rem, 100%);
-    background: rgba(22, 10, 14, 0.94);
-    color: var(--cream);
-    border: 1px solid var(--line);
-    border-radius: 18px;
-    padding: 28px 26px 24px;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    width: min(34rem, 100%); background: rgba(12, 18, 30, 0.95); color: var(--cream);
+    border: 1px solid var(--line); border-radius: 18px; padding: 28px 26px 24px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
   }
   .seal {
-    width: 64px;
-    height: 64px;
-    margin: 0 auto 12px;
-    border-radius: 50%;
-    border: 2px solid var(--gold);
-    display: grid;
-    place-items: center;
-    color: var(--cinnabar);
-    background: var(--cream);
-    font-family: var(--serif);
-    font-size: 32px;
-    line-height: 1;
+    width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 50%;
+    border: 2px solid var(--gold); display: grid; place-items: center;
+    color: var(--cinnabar); background: var(--cream); font-family: var(--serif);
+    font-size: 32px; line-height: 1;
   }
-  h1, h2 { font-family: var(--serif); font-weight: 700; letter-spacing: 0.01em; margin: 0; }
+  h1, h2 { font-family: var(--serif); font-weight: 700; margin: 0; }
   h1 { font-size: 40px; line-height: 1.05; text-align: center; }
   h2 { font-size: 26px; line-height: 1.2; }
-  .sub {
-    text-align: center;
-    margin: 6px 0 0;
-    color: var(--gold);
-    letter-spacing: 0.14em;
-    font-size: 13px;
-  }
-  .who {
-    text-align: center;
-    margin: 14px 0 0;
-    font-family: var(--serif);
-    font-size: 22px;
-  }
+  .sub { text-align: center; margin: 6px 0 0; color: var(--gold); letter-spacing: 0.14em; font-size: 13px; }
+  .who { text-align: center; margin: 14px 0 0; font-family: var(--serif); font-size: 22px; }
   .who span { display: block; margin-top: 2px; color: var(--cream-dim); font-family: var(--sans); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; }
   .rules { margin: 18px 0 0; padding: 0; list-style: none; }
   .rules li {
-    display: flex;
-    gap: 10px;
-    align-items: baseline;
-    padding: 7px 0;
-    border-top: 1px solid rgba(230, 195, 106, 0.18);
-    font-size: 15px;
-    line-height: 1.4;
+    display: flex; gap: 10px; align-items: baseline; padding: 7px 0;
+    border-top: 1px solid rgba(230, 195, 106, 0.16); font-size: 15px; line-height: 1.4;
   }
-  .rules kbd {
-    font-family: var(--sans);
-    min-width: 92px;
-    color: var(--gold);
-    font-style: normal;
-    font-weight: 700;
-    font-size: 13px;
-    letter-spacing: 0.04em;
-  }
+  .rules kbd { min-width: 92px; color: var(--gold); font-weight: 700; font-size: 13px; font-family: inherit; }
   .blurb { margin: 14px 0 0; color: var(--cream-dim); font-size: 15px; line-height: 1.5; }
   .actions { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
   .btn {
-    min-height: 48px;
-    border-radius: 999px;
-    padding: 12px 18px;
-    font-size: 16px;
-    font-weight: 700;
-    background: var(--cinnabar);
-    color: var(--cream);
+    min-height: 48px; border-radius: 999px; padding: 12px 18px; font-size: 16px; font-weight: 700;
+    background: var(--cinnabar); color: var(--cream);
   }
   .btn:hover { background: #c53d33; }
   .btn:disabled { opacity: 0.55; cursor: default; }
-  .btn.ghost {
-    background: transparent;
-    color: var(--gold);
-    border: 1px solid var(--line);
-  }
-  .kicker {
-    margin: 0 0 6px;
-    color: var(--gold);
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    font-size: 12px;
-  }
+  .kicker { margin: 0 0 6px; color: var(--gold); letter-spacing: 0.16em; text-transform: uppercase; font-size: 12px; }
   .en { margin: 12px 0 0; font-size: 16px; line-height: 1.5; }
-  .zh {
-    margin: 14px 0 0;
-    font-family: var(--serif);
-    font-size: 22px;
-    line-height: 1.45;
-    color: var(--cream);
-  }
+  .zh { margin: 14px 0 0; font-family: var(--serif); font-size: 22px; line-height: 1.45; }
   .py { margin: 6px 0 0; color: var(--gold); font-size: 14px; line-height: 1.45; }
   .ask { margin: 16px 0 8px; font-weight: 700; }
   .choices { display: flex; flex-direction: column; gap: 8px; }
   .choices button {
-    text-align: left;
-    min-height: 48px;
-    border-radius: 12px;
-    padding: 10px 14px;
-    background: #2a1618;
-    color: var(--cream);
-    border: 1px solid rgba(230, 195, 106, 0.28);
-    font-size: 15px;
+    text-align: left; min-height: 48px; border-radius: 12px; padding: 10px 14px;
+    background: #1a2438; color: var(--cream); border: 1px solid rgba(230, 195, 106, 0.28); font-size: 15px;
   }
   .choices button:hover:not(:disabled) { border-color: var(--gold); }
-  .choices button.good { background: #3d3418; border-color: var(--gold); color: var(--gold); }
+  .choices button.good { background: #2a3420; border-color: var(--gold); color: var(--gold); }
   .choices button.bad { border-color: #e07a72; }
   .feedback { min-height: 1.4em; margin: 10px 0 0; color: var(--gold); font-size: 14px; }
   .shake { animation: shake 0.28s linear; }
-  @keyframes shake {
-    25% { transform: translateX(-6px); }
-    75% { transform: translateX(6px); }
-  }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
   .win-time { font-variant-numeric: tabular-nums; font-size: 42px; text-align: center; margin: 8px 0 0; font-family: var(--serif); }
   .win-meta { text-align: center; color: var(--cream-dim); margin: 6px 0 0; }
   #touch { position: fixed; inset: 0; z-index: 5; display: none; pointer-events: none; }
   #touch.on { display: block; }
   #stick {
-    pointer-events: auto;
-    position: absolute;
-    left: 18px;
-    bottom: 18px;
-    width: 128px;
-    height: 128px;
-    border-radius: 50%;
-    border: 2px solid rgba(230, 195, 106, 0.55);
-    background: rgba(18, 8, 14, 0.35);
+    pointer-events: auto; position: absolute; left: 18px; bottom: 18px;
+    width: 128px; height: 128px; border-radius: 50%;
+    border: 2px solid rgba(230, 195, 106, 0.5); background: rgba(10, 16, 28, 0.4);
   }
   #nub {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 52px;
-    height: 52px;
-    margin: 0;
-    border-radius: 50%;
-    background: rgba(180, 51, 42, 0.9);
+    position: absolute; left: 50%; top: 50%; width: 52px; height: 52px;
+    border-radius: 50%; background: rgba(180, 51, 42, 0.9);
     transform: translate(-50%, -50%);
   }
-  #lookpad {
-    pointer-events: auto;
-    position: absolute;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    width: 46%;
-  }
+  #lookpad { pointer-events: auto; position: absolute; right: 0; top: 0; bottom: 0; width: 46%; }
   #lookhint {
-    position: absolute;
-    right: 16px;
-    bottom: 22px;
-    color: rgba(246, 237, 216, 0.75);
-    font-size: 13px;
-    letter-spacing: 0.08em;
-    pointer-events: none;
+    position: absolute; right: 16px; bottom: 22px; color: rgba(244, 239, 228, 0.7);
+    font-size: 13px; letter-spacing: 0.08em; pointer-events: none;
   }
+  #secret-note {
+    position: fixed; left: 50%; bottom: 108px; transform: translateX(-50%);
+    width: min(32rem, calc(100% - 28px)); z-index: 5; pointer-events: none;
+    background: rgba(12, 18, 30, 0.94); border: 1px solid var(--line);
+    border-radius: 16px; padding: 12px 16px 14px; box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+  }
+  #secret-note[hidden] { display: none; }
   #webgl-error {
-    position: fixed;
-    left: 16px;
-    right: 16px;
-    bottom: 16px;
-    z-index: 8;
-    background: #3a1212;
-    color: var(--cream);
-    padding: 12px 14px;
-    border-radius: 12px;
+    position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 8;
+    background: #3a1212; color: var(--cream); padding: 12px 14px; border-radius: 12px;
   }
   @media (max-width: 640px) {
     h1 { font-size: 32px; }
     .card { padding: 22px 16px 18px; }
     .zh { font-size: 20px; }
+    #secret-note { bottom: 168px; }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .shake { animation: none; }
-  }
+  @media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
 <div id="vignette"></div>
+<div id="chill"></div>
 <div id="crosshair"></div>
 <div id="hud">
   <div class="hud-top">
     <div class="pill">Score <strong id="score">0</strong></div>
     <div class="pill" id="timer">00:00</div>
     <div class="pill"><strong id="found">0</strong> / 5</div>
+    <div class="pill" id="weather">Light snow</div>
   </div>
   <div class="hud-bot">
     <div class="pill" id="compass"><span id="arrow"></span></div>
     <div class="pill" id="dist">Find the red envelope</div>
+    <div class="pill" id="mist">Mist far</div>
   </div>
 </div>
 <div id="touch">
@@ -311,9 +186,10 @@
       <li><kbd>Click</kbd> Start, then the mouse locks</li>
       <li><kbd>Mouse</kbd> Look around</li>
       <li><kbd>W A S D</kbd> Walk the street</li>
+      <li><kbd>Lull</kbd> Compass locks only in quiet wind</li>
       <li><kbd>Esc</kbd> Pause</li>
     </ul>
-    <p class="blurb">Five red envelopes are hidden along the street, one at a time. Each holds a true fact about the twelve zodiac animals, in English, Chinese characters, and pinyin. Answer the quiz and the next envelope appears. The timer runs only while you walk. The Year of the Goat, 丁未, begins on 6 February 2027.</p>
+    <p class="blurb">Five red envelopes wait along a winter night street. Each light only shows when you are close. The compass only locks in a lull when you hold still. Gusts shove you sideways — meet them with A or D. A cold mist follows: it speeds up if you stand still, and a wrong answer pulls it closer. If it catches you, you lose fifteen seconds. The side court hides a break in the far wall. The Year of the Goat, 丁未, begins on 6 February 2027.</p>
     <div class="actions">
       <button class="btn" id="start-btn" type="button">Start</button>
     </div>
@@ -345,6 +221,7 @@
     <ul class="rules">
       <li><kbd>Mouse</kbd> Look around</li>
       <li><kbd>W A S D</kbd> Walk</li>
+      <li><kbd>Lull</kbd> Compass only in quiet wind</li>
       <li><kbd>Esc</kbd> Pause</li>
     </ul>
     <div class="actions">
@@ -368,11 +245,16 @@
   </div>
 </section>
 <p id="webgl-error" hidden></p>
+<div id="secret-note" hidden>
+  <p class="kicker">The inner room</p>
+  <p class="en">In the Great Race the Goat did not cross alone. It shared a raft with the Monkey and the Rooster. The Rooster spotted the bank. The Goat and the Monkey pulled. They stepped ashore eighth, ninth, and tenth.</p>
+  <p class="zh">羊、猴、鸡同乘木筏。鸡看见对岸，羊和猴把筏拉过去，于是排在第八、第九、第十。</p>
+  <p class="py">Yáng, hóu, jī tóng chéng mùfá. Jī kànjiàn duì'àn, yáng hé hóu bǎ fá lā guòqù, yúshì pái zài dì bā, dì jiǔ, dì shí.</p>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function () {
-  const PLAYER = "Your Name";
   const QUESTIONS = [
     {
       title: "Twelve animals, one order",
@@ -403,7 +285,7 @@
     },
     {
       title: "A twelve-year wheel",
-      en: "Each animal rules one lunar year, then the wheel repeats every twelve years. Recent Goat years include 1991, 2003, and 2015. The next Year of the Goat begins at Lunar New Year on 6 February 2027. The Horse year still running now began on 17 February 2026.",
+      en: "Each animal rules one lunar year, then the wheel repeats every twelve years. Recent Goat years include 1991, 2003, and 2015. The next Year of the Goat begins at Lunar New Year on 6 February 2027.",
       zh: "生肖每十二年循环一次。下一个羊年从二零二七年二月六日的农历新年开始。",
       py: "Shēngxiào měi shí'èr nián xúnhuán yī cì. Xià yí gè yángnián cóng èr líng èr qī nián èr yuè liù rì de nónglì xīnnián kāishǐ.",
       ask: "When does the next Year of the Goat begin?",
@@ -412,7 +294,7 @@
     },
     {
       title: "Yin fire on the Goat",
-      en: "Ten heavenly stems pair with the twelve animals to make a sixty-year cycle called the sixty jiazi (六十甲子). The 2027 Goat year is named 丁未 (dīng wèi): the stem 丁 is yin fire, and the branch 未 is the Goat. A person born under the Goat meets their benming nian, the year of their own animal, again in 2027. Many wear red that year for luck.",
+      en: "Ten heavenly stems pair with the twelve animals to make a sixty-year cycle. The 2027 Goat year is named 丁未 (dīng wèi): the stem 丁 is yin fire, and the branch 未 is the Goat. Many wear red in their benming nian for luck.",
       zh: "二零二七年是丁未年，丁为阴火，未为羊。本命年是一个人的出生生肖再次轮到的年份。",
       py: "Èr líng èr qī nián shì dīngwèi nián, dīng wéi yīn huǒ, wèi wéi yáng. Běnmìngnián shì yí gè rén de chūshēng shēngxiào zàicì lún dào de niánfèn.",
       ask: "What does 丁未 (dīng wèi) name in 2027?",
@@ -443,7 +325,10 @@
     found: document.getElementById("found"),
     dist: document.getElementById("dist"),
     arrow: document.getElementById("arrow"),
-    compass: document.getElementById("compass")
+    compass: document.getElementById("compass"),
+    mist: document.getElementById("mist"),
+    weather: document.getElementById("weather"),
+    chill: document.getElementById("chill")
   };
 
   const coarse = window.matchMedia("(pointer: coarse)").matches;
@@ -465,12 +350,28 @@
   let joyForward = 0;
   let dragging = false;
   let audioCtx = null;
+  let mistZ = 16.5;
+  let mistHitCd = 0;
+  let chillFlash = 0;
+  let notice = "";
+  let noticeT = 0;
+  let compassHold = 0;
+  let shownBearing = 0;
+  let compassReady = false;
+  let wind = 0.45;
+  let windTarget = 0.45;
+  let gustAmt = 0;
+  let gustWant = 0;
+  let weatherLeft = 4.2;
+  let gustPlayed = false;
+  let secretFound = false;
+  let blessing = 0;
+  let secretT = 0;
 
   function fmt(t) {
     const s = Math.max(0, Math.floor(t));
     const m = Math.floor(s / 60);
-    const r = s % 60;
-    return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+    return String(m).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
   }
 
   function updateHud() {
@@ -559,8 +460,7 @@
   });
 
   document.addEventListener("pointerlockchange", function () {
-    const locked = document.pointerLockElement === canvas;
-    if (locked) {
+    if (document.pointerLockElement === canvas) {
       dragLook = false;
       if (mode === "start" || mode === "pause" || mode === "quiz") beginPlay();
     }
@@ -602,9 +502,8 @@
     sens = sens || 0.0022;
     yaw -= dx * sens;
     pitch -= dy * sens;
-    const lim = 1.15;
-    if (pitch > lim) pitch = lim;
-    if (pitch < -lim) pitch = -lim;
+    if (pitch > 1.15) pitch = 1.15;
+    if (pitch < -1.15) pitch = -1.15;
   }
 
   document.addEventListener("mousemove", function (e) {
@@ -701,8 +600,7 @@
       box.appendChild(b);
     });
     document.getElementById("next-btn").hidden = true;
-    const card = document.getElementById("quiz-card");
-    card.classList.remove("shake");
+    document.getElementById("quiz-card").classList.remove("shake");
     if (document.pointerLockElement) document.exitPointerLock();
     updateHud();
   }
@@ -713,7 +611,10 @@
     const buttons = document.getElementById("q-choices").querySelectorAll("button");
     if (i !== q.answer) {
       if (buttons[i]) buttons[i].classList.add("bad");
-      document.getElementById("q-feedback").textContent = "Not quite. Read the fact once more, then try again.";
+      elapsed += 15;
+      mistZ = Math.max(pz + 5.5, mistZ - 11);
+      updateHud();
+      document.getElementById("q-feedback").textContent = "Not quite. Fifteen seconds gone, and the mist surged. Read the fact once more.";
       const card = document.getElementById("quiz-card");
       card.classList.remove("shake");
       void card.offsetWidth;
@@ -753,7 +654,7 @@
     const ms = Math.round(elapsed * 1000);
     let prev = 0;
     try { prev = Number(localStorage.getItem(bestKey) || 0); } catch (e) { prev = 0; }
-    let note = "Score " + score + " of 500";
+    let note = "Score " + score + (secretFound ? " · inner room found" : "");
     try {
       if (!prev || ms < prev) {
         localStorage.setItem(bestKey, String(ms));
@@ -761,9 +662,10 @@
       } else {
         note += " · best " + fmt(prev / 1000);
       }
-    } catch (e) { /* ignore private-mode storage */ }
+    } catch (e) {}
     document.getElementById("win-time").textContent = fmt(elapsed);
     document.getElementById("win-meta").textContent = note;
+    document.getElementById("secret-note").hidden = true;
     show("win");
     tone(523, 0.12, 0, "triangle", 0.05);
     tone(659, 0.14, 0.12, "triangle", 0.05);
@@ -790,11 +692,11 @@
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x140910);
-  scene.fog = new THREE.Fog(0x140910, 14, 58);
+  scene.background = new THREE.Color(0x070b14);
+  scene.fog = new THREE.Fog(0x0c1524, 12, 52);
   const camera = new THREE.PerspectiveCamera(72, 1, 0.08, 140);
   const look = new THREE.Vector3();
 
@@ -839,27 +741,35 @@
     if (!blocked(px, nz)) pz = nz;
   }
 
-  scene.add(new THREE.HemisphereLight(0xffe2b8, 0x2a120e, 0.62));
-  const moon = new THREE.DirectionalLight(0xc9d6ff, 0.38);
+  // Cool night lighting; warm street lamps fade as the mist closes in
+  scene.add(new THREE.HemisphereLight(0xb8c8e0, 0x1a1420, 0.55));
+  const moon = new THREE.DirectionalLight(0xc8d6f0, 0.42);
   moon.position.set(16, 28, 8);
   scene.add(moon);
+  const streetLamps = [];
   [[2, 0], [-16, 0], [-38, 0], [-60, 0]].forEach(function (p) {
-    const L = new THREE.PointLight(0xffb066, 0.85, 18, 2);
+    const L = new THREE.PointLight(0xff8866, 0.55, 16, 2);
     L.position.set(p[1], 3.6, p[0]);
+    L.userData.base = 0.55;
     scene.add(L);
+    streetLamps.push(L);
   });
 
-  add(geos.box, mat(0x241910, { roughness: 0.95 }), 0, -0.25, -34, 48, 0.5, 110);
-  add(geos.box, mat(0x3a2c24, { roughness: 0.9 }), 0, 0.02, -32, 8.4, 0.05, 86);
-  add(geos.box, mat(0x7a2430, { roughness: 0.72 }), 0, 0.06, -32, 1.7, 0.04, 80);
-  add(geos.box, mat(0x3d3228, { roughness: 0.95 }), -9.2, 0.02, -26, 8.2, 0.05, 16);
+  // Ground: cool slate + deep lacquer path, not orange dirt
+  add(geos.box, mat(0x1a1e28, { roughness: 0.95 }), 0, -0.25, -34, 48, 0.5, 110);
+  add(geos.box, mat(0x2a2832, { roughness: 0.9 }), 0, 0.02, -32, 8.4, 0.05, 86);
+  add(geos.box, mat(0x6a2230, { roughness: 0.72 }), 0, 0.06, -32, 1.7, 0.04, 80);
+  add(geos.box, mat(0x242830, { roughness: 0.95 }), -9.2, 0.02, -26, 8.2, 0.05, 16);
 
-  const wallColors = [0x4a2026, 0x32261c, 0x5c2c30, 0x3a2a22];
-  const roof = mat(0x6e1c28, { roughness: 0.62 });
-  const eave = mat(0xd7b15d, { metalness: 0.42, roughness: 0.38 });
-  const wood = mat(0x2a160f, { roughness: 0.8 });
-  const windowMat = mat(0xffe1b0, { emissive: 0xffb45a, emissiveIntensity: 0.65, roughness: 0.32 });
-  const windowMat2 = mat(0xffd2c2, { emissive: 0xff8866, emissiveIntensity: 0.4, roughness: 0.35 });
+  // Building palette: charcoal, plum, deep red, slate — not orange
+  const wallColors = [0x3a2430, 0x2a3038, 0x4a2834, 0x32343c];
+  const roof = mat(0x5a1c28, { roughness: 0.62 });
+  const eave = mat(0xd4b45a, { metalness: 0.42, roughness: 0.38 });
+  const wood = mat(0x1e1820, { roughness: 0.8 });
+  const windowMat = mat(0xd8e4f0, { emissive: 0x88aacc, emissiveIntensity: 0.45, roughness: 0.32 });
+  const windowMat2 = mat(0xf0d8c8, { emissive: 0xcc8866, emissiveIntensity: 0.35, roughness: 0.35 });
+  windowMat.userData.baseEmissive = 0.45;
+  windowMat2.userData.baseEmissive = 0.35;
 
   function building(x, z, w, d, h, color) {
     add(geos.box, mat(color, { roughness: 0.86 }), x, h / 2, z, w, h, d);
@@ -875,7 +785,7 @@
       add(geos.box, wm, x + sign * (w / 2 + 0.03), wy, z + 1.2, 0.08, 0.85, 0.62);
     }
     add(geos.box, wood, x + sign * (w / 2 + 0.04), 1.05, z, 0.08, 2.05, 0.95);
-    add(geos.box, mat(0x9a2a30, { roughness: 0.5 }), x + sign * (w / 2 + 0.1), h * 0.62, z, 0.12, 0.7, 1.8);
+    add(geos.box, mat(0x8a2a34, { roughness: 0.5 }), x + sign * (w / 2 + 0.1), h * 0.62, z, 0.12, 0.7, 1.8);
   }
 
   const depth = 7.5;
@@ -890,27 +800,31 @@
   }
 
   collide(0, 12.2, 30, 1.2);
-  add(geos.box, mat(0x3a221c), 0, 1.6, 12.2, 16, 3.2, 0.6);
+  add(geos.box, mat(0x2a2830), 0, 1.6, 12.2, 16, 3.2, 0.6);
   collide(0, -76.2, 30, 1.2);
-  add(geos.box, mat(0x4a181c), 0, 2.4, -75.6, 10, 4.8, 0.45);
+  add(geos.box, mat(0x3a1820), 0, 2.4, -75.6, 10, 4.8, 0.45);
   add(geos.box, eave, 0, 4.9, -75.5, 11, 0.16, 0.8);
-  collide(-13.4, -26, 0.8, 18);
-  add(geos.box, mat(0x3a2420), -13.4, 1.8, -26, 0.5, 3.6, 17.4);
+
+  // Court west wall with secret gap
+  collide(-13.4, -30.925, 0.7, 7.55);
+  add(geos.box, mat(0x2e2830), -13.4, 1.8, -30.925, 0.5, 3.6, 7.55);
+  collide(-13.4, -21.275, 0.7, 7.95);
+  add(geos.box, mat(0x2e2830), -13.4, 1.8, -21.275, 0.5, 3.6, 7.95);
   collide(-9.2, -34.6, 9, 0.7);
   collide(-9.2, -17.4, 9, 0.7);
-  add(geos.box, mat(0x3a2420), -9.2, 1.5, -34.6, 8.6, 3, 0.45);
-  add(geos.box, mat(0x3a2420), -9.2, 1.5, -17.4, 8.6, 3, 0.45);
+  add(geos.box, mat(0x2e2830), -9.2, 1.5, -34.6, 8.6, 3, 0.45);
+  add(geos.box, mat(0x2e2830), -9.2, 1.5, -17.4, 8.6, 3, 0.45);
 
   function gate(z) {
-    const pillar = mat(0x6a242c, { roughness: 0.55 });
+    const pillar = mat(0x5a2430, { roughness: 0.55 });
     [-3.55, 3.55].forEach(function (x) {
       add(geos.box, pillar, x, 1.7, z, 0.55, 3.4, 0.55);
       collide(x, z, 0.55, 0.55);
       add(geos.sph, eave, x, 3.55, z, 0.22, 0.22, 0.22);
     });
-    add(geos.box, mat(0x8d2a32), 0, 3.35, z, 8.2, 0.42, 0.7);
+    add(geos.box, mat(0x7a2a34), 0, 3.35, z, 8.2, 0.42, 0.7);
     add(geos.box, eave, 0, 3.7, z, 9, 0.12, 1.05);
-    add(geos.box, mat(0xf2d48a, { emissive: 0x886622, emissiveIntensity: 0.25, metalness: 0.4, roughness: 0.35 }), 0, 3.95, z, 2.2, 0.28, 0.28);
+    add(geos.box, mat(0xf0d48a, { emissive: 0x886622, emissiveIntensity: 0.25, metalness: 0.4, roughness: 0.35 }), 0, 3.95, z, 2.2, 0.28, 0.28);
   }
   gate(-7.5);
   gate(-40.5);
@@ -921,22 +835,27 @@
       add(geos.cyl, wood, x + p[0], 0.34, z + p[1], 0.06, 0.68, 0.06);
     });
     collide(x, z, 1.55, 0.95);
-    add(geos.sph, mat(0xe07a2a, { roughness: 0.55 }), x - 0.35, 0.95, z, 0.16, 0.16, 0.16);
-    add(geos.sph, mat(0xe07a2a, { roughness: 0.55 }), x - 0.12, 0.95, z + 0.12, 0.16, 0.16, 0.16);
-    add(geos.sph, mat(0xf0a040, { roughness: 0.5 }), x - 0.22, 1.18, z + 0.02, 0.15, 0.15, 0.15);
-    add(geos.cyl, mat(0xf4efe4, { roughness: 0.4 }), x + 0.38, 0.95, z, 0.14, 0.28, 0.14);
+    // Fruit laid out side by side on the table — not stacked
+    add(geos.sph, mat(0xf0a070, { roughness: 0.55 }), x - 0.4, 0.92, z - 0.1, 0.14, 0.13, 0.14);
+    add(geos.sph, mat(0xe07080, { roughness: 0.55 }), x - 0.12, 0.92, z + 0.15, 0.14, 0.13, 0.14);
+    add(geos.sph, mat(0xd4a040, { roughness: 0.5 }), x + 0.18, 0.92, z - 0.05, 0.13, 0.12, 0.13);
+    add(geos.cyl, mat(0xe8e4dc, { roughness: 0.4 }), x + 0.45, 0.95, z + 0.12, 0.12, 0.24, 0.12);
   }
   stall(3.35, -12.2);
   stall(-3.25, -23.5);
   stall(3.3, -44.2);
   stall(-3.2, -58.5);
 
-  const beamMat = mat(0x3a2618, { roughness: 0.7 });
+  const beamMat = mat(0x28202a, { roughness: 0.7 });
   const lanterns = [];
   const banners = [];
-  const lanternBody = mat(0xd32630, { emissive: 0xff2c38, emissiveIntensity: 0.62, roughness: 0.38 });
-  const lanternCap = mat(0xf0d48a, { metalness: 0.45, roughness: 0.32, emissive: 0xaa7722, emissiveIntensity: 0.2 });
-  const tasselMat = mat(0xf2d78c, { emissive: 0xcc8833, emissiveIntensity: 0.25, roughness: 0.4 });
+  // Lanterns: true cinnabar red, not orange
+  const lanternBody = mat(0xc4222e, { emissive: 0xff2840, emissiveIntensity: 0.55, roughness: 0.38 });
+  const lanternCap = mat(0xe8d080, { metalness: 0.45, roughness: 0.32, emissive: 0xaa7722, emissiveIntensity: 0.2 });
+  const tasselMat = mat(0xe8d080, { emissive: 0xcc8833, emissiveIntensity: 0.25, roughness: 0.4 });
+  lanternBody.userData.baseEmissive = 0.55;
+  lanternCap.userData.baseEmissive = 0.2;
+  tasselMat.userData.baseEmissive = 0.25;
   function lantern(x, y, z) {
     const g = new THREE.Group();
     const body = new THREE.Mesh(geos.cyl, lanternBody);
@@ -965,16 +884,15 @@
     lantern(-2.35, 3.55, z);
     lantern(2.35, 3.55, z);
     if (((z / 5) | 0) % 2 === 0) {
-      const banner = add(geos.box, mat(0xb4332a, { roughness: 0.5, emissive: 0x661116, emissiveIntensity: 0.2 }), 0, 3.35, z, 0.55, 1.15, 0.05);
-      banner.userData.baseZ = z;
+      const banner = add(geos.box, mat(0xa42830, { roughness: 0.5, emissive: 0x551018, emissiveIntensity: 0.2 }), 0, 3.35, z, 0.55, 1.15, 0.05);
       banners.push(banner);
     }
   }
 
   function tree(x, z) {
     add(geos.cyl, wood, x, 0.7, z, 0.12, 1.4, 0.12);
-    add(geos.cone, mat(0x1e4a34, { roughness: 0.85 }), x, 1.7, z, 0.55, 1.1, 0.55);
-    add(geos.cone, mat(0x246044, { roughness: 0.85 }), x, 2.35, z, 0.4, 0.9, 0.4);
+    add(geos.cone, mat(0x1a3a30, { roughness: 0.85 }), x, 1.7, z, 0.55, 1.1, 0.55);
+    add(geos.cone, mat(0x1e4a3a, { roughness: 0.85 }), x, 2.35, z, 0.4, 0.9, 0.4);
     collide(x, z, 0.5, 0.5);
   }
   tree(-12.2, -22);
@@ -982,18 +900,67 @@
   tree(6.2, 2);
   tree(-6.3, -63);
 
-  add(geos.cyl, mat(0x5c5148, { roughness: 0.9 }), -9.4, 0.35, -30.5, 0.55, 0.7, 0.55);
-  add(geos.cyl, mat(0x2a2118), -9.4, 0.8, -30.5, 0.28, 0.35, 0.28);
-  const smokeMat = new THREE.MeshBasicMaterial({ color: 0xd9d0c4, transparent: true, opacity: 0.35, depthWrite: false });
+  // Secret inner room
+  function roomWall(x, z, w, d) {
+    add(geos.box, mat(0x2a2832, { roughness: 0.88 }), x, 1.65, z, w, 3.3, d);
+    collide(x, z, w, d);
+  }
+  roomWall(-17.92, -22.5, 9.7, 0.48);
+  roomWall(-17.92, -29.9, 9.7, 0.48);
+  roomWall(-22.6, -26.2, 0.48, 7.9);
+  add(geos.box, mat(0x1a1820, { roughness: 0.9 }), -18.1, 0.05, -26.2, 8.6, 0.08, 6.6);
+  add(geos.box, mat(0x6a2430, { roughness: 0.6 }), -19.4, 0.1, -26.2, 3.4, 0.04, 2.4);
+  add(geos.box, wood, -18.1, 3.2, -26.2, 9.2, 0.16, 7.2);
+  add(geos.box, eave, -18.1, 3.32, -26.2, 9.5, 0.06, 7.5);
+
+  const cream = mat(0xe8e0d0, { roughness: 0.82 });
+  const horn = mat(0x5a4030, { roughness: 0.48 });
+  const shrine = new THREE.Group();
+  function bit(geo, material, x, y, z, sx, sy, sz, rz) {
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    if (rz) m.rotation.z = rz;
+    shrine.add(m);
+  }
+  bit(geos.box, wood, 0, 0.48, 0, 1.5, 0.12, 0.7);
+  bit(geos.cyl, wood, -0.6, 0.24, -0.25, 0.06, 0.48, 0.06);
+  bit(geos.cyl, wood, 0.6, 0.24, -0.25, 0.06, 0.48, 0.06);
+  bit(geos.cyl, wood, -0.6, 0.24, 0.25, 0.06, 0.48, 0.06);
+  bit(geos.cyl, wood, 0.6, 0.24, 0.25, 0.06, 0.48, 0.06);
+  bit(geos.box, cream, 0, 0.95, 0, 0.42, 0.36, 0.62);
+  bit(geos.box, cream, 0, 1.22, 0.34, 0.26, 0.24, 0.28);
+  bit(geos.cone, horn, -0.1, 1.42, 0.4, 0.05, 0.28, 0.05, 0.4);
+  bit(geos.cone, horn, 0.1, 1.42, 0.4, 0.05, 0.28, 0.05, -0.4);
+  shrine.position.set(-20.7, 0, -26.2);
+  scene.add(shrine);
+  collide(-20.7, -26.2, 1.5, 0.8);
+
+  const secretSeal = new THREE.Mesh(
+    geos.torus,
+    mat(0xf0d48a, { emissive: 0xffcc77, emissiveIntensity: 0.85, metalness: 0.5, roughness: 0.28 })
+  );
+  secretSeal.position.set(-20.7, 1.85, -26.2);
+  scene.add(secretSeal);
+  const roomLight = new THREE.PointLight(0xffa070, 1.0, 9, 2);
+  roomLight.position.set(-18.2, 2.4, -26.2);
+  scene.add(roomLight);
+  lantern(-12.15, 2.45, -26.2);
+  lantern(-16.4, 2.55, -26.2);
+  add(geos.box, mat(0xa42830, { roughness: 0.5, emissive: 0x551018, emissiveIntensity: 0.25 }), -16.8, 2.15, -24.6, 0.08, 0.9, 0.42);
+  add(geos.box, mat(0xa42830, { roughness: 0.5, emissive: 0x551018, emissiveIntensity: 0.25 }), -16.8, 2.15, -27.8, 0.08, 0.9, 0.42);
+
+  // Incense
+  add(geos.cyl, mat(0x4a4840, { roughness: 0.9 }), -9.4, 0.35, -30.5, 0.55, 0.7, 0.55);
+  add(geos.cyl, mat(0x1e1820), -9.4, 0.8, -30.5, 0.28, 0.35, 0.28);
+  const smokeMat = new THREE.MeshBasicMaterial({ color: 0xc8d0d8, transparent: true, opacity: 0.3, depthWrite: false });
   const smokes = [];
   for (let i = 0; i < 3; i++) {
-    const s = add(geos.sph, smokeMat, -9.4, 1.15 + i * 0.35, -30.5, 0.12, 0.12, 0.12);
-    smokes.push(s);
+    smokes.push(add(geos.sph, smokeMat, -9.4, 1.15 + i * 0.35, -30.5, 0.12, 0.12, 0.12));
   }
 
-  const cream = mat(0xf3e6c8, { roughness: 0.82 });
-  const horn = mat(0x6a4630, { roughness: 0.48 });
-  const hoof = mat(0x241810);
+  // Big goat statue
+  const hoof = mat(0x1a1410);
   const goat = new THREE.Group();
   function part(geo, material, x, y, z, sx, sy, sz, rz, rx) {
     const m = new THREE.Mesh(geo, material);
@@ -1002,7 +969,6 @@
     if (rz) m.rotation.z = rz;
     if (rx) m.rotation.x = rx;
     goat.add(m);
-    return m;
   }
   part(geos.box, cream, 0, 1.15, 0, 0.72, 0.68, 1.25);
   part(geos.box, cream, 0, 1.55, 0.62, 0.36, 0.48, 0.4);
@@ -1014,7 +980,7 @@
   part(geos.cone, horn, 0.16, 2.25, 0.78, 0.08, 0.48, 0.08, -0.35);
   part(geos.sph, cream, 0, 1.28, -0.72, 0.16, 0.16, 0.16);
   part(geos.cone, cream, 0, 1.42, 1.28, 0.07, 0.28, 0.07, 0, 3.1);
-  const eye = mat(0x1a100c);
+  const eye = mat(0x12100c);
   part(geos.sph, eye, -0.14, 1.96, 1.2, 0.045, 0.045, 0.045);
   part(geos.sph, eye, 0.14, 1.96, 1.2, 0.045, 0.045, 0.045);
   [[-0.24, 0.38], [0.24, 0.38], [-0.24, -0.32], [0.24, -0.32]].forEach(function (p) {
@@ -1023,14 +989,12 @@
   });
   goat.position.set(0, 0.55, -72.6);
   scene.add(goat);
-  add(geos.cyl, mat(0x6a5a48, { roughness: 0.92 }), 0, 0.28, -72.6, 1.45, 0.55, 1.45);
+  add(geos.cyl, mat(0x4a4850, { roughness: 0.92 }), 0, 0.28, -72.6, 1.45, 0.55, 1.45);
   collide(0, -72.6, 2.1, 2.2);
   add(geos.box, eave, 0, 0.62, -72.6, 2.5, 0.08, 2.5);
 
-  const moonMesh = new THREE.Mesh(
-    geos.sph,
-    new THREE.MeshBasicMaterial({ color: 0xfff3d2, fog: false })
-  );
+  // Cool moon + stars
+  const moonMesh = new THREE.Mesh(geos.sph, new THREE.MeshBasicMaterial({ color: 0xe8f0ff, fog: false }));
   moonMesh.position.set(10, 18, -30);
   moonMesh.scale.set(3.2, 3.2, 3.2);
   scene.add(moonMesh);
@@ -1043,8 +1007,7 @@
     starPos[i * 3 + 2] = -70 + Math.random() * 90;
   }
   starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
-  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xfff6e4, size: 0.08, fog: false }));
-  scene.add(stars);
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xd8e4f8, size: 0.08, fog: false })));
 
   const emberGeo = new THREE.BufferGeometry();
   const emberCount = 36;
@@ -1057,23 +1020,164 @@
     emberPos[i * 3 + 2] = emberBase[i].z;
   }
   emberGeo.setAttribute("position", new THREE.BufferAttribute(emberPos, 3));
-  scene.add(new THREE.Points(emberGeo, new THREE.PointsMaterial({
-    color: 0xffb060, size: 0.07, transparent: true, opacity: 0.85, depthWrite: false
-  })));
+  const emberMat = new THREE.PointsMaterial({
+    color: 0xff8860, size: 0.07, transparent: true, opacity: 0.8, depthWrite: false
+  });
+  scene.add(new THREE.Points(emberGeo, emberMat));
 
+  // Single-sphere peaches in exclusive lanes — never stacked
+  const FRUIT = 10;
+  const fruitMat = new THREE.MeshStandardMaterial({
+    color: 0xf0a070, emissive: 0x8a4030, emissiveIntensity: 0.22, roughness: 0.5, metalness: 0.04
+  });
+  const fruits = [];
+  function respawnFruit(fr) {
+    const lane = (fr.id / FRUIT) * Math.PI * 2;
+    const r = 4 + fr.id * 0.7;
+    fr.x = px + Math.cos(lane) * r;
+    fr.z = pz + Math.sin(lane) * r;
+    fr.y = 5 + fr.id * 0.85;
+    fr.vx = Math.cos(lane + 0.9) * 0.3;
+    fr.vz = Math.sin(lane + 0.9) * 0.3;
+    fr.vy = 0.9 + fr.id * 0.04;
+    fr.life = 1;
+  }
+  for (let i = 0; i < FRUIT; i++) {
+    const body = new THREE.Mesh(geos.sph, fruitMat);
+    body.scale.set(0.14, 0.13, 0.14);
+    body.visible = false;
+    scene.add(body);
+    fruits.push({
+      mesh: body,
+      id: i,
+      x: 0,
+      y: 12,
+      z: 0,
+      vy: 1,
+      vx: 0,
+      vz: 0,
+      spin: 0.8 + Math.random(),
+      life: 1
+    });
+  }
+
+  // Snow
+  const SNOW = 260;
+  const snowGeo = new THREE.BufferGeometry();
+  const snowPos = new Float32Array(SNOW * 3);
+  const snowCol = new Float32Array(SNOW * 3);
+  const flakes = [];
+  for (let i = 0; i < SNOW; i++) {
+    const ahead = 2 + Math.random() * 16;
+    const flake = {
+      x: (Math.random() - 0.5) * 18,
+      y: 2.2 + Math.random() * 9,
+      z: 7.2 - ahead,
+      vy: 1.15 + Math.random() * 1.7,
+      ph: Math.random() * 6.28,
+      spin: 0.6 + Math.random() * 1.4
+    };
+    flakes.push(flake);
+    snowPos[i * 3] = flake.x;
+    snowPos[i * 3 + 1] = flake.y;
+    snowPos[i * 3 + 2] = flake.z;
+    const pink = Math.random() < 0.1;
+    snowCol[i * 3] = pink ? 0.9 : 0.92;
+    snowCol[i * 3 + 1] = pink ? 0.58 : 0.95;
+    snowCol[i * 3 + 2] = pink ? 0.66 : 1;
+  }
+  snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
+  snowGeo.setAttribute("color", new THREE.BufferAttribute(snowCol, 3));
+  const snowMat = new THREE.PointsMaterial({
+    size: 0.22, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, sizeAttenuation: true
+  });
+  const snowPoints = new THREE.Points(snowGeo, snowMat);
+  snowPoints.frustumCulled = false;
+  scene.add(snowPoints);
+
+  const puffMat = new THREE.MeshBasicMaterial({ color: 0xe8f0ff, transparent: true, opacity: 0.8, depthWrite: false });
+  const puffs = [];
+  for (let i = 0; i < 16; i++) {
+    const mesh = new THREE.Mesh(geos.sph, puffMat);
+    const s = 0.05 + (i % 4) * 0.018;
+    mesh.scale.set(s, s * 0.72, s);
+    scene.add(mesh);
+    puffs.push({
+      mesh: mesh,
+      x: (Math.random() - 0.5) * 10,
+      y: 3 + Math.random() * 6,
+      z: 7.2 - (3 + Math.random() * 12),
+      vy: 0.7 + Math.random() * 0.8,
+      ph: Math.random() * 6
+    });
+  }
+
+  const petalCount = 18;
+  const petalGeo = new THREE.BoxGeometry(0.22, 0.03, 0.12);
+  const petalMat = new THREE.MeshBasicMaterial({
+    color: 0xc4283a, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide
+  });
+  const petals = new THREE.InstancedMesh(petalGeo, petalMat, petalCount);
+  petals.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  petals.frustumCulled = false;
+  const petalDummy = new THREE.Object3D();
+  const petalData = [];
+  for (let i = 0; i < petalCount; i++) {
+    petalData.push({
+      x: (Math.random() - 0.5) * 12,
+      y: 3 + Math.random() * 6.5,
+      z: 7.2 - (2 + Math.random() * 14),
+      vy: 0.55 + Math.random() * 0.7,
+      rx: Math.random() * 6,
+      ry: Math.random() * 6,
+      spin: 1.2 + Math.random() * 2.2
+    });
+  }
+  scene.add(petals);
+
+  const streakCount = 12;
+  const streakMat = new THREE.MeshBasicMaterial({ color: 0xd0e0f0, transparent: true, opacity: 0, depthWrite: false });
+  const streaks = new THREE.InstancedMesh(geos.box, streakMat, streakCount);
+  streaks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  streaks.frustumCulled = false;
+  const streakDummy = new THREE.Object3D();
+  const streakData = [];
+  for (let i = 0; i < streakCount; i++) {
+    streakData.push({
+      x: (Math.random() - 0.5) * 14,
+      y: 0.8 + Math.random() * 4.5,
+      z: (Math.random() - 0.5) * 16,
+      v: 8 + Math.random() * 6
+    });
+  }
+  scene.add(streaks);
+
+  const fogCalm = new THREE.Color(0x0c1524);
+  const fogGust = new THREE.Color(0x1a2838);
+  const fogNow = new THREE.Color();
+
+  function recycleFlake(flake) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 2 + Math.random() * 14;
+    flake.x = px + Math.cos(a) * r;
+    flake.z = pz + Math.sin(a) * r;
+    flake.y = 7 + Math.random() * 6;
+  }
+
+  // Red envelope
   const envelope = new THREE.Group();
-  const envMat = mat(0xe4252e, { emissive: 0xff3340, emissiveIntensity: 0.55, roughness: 0.34 });
+  const envMat = mat(0xc4222e, { emissive: 0xff2840, emissiveIntensity: 0.55, roughness: 0.34 });
   const body = new THREE.Mesh(geos.box, envMat);
   body.scale.set(0.74, 1.08, 0.07);
   const flap = new THREE.Mesh(geos.cone, lanternCap);
   flap.scale.set(0.32, 0.2, 0.08);
   flap.rotation.x = Math.PI;
   flap.position.set(0, 0.32, 0.02);
-  const seal = new THREE.Mesh(geos.cyl, mat(0xf6d78a, { metalness: 0.55, roughness: 0.28, emissive: 0xffcc66, emissiveIntensity: 0.55 }));
+  const seal = new THREE.Mesh(geos.cyl, mat(0xf0d48a, { metalness: 0.55, roughness: 0.28, emissive: 0xffcc66, emissiveIntensity: 0.55 }));
   seal.scale.set(0.16, 0.05, 0.16);
   seal.rotation.x = Math.PI / 2;
   seal.position.set(0, -0.02, 0.07);
-  const diamond = new THREE.Mesh(geos.box, mat(0x9a1e24, { emissive: 0xff4450, emissiveIntensity: 0.35 }));
+  const diamond = new THREE.Mesh(geos.box, mat(0x8a1e28, { emissive: 0xff4450, emissiveIntensity: 0.35 }));
   diamond.scale.set(0.1, 0.1, 0.025);
   diamond.rotation.z = Math.PI / 4;
   diamond.position.set(0, -0.02, 0.1);
@@ -1088,6 +1192,23 @@
   envLight.position.set(0, 0.4, 0.4);
   envelope.add(body, flap, seal, diamond, beam, ring, envLight);
   scene.add(envelope);
+
+  // Cold mist wall
+  const mistGroup = new THREE.Group();
+  const mistMats = [];
+  for (let i = 0; i < 5; i++) {
+    const mm = new THREE.MeshBasicMaterial({
+      color: i % 2 ? 0x1a3048 : 0x0c1828,
+      transparent: true, opacity: 0.16 + i * 0.05,
+      depthWrite: false, side: THREE.DoubleSide, fog: false
+    });
+    mistMats.push(mm);
+    const slab = new THREE.Mesh(geos.box, mm);
+    slab.scale.set(42, 8.5, 1.4);
+    slab.position.set((i - 2) * 0.15, 3.1, i * 1.35);
+    mistGroup.add(slab);
+  }
+  scene.add(mistGroup);
 
   function placeEnvelope(index) {
     const s = SPOTS[index];
@@ -1117,31 +1238,34 @@
     }
   }
 
-  const qa = new URLSearchParams(location.search).has("qa") || true;
-  if (qa) {
-    window.__controlsTest = {
-      getYaw: function () { return yaw; },
-      getSpeed: function () { return horizSpeed; },
-      getPos: function () { return { x: px, z: pz }; },
-      setKeys: function (codes) {
-        keys.clear();
-        (codes || []).forEach(function (c) { keys.add(c); });
-      },
-      setYaw: function (y) { yaw = y; pitch = 0; },
-      setPos: function (x, z) { px = x; pz = z; },
-      forcePlay: function () {
-        mode = "play";
-        show("play");
-      }
-    };
-  }
-
   let last = performance.now();
   function frame(now) {
     let dt = (now - last) / 1000;
     last = now;
     if (dt > 0.1) dt = 0.1;
     const t = now / 1000;
+
+    weatherLeft -= dt;
+    if (weatherLeft <= 0) {
+      if (gustWant < 0.5) {
+        gustWant = 1;
+        windTarget = (Math.random() < 0.5 ? -1 : 1) * (3.8 + Math.random() * 1.1);
+        weatherLeft = 3.4 + Math.random() * 1.4;
+      } else {
+        gustWant = 0;
+        windTarget = (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.45);
+        weatherLeft = 4.5 + Math.random() * 3.5;
+        gustPlayed = false;
+      }
+    }
+    const blend = 1 - Math.exp(-dt * 1.8);
+    gustAmt += (gustWant - gustAmt) * blend;
+    wind += (windTarget - wind) * blend;
+    if (gustAmt > 0.72 && !gustPlayed) {
+      gustPlayed = true;
+      tone(160, 0.45, 0, "triangle", 0.018);
+      tone(78, 0.55, 0.04, "sine", 0.022);
+    }
 
     if (mode === "play") elapsed += dt;
 
@@ -1165,18 +1289,63 @@
     const rx = Math.cos(yaw);
     const rz = -Math.sin(yaw);
     const spd = 6;
+    const shove = wind * 1.05;
     const vx = (fx * forwardAmt + rx * strafeAmt) * spd;
     const vz = (fz * forwardAmt + rz * strafeAmt) * spd;
-    horizSpeed = Math.hypot(vx, vz);
-    if (mode === "play") tryMove(px + vx * dt, pz + vz * dt);
+    const walkSpeed = Math.hypot(vx, vz);
+    horizSpeed = Math.hypot(vx + shove, vz);
+    if (mode === "play") {
+      tryMove(px + (vx + shove) * dt, pz + vz * dt);
+      const retreat = vz > 0.35;
+      const idle = walkSpeed < 0.7;
+      let mistSpeed = 1.75 + found * 0.42 + gustAmt * 1.15;
+      if (idle) mistSpeed = 3.15 + found * 0.32;
+      if (retreat) mistSpeed = 3.7 + found * 0.32;
+      if (blessing > 0) {
+        blessing -= dt;
+        mistSpeed *= 0.4;
+      }
+      mistZ -= mistSpeed * dt;
+      if (mistHitCd > 0) mistHitCd -= dt;
+      if (mistHitCd <= 0 && mistZ <= pz) {
+        elapsed += 15;
+        tryMove(px, pz - 4.2);
+        mistZ = pz + 8;
+        mistHitCd = 1.7;
+        chillFlash = 1;
+        notice = "The cold caught you  ·  +15s";
+        noticeT = 1.7;
+        tone(110, 0.28, 0, "sawtooth", 0.04);
+        tone(82, 0.36, 0.05, "sine", 0.04);
+      }
+      if (!secretFound && px < -14.7 && px > -22.3 && pz < -23.1 && pz > -29.5) {
+        secretFound = true;
+        blessing = 24;
+        score += 50;
+        mistZ = Math.max(mistZ, pz + 16);
+        notice = "Inner room  ·  the mist falls back";
+        noticeT = 2.6;
+        secretT = 9;
+        document.getElementById("secret-note").hidden = false;
+        updateHud();
+        tone(523, 0.12, 0, "triangle", 0.05);
+        tone(659, 0.14, 0.1, "triangle", 0.05);
+        tone(784, 0.2, 0.2, "sine", 0.05);
+      }
+    }
+    if (secretT > 0) {
+      secretT -= dt;
+      if (secretT <= 0) document.getElementById("secret-note").hidden = true;
+    }
 
-    const sway = reduceMotion ? 0 : 1;
+    const sway = reduceMotion ? 0.35 : 1;
+    const lean = wind * 0.05 * sway;
     for (let i = 0; i < lanterns.length; i++) {
-      lanterns[i].rotation.z = Math.sin(t * 1.15 + i * 0.7) * 0.09 * sway;
+      lanterns[i].rotation.z = Math.sin(t * 1.15 + i * 0.7) * 0.09 * sway + lean;
       lanterns[i].position.y = lanterns[i].userData.base + Math.sin(t * 1.4 + i) * 0.04 * sway;
     }
     for (let i = 0; i < banners.length; i++) {
-      banners[i].rotation.y = Math.sin(t * 0.9 + i) * 0.18 * sway;
+      banners[i].rotation.y = Math.sin(t * 0.9 + i) * 0.18 * sway + wind * 0.08;
     }
     for (let i = 0; i < smokes.length; i++) {
       smokes[i].position.y = 1.15 + ((t * 0.35 + i * 0.35) % 1.1);
@@ -1185,7 +1354,11 @@
       const attr = emberGeo.attributes.position;
       for (let i = 0; i < emberCount; i++) {
         emberBase[i].y += dt * 0.55;
+        emberBase[i].x += wind * dt * 0.35;
+        if (emberBase[i].x > 3.2) emberBase[i].x = -3.2;
+        if (emberBase[i].x < -3.2) emberBase[i].x = 3.2;
         if (emberBase[i].y > 3.4) emberBase[i].y = 0.2;
+        attr.setX(i, emberBase[i].x);
         attr.setY(i, emberBase[i].y);
       }
       attr.needsUpdate = true;
@@ -1193,7 +1366,143 @@
     if (envelope.visible) {
       envelope.rotation.y = t * 0.7;
       envelope.position.y = envelope.userData.baseY + Math.sin(t * 2.2) * (reduceMotion ? 0 : 0.1);
+      const edx = envelope.position.x - px;
+      const edz = envelope.position.z - pz;
+      const ed = Math.hypot(edx, edz);
+      const reach = gustAmt > 0.4 ? 4.8 : 7;
+      beam.visible = ed < reach;
+      ring.visible = ed < reach + 2.5;
+      envLight.intensity = ed < reach ? 1.15 : 0;
     }
+
+    const fall = (reduceMotion ? 0.45 : 1) * (1 + gustAmt * 1.35);
+    const snowAttr = snowGeo.attributes.position;
+    for (let i = 0; i < SNOW; i++) {
+      const flake = flakes[i];
+      flake.y -= flake.vy * fall * dt;
+      flake.x += (wind * (0.85 + flake.vy * 0.25) + Math.sin(t * flake.spin + flake.ph) * 0.35) * dt;
+      const dx = flake.x - px;
+      const dz = flake.z - pz;
+      if (flake.y < 0.08 || dx * dx + dz * dz > 20 * 20) recycleFlake(flake);
+      snowAttr.setXYZ(i, flake.x, flake.y, flake.z);
+    }
+    snowAttr.needsUpdate = true;
+    snowMat.opacity = 0.78 + gustAmt * 0.18;
+    snowMat.size = 0.22 + gustAmt * 0.1;
+
+    for (let i = 0; i < puffs.length; i++) {
+      const puff = puffs[i];
+      puff.y -= puff.vy * fall * dt;
+      puff.x += (wind * 0.9 + Math.sin(t * 1.4 + puff.ph) * 0.45) * dt;
+      const dx = puff.x - px;
+      const dz = puff.z - pz;
+      if (puff.y < 0.2 || dx * dx + dz * dz > 18 * 18) {
+        const a = (Math.random() - 0.5) * 1.4;
+        puff.x = px + Math.sin(a) * (2 + Math.random() * 7);
+        puff.z = pz - (3 + Math.random() * 12);
+        puff.y = 6 + Math.random() * 5;
+      }
+      puff.mesh.position.set(puff.x, puff.y, puff.z);
+    }
+
+    for (let i = 0; i < petalCount; i++) {
+      const p = petalData[i];
+      p.y -= p.vy * fall * dt;
+      p.x += wind * 1.15 * dt + Math.sin(t * 1.3 + i) * dt * 0.4;
+      p.rx += p.spin * dt;
+      p.ry += p.spin * 0.7 * dt;
+      const dx = p.x - px;
+      const dz = p.z - pz;
+      if (p.y < 0.15 || dx * dx + dz * dz > 18 * 18) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * 12;
+        p.x = px + Math.cos(a) * r;
+        p.z = pz + Math.sin(a) * r;
+        p.y = 6 + Math.random() * 5;
+      }
+      petalDummy.position.set(p.x, p.y, p.z);
+      petalDummy.rotation.set(p.rx, p.ry, wind * 0.25);
+      petalDummy.scale.set(1, 1, 1);
+      petalDummy.updateMatrix();
+      petals.setMatrixAt(i, petalDummy.matrix);
+    }
+    petals.instanceMatrix.needsUpdate = true;
+
+    streakMat.opacity = gustAmt * 0.45;
+    streaks.visible = gustAmt > 0.12;
+    const streakDir = wind >= 0 ? 1 : -1;
+    for (let i = 0; i < streakCount; i++) {
+      const s = streakData[i];
+      s.x += streakDir * s.v * (0.35 + gustAmt) * dt;
+      if (s.x > px + 12) s.x = px - 12;
+      if (s.x < px - 12) s.x = px + 12;
+      const dz = s.z - pz;
+      if (dz > 10 || dz < -10) s.z = pz + (Math.random() - 0.5) * 14;
+      streakDummy.position.set(s.x, s.y, s.z);
+      streakDummy.rotation.set(0, 0, 0);
+      streakDummy.scale.set(1.1 + gustAmt * 1.4, 0.025, 0.035);
+      streakDummy.updateMatrix();
+      streaks.setMatrixAt(i, streakDummy.matrix);
+    }
+    streaks.instanceMatrix.needsUpdate = true;
+
+    fogNow.copy(fogCalm).lerp(fogGust, gustAmt * 0.85);
+    scene.fog.color.copy(fogNow);
+    scene.background.copy(fogNow);
+    scene.fog.near = 11 - gustAmt * 5.5;
+    scene.fog.far = 46 - gustAmt * 18;
+    mistGroup.position.set(0, 0, mistZ);
+    for (let i = 0; i < mistMats.length; i++) {
+      mistMats[i].opacity = (0.14 + i * 0.045) + Math.sin(t * 1.7 + i) * 0.03;
+    }
+    chillFlash = Math.max(0, chillFlash - dt * 1.5);
+    const gap = mistZ - pz;
+    const danger = Math.max(0, Math.min(1, 1 - gap / 9));
+    els.chill.style.opacity = String(Math.min(1, danger * 0.88 + chillFlash * 0.65));
+
+    // Warm orange dies as the mist arrives
+    const warm = 1 - danger * 0.92;
+    for (let i = 0; i < streetLamps.length; i++) {
+      streetLamps[i].intensity = streetLamps[i].userData.base * warm;
+    }
+    lanternBody.emissiveIntensity = lanternBody.userData.baseEmissive * warm;
+    lanternCap.emissiveIntensity = lanternCap.userData.baseEmissive * warm;
+    tasselMat.emissiveIntensity = tasselMat.userData.baseEmissive * warm;
+    windowMat2.emissiveIntensity = windowMat2.userData.baseEmissive * warm;
+    windowMat.emissiveIntensity = windowMat.userData.baseEmissive * (0.55 + warm * 0.45);
+    emberMat.opacity = 0.15 + warm * 0.7;
+    emberMat.size = 0.04 + warm * 0.05;
+
+    // Peaches: one sphere each, exclusive lanes, gone before they hit the ground
+    const fruitFall = 0.45 + danger * 1.5 + gustAmt * 0.4;
+    const fruitShow = danger > 0.12;
+    for (let i = 0; i < FRUIT; i++) {
+      const fr = fruits[i];
+      if (!fruitShow) {
+        fr.mesh.visible = false;
+        continue;
+      }
+      if (!fr.mesh.visible) respawnFruit(fr);
+      fr.y -= fr.vy * fruitFall * dt * (reduceMotion ? 0.4 : 1);
+      fr.x += (wind * 0.35 + fr.vx) * dt;
+      fr.z += fr.vz * dt;
+      fr.mesh.rotation.y += fr.spin * dt * 0.4;
+      if (fr.y < 2.2) fr.life = Math.max(0, (fr.y - 1.5) / 0.7);
+      else fr.life = 1;
+      const fdx = fr.x - px;
+      const fdz = fr.z - pz;
+      if (fr.y < 1.55 || fr.life <= 0.05 || fdx * fdx + fdz * fdz > 18 * 18) {
+        respawnFruit(fr);
+      }
+      fr.mesh.visible = true;
+      fr.mesh.position.set(fr.x, fr.y, fr.z);
+      const s = 0.12 * fr.life * (0.9 + danger * 0.2);
+      fr.mesh.scale.set(s * 1.05, s, s * 1.05);
+    }
+    fruitMat.emissiveIntensity = 0.1 + danger * 0.3;
+
+    secretSeal.rotation.y = t * 0.9;
+    secretSeal.position.y = 1.85 + Math.sin(t * 1.6) * (reduceMotion ? 0 : 0.06);
 
     const bob = mode === "play" && horizSpeed > 0.4 && !reduceMotion ? Math.sin(t * 10) * 0.03 : 0;
     camera.position.set(px, eyeH + bob, pz);
@@ -1204,17 +1513,60 @@
       pz + (-Math.cos(yaw) * cp)
     );
     camera.lookAt(look);
+    if (!reduceMotion) camera.rotateZ(-wind * 0.014 * gustAmt);
+
+    const side = wind * Math.cos(yaw);
+    if (gustAmt > 0.45) {
+      els.weather.textContent = side > 0.35 ? "Gust from the left" : side < -0.35 ? "Gust from the right" : "Snow gust";
+      els.weather.classList.add("gust");
+    } else {
+      els.weather.textContent = "Light snow";
+      els.weather.classList.remove("gust");
+    }
 
     if (mode === "play" && envelope.visible) {
       const dx = envelope.position.x - px;
       const dz = envelope.position.z - pz;
       const dist = Math.hypot(dx, dz);
-      els.dist.textContent = dist < 2.2 ? "Step up to the envelope" : Math.round(dist) + " m to the envelope";
       const dotR = dx * Math.cos(yaw) - dz * Math.sin(yaw);
       const dotF = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
-      els.arrow.style.transform = "rotate(" + Math.atan2(dotR, dotF) + "rad)";
+      const bearing = Math.atan2(dotR, dotF);
+      const lull = gustAmt < 0.22;
+      if (lull && walkSpeed < 0.65) compassHold += dt;
+      else compassHold = 0;
+      if (compassHold > 0.9) {
+        shownBearing = bearing;
+        compassReady = true;
+        els.arrow.style.opacity = "1";
+      } else {
+        shownBearing = bearing + Math.sin(t * 9) * (lull ? 0.15 : 0.7);
+        els.arrow.style.opacity = lull ? "0.28" : "0.16";
+      }
+      els.arrow.style.transform = "rotate(" + shownBearing + "rad)";
+      if (noticeT > 0) {
+        noticeT -= dt;
+        els.dist.textContent = notice;
+      } else if (dist < 2.2) {
+        els.dist.textContent = "Step up to the envelope";
+      } else if (!lull) {
+        els.dist.textContent = "Wait for the lull, then hold still";
+      } else if (compassHold <= 0.9) {
+        els.dist.textContent = "Hold still. The compass is settling";
+      } else if (dist < 10) {
+        els.dist.textContent = "Nearby";
+      } else if (dist < 24) {
+        els.dist.textContent = "Somewhere ahead";
+      } else {
+        els.dist.textContent = "Far down the street";
+      }
     }
     if (mode === "play") {
+      const gapM = Math.max(0, mistZ - pz);
+      els.mist.textContent = gapM < 8 ? "Mist close" : "Mist " + Math.round(gapM) + " m";
+      els.mist.classList.toggle("warn", gapM < 8);
+      if (gapM < 6.5 && mistHitCd <= 0 && Math.floor(t / 1.25) !== Math.floor((t - dt) / 1.25)) {
+        tone(146, 0.07, 0, "sine", 0.016);
+      }
       els.timer.textContent = fmt(elapsed);
       collectIfNear();
     }
@@ -1224,7 +1576,6 @@
   }
   requestAnimationFrame(frame);
   show("start");
-  window.__ready = true;
 })();
 </script>
 </body>

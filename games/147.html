@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Red Envelope Market 3D — Festival Adventure</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#162b35;font-family:system-ui,Segoe UI,Arial;color:#fff} canvas{touch-action:none}
+canvas{display:block}#ui{position:fixed;inset:0;pointer-events:none}
+.panel{background:rgba(29,20,27,.9);border:1px solid rgba(255,213,112,.7);border-radius:13px;padding:10px 13px;box-shadow:0 5px 20px #0005}
+#header{position:absolute;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+#logo{font-weight:950;letter-spacing:.08em;color:#ffd76a;font-size:clamp(15px,2.5vw,23px)}#stats{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;font-weight:800}
+#mission{position:absolute;left:12px;top:85px;width:min(340px,calc(100vw - 24px));backdrop-filter:blur(8px)}
+#mission h3{margin:0 0 5px;color:#ffd76a}#mission p{margin:4px 0;line-height:1.35}
+#bottom{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
+#interact{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);display:none;text-align:center}
+#modal{position:absolute;display:none;left:50%;top:50%;transform:translate(-50%,-50%);width:min(510px,calc(100vw - 24px));pointer-events:auto;text-align:center}
+#modal h2{color:#ffd76a;margin:0 0 7px}#modal p{line-height:1.4;margin:8px 0}
+button{border:0;border-radius:9px;background:#ffd76a;color:#38232a;font-weight:900;padding:10px 15px;margin:4px;cursor:pointer;font-size:15px}
+button:hover{filter:brightness(1.08)}button.secondary{background:#e7d7c2}button:disabled{opacity:.5;cursor:not-allowed}
+input{width:125px;padding:10px;border:2px solid #ffd76a;border-radius:8px;font-size:18px;text-align:center}
+#toast{position:absolute;top:47%;left:50%;transform:translate(-50%,-50%);display:none;background:#241922;border:1px solid #ffd76a;border-radius:12px;padding:13px 18px;text-align:center;font-weight:850;max-width:85vw}
+#start{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:18px;background:linear-gradient(#152b39d9,#15212beF)}
+#start .card{max-width:760px;background:linear-gradient(145deg,#38212a,#171e2b);border:1px solid #e9bd67;border-radius:24px;padding:30px;text-align:center;box-shadow:0 24px 90px #000b;backdrop-filter:blur(12px)}
+#start h1{font-size:clamp(30px,6vw,49px);color:#ffd76a;margin:0 0 8px}#start p{line-height:1.5}
+#mobile{position:fixed;right:12px;bottom:12px;display:none;grid-template-columns:repeat(3,47px);gap:3px;pointer-events:auto}
+#mobile button{width:47px;height:47px;padding:0;margin:0;font-size:19px;opacity:.85}
+#mobile .empty{visibility:hidden}
+#help{position:absolute;right:12px;top:85px;width:220px;font-size:12px;line-height:1.55;backdrop-filter:blur(8px)}
+@media(max-width:700px){#help{display:none}#mission{top:105px;width:235px;font-size:12px}#bottom{left:12px;transform:none;right:165px;white-space:normal;font-size:12px}#mobile{display:grid}}
+</style>
+</head>
+<body>
+<div id="start"><div class="card">
+<h1>🧧 Red Envelope Market</h1><p><b>FESTIVAL ADVENTURE · ENHANCED 3D EDITION</b></p>
+<p>Explore a handcrafted Lunar New Year town with smoother third-person movement, detailed shopfronts, lantern-lit streets, animated characters, hidden red envelopes and hands-on maths missions.</p>
+<p><b>Keyboard:</b> WASD / arrow keys to move · Mouse to orbit camera · E to interact · Shift to jog</p>
+<p><b>Activities:</b> market shopping · envelope hunt · dumpling kitchen · gift delivery · math missions · bottle-pop arcade</p>
+<button id="startBtn">ENTER THE MARKET</button>
+</div></div>
+<div id="ui">
+ <div id="header"><div class="panel"><div id="logo">🧧 RED ENVELOPE MARKET</div><small>Third-person 3D adventure · 11 activities</small></div>
+ <div id="stats"><div class="panel">🪙 <span id="coins">0</span></div><div class="panel">🧧 <span id="envelopes">0</span>/8</div><div class="panel">⭐ <span id="missions">0</span>/11</div></div></div>
+ <div id="mission" class="panel"><h3 id="missionTitle">Welcome!</h3><p id="missionText">Explore the town and find activities.</p><small id="missionSub">Walk up to a character or glowing item.</small></div>
+ <div id="help" class="panel"><b>HOW TO PLAY</b><br>WASD / arrows: move<br>Mouse drag: orbit camera<br>Shift: jog<br>E: interact / collect<br>Scroll: zoom camera<br>Click bottle targets in the Bottle Pop Arcade.<br><br>Try the dumpling kitchen and delivery route!</div>
+ <div id="interact" class="panel">Press <b>E</b> to interact</div>
+ <div id="bottom" class="panel">WASD move · Mouse orbit · E interact · Shift jog · Click bottles at arcade</div>
+ <div id="modal" class="panel"><h2 id="modalTitle">Activity</h2><p id="modalText"></p><div id="modalControls"></div><p id="modalFeedback"></p><button id="modalClose" class="secondary">Close</button></div>
+ <div id="toast"></div>
+</div>
+<div id="mobile">
+ <div class="empty"></div><button data-key="ArrowUp">▲</button><div class="empty"></div>
+ <button data-key="ArrowLeft">◀</button><button data-key="ArrowDown">▼</button><button data-key="ArrowRight">▶</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=> {
+const $=id=>document.getElementById(id);
+let scene,camera,renderer,clock,player,camYaw=0,camPitch=.22,camDist=7,coins=0,envelopes=0,done=0,active=null,modalOpen=false,near=null,mouseDown=false,lastX=0,lastY=0;
+const keys={},targets=[],pickups=[],finished=new Set(),bottleTargets=[],delivery={started:false,step:0};let playerVelocity=new THREE.Vector3(),walkPhase=0,bottleRound=false,bottleScore=0;
+const missions=[
+ {name:"Dumpling Kitchen",type:"quiz",q:"A tray has 4 dumplings. You prepare 3 trays. How many dumplings?",a:12,fact:"Dumplings are a popular Lunar New Year food in many parts of China. Their shape is sometimes linked with old ingots."},
+ {name:"Lantern Workshop",type:"quiz",q:"There are 9 red lanterns and 6 gold lanterns. How many lanterns altogether?",a:15,fact:"Red lanterns are commonly used as festive decorations during Lunar New Year."},
+ {name:"Fruit Seller",type:"quiz",q:"You have 30 coins and spend 12 on oranges. How many coins remain?",a:18,fact:"Oranges and tangerines are popular gifts in some communities and can symbolize good fortune."},
+ {name:"Lucky Cake Cart",type:"quiz",q:"One rice cake costs 7 coins. What do 4 cakes cost?",a:28,fact:"Niangao is a sticky rice cake enjoyed by some families around Lunar New Year."},
+ {name:"Paper-Cut Artist",type:"quiz",q:"You make 8 paper-cuts, then make 5 more. How many do you have?",a:13,fact:"Paper-cut decorations are traditionally displayed on windows and doors for festivals."},
+ {name:"Tea House",type:"quiz",q:"The tea house has 20 cups. Guests use 9. How many cups are left?",a:11,fact:"Serving tea to relatives and guests is an important custom in many Chinese households."},
+ {name:"Calligraphy Booth",type:"quiz",q:"A lucky card costs 5 coins. You buy 3. What is the total?",a:15,fact:"福 (fú) means good fortune or blessing and is often displayed for Lunar New Year."},
+ {name:"Flower Market",type:"quiz",q:"There are 7 peach branches and 8 plum branches. How many branches?",a:15,fact:"Peach blossoms, plum blossoms and other flowers are New Year decorations in different regions."},
+ {name:"Gift Delivery",type:"delivery",q:"Deliver the gift basket to the family house marked with a glowing ring.",fact:"Giving gifts and visiting family are part of Lunar New Year celebrations for many people."},
+ {name:"Red Envelope Hunt",type:"hunt",q:"Find and collect all 8 glowing red envelopes around the market.",fact:"Red envelopes, called hongbao, are traditionally given with good wishes and blessings."},
+ {name:"Bottle Pop Arcade",type:"arcade",q:"Tap the empty plastic bottle targets in the festival arcade. Clear all 6 to win!",fact:"This is a virtual carnival-style target game. The targets are empty plastic bottles; no real weapons or real-world activity are involved."}
+];
+function material(c,rough=.8){return new THREE.MeshStandardMaterial({color:c,roughness:rough});}
+function canvasTexture(draw,w=512,h=512){const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');draw(ctx,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;}
+const plasterTexture=canvasTexture((ctx,w,h)=>{ctx.fillStyle='#d7b78e';ctx.fillRect(0,0,w,h);for(let i=0;i<2400;i++){const x=Math.random()*w,y=Math.random()*h,a=Math.random()*.09;ctx.fillStyle=`rgba(65,39,24,${a})`;ctx.fillRect(x,y,1+Math.random()*4,1+Math.random()*3);}for(let y=0;y<h;y+=64){ctx.fillStyle='rgba(255,245,220,.13)';ctx.fillRect(0,y,w,2);}},512,512);
+const woodTexture=canvasTexture((ctx,w,h)=>{ctx.fillStyle='#805036';ctx.fillRect(0,0,w,h);for(let y=0;y<h;y+=18){ctx.fillStyle=y%36?'rgba(38,20,12,.22)':'rgba(238,179,111,.18)';ctx.fillRect(0,y,w,3);}for(let x=35;x<w;x+=95){ctx.fillStyle='rgba(35,18,12,.28)';ctx.fillRect(x,0,3,h);}},512,512);
+function texturedBox(w,h,d,texture,x,y,z,repeatX=1,repeatY=1){const tex=texture.clone();tex.needsUpdate=true;tex.repeat.set(repeatX,repeatY);const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({map:tex,roughness:.88}));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;}
+function lantern(x,y,z,scale=1){const g=new THREE.Group();const red=new THREE.MeshStandardMaterial({color:0xd82b35,roughness:.45,metalness:.05});const body=new THREE.Mesh(new THREE.SphereGeometry(.42*scale,20,16),red);body.scale.y=1.18;g.add(body);for(const yy of [-.43,.43]){const cap=new THREE.Mesh(new THREE.CylinderGeometry(.16*scale,.16*scale,.09*scale,12),material(0xe9b95c));cap.position.y=yy*scale;g.add(cap);}const tassel=new THREE.Mesh(new THREE.CylinderGeometry(.018,.012,.35*scale,7),material(0xe9b95c));tassel.position.y=-.78*scale;g.add(tassel);g.position.set(x,y,z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(g);return g;}
+
+function cube(w,h,d,c,x,y,z,cast=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(c));m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;scene.add(m);return m;}
+function cyl(rt,rb,h,c,x,y,z){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,16),material(c));m.position.set(x,y,z);m.castShadow=true;scene.add(m);return m;}
+function sphere(r,c,x,y,z){const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),material(c));m.position.set(x,y,z);m.castShadow=true;scene.add(m);return m;}
+function label(text,x,y,z){const c=document.createElement('canvas'),ctx=c.getContext('2d');c.width=512;c.height=128;ctx.fillStyle='#291b22';ctx.fillRect(0,0,512,128);ctx.strokeStyle='#ffd76a';ctx.lineWidth=7;ctx.strokeRect(4,4,504,120);ctx.fillStyle='#ffd76a';ctx.font='bold 39px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,65);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));sp.scale.set(4.3,1.08,1);sp.position.set(x,y,z);scene.add(sp);}
+function makePerson(x,z,shirt=0x287d75){
+ const g=new THREE.Group(), skin=material(0xe8bd9b), dark=material(0x282127), cloth=material(shirt), pants=material(0x303746), shoe=material(0x332a2a);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.29,.62,7,14),cloth);torso.position.y=1.12;torso.castShadow=true;g.add(torso);
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.18,12),skin);neck.position.y=1.55;g.add(neck);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.255,24,18),skin);head.scale.set(.9,1.12,.9);head.position.y=1.78;head.castShadow=true;g.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.265,24,16),dark);hair.scale.set(1,.68,1);hair.position.set(0,1.99,-.025);g.add(hair);
+ const fringe=new THREE.Mesh(new THREE.SphereGeometry(.17,16,10),dark);fringe.scale.set(1,.45,.5);fringe.position.set(0,1.91,.19);g.add(fringe);
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.045,12,10),skin);nose.scale.set(.7,.8,.8);nose.position.set(0,1.755,.244);g.add(nose);
+ const mouth=new THREE.Mesh(new THREE.BoxGeometry(.075,.012,.012),material(0x8b4b4b));mouth.position.set(0,1.69,.228);g.add(mouth);
+ const collar=new THREE.Mesh(new THREE.TorusGeometry(.13,.025,7,18),material(0xf0d7b2));collar.position.y=1.43;collar.rotation.x=Math.PI/2;g.add(collar);
+ const shirtSeam=new THREE.Mesh(new THREE.BoxGeometry(.018,.55,.012),material(0xead4ac));shirtSeam.position.set(0,1.1,.286);g.add(shirtSeam);
+ for(const side of [-1,1]){
+   const ear=new THREE.Mesh(new THREE.SphereGeometry(.065,12,10),skin);ear.position.set(side*.235,1.77,0);g.add(ear);
+   const eye=new THREE.Mesh(new THREE.SphereGeometry(.027,12,10),material(0x211b1b));eye.position.set(side*.09,1.81,.222);g.add(eye);
+   const brow=new THREE.Mesh(new THREE.BoxGeometry(.07,.018,.018),dark);brow.position.set(side*.09,1.865,.22);g.add(brow);
+   const armPivot=new THREE.Group();armPivot.position.set(side*.32,1.38,0);
+   const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.28,4,10),cloth);sleeve.position.y=-.17;sleeve.rotation.z=side*-.12;armPivot.add(sleeve);
+   const hand=new THREE.Mesh(new THREE.SphereGeometry(.09,14,12),skin);hand.position.set(side*-.025,-.39,.015);armPivot.add(hand);g.add(armPivot);
+   const legPivot=new THREE.Group();legPivot.position.set(side*.14,.68,0);
+   const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.35,4,10),pants);leg.position.y=-.2;legPivot.add(leg);
+   const boot=new THREE.Mesh(new THREE.BoxGeometry(.2,.14,.34),shoe);boot.position.set(0,-.43,.09);legPivot.add(boot);
+   const sole=new THREE.Mesh(new THREE.BoxGeometry(.205,.035,.345),material(0x171719));sole.position.set(0,-.5,.09);legPivot.add(sole);g.add(legPivot);
+   (g.userData.arms??=[]).push(armPivot);(g.userData.legs??=[]).push(legPivot);
+ }
+ const belt=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.09,18),material(0x5a3428));belt.position.y=.78;g.add(belt);
+ g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(g);return g;
+}
+function addTarget(x,z,name,kind,index,color=0xffdc63){
+ const npc=makePerson(x,z,0x277e73);const orb=new THREE.Mesh(new THREE.SphereGeometry(.18,16,12),new THREE.MeshStandardMaterial({color,emissive:0x775000}));orb.position.set(x,2.35,z);scene.add(orb);
+ label(name,x,3.05,z);targets.push({x,z,name,kind,index,npc});
+}
+function stall(x,z,color,name){
+ // Timber stall frame, striped canopy, counter and colorful goods.
+ texturedBox(4.15,1.75,2.35,woodTexture,x,1.05,z,2,1);
+ cube(4.55,.18,2.75,0x593326,x,2.02,z);
+ for(let i=0;i<7;i++){
+   const stripe=new THREE.Mesh(new THREE.BoxGeometry(.66,.12,2.82),material(i%2?0xffe3b0:color));
+   stripe.position.set(x-1.98+i*.66,2.14,z);stripe.castShadow=true;scene.add(stripe);
+ }
+ for(const dx of [-1.9,1.9])for(const dz of [-1,1])cube(.14,2.1,.14,0x603b2c,x+dx,1.05,z+dz);
+ texturedBox(4.35,.2,.72,woodTexture,x,1.25,z-1.35,2,1);
+ const awningEdge=new THREE.Mesh(new THREE.BoxGeometry(4.55,.18,.16),material(0xffe0ad));awningEdge.position.set(x,2.04,z-1.43);scene.add(awningEdge);
+ for(let i=0;i<5;i++){
+   const goods=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),material([0xd83a35,0xe9b94f,0x5a9b58,0xe9d6b6][i%4]));
+   goods.position.set(x-1.55+i*.77,1.52,z-1.35);goods.castShadow=true;scene.add(goods);
+ }
+ label(name,x,3.0,z-1.52);
+}
+function buildWorld(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x9bd3e1);scene.fog=new THREE.Fog(0x9bd3e1,42,105);
+ camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,180);
+ renderer=new THREE.WebGLRenderer({antialias:true, powerPreference:"high-performance"});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+ document.body.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xddeeff,0x65503d,1.35));
+ const sun=new THREE.DirectionalLight(0xffe2b5,3.1);sun.position.set(-18,32,14);sun.castShadow=true;
+ sun.shadow.mapSize.set(3072,3072);sun.shadow.camera.left=-58;sun.shadow.camera.right=58;sun.shadow.camera.top=58;sun.shadow.camera.bottom=-58;sun.shadow.bias=-.00025;scene.add(sun);
+ const fill=new THREE.DirectionalLight(0xb4d9ff,.65);fill.position.set(22,12,-20);scene.add(fill);
+ // Softly varied ground and broad stone market lanes.
+ const groundMat=material(0x668a58);groundMat.roughness=1;
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(120,120),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;scene.add(ground);
+ const roadMat=material(0xb99a74);const road=new THREE.Mesh(new THREE.PlaneGeometry(17,100),roadMat);road.rotation.x=-Math.PI/2;road.position.set(0,-.055,0);road.receiveShadow=true;scene.add(road);
+ const cross=new THREE.Mesh(new THREE.PlaneGeometry(100,17),roadMat);cross.rotation.x=-Math.PI/2;cross.position.set(0,-.05,0);cross.receiveShadow=true;scene.add(cross);
+ // Stone pavers along the main lanes.
+ for(let z=-46;z<48;z+=2.1)for(let x=-7.5;x<7.5;x+=2.1){
+   const stone=new THREE.Mesh(new THREE.BoxGeometry(1.92,.035,1.92),material(((Math.floor((x+8)/2)+Math.floor((z+46)/2))%3===0)?0xcbb18d:0xbda17e));
+   stone.position.set(x,-.005,z);stone.receiveShadow=true;scene.add(stone);
+ }
+ // distant houses and roofs
+ for(let i=0;i<10;i++){let x=-45+i*10;texturedBox(8,6,6,plasterTexture,x,2.8,-39,2,2);const roof=new THREE.Mesh(new THREE.ConeGeometry(5.8,2.6,4),material(0x913b35));roof.position.set(x,7,-39);roof.rotation.y=Math.PI/4;roof.castShadow=true;scene.add(roof);cube(1.3,1.7,.12,0x633b2b,x,1.0,-35.9);for(const wx of [-2.3,2.3]){cube(1.1,1.1,.12,0x4c3028,x+wx,3.4,-35.9);cube(.9,.9,.06,0x92c7d0,x+wx,3.4,-35.82);}}
+ // decorative lantern rows
+ for(let i=0;i<16;i++){const x=-30+(i%8)*8,z=i<8?-17:17;lantern(x,5.1,z,.9);const light=new THREE.PointLight(0xff6247,.7,8);light.position.set(x,5,z);scene.add(light);}
+ // Decorative entrance arch, street lamps, benches and festival flags.
+ for(const x of [-5.5,5.5]){cyl(.18,.22,5.5,0x70452b,x,2.75,-31);sphere(.34,0xc92c35,x,5.65,-31);}
+ cube(11.5,.42,.45,0x8b4b2c,0,5.25,-31);label("WELCOME TO THE NEW YEAR MARKET",0,6.4,-31);
+ for(let i=0;i<10;i++){
+   const x=-36+i*8;
+   cyl(.12,.17,4.2,0x59452e,x,2.1,-25);
+   const lamp=cube(.55,.72,.55,0xc62c36,x,4.25,-25);
+   const glow=new THREE.PointLight(0xffa35d,.65,9);glow.position.set(x,4.2,-25);scene.add(glow);
+ }
+ for(const z of [-19,20])for(const x of [-27,27]){
+   cube(2.8,.22,.75,0x70452f,x,.62,z);for(const dx of [-1.1,1.1])cube(.16,.9,.16,0x70452f,x+dx,.35,z);
+ }
+ for(let i=0;i<14;i++){
+   const x=-32+i*5,z=(i%2? -22:22);
+   const flag=new THREE.Mesh(new THREE.PlaneGeometry(1.25,.7),new THREE.MeshStandardMaterial({color:i%2?0xc92d36:0xe6b84f,side:THREE.DoubleSide}));
+   flag.position.set(x,4.7,z);flag.rotation.y=.18;scene.add(flag);
+ }
+ // Warm festival string lights and courtyard landscaping.
+ for(const z of [-23,23]){
+   const wire=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,64,7),material(0x45352c));wire.rotation.z=Math.PI/2;wire.position.set(0,6.4,z);scene.add(wire);
+   for(let i=0;i<17;i++){const x=-30+i*3.75;const bulb=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),new THREE.MeshStandardMaterial({color:0xffd98a,emissive:0xff9c32,emissiveIntensity:1.2}));bulb.position.set(x,6.18,z);scene.add(bulb);}
+ }
+ for(let i=0;i<22;i++){
+   const x=-43+(i*17%86),z=-32+(i*29%64);if(Math.abs(x)<23&&Math.abs(z)<18)continue;
+   const pot=new THREE.Mesh(new THREE.CylinderGeometry(.42,.32,.48,12),material(0xa64b37));pot.position.set(x,.24,z);pot.castShadow=true;scene.add(pot);
+   for(let j=0;j<5;j++){const bloom=new THREE.Mesh(new THREE.SphereGeometry(.19,10,8),material([0xf2c3c9,0xffdf79,0xd9a7e8][(i+j)%3]));const a=j*Math.PI*2/5;bloom.position.set(x+Math.cos(a)*.3,.7,z+Math.sin(a)*.3);scene.add(bloom);}
+ }
+ // stalls
+ const stalls=[[-18,-10,0xb63a35,"DUMPLING KITCHEN"],[-9,-10,0xd28b35,"LANTERN SHOP"],[0,-10,0x5d914b,"FRUIT SELLER"],[9,-10,0xb34b68,"LUCKY CAKES"],[18,-10,0x386f9c,"PAPER CUTS"],[-18,10,0x9a6840,"TEA HOUSE"],[-9,10,0x66518f,"CALLIGRAPHY"],[0,10,0xd36b82,"FLOWERS"]];
+ stalls.forEach(s=>stall(...s));
+ addTarget(-18,-6.2,"DUMPLING CHEF","mission",0);addTarget(-9,-6.2,"LANTERN MAKER","mission",1);addTarget(0,-6.2,"FRUIT SELLER","mission",2);addTarget(9,-6.2,"CAKE CHEF","mission",3);addTarget(18,-6.2,"PAPER ARTIST","mission",4);addTarget(-18,13.6,"TEA HOST","mission",5);addTarget(-9,13.6,"CALLIGRAPHER","mission",6);addTarget(0,13.6,"FLOWER SELLER","mission",7);
+ // A bright, harmless carnival-style bottle-pop booth (virtual click targets only).
+ cube(8,.35,4,0x805033,34,.18,18);cube(8,.22,.25,0xe8bd70,34,1.95,16.05);
+ cube(.22,2.1,.22,0x70452b,30,1.05,16);cube(.22,2.1,.22,0x70452b,38,1.05,16);
+ label("BOTTLE POP ARCADE",34,3.3,16);
+ addTarget(34,22,"ARCADE HOST","mission",10,0x75d7ff);
+ for(let i=0;i<6;i++){
+   const g=new THREE.Group();
+   const body=new THREE.Mesh(new THREE.CylinderGeometry(.22,.25,.78,18),material([0x76c9ee,0x9edc8b,0xf4d36f][i%3]));body.position.y=.53;g.add(body);
+   const shoulder=new THREE.Mesh(new THREE.CylinderGeometry(.12,.22,.15,18),material([0x76c9ee,0x9edc8b,0xf4d36f][i%3]));shoulder.position.y=1.0;g.add(shoulder);
+   const neck=new THREE.Mesh(new THREE.CylinderGeometry(.095,.11,.23,16),material(0xd9f2f7));neck.position.y=1.18;g.add(neck);
+   const cap=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.08,16),material(0xf4f0dc));cap.position.y=1.33;g.add(cap);
+   g.position.set(31.4+i*1.04,0,16.8);g.userData.bottleRoot=true;g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.userData.bottleTarget=true;}});scene.add(g);bottleTargets.push(g);g.visible=false;
+ }
+ // family house / delivery target
+ texturedBox(7,4.5,6,plasterTexture,29,2.2,-4,2,1.5);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(5.4,2.2,4),material(0x923b36));roof.position.set(29,5.4,-4);roof.rotation.y=Math.PI/4;roof.castShadow=true;scene.add(roof);
+ cube(1.35,2.5,.16,0x633b2b,29,1.25,-.91);cube(.12,.12,.08,0xe8c36d,29.48,1.2,-.8);
+ for(const wx of [26.7,31.3]){cube(1.25,1.15,.15,0x4b3029,wx,2.65,-.9);cube(1.05,.95,.08,0x91c9d2,wx,2.65,-.79);cube(.08,1.05,.06,0xe9d4ad,wx,2.65,-.73);cube(1.1,.08,.06,0xe9d4ad,wx,2.65,-.73);}
+ label("FAMILY HOUSE",29,6.7,-4);
+ addTarget(25,-9,"DELIVERY GUIDE","mission",8,0x68e6a5);
+ // trees and flower planters
+ for(let i=0;i<18;i++){const x=(i%2?1:-1)*(25+Math.floor(i/2)*2.4),z=-27+Math.floor(i/2)*6;cyl(.22,.3,1.8,0x70462c,x,.9,z);sphere(1.2,0x39784c,x,2.4,z);}
+ // player
+ player=makePerson(0,0,0x315f9d);
+ player.userData.legs.forEach(l=>l.rotation.x=0);
+ // eight floating envelope pickups
+ const positions=[[-25,-4],[-26,19],[-3,-24],[20,-24],[24,17],[6,24],[-23,3],[14,3]];
+ positions.forEach((p,i)=>{const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(.55,.7,.12),material(0xc92132));g.add(body);const flap=new THREE.Mesh(new THREE.ConeGeometry(.27,.25,3),material(0xffd66a));flap.rotation.z=Math.PI;flap.position.y=.37;g.add(flap);g.position.set(p[0],1.3,p[1]);scene.add(g);pickups.push({mesh:g,x:p[0],z:p[1],got:false});});
+ // delivery destination ring
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(1.5,.12,10,36),new THREE.MeshStandardMaterial({color:0x55ffb1,emissive:0x11663d}));ring.rotation.x=Math.PI/2;ring.position.set(29,.2,-4);scene.add(ring);
+ clock=new THREE.Clock();
+ renderer.domElement.addEventListener('pointerdown',e=>{
+   if(e.button!==0||modalOpen)return;
+   if(bottleRound){
+     const raycaster=new THREE.Raycaster();const pointer=new THREE.Vector2((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);
+     raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(bottleTargets.filter(g=>g.visible),true);
+     if(hits.length){let obj=hits[0].object;while(obj.parent&&!obj.userData.bottleRoot)obj=obj.parent;if(obj.userData.bottleRoot&&obj.visible){obj.visible=false;bottleScore++;coins+=3;updateStats();toast("Bottle target popped! +3 coins · "+bottleScore+"/6");if(bottleScore===6){bottleRound=false;completeMission(10,20);toast("Arcade cleared! +20 bonus coins");}}}
+     return;
+   }
+   mouseDown=true;lastX=e.clientX;lastY=e.clientY;
+ });window.addEventListener('pointerup',()=>mouseDown=false);
+ window.addEventListener('pointermove',e=>{if(mouseDown&&!modalOpen){camYaw-=(e.clientX-lastX)*.006;camPitch=Math.max(-.05,Math.min(.8,camPitch+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY;}});
+ renderer.domElement.addEventListener('wheel',e=>{camDist=Math.max(4,Math.min(12,camDist+e.deltaY*.006));});
+ window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+}
+function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').style.display='none',2300);}
+function updateStats(){$('coins').textContent=coins;$('envelopes').textContent=envelopes;$('missions').textContent=done;}
+function updateMissionPanel(){
+ const next=missions.findIndex((m,i)=>!finished.has(i));
+ if(next<0){$('missionTitle').textContent="Market Champion!";$('missionText').textContent="You completed all activities. Explore the market freely!";$('missionSub').textContent="All 11 activities complete.";}
+ else{$('missionTitle').textContent="Next: "+missions[next].name;$('missionText').textContent=missions[next].q;$('missionSub').textContent=done+" of 10 activities completed.";}
+}
+function showModal(title,desc,controls,feedback=""){
+ modalOpen=true;document.exitPointerLock?.();$('modalTitle').textContent=title;$('modalText').textContent=desc;$('modalControls').innerHTML=controls;$('modalFeedback').textContent=feedback;$('modal').style.display='block';
+}
+function closeModal(){modalOpen=false;$('modal').style.display='none';active=null;}
+function completeMission(i,reward=15){if(finished.has(i))return;finished.add(i);done++;coins+=reward;updateStats();updateMissionPanel();toast("Activity complete! +"+reward+" coins");}
+function openQuiz(i){
+ if(finished.has(i)){toast("You already completed this activity!");return;}
+ active=i;const m=missions[i];
+ showModal("⭐ "+m.name,m.q,'<input id="quizAnswer" type="number" placeholder="Your answer"><button id="quizCheck">Check answer</button>',"Learning fact: "+m.fact);
+ $('quizCheck').onclick=()=>{const v=$('quizAnswer').value;if(v.trim()===""){$('modalFeedback').textContent="Enter a number first.";return;}if(Number(v)===m.a){$('modalFeedback').textContent="Correct! "+m.fact;completeMission(i,15);$('modalControls').innerHTML='<button id="ok">Great!</button>';$('ok').onclick=closeModal;}else{$('modalFeedback').textContent="Not quite — try again!";}};
+}
+function openDumpling(){
+ if(finished.has(0)){toast("You already helped the dumpling chef!");return;}
+ active=0;showModal("🥟 Dumpling Kitchen","Build a plate of 6 dumplings. Choose the correct steps: how many dumplings go on each of 2 plates?",'<button data-val="2">2 each</button><button data-val="3">3 each</button><button data-val="6">6 each</button>',"Dumplings are a popular Lunar New Year food in many places.");
+ document.querySelectorAll('[data-val]').forEach(b=>b.onclick=()=>{if(+b.dataset.val===3){$('modalFeedback').textContent="Correct! 3 + 3 = 6. You prepared the order!";completeMission(0,20);$('modalControls').innerHTML='<button id="ok">Serve the dumplings</button>';$('ok').onclick=closeModal;}else{$('modalFeedback').textContent="Try again. Two equal plates must add up to 6."; }});
+}
+function openDelivery(){
+ if(finished.has(8)){toast("The family received the gift already!");return;}
+ delivery.started=true;showModal("🎁 Gift Delivery","A family is waiting for this New Year gift basket. Walk to the glowing green ring beside the FAMILY HOUSE.",'<button id="gotit">I will deliver it!</button>',"Giving gifts and visiting family are part of Lunar New Year celebrations for many people.");
+ $('gotit').onclick=()=>{closeModal();toast("Follow the green ring to the family house!");};
+}
+function openBottleArcade(){
+ if(finished.has(10)){toast("You already cleared the bottle-pop arcade!");return;}
+ showModal("🎯 Bottle Pop Arcade","A quick virtual carnival challenge: click or tap the six empty plastic bottle targets on the booth shelf. Each target is worth 3 coins. No weapons are used.",'<button id="bottleStart">Start bottle-pop round</button>',"Arcade challenge: 6 targets · 3 coins each · +20 coin completion bonus.");
+ $('bottleStart').onclick=()=>{bottleScore=0;bottleTargets.forEach(g=>g.visible=true);bottleRound=true;closeModal();toast("Round started! Click the six bottle targets at the arcade booth.");};
+}
+function openHunt(){
+ if(finished.has(9)){toast("You found every envelope!");return;}
+ showModal("🧧 Red Envelope Hunt","Find all 8 glowing red envelopes around the town. Walk close to each one and press E to collect it.",'<button id="huntok">Start hunt!</button>',"Red envelopes (hongbao) are traditionally given with good wishes and blessings.");
+ $('huntok').onclick=closeModal;
+}
+function nearestTarget(){
+ let best=null,dmin=3.3;
+ for(const t of targets){const d=Math.hypot(player.position.x-t.x,player.position.z-t.z);if(d<dmin){best=t;dmin=d;}}
+ for(const p of pickups){if(!p.got){const d=Math.hypot(player.position.x-p.x,player.position.z-p.z);if(d<dmin){best={kind:"pickup",pickup:p};dmin=d;}}}
+ const deliveryD=Math.hypot(player.position.x-29,player.position.z+4);
+ if(delivery.started&&!finished.has(8)&&deliveryD<3.5&&deliveryD<dmin){best={kind:"delivery"};dmin=deliveryD;}
+ return best;
+}
+function interact(){
+ if(!near){toast("Move closer to a person, activity or red envelope.");return;}
+ if(near.kind==="pickup"){near.pickup.got=true;near.pickup.mesh.visible=false;envelopes++;coins+=5;updateStats();toast("Red envelope collected! +5 coins");if(envelopes===8){completeMission(9,25);toast("All 8 envelopes found! +25 bonus coins");}return;}
+ if(near.kind==="delivery"){completeMission(8,25);delivery.started=false;toast("Gift delivered! The family says thank you!");return;}
+ if(near.kind==="mission"){
+  if(near.index===0)openDumpling();else if(near.index===8)openDelivery();else if(near.index===9)openHunt();else if(near.index===10)openBottleArcade();else openQuiz(near.index);
+ }
+}
+function animate(){
+ requestAnimationFrame(animate);if(!player)return;const dt=Math.min(clock.getDelta(),.04);
+ if(!modalOpen){
+  let f=0,s=0;if(keys.KeyW||keys.ArrowUp)f++;if(keys.KeyS||keys.ArrowDown)f--;if(keys.KeyA||keys.ArrowLeft)s--;if(keys.KeyD||keys.ArrowRight)s++;
+  const len=Math.hypot(f,s)||1;f/=len;s/=len;
+  const forward=new THREE.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw)),right=new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw));
+  const desiredMove=forward.multiplyScalar(f).add(right.multiplyScalar(s));
+  const topSpeed=keys.ShiftLeft||keys.ShiftRight?8.2:5.2;desiredMove.multiplyScalar(topSpeed);
+  playerVelocity.lerp(desiredMove,1-Math.exp(-(desiredMove.lengthSq()>0?10:13)*dt));
+  const move=playerVelocity.clone();player.position.addScaledVector(move,dt);player.position.x=Math.max(-49,Math.min(49,player.position.x));player.position.z=Math.max(-48,Math.min(48,player.position.z));
+  if(move.lengthSq()>.04){
+   player.rotation.y=Math.atan2(move.x,move.z);const t=clock.elapsedTime*(keys.ShiftLeft||keys.ShiftRight?13:9);walkPhase=t;player.position.y=Math.abs(Math.sin(t*2))*.035;
+   player.userData.legs.forEach((l,i)=>{l.rotation.x=Math.sin(t+i*Math.PI)*.62;});
+   player.userData.arms.forEach((a,i)=>{a.rotation.x=Math.sin(t+i*Math.PI+Math.PI)*.48;});
+  }else{
+   player.position.y=THREE.MathUtils.damp(player.position.y,0,10,dt);
+   player.userData.legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,8,dt));
+   player.userData.arms.forEach(a=>a.rotation.x=THREE.MathUtils.damp(a.rotation.x,0,8,dt));
+  }
+  targets.forEach((t,i)=>{t.npc.position.y=Math.sin(clock.elapsedTime*1.8+i)*.025;});
+  pickups.forEach(p=>{if(!p.got){p.mesh.rotation.y+=dt*1.5;p.mesh.position.y=1.3+Math.sin(clock.elapsedTime*2+p.x)*.15;}});
+  near=nearestTarget();$('interact').style.display=near?'block':'none';if(near){$('interact').innerHTML=near.kind==="pickup"?"Press <b>E</b> to collect envelope":"Press <b>E</b> to interact";}
+ }
+ const focus=new THREE.Vector3(player.position.x,player.position.y+1.3,player.position.z);
+ const horiz=camDist*Math.cos(camPitch);const desired=new THREE.Vector3(focus.x+Math.sin(camYaw)*horiz,focus.y+camDist*Math.sin(camPitch)+1.0,focus.z+Math.cos(camYaw)*horiz);
+ camera.position.lerp(desired,1-Math.exp(-7.5*dt));camera.lookAt(focus);
+ renderer.render(scene,camera);
+}
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE'&&!modalOpen)interact();if(e.code==='Escape'&&modalOpen)closeModal();});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+$('modalClose').onclick=closeModal;
+$('startBtn').onclick=()=>{$('start').style.display='none';buildWorld();updateMissionPanel();updateStats();animate();};
+document.querySelectorAll('#mobile button').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false));});
+})();
+</script>
+</body></html>

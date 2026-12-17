@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Eros Run</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a0a0a;font-family:Georgia,"Songti SC","STSong",serif;color:#fff3d6;touch-action:none;user-select:none}
+  canvas{display:block}
+  #hud{position:fixed;top:0;left:0;right:0;padding:10px 14px 12px;background:rgba(80,8,8,.86);border-bottom:3px solid #e8b53a;display:none;z-index:5}
+  #hud .meta{font-size:15px;color:#f4cf7a;margin-bottom:5px}
+  #q{font-size:clamp(17px,2.8vw,24px);line-height:1.3;padding-right:0}
+  #map{position:absolute;top:100%;right:8px;margin-top:8px;width:96px;height:112px;border:3px solid #e8b53a;border-radius:8px;background:#2a0a0a}
+  .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(circle at 50% 35%,#a3151a,#4a0709 75%);z-index:10;overflow:auto}
+  .screen.show{display:flex}
+  h1{font-size:clamp(44px,10vw,92px);margin:0;color:#f4cf7a;letter-spacing:.04em;text-shadow:0 4px 0 #6d0c10}
+  h2.t{font-size:clamp(30px,6vw,44px);margin:0 0 14px;color:#f4cf7a}
+  .sub{max-width:540px;margin:14px 0 20px;font-size:clamp(17px,2.6vw,21px);line-height:1.5}
+  button.big{font:inherit;font-size:24px;padding:12px 44px;border-radius:40px;border:3px solid #f4cf7a;background:#e8b53a;color:#5a0a0d;cursor:pointer;font-weight:bold;margin:6px}
+  button.big.alt{background:transparent;color:#f4cf7a;font-size:20px;padding:9px 30px}
+  button.big:active{transform:translateY(2px)}
+  .opt{display:flex;align-items:center;gap:10px;font-size:19px;margin:6px 0 12px;cursor:pointer}
+  .opt input{width:24px;height:24px;accent-color:#e8b53a}
+  .best{font-size:17px;color:#f4cf7a;margin:4px 0}
+  ol.how{text-align:left;max-width:560px;font-size:clamp(17px,2.6vw,20px);line-height:1.5;margin:0 0 18px;padding-left:26px}
+  ol.how li{margin-bottom:9px}
+  #fb{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,88vw);background:rgba(60,6,8,.95);border:3px solid #e8b53a;border-radius:14px;padding:20px;text-align:center;display:none;z-index:8}
+  #fb h2{margin:0 0 8px;font-size:30px}
+  #fb p{margin:0 0 16px;line-height:1.45;font-size:18px}
+  #pad{position:fixed;bottom:18px;left:0;right:0;display:none;justify-content:space-between;padding:0 18px;z-index:5;pointer-events:none}
+  #pad div{display:flex;gap:10px;pointer-events:auto}
+  #pad button{width:72px;height:72px;border-radius:50%;border:3px solid #f4cf7a;background:rgba(120,12,16,.75);color:#f4cf7a;font-size:30px;touch-action:none}
+  #helpBtn{position:fixed;bottom:34px;left:50%;transform:translateX(-50%);display:none;z-index:5;font:inherit;font-size:16px;padding:8px 18px;border-radius:30px;border:2px solid #f4cf7a;background:rgba(120,12,16,.75);color:#f4cf7a;cursor:pointer}
+  #hint{position:fixed;bottom:112px;width:100%;text-align:center;font-size:16px;color:#f4cf7a;display:none;pointer-events:none;z-index:4}
+</style>
+</head>
+<body>
+<div id="hud"><div class="meta" id="meta"></div><div id="q"></div><canvas id="map" width="96" height="112"></canvas></div>
+<div id="hint">Walk through the gate with the right answer</div>
+<div id="fb"><h2 id="fbT"></h2><p id="fbP"></p><button class="big" id="next">Next</button></div>
+<div id="pad">
+  <div><button data-k="left" aria-label="Turn left">◀</button><button data-k="right" aria-label="Turn right">▶</button></div>
+  <div><button data-k="back" aria-label="Walk back">▼</button><button data-k="fwd" aria-label="Walk forward">▲</button></div>
+</div>
+<button id="helpBtn">How to play</button>
+
+<div class="screen show" id="start">
+  <h1>Eros Run</h1>
+  <p class="sub">The Spring Festival is never on the same day. Run through the red gates to find out why the date of Chinese New Year moves.</p>
+  <label class="opt"><input type="checkbox" id="timerMode"> Timer mode: 60 seconds</label>
+  <div class="best" id="bestStart"></div>
+  <div><button class="big" id="play">Play</button><button class="big alt" id="howBtn">How to play</button></div>
+</div>
+
+<div class="screen" id="how">
+  <h2 class="t">How to play</h2>
+  <ol class="how">
+    <li>Read the question at the top of the screen.</li>
+    <li>Walk with <b>W A S D</b> or the <b>arrow keys</b>. On a phone or tablet, press the big arrows.</li>
+    <li>Three red gates <b>A, B, C</b> have answers written above them. Walk through the gate you think is right.</li>
+    <li>Use the <b>mini-map</b> under the question. The gold arrow is you and the gold letters are the gates. You can always find your way.</li>
+    <li>Each right answer is 1 point. Your best score is saved on this device.</li>
+    <li><b>Timer mode:</b> you have 60 seconds in total. The clock stops while you read the answer.</li>
+  </ol>
+  <button class="big" id="howBack">Got it</button>
+</div>
+
+<div class="screen" id="end">
+  <h1>新年快乐!</h1>
+  <p class="sub" id="endT"></p>
+  <button class="big" id="again">Play again</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const QUESTIONS=[
+ {q:"What kind of calendar decides the date of Chinese New Year?",a:"A lunisolar calendar (Moon phases + Sun's seasons)",w:["A purely solar calendar (Sun only)","A purely lunar calendar (Moon only)"],e:"The Chinese calendar tracks both the Moon's phases (months) and the Sun's seasons (years)."},
+ {q:"A lunar year (12 lunar months) is about how much shorter than a solar year?",a:"About 11 days shorter",w:["About 1 day shorter","About 30 days shorter"],e:"12 lunar months is about 354 days; a solar year is about 365 days. So the date drifts about 11 days earlier each year."},
+ {q:"On our Gregorian calendar, Chinese New Year always falls between...",a:"21 January and 20 February",w:["1 and 31 December","1 and 31 March"],e:"It is tied to the new moon near the middle of winter, so it moves within roughly a month-long window."},
+ {q:"How does the Chinese calendar stop the festival drifting through the seasons?",a:"It adds a leap month about every 3 years",w:["It removes one day every year","It never changes month lengths"],e:"Adding 7 leap months in every 19 years brings the lunar months back in line with the Sun's seasons."},
+ {q:"How long is one lunar month (new Moon to new Moon)?",a:"About 29.5 days",w:["Exactly 28 days","About 31 days"],e:"The Moon takes about 29.5 days to go through all its phases, so lunar months are 29 or 30 days long."}
+];
+const $=id=>document.getElementById(id);
+const R=(a,b)=>a+Math.random()*(b-a);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+// ---------- saved best score ----------
+const bestKey=t=>t?'erosrun_best_timer':'erosrun_best_normal';
+function getBest(t){try{return parseInt(localStorage.getItem(bestKey(t)))||0}catch(e){return 0}}
+function setBest(t,v){try{localStorage.setItem(bestKey(t),String(v))}catch(e){}}
+function showBest(){$('bestStart').textContent='Best score: '+getBest(false)+' / '+QUESTIONS.length+'   ·   Timer mode best: '+getBest(true)+' / '+QUESTIONS.length}
+
+// ---------- scene ----------
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x1b1440);
+scene.fog=new THREE.Fog(0x1b1440,25,75);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.1,200);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+document.body.appendChild(renderer.domElement);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+
+scene.add(new THREE.HemisphereLight(0xffd9a0,0x40204a,0.9));
+const moonL=new THREE.DirectionalLight(0xbfc8ff,0.5);moonL.position.set(-20,40,10);scene.add(moonL);
+
+const M=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0x000000});
+const mat={red:M(0xc8161d),gold:M(0xe8b53a),dark:M(0x4a1a12),wall:M(0xf0e2c0),roof:M(0x3a2a2a)};
+
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),M(0x6b5a4a));
+ground.rotation.x=-Math.PI/2;scene.add(ground);
+const path=new THREE.Mesh(new THREE.PlaneGeometry(70,34),M(0x9a2a24));
+path.rotation.x=-Math.PI/2;path.position.set(0,0.02,-5);scene.add(path);
+
+const sg=new THREE.BufferGeometry(),sp=[];
+for(let i=0;i<300;i++){const a=R(0,6.28),r=R(80,95);sp.push(Math.cos(a)*r,R(15,70),Math.sin(a)*r)}
+sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
+scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:1.2,fog:false})));
+const moon=new THREE.Mesh(new THREE.SphereGeometry(5,20,16),new THREE.MeshBasicMaterial({color:0xfff3c4,fog:false}));
+moon.position.set(-30,45,-80);scene.add(moon);
+
+function lantern(x,y,z,s){
+  const g=new THREE.Group();
+  const b=new THREE.Mesh(new THREE.SphereGeometry(0.6*s,12,10),M(0xe0141c,0x8a0a0e));b.scale.y=0.85;g.add(b);
+  const top=new THREE.Mesh(new THREE.CylinderGeometry(0.25*s,0.25*s,0.12*s,10),mat.gold);top.position.y=0.55*s;g.add(top);
+  const bot=top.clone();bot.position.y=-0.55*s;g.add(bot);
+  const tas=new THREE.Mesh(new THREE.CylinderGeometry(0.04*s,0.04*s,0.6*s,6),mat.gold);tas.position.y=-0.9*s;g.add(tas);
+  g.position.set(x,y,z);scene.add(g);return g;
+}
+function house(x,z,ry){
+  const g=new THREE.Group();
+  const w=new THREE.Mesh(new THREE.BoxGeometry(7,4,6),mat.wall);w.position.y=2;g.add(w);
+  const r=new THREE.Mesh(new THREE.ConeGeometry(6.2,2.6,4),mat.roof);r.rotation.y=Math.PI/4;r.position.y=5.3;g.add(r);
+  const d=new THREE.Mesh(new THREE.BoxGeometry(1.4,2.4,0.2),mat.red);d.position.set(0,1.2,3.05);g.add(d);
+  g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+  lantern(x+Math.sin(ry)*3.4+Math.cos(ry)*1.6,3.2,z+Math.cos(ry)*3.4-Math.sin(ry)*1.6,0.9);
+}
+[[-26,-6,0.5],[26,-8,-0.5],[-28,-26,0.2],[28,-28,-0.2],[-24,14,2.6],[24,16,-2.6],[0,-44,0]].forEach(h=>house(h[0],h[1],h[2]));
+
+const lanterns=[];
+for(let i=0;i<14;i++){
+  const x=i%2?-14:14, z=10-i*3.4;
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,5,8),mat.dark);pole.position.set(x,2.5,z);scene.add(pole);
+  lanterns.push(lantern(x,5.2,z,1.1));
+}
+for(let i=0;i<8;i++) lanterns.push(lantern(R(-12,12),R(8,10),R(-8,6),0.8));
+
+// ---------- gates ----------
+const GATE_Z=-16, GATE_X=[-9,0,9], HALF=2;
+const gates=[];
+function makeGate(x){
+  const g=new THREE.Group();
+  [-HALF,HALF].forEach(s=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,4.4,12),mat.red);p.position.set(s,2.2,0);g.add(p);
+    const base=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.3,0.9),mat.gold);base.position.set(s,0.15,0);g.add(base)});
+  const beam=new THREE.Mesh(new THREE.BoxGeometry(HALF*2+1.6,0.6,0.7),mat.red);beam.position.y=4.5;g.add(beam);
+  const cap=new THREE.Mesh(new THREE.BoxGeometry(HALF*2+2.4,0.2,1),mat.gold);cap.position.y=4.95;g.add(cap);
+  const cv=document.createElement('canvas');cv.width=512;cv.height=256;
+  const tex=new THREE.CanvasTexture(cv);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(5.6,2.8),new THREE.MeshBasicMaterial({map:tex,fog:false}));
+  sign.position.set(0,7.6,0.1);g.add(sign);
+  [-2.2,2.2].forEach(s=>{const c=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1.4,4),mat.gold);c.position.set(s,6.1,0.05);g.add(c)});
+  g.position.set(x,0,GATE_Z);scene.add(g);
+  return {x,cv,tex};
+}
+GATE_X.forEach(x=>gates.push(makeGate(x)));
+function wallSeg(a,b){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(b-a,1.3,0.5),mat.red);
+  m.position.set((a+b)/2,0.65,GATE_Z);scene.add(m);
+  const t=new THREE.Mesh(new THREE.BoxGeometry(b-a,0.15,0.7),mat.gold);t.position.set((a+b)/2,1.35,GATE_Z);scene.add(t);
+}
+[[-34,-11],[-7,-2],[2,7],[11,34]].forEach(s=>wallSeg(s[0],s[1]));
+
+function drawSign(gt,letter,text){
+  const c=gt.cv.getContext('2d');
+  c.fillStyle='#b3121a';c.fillRect(0,0,512,256);
+  c.strokeStyle='#f4cf7a';c.lineWidth=10;c.strokeRect(8,8,496,240);
+  c.fillStyle='#f4cf7a';c.beginPath();c.arc(56,56,34,0,7);c.fill();
+  c.fillStyle='#6d0c10';c.font='bold 44px Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.fillText(letter,56,58);
+  c.fillStyle='#fff3d6';c.font='bold 31px Georgia,serif';c.textAlign='center';
+  const words=text.split(' ');const lines=[];let cur='';
+  words.forEach(w=>{const t=cur?cur+' '+w:w;if(c.measureText(t).width>400&&cur){lines.push(cur);cur=w}else cur=t});
+  lines.push(cur);
+  const lh=40,y0=140-(lines.length-1)*lh/2+14;
+  lines.forEach((l,i)=>c.fillText(l,285,y0+i*lh));
+  gt.tex.needsUpdate=true;
+}
+
+// ---------- mini-map ----------
+const mctx=$('map').getContext('2d');
+const MS=3.1, MX=48, MZ0=-24; // 3.1 px per unit; map covers x -15.5..15.5, z -24..12
+const mx=x=>MX+x*MS, my=z=>(z-MZ0)*MS;
+function drawMap(){
+  const c=mctx;
+  c.clearRect(0,0,96,112);
+  c.fillStyle='#4a0709';c.fillRect(0,0,96,112);
+  c.fillStyle='#6a1a14';c.fillRect(mx(-14),my(-18),MS*28,MS*30);
+  c.strokeStyle='#c8161d';c.lineWidth=3;
+  [[-15.5,-11],[-7,-2],[2,7],[11,15.5]].forEach(s=>{c.beginPath();c.moveTo(mx(s[0]),my(GATE_Z));c.lineTo(mx(s[1]),my(GATE_Z));c.stroke()});
+  c.fillStyle='#f4cf7a';c.font='bold 12px Georgia,serif';c.textAlign='center';c.textBaseline='middle';
+  GATE_X.forEach((gx,i)=>c.fillText('ABC'[i],mx(gx),my(GATE_Z)-10));
+  const px=Math.max(-15,Math.min(15,player.x)), pz=Math.max(-23,Math.min(11,player.z));
+  c.save();c.translate(mx(px),my(pz));c.rotate(-player.yaw);
+  c.fillStyle='#ffd24a';c.strokeStyle='#5a0a0d';c.lineWidth=1.5;
+  c.beginPath();c.moveTo(0,-8);c.lineTo(6,7);c.lineTo(0,3);c.lineTo(-6,7);c.closePath();c.fill();c.stroke();
+  c.restore();
+}
+
+// ---------- game state ----------
+let round=0,score=0,state='menu',prevState='menu',correctIdx=0,timerOn=false,timeLeft=60;
+const player={x:0,z:6,yaw:0};
+const keys={fwd:0,back:0,left:0,right:0};
+
+function updateMeta(){
+  let s='Question '+(round+1)+' of '+QUESTIONS.length+'  ·  Score '+score;
+  if(timerOn){const t=Math.max(0,Math.ceil(timeLeft));s+='  ·  Time '+t+'s'}
+  $('meta').textContent=s;
+}
+function startRound(){
+  const Q=QUESTIONS[round];
+  $('q').textContent=Q.q;
+  const opts=shuffle([{t:Q.a,ok:true},...Q.w.map(t=>({t,ok:false}))]);
+  opts.forEach((o,i)=>{drawSign(gates[i],'ABC'[i],o.t);if(o.ok)correctIdx=i});
+  player.x=0;player.z=6;player.yaw=0;
+  $('fb').style.display='none';
+  updateMeta();
+  state='play';
+}
+function answer(i){
+  state='fb';
+  const Q=QUESTIONS[round],ok=i===correctIdx;
+  if(ok)score++;
+  updateMeta();
+  $('fbT').textContent=ok?'Correct! 对了!':'Not quite';
+  $('fbT').style.color=ok?'#f4cf7a':'#ff9a8a';
+  $('fbP').textContent=(ok?'':'Right answer: '+Q.a+'. ')+Q.e;
+  $('next').textContent=round===QUESTIONS.length-1?'See my score':'Next';
+  $('fb').style.display='block';
+}
+function finish(timeUp){
+  state='end';
+  $('fb').style.display='none';
+  $('hud').style.display=$('pad').style.display=$('hint').style.display=$('helpBtn').style.display='none';
+  const prev=getBest(timerOn);
+  const isNew=score>prev;
+  if(isNew)setBest(timerOn,score);
+  let msg=(timeUp?'Time is up! ':'')+'You scored <b>'+score+' out of '+QUESTIONS.length+'</b>.<br>';
+  msg+=isNew&&score>0?'New best score!':'Best score: '+getBest(timerOn)+' / '+QUESTIONS.length;
+  msg+='<br>'+(score>=4?'Great work, you understand why New Year moves!':'Play again to learn more about the lunar and solar calendars.');
+  $('endT').innerHTML=msg;
+  $('end').classList.add('show');
+  showBest();
+}
+$('next').onclick=()=>{
+  round++;
+  if(round>=QUESTIONS.length) finish(false); else startRound();
+};
+function begin(){
+  round=0;score=0;timeLeft=60;
+  timerOn=$('timerMode').checked;
+  Object.keys(keys).forEach(k=>keys[k]=0);
+  $('start').classList.remove('show');$('end').classList.remove('show');
+  $('hud').style.display='block';$('hint').style.display='block';
+  $('pad').style.display='flex';$('helpBtn').style.display='block';
+  startRound();
+  clearTimeout(begin.t);
+  begin.t=setTimeout(()=>$('hint').style.display='none',6000);
+}
+$('play').onclick=begin;
+$('again').onclick=()=>{$('end').classList.remove('show');$('start').classList.add('show');showBest()};
+
+// help screen (from start screen or during the game)
+let helpFromGame=false;
+function openHelp(fromGame){
+  helpFromGame=fromGame;
+  if(fromGame){prevState=state;state='pause';Object.keys(keys).forEach(k=>keys[k]=0)}
+  $('how').classList.add('show');
+}
+$('howBtn').onclick=()=>openHelp(false);
+$('helpBtn').onclick=()=>openHelp(true);
+$('howBack').onclick=()=>{$('how').classList.remove('show');if(helpFromGame)state=prevState};
+
+// ---------- controls ----------
+const map={ArrowUp:'fwd',KeyW:'fwd',ArrowDown:'back',KeyS:'back',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+addEventListener('keydown',e=>{if(map[e.code]){keys[map[e.code]]=1;e.preventDefault()}});
+addEventListener('keyup',e=>{if(map[e.code])keys[map[e.code]]=0});
+document.querySelectorAll('#pad button').forEach(b=>{
+  const k=b.dataset.k;
+  b.addEventListener('pointerdown',e=>{keys[k]=1;e.preventDefault()});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=0));
+});
+
+// ---------- loop ----------
+const clock=new THREE.Clock();
+showBest();
+function loop(){
+  requestAnimationFrame(loop);
+  const dt=Math.min(clock.getDelta(),0.05),t=clock.elapsedTime;
+  lanterns.forEach((l,i)=>{l.rotation.z=Math.sin(t*1.5+i)*0.08});
+  if(state==='play'){
+    if(timerOn){
+      timeLeft-=dt;updateMeta();
+      if(timeLeft<=0){finish(true);}
+    }
+  }
+  if(state==='play'){
+    player.yaw+=(keys.left-keys.right)*1.9*dt;
+    const mv=(keys.fwd-keys.back)*7*dt;
+    const nx=player.x-Math.sin(player.yaw)*mv, nz=player.z-Math.cos(player.yaw)*mv;
+    let px=Math.max(-32,Math.min(32,nx)), pz=Math.max(-40,Math.min(14,nz));
+    if(player.z>GATE_Z&&pz<=GATE_Z){
+      const gi=GATE_X.findIndex(gx=>Math.abs(px-gx)<HALF-0.3);
+      if(gi>=0){player.x=px;player.z=pz;answer(gi);}
+      else pz=GATE_Z+0.3;
+    }
+    if(state==='play'){player.x=px;player.z=pz}
+  }
+  const bob=state==='play'&&(keys.fwd||keys.back)?Math.sin(t*10)*0.05:0;
+  camera.position.set(player.x,1.7+bob,player.z);
+  camera.rotation.set(0,player.yaw,0);
+  if(state==='play'||state==='fb'||state==='pause')drawMap();
+  renderer.render(scene,camera);
+}
+loop();
+</script>
+</body>
+</html>

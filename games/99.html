@@ -1,0 +1,5467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chinese New Year 3D Learning Adventure - NeMAAAA Edition</title>
+    <!-- Load Three.js from CDN for 3D rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        /* =========================================================
+           GLOBAL THEME VARIABLES & RESET
+           ========================================================= */
+        :root {
+            --cny-red: #b71c1c;
+            --cny-dark-red: #7f0000;
+            --cny-gold: #ffd54f;
+            --cny-bright-gold: #ffca28;
+            --cny-cream: #fff8e1;
+            --cny-jade: #2e7d32;
+            --cny-dark: #1a0505;
+            --panel-bg: rgba(45, 5, 5, 0.94);
+            --border-gold: 2px solid #ffd54f;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--cny-dark);
+            color: var(--cny-cream);
+        }
+
+        #game-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* =========================================================
+           HUD & TOP STATUS BAR
+           ========================================================= */
+        #hud-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+            display: none;
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 25px;
+            background: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0) 100%);
+            pointer-events: auto;
+        }
+
+        .hud-group {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .hud-badge {
+            background: var(--panel-bg);
+            border: var(--border-gold);
+            border-radius: 12px;
+            padding: 8px 14px;
+            font-size: 15px;
+            font-weight: bold;
+            color: var(--cny-gold);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: transform 0.2s ease;
+        }
+
+        .score-pop {
+            animation: popAnim 0.4s ease;
+        }
+
+        @keyframes popAnim {
+            0% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.35);
+                color: #ffffff;
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        .hud-btn {
+            background: linear-gradient(180deg, #d32f2f, #8e0000);
+            border: 2px solid var(--cny-gold);
+            color: var(--cny-cream);
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        .hud-btn:hover {
+            background: linear-gradient(180deg, #f44336, #b71c1c);
+            transform: translateY(-2px);
+        }
+
+        /* =========================================================
+           POWER-UP ACTIVE INDICATORS (PROMPT 11)
+           ========================================================= */
+        #active-powerups {
+            position: fixed;
+            top: 75px;
+            left: 25px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 12;
+        }
+
+        .powerup-pill {
+            background: rgba(20, 60, 20, 0.92);
+            border: 2px solid #81c784;
+            border-radius: 20px;
+            padding: 6px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            font-weight: bold;
+            color: #e8f5e9;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        /* =========================================================
+           GUIDE CHARACTER SPEECH BUBBLE: NeMAAAA (PROMPT 8)
+           ========================================================= */
+        #guide-speech-box {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            max-width: 480px;
+            background: var(--panel-bg);
+            border: 3px solid var(--cny-gold);
+            border-radius: 18px;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.7);
+            z-index: 15;
+            transition: opacity 0.3s, transform 0.3s;
+        }
+
+        #guide-speech-box.hidden {
+            opacity: 0;
+            transform: translateY(20px);
+            pointer-events: none;
+        }
+
+        .guide-avatar {
+            font-size: 38px;
+            background: radial-gradient(circle, #ffca28, #b71c1c);
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #fff;
+            flex-shrink: 0;
+        }
+
+        .guide-text-content h4 {
+            color: var(--cny-gold);
+            margin-bottom: 4px;
+            font-size: 15px;
+        }
+
+        .guide-text-content p {
+            font-size: 14px;
+            line-height: 1.4;
+            color: var(--cny-cream);
+        }
+
+        /* =========================================================
+           INTERACTION PROMPT (PROMPT 15)
+           ========================================================= */
+        #interact-prompt {
+            position: fixed;
+            bottom: 130px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.88);
+            border: 2px solid var(--cny-gold);
+            color: var(--cny-gold);
+            padding: 10px 22px;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: bold;
+            display: none;
+            z-index: 14;
+        }
+
+        /* =========================================================
+           ACHIEVEMENT TOAST NOTIFICATION (PROMPT 18)
+           ========================================================= */
+        #achievement-toast {
+            position: fixed;
+            top: 80px;
+            right: -420px;
+            background: linear-gradient(135deg, #4a0e0e, #8e0000);
+            border: 2px solid var(--cny-gold);
+            border-radius: 14px;
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+            z-index: 50;
+            transition: right 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #achievement-toast.show {
+            right: 25px;
+        }
+
+        /* =========================================================
+           MODAL OVERLAYS & SCREENS
+           ========================================================= */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 2, 2, 0.84);
+            backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 30;
+        }
+
+        .modal-overlay.hidden {
+            display: none;
+        }
+
+        .modal-card {
+            background: linear-gradient(180deg, #4a0808 0%, #2b0404 100%);
+            border: 3px solid var(--cny-gold);
+            border-radius: 20px;
+            padding: 28px 32px;
+            max-width: 820px;
+            width: 92%;
+            max-height: 88vh;
+            overflow-y: auto;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.85);
+            position: relative;
+        }
+
+        .modal-title {
+            text-align: center;
+            color: var(--cny-gold);
+            font-size: 26px;
+            margin-bottom: 18px;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+            border-bottom: 1px solid rgba(255, 213, 79, 0.3);
+            padding-bottom: 12px;
+        }
+
+        .primary-btn {
+            background: linear-gradient(180deg, #ffd54f, #ffb300);
+            color: #3e0000;
+            border: none;
+            padding: 12px 26px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+            box-shadow: 0 4px 12px rgba(255, 179, 0, 0.4);
+        }
+
+        .primary-btn:hover {
+            transform: scale(1.04);
+            box-shadow: 0 6px 16px rgba(255, 179, 0, 0.6);
+        }
+
+        .secondary-btn {
+            background: rgba(255, 255, 255, 0.12);
+            color: var(--cny-cream);
+            border: 1px solid var(--cny-gold);
+            padding: 10px 18px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .secondary-btn:hover {
+            background: rgba(255, 213, 79, 0.25);
+        }
+
+        /* =========================================================
+           START SCREEN & LEVEL MAP (PROMPT 10 & 18)
+           ========================================================= */
+        .start-hero {
+            text-align: center;
+            padding: 8px 0 16px 0;
+        }
+
+        .start-hero h1 {
+            font-size: 32px;
+            color: var(--cny-gold);
+            margin-bottom: 8px;
+        }
+
+        .start-hero p {
+            font-size: 15px;
+            color: #ffe082;
+            margin-bottom: 16px;
+        }
+
+        .level-map-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 14px;
+            margin: 18px 0;
+        }
+
+        .lantern-node {
+            background: rgba(120, 10, 10, 0.75);
+            border: 2px solid var(--cny-gold);
+            border-radius: 16px;
+            padding: 16px 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+
+        .lantern-node:hover {
+            transform: translateY(-5px);
+            background: rgba(183, 28, 28, 0.92);
+            box-shadow: 0 8px 20px rgba(255, 213, 79, 0.35);
+        }
+
+        .lantern-icon {
+            font-size: 38px;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .menu-btn-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        /* =========================================================
+           QUIZ MODAL STYLES (PROMPT 9)
+           ========================================================= */
+        .question-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            color: #ffd54f;
+            margin-bottom: 12px;
+        }
+
+        .question-text {
+            font-size: 19px;
+            line-height: 1.5;
+            margin-bottom: 18px;
+            color: #ffffff;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        .option-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(255, 213, 79, 0.5);
+            color: var(--cny-cream);
+            padding: 12px 16px;
+            border-radius: 12px;
+            text-align: left;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .option-btn:hover {
+            background: rgba(255, 213, 79, 0.2);
+            border-color: var(--cny-gold);
+        }
+
+        .option-btn.correct {
+            background: rgba(46, 125, 50, 0.88);
+            border-color: #a5d6a7;
+        }
+
+        .option-btn.wrong {
+            background: rgba(198, 40, 40, 0.88);
+            border-color: #ef9a9a;
+        }
+
+        .fill-input-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .fill-input {
+            flex: 1;
+            padding: 12px 16px;
+            border-radius: 10px;
+            border: 2px solid var(--cny-gold);
+            background: rgba(0, 0, 0, 0.5);
+            color: #fff;
+            font-size: 16px;
+        }
+
+        /* =========================================================
+           COLLECTION ALBUM & ACHIEVEMENTS GRIDS (PROMPT 14 & 18)
+           ========================================================= */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 14px;
+            margin-top: 15px;
+        }
+
+        .zodiac-card {
+            background: rgba(90, 15, 15, 0.88);
+            border: 2px solid var(--cny-gold);
+            border-radius: 14px;
+            padding: 14px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+
+        .zodiac-card.locked {
+            background: rgba(40, 40, 40, 0.72);
+            border-color: #666;
+            filter: grayscale(100%);
+            opacity: 0.65;
+        }
+
+        .zodiac-emoji {
+            font-size: 36px;
+            margin-bottom: 6px;
+        }
+
+        .zodiac-title {
+            font-weight: bold;
+            color: var(--cny-gold);
+            margin-bottom: 6px;
+        }
+
+        .zodiac-fact {
+            font-size: 12px;
+            color: #eee;
+            line-height: 1.35;
+        }
+
+        /* =========================================================
+           MINI-GAME: LANTERN RIDDLE (PROMPT 13)
+           ========================================================= */
+        .lantern-riddle-box {
+            text-align: center;
+            padding: 15px;
+        }
+
+        .big-lantern-display {
+            font-size: 70px;
+            margin: 10px 0;
+            filter: drop-shadow(0 0 15px rgba(255, 193, 7, 0.8));
+        }
+
+        /* =========================================================
+           SETTINGS & CONTROLS TABLE (PROMPT 17 & 19)
+           ========================================================= */
+        .settings-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .settings-row select,
+        .settings-row input[type="range"] {
+            padding: 6px 12px;
+            border-radius: 8px;
+            background: #2b0404;
+            color: var(--cny-gold);
+            border: 1px solid var(--cny-gold);
+            font-size: 14px;
+        }
+
+        .facts-list-item {
+            background: rgba(0, 0, 0, 0.38);
+            border-left: 4px solid var(--cny-gold);
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            border-radius: 6px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D WebGL Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Active HUD Layer -->
+    <div id="hud-layer">
+        <div class="top-bar">
+            <div class="hud-group">
+                <div class="hud-badge" id="hud-level">🏮 Level 1: Village Square</div>
+                <div class="hud-badge" id="hud-score">🧧 Score: 0</div>
+                <div class="hud-badge" id="hud-combo">🔥 Combo: x1</div>
+                <div class="hud-badge" id="hud-timer">⏱️ 90s</div>
+            </div>
+            <div class="hud-group">
+                <button class="hud-btn" onclick="openAlbumModal()" id="btn-hud-album">📖 Album (0/12)</button>
+                <button class="hud-btn" onclick="openFactsModal()" id="btn-hud-facts">📜 Check Facts</button>
+                <button class="hud-btn" onclick="togglePauseMenu()" id="btn-hud-pause">⏸️ Pause</button>
+            </div>
+        </div>
+
+        <!-- Active Power-ups List -->
+        <div id="active-powerups"></div>
+
+        <!-- NPC Interaction Hint -->
+        <div id="interact-prompt">Press [E] to talk</div>
+
+        <!-- Guide Character Speech Box (NeMAAAA with Pig, Panda & Dragon Companions) -->
+        <div id="guide-speech-box" class="hidden">
+            <div class="guide-avatar">🐉🐼🐷</div>
+            <div class="guide-text-content">
+                <h4 id="guide-name-title">NeMAAAA (Dragon, Panda & Pig Guide Trio)</h4>
+                <p id="guide-speech-text">Welcome! NeMAAAA and our pig, panda, and dragon friends are here to guide you!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Achievement Unlocked Toast -->
+    <div id="achievement-toast">
+        <span style="font-size: 32px;">🏆</span>
+        <div>
+            <div style="font-size: 12px; color: #ffd54f; font-weight: bold;">ACHIEVEMENT UNLOCKED!</div>
+            <div id="achievement-toast-name" style="font-size: 16px; font-weight: bold;">First Lantern</div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         START SCREEN & LEVEL MAP MODAL
+         ========================================================= -->
+    <div id="start-modal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="start-hero">
+                <h1 id="ui-main-title">🏮 Chinese New Year 3D Adventure 🐉</h1>
+                <p id="ui-main-subtitle">Guided by NeMAAAA with Pigs, Pandas & Dragons across 4 festive worlds!</p>
+            </div>
+
+            <h3 style="color: #ffd54f; text-align: center;" id="ui-select-level">Select a Lantern on the Level Map</h3>
+            <div class="level-map-grid" id="level-map-container"></div>
+
+            <div class="menu-btn-row">
+                <button class="primary-btn" onclick="startLevel(0)" id="btn-start-play">▶ Start Journey</button>
+                <button class="secondary-btn" onclick="openAlbumModal()" id="btn-start-album">📖 Zodiac Album</button>
+                <button class="secondary-btn" onclick="openAchievementsModal()" id="btn-start-ach">🏆 Achievements</button>
+                <button class="secondary-btn" onclick="openFactsModal()" id="btn-start-facts">📜 Check My Facts (20)</button>
+                <button class="secondary-btn" onclick="openSettingsModal()" id="btn-start-settings">⚙️ Settings</button>
+                <button class="secondary-btn" onclick="openHowToPlayModal()" id="btn-start-help">❓ How to Play</button>
+                <button class="secondary-btn" onclick="openAboutModal()" id="btn-start-about">ℹ️ About</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         QUIZ MODAL (20 QUESTIONS - PROMPT 9)
+         ========================================================= -->
+    <div id="quiz-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="question-meta">
+                <span id="quiz-level-tag">Level 1 Question</span>
+                <span id="quiz-progress-tag">Question 1 / 5</span>
+            </div>
+            <div class="question-text" id="quiz-question-text">Question text goes here?</div>
+            <div id="quiz-options-container" class="options-grid"></div>
+            <div id="quiz-feedback" style="margin-top: 15px; font-weight: bold; min-height: 24px;"></div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MINI-GAME MODAL: LANTERN RIDDLE (PROMPT 13)
+         ========================================================= -->
+    <div id="minigame-modal" class="modal-overlay hidden">
+        <div class="modal-card lantern-riddle-box">
+            <h2 class="modal-title">🏮 Bonus Mini-Game: Lantern Riddle Challenge</h2>
+            <p style="color: #ffe082; margin-bottom: 10px;">Solve the riddle between Level 2 and Level 3 to light the Golden Lantern and earn bonus stars!</p>
+            <div class="big-lantern-display" id="riddle-lantern-icon">🏮</div>
+            <h3 id="riddle-question" style="margin-bottom: 16px; color: #fff;">I glow bright red and gold at night, swaying gently in the Spring Festival breeze without a flame inside modern homes. What am I?</h3>
+            <div id="riddle-options" class="options-grid"></div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         NPC DIALOGUE MODAL (PROMPT 15)
+         ========================================================= -->
+    <div id="npc-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h2 class="modal-title" id="npc-modal-title">👵 Grandmother Mei</h2>
+            <p id="npc-dialogue-text" style="font-size: 16px; line-height: 1.5; margin-bottom: 18px;"></p>
+            <div id="npc-choices-container" class="options-grid"></div>
+            <div style="text-align: right; margin-top: 16px;">
+                <button class="secondary-btn" onclick="closeNpcModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         COLLECTION ALBUM MODAL (PROMPT 14)
+         ========================================================= -->
+    <div id="album-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h2 class="modal-title">📖 12 Zodiac Animals Collection Album</h2>
+            <p style="text-align: center; color: #ffe082;">Answer questions correctly to unlock all 12 Zodiac cards!</p>
+            <div class="cards-grid" id="album-grid"></div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="primary-btn" onclick="closeModal('album-modal')">Back</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         CHECK MY FACTS MODAL (PROMPT 9)
+         ========================================================= -->
+    <div id="facts-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h2 class="modal-title">📜 Check My Facts (All 20 Cultural Facts)</h2>
+            <div id="facts-list-container"></div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="primary-btn" onclick="closeModal('facts-modal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         ACHIEVEMENTS MODAL (PROMPT 18)
+         ========================================================= -->
+    <div id="achievements-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h2 class="modal-title">🏆 Player Achievements</h2>
+            <div class="cards-grid" id="achievements-grid"></div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="primary-btn" onclick="closeModal('achievements-modal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         SETTINGS MODAL (PROMPT 16 & 17)
+         ========================================================= -->
+    <div id="settings-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h2 class="modal-title">⚙️ Game Settings</h2>
+            <div class="settings-row">
+                <span>Difficulty Level</span>
+                <select id="setting-difficulty" onchange="saveSettings()">
+                    <option value="easy">Easy (120s timer, 1.5x points)</option>
+                    <option value="normal" selected>Normal (90s timer, 1.0x points)</option>
+                    <option value="hard">Hard (60s timer, 2.0x points)</option>
+                </select>
+            </div>
+            <div class="settings-row">
+                <span>Graphics Quality</span>
+                <select id="setting-graphics" onchange="saveSettings()">
+                    <option value="high" selected>High (Shadows & Particles)</option>
+                    <option value="low">Low (Fast School PC Mode)</option>
+                </select>
+            </div>
+            <div class="settings-row">
+                <span>Menu Language</span>
+                <select id="setting-language" onchange="saveSettings()">
+                    <option value="en" selected>English</option>
+                    <option value="zh">中文 (Chinese)</option>
+                </select>
+            </div>
+            <div class="settings-row">
+                <span>Master Audio Volume</span>
+                <input type="range" id="setting-volume" min="0" max="100" value="60" oninput="updateVolume(this.value)">
+            </div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="primary-btn" onclick="closeModal('settings-modal')">Save & Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         PAUSE MENU MODAL (PROMPT 16)
+         ========================================================= -->
+    <div id="pause-modal" class="modal-overlay hidden">
+        <div class="modal-card" style="text-align: center; max-width: 450px;">
+            <h2 class="modal-title">⏸️ Game Paused</h2>
+            <div class="settings-row">
+                <span>🔊 Volume</span>
+                <input type="range" id="pause-volume" min="0" max="100" value="60" oninput="updateVolume(this.value)">
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 20px;">
+                <button class="primary-btn" onclick="togglePauseMenu()">▶ Resume Game</button>
+                <button class="secondary-btn" onclick="openHowToPlayModal()">❓ How to Play</button>
+                <button class="secondary-btn" onclick="returnToMainMenu()">🏠 Main Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         HOW TO PLAY MODAL (PROMPT 19)
+         ========================================================= -->
+    <div id="howtoplay-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h2 class="modal-title">❓ How to Play & Controls</h2>
+            <div class="facts-list-item"><strong>Move Player:</strong> W, A, S, D or Arrow Keys</div>
+            <div class="facts-list-item"><strong>Jump:</strong> Spacebar</div>
+            <div class="facts-list-item"><strong>Talk to Characters (NPCs):</strong> Walk near a character and press <strong>E</strong></div>
+            <div class="facts-list-item"><strong>Answer Questions:</strong> Walk into glowing Red & Gold Lantern Orbs to trigger questions</div>
+            <div class="facts-list-item"><strong>Collect Power-ups:</strong> Touch floating Speed Shoes, Hint Lanterns, or Double-Points Red Envelopes (lasts 10 seconds)</div>
+            <div class="facts-list-item"><strong>Pause / Settings:</strong> Click Pause button in top-right or press <strong>ESC</strong></div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="primary-btn" onclick="closeModal('howtoplay-modal')">Got It!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         ABOUT MODAL (PROMPT 19)
+         ========================================================= -->
+    <div id="about-modal" class="modal-overlay hidden">
+        <div class="modal-card" style="text-align: center;">
+            <h2 class="modal-title">ℹ️ About This Game</h2>
+            <p style="font-size: 18px; margin-bottom: 12px; color: #ffd54f;"><strong>Chinese New Year 3D Learning Adventure</strong></p>
+            <p style="font-size: 16px; margin-bottom: 10px;">Made by <strong>ACIS Student</strong> (G8F / G11 CS), ACIS</p>
+            <p style="font-size: 15px; color: #ffe082; margin-bottom: 20px;">Featuring Guide NeMAAAA with Pigs, Pandas & Dragons. Built with Three.js, Web Audio API, and Gemini.</p>
+            <button class="primary-btn" onclick="closeModal('about-modal')">Close</button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         LEVEL COMPLETE MODAL (PROMPT 12 & 19)
+         ========================================================= -->
+    <div id="levelcomplete-modal" class="modal-overlay hidden">
+        <div class="modal-card" style="text-align: center;">
+            <h2 class="modal-title" id="lc-title">🎉 Level Complete!</h2>
+            <div id="lc-stars" style="font-size: 48px; margin: 15px 0;">⭐⭐⭐</div>
+            <p id="lc-score-summary" style="font-size: 20px; margin-bottom: 20px;">Score: 1200</p>
+            <div class="menu-btn-row">
+                <button class="primary-btn" id="lc-next-btn" onclick="proceedNextLevel()">Next Level ➡</button>
+                <button class="secondary-btn" onclick="restartCurrentLevel()">🔄 Play Again</button>
+                <button class="secondary-btn" onclick="returnToMainMenu()">🏠 Level Map</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           SECTION 1: GAME DATA, 20 QUESTIONS, ZODIAC CARDS & NPCS
+           ========================================================= */
+
+        // 4 Levels including Prompt 10 Level 4 Temple Courtyard
+        const LEVEL_CONFIGS = [
+            {
+                id: 0,
+                name: "Level 1: Festive Village Square",
+                shortName: "Village Square",
+                icon: "🏮",
+                skyColor: 0x2c0606,
+                fogColor: 0x3b0a0a,
+                groundColor: 0x5d1919,
+                accentColor: 0xffd54f,
+                questionIndices: [0, 1, 2, 3, 4],
+                musicBaseFreq: 261.63
+            },
+            {
+                id: 1,
+                name: "Level 2: Lantern Night Market",
+                shortName: "Night Market",
+                icon: "🥟",
+                skyColor: 0x120a2a,
+                fogColor: 0x1c103d,
+                groundColor: 0x2c223e,
+                accentColor: 0xff7043,
+                questionIndices: [5, 6, 7, 8, 9],
+                musicBaseFreq: 293.66
+            },
+            {
+                id: 2,
+                name: "Level 3: Dragon River Bridge",
+                shortName: "Dragon River",
+                icon: "🐉",
+                skyColor: 0x071e26,
+                fogColor: 0x0d2f3a,
+                groundColor: 0x16425b,
+                accentColor: 0x4dd0e1,
+                questionIndices: [10, 11, 12, 13, 14],
+                musicBaseFreq: 329.63
+            },
+            {
+                id: 3,
+                name: "Level 4: Golden Temple Courtyard",
+                shortName: "Temple Courtyard",
+                icon: "🏛️",
+                skyColor: 0x2a1503,
+                fogColor: 0x3e2006,
+                groundColor: 0x4e342e,
+                accentColor: 0xffca28,
+                questionIndices: [15, 16, 17, 18, 19],
+                musicBaseFreq: 392.00
+            }
+        ];
+
+        // 20 Cultural Questions (10 original + 10 Prompt 9 Fill-in-the-blank & Fact questions)
+        const ALL_QUESTIONS = [
+            {
+                id: 1,
+                level: 1,
+                type: "choice",
+                question: "Which animal is the first in the 12-year Chinese Zodiac cycle?",
+                options: ["The Rat", "The Dragon", "The Tiger", "The Pig"],
+                answer: "The Rat",
+                tip: "NeMAAAA says: Remember the legend of the Great Race! A tiny clever animal rode on the Ox's back.",
+                fact: "The Rat is the first animal in the 12-year Chinese Zodiac cycle after winning the mythical Great Race."
+            },
+            {
+                id: 2,
+                level: 1,
+                type: "choice",
+                question: "What color is worn most during Chinese New Year to symbolize good luck and joy?",
+                options: ["Bright Red", "Dark Blue", "Pale Grey", "Pure White"],
+                answer: "Bright Red",
+                tip: "NeMAAAA says: Think about the color of lucky envelopes and festive lanterns that scare away Nian!",
+                fact: "Red symbolizes good fortune, joy, and vitality, and is believed to ward off the mythical beast Nian."
+            },
+            {
+                id: 3,
+                level: 1,
+                type: "choice",
+                question: "What is traditionally placed inside red envelopes (Hongbao) given to children?",
+                options: ["Lucky Money", "Dried Noodles", "Tea Leaves", "Paper Cranes"],
+                answer: "Lucky Money",
+                tip: "NeMAAAA says: Elders give Hongbao to pass on blessings and wealth for the new year!",
+                fact: "Red envelopes (Hongbao) contain lucky money to wish younger generations peace and prosperity."
+            },
+            {
+                id: 4,
+                level: 1,
+                type: "choice",
+                question: "Which traditional food shaped like ancient gold ingots symbolizes wealth?",
+                options: ["Dumplings (Jiaozi)", "Watermelon", "Roast Duck", "Green Beans"],
+                answer: "Dumplings (Jiaozi)",
+                tip: "NeMAAAA says: Grandmother Mei folds dough around savory filling into boat-like gold ingot shapes!",
+                fact: "Chinese dumplings (Jiaozi) resemble ancient silver and gold ingots, symbolizing wealth in the new year."
+            },
+            {
+                id: 5,
+                level: 1,
+                type: "choice",
+                question: "What loud celebration item was originally invented to scare away evil spirits?",
+                options: ["Firecrackers", "Bamboo Flutes", "Silk Fans", "Ink Brushes"],
+                answer: "Firecrackers",
+                tip: "NeMAAAA says: Loud bangs and bright sparks drive away bad luck at midnight!",
+                fact: "Firecrackers are lit at midnight during Spring Festival to frighten away evil spirits and welcome the new year."
+            },
+            {
+                id: 6,
+                level: 2,
+                type: "choice",
+                question: "Which festival marks the 15th and final day of the Chinese New Year celebrations?",
+                options: ["The Lantern Festival", "The Dragon Boat Festival", "The Mid-Autumn Festival", "The Qingming Festival"],
+                answer: "The Lantern Festival",
+                tip: "NeMAAAA says: People release glowing paper lanterns and solve riddles on the first full moon!",
+                fact: "The Lantern Festival occurs on the 15th day of the first lunar month and concludes Chinese New Year."
+            },
+            {
+                id: 7,
+                level: 2,
+                type: "choice",
+                question: "What sweet glutinous rice balls are eaten during the Lantern Festival for family unity?",
+                options: ["Tangyuan", "Mooncakes", "Zongzi", "Spring Rolls"],
+                answer: "Tangyuan",
+                tip: "NeMAAAA says: Their round shape sounds like 'Tuanyuan', which means family reunion!",
+                fact: "Tangyuan are round sweet rice balls whose name sounds like 'tuanyuan', symbolizing family togetherness."
+            },
+            {
+                id: 8,
+                level: 2,
+                type: "choice",
+                question: "Why do families clean their houses BEFORE Chinese New Year's Day?",
+                options: ["To sweep away bad luck", "To hide the furniture", "To paint the walls", "To cool the rooms"],
+                answer: "To sweep away bad luck",
+                tip: "NeMAAAA says: Sweep before New Year's Day so you don't accidentally sweep away new good luck!",
+                fact: "Families sweep their homes before New Year's Day to clear out last year's bad luck and make room for fortune."
+            },
+            {
+                id: 9,
+                level: 2,
+                type: "choice",
+                question: "Which fruit is gifted during Chinese New Year because its name sounds like 'luck' and 'gold'?",
+                options: ["Mandarin Oranges", "Green Apples", "Bananas", "Strawberries"],
+                answer: "Mandarin Oranges",
+                tip: "NeMAAAA says: Look for bright orange citrus fruits that look like tiny golden suns!",
+                fact: "Mandarin oranges and tangerines symbolize wealth and good luck because their Chinese names sound like 'gold' and 'luck'."
+            },
+            {
+                id: 10,
+                level: 2,
+                type: "choice",
+                question: "What traditional dance features two performers inside a colorful costume mimicking a mythical beast?",
+                options: ["The Lion Dance", "The Fan Dance", "The Ribbon Dance", "The Bamboo Dance"],
+                answer: "The Lion Dance",
+                tip: "NeMAAAA says: Accompanied by loud drums and cymbals, two dancers leap and blink the costume's eyes!",
+                fact: "The Lion Dance is performed to the beat of drums and gongs to bring prosperity and chase away bad energy."
+            },
+            {
+                id: 11,
+                level: 3,
+                type: "fill",
+                question: "Fill in the missing word: Chinese New Year is also widely known as the ______ Festival.",
+                answer: "Spring",
+                tip: "NeMAAAA says: It celebrates the end of winter and the arrival of warmer weather (starts with S)!",
+                fact: "Chinese New Year is officially called the Spring Festival (Chunjie) because it marks the beginning of spring."
+            },
+            {
+                id: 12,
+                level: 3,
+                type: "fill",
+                question: "Fill in the missing word: Long uncut noodles eaten on New Year symbolize a long ______.",
+                answer: "life",
+                tip: "NeMAAAA says: Never cut longevity noodles! They represent living many healthy years (4 letters).",
+                fact: "Longevity noodles (Changshou Mian) are served uncut to wish the eater a long and healthy life."
+            },
+            {
+                id: 13,
+                level: 3,
+                type: "fill",
+                question: "Fill in the missing word: In the Chinese Zodiac, the gentle panda's neighbor and the final 12th animal is the ______.",
+                answer: "Pig",
+                tip: "NeMAAAA says: Look at our cute pink 3D companion walking with us! It is the 12th Zodiac animal.",
+                fact: "The Pig is the 12th and final animal of the Chinese Zodiac, symbolizing diligence, compassion, and abundance."
+            },
+            {
+                id: 14,
+                level: 3,
+                type: "fill",
+                question: "Fill in the missing word: Poetic red banners pasted on both sides of doorways are called Spring ______.",
+                answer: "couplets",
+                tip: "NeMAAAA says: Pairs of matching calligraphy lines written in black or gold ink on red paper.",
+                fact: "Spring couplets (Chunlian) are pairs of poetic lines written on red paper and hung on doorways for blessings."
+            },
+            {
+                id: 15,
+                level: 3,
+                type: "fill",
+                question: "Fill in the missing word: Staying awake on New Year's Eve to watch over the passing year is called Shou ______.",
+                answer: "Sui",
+                tip: "NeMAAAA says: Pronounced 'Sway', this tradition honors parents and welcomes the midnight bell.",
+                fact: "Shou Sui is the tradition of staying up late on Chinese New Year's Eve to welcome the new year and wish longevity to parents."
+            },
+            {
+                id: 16,
+                level: 4,
+                type: "fill",
+                question: "Fill in the missing word: The mythical monster that attacked villages until scared away by red and loud noises was named ______.",
+                answer: "Nian",
+                tip: "NeMAAAA says: Its name is literally the Chinese word for 'Year' (4 letters, starts with N).",
+                fact: "According to legend, the beast Nian feared the color red, bright firelight, and loud noises."
+            },
+            {
+                id: 17,
+                level: 4,
+                type: "fill",
+                question: "Fill in the missing word: A whole steamed ______ is served at the reunion dinner because its name sounds like 'surplus'.",
+                answer: "fish",
+                tip: "NeMAAAA says: 'Nian Nian You Yu' wishes that you have abundance every year! What swims in the river?",
+                fact: "Serving a whole fish symbolizes surplus and abundance because 'yu' (fish) sounds like the word for 'surplus'."
+            },
+            {
+                id: 18,
+                level: 4,
+                type: "fill",
+                question: "Fill in the missing word: Over one billion people watch the CCTV New Year's ______ on television every New Year's Eve.",
+                answer: "Gala",
+                tip: "NeMAAAA says: It is the most-watched annual television variety show in the world (4 letters, starts with G).",
+                fact: "The CCTV New Year's Gala has been broadcast annually since 1983 and holds the record as the world's most-watched TV program."
+            },
+            {
+                id: 19,
+                level: 4,
+                type: "fill",
+                question: "Fill in the missing word: Chinese New Year is based on the traditional ______ calendar rather than the solar calendar.",
+                answer: "lunar",
+                tip: "NeMAAAA says: The date changes every year between January 21 and February 20 based on the moon!",
+                fact: "Chinese New Year follows the traditional lunisolar calendar, falling on the second new moon after the winter solstice."
+            },
+            {
+                id: 20,
+                level: 4,
+                type: "fill",
+                question: "Fill in the missing word: The upside-down character 'Fu' pasted on doors means good ______ has arrived.",
+                answer: "luck",
+                tip: "NeMAAAA says: Hanging 'Fu' upside down ('dao') sounds like 'arrived', so good fortune is here!",
+                fact: "Pasting the character 'Fu' (good fortune) upside down plays on a pun meaning 'good luck has arrived'."
+            }
+        ];
+
+        // 12 Zodiac Cards for Collection Album (Prompt 14)
+        const ZODIAC_CARDS = [
+            { id: 0, name: "Rat", emoji: "🐭", fact: "1st Zodiac: Quick-witted, resourceful, and adaptable." },
+            { id: 1, name: "Ox", emoji: "🐮", fact: "2nd Zodiac: Diligent, dependable, strong, and determined." },
+            { id: 2, name: "Tiger", emoji: "🐯", fact: "3rd Zodiac: Brave, confident, and fiercely protective." },
+            { id: 3, name: "Rabbit", emoji: "🐰", fact: "4th Zodiac: Quiet, elegant, kind, and responsible." },
+            { id: 4, name: "Dragon", emoji: "🐉", fact: "5th Zodiac: Confident, intelligent, and enthusiastic." },
+            { id: 5, name: "Snake", emoji: "🐍", fact: "6th Zodiac: Enigmatic, wise, and intuitive." },
+            { id: 6, name: "Horse", emoji: "🐴", fact: "7th Zodiac: Animated, active, and energetic." },
+            { id: 7, name: "Goat", emoji: "🐐", fact: "8th Zodiac: Calm, gentle, and sympathetic." },
+            { id: 8, name: "Monkey", emoji: "🐵", fact: "9th Zodiac: Sharp, smart, and full of curiosity." },
+            { id: 9, name: "Rooster", emoji: "🐓", fact: "10th Zodiac: Observant, hardworking, and courageous." },
+            { id: 10, name: "Dog", emoji: "🐶", fact: "11th Zodiac: Lovely, honest, and prudent." },
+            { id: 11, name: "Pig", emoji: "🐷", fact: "12th Zodiac: Compassionate, generous, and diligent." }
+        ];
+
+        // 3 Interactive NPCs in the 3D World (Prompt 15)
+        const WORLD_NPCS = [
+            {
+                id: "grandma",
+                name: "👵 Grandmother Mei (Dumpling Maker)",
+                color: 0xd81b60,
+                hatColor: 0xffffff,
+                x: -8,
+                z: -6,
+                dialogue: "Welcome child! I am folding dumplings shaped like ancient gold ingots for tonight's reunion feast. What would you like to ask?",
+                choices: [
+                    {
+                        label: "Why are dumplings shaped like boats?",
+                        fact: "Fun Fact: Dumplings look like ancient Chinese gold and silver sycee ingots, symbolizing prosperity!",
+                        reward: 150
+                    },
+                    {
+                        label: "Can I help taste the filling?",
+                        fact: "Fun Fact: Sometimes families hide a clean coin or sweet jujube inside one dumpling to bring extra luck!",
+                        reward: 150
+                    }
+                ]
+            },
+            {
+                id: "lanternmaker",
+                name: "🏮 Master Chen (Lantern Maker)",
+                color: 0xf57c00,
+                hatColor: 0xffd54f,
+                x: 9,
+                z: -5,
+                dialogue: "Greetings traveler! My bamboo-framed silk lanterns glow red to light the path of fortune. How can I help you?",
+                choices: [
+                    {
+                        label: "What do lantern riddles mean?",
+                        fact: "Fun Fact: Writing riddles on lanterns started in the Song Dynasty as a clever brain game for everyone!",
+                        reward: 150
+                    },
+                    {
+                        label: "Why are lanterns always red and gold?",
+                        fact: "Fun Fact: Red represents happiness and gold represents wealth in traditional Chinese culture!",
+                        reward: 150
+                    }
+                ]
+            },
+            {
+                id: "calligrapher",
+                name: "🖌️ Teacher Lin (Calligraphy Master)",
+                color: 0x2e7d32,
+                hatColor: 0x1b5e20,
+                x: 0,
+                z: -14,
+                dialogue: "Ah, a young scholar! I am grinding ink to write Spring Couplets on red paper. Would you like to learn a calligraphy secret?",
+                choices: [
+                    {
+                        label: "Why do people hang 'Fu' upside down?",
+                        fact: "Fun Fact: 'Fu Dao' (upside-down Fu) sounds identical to 'Fu Dao' (Good Luck Arrives)!",
+                        reward: 150
+                    },
+                    {
+                        label: "What are the Four Treasures of Study?",
+                        fact: "Fun Fact: Traditional calligraphy uses Brush, Ink, Paper, and Inkstone!",
+                        reward: 150
+                    }
+                ]
+            }
+        ];
+
+        // 5 Achievements (Prompt 18)
+        const ACHIEVEMENTS_LIST = [
+            { id: "first_step", title: "NeMAAAA's Friend", desc: "Start your Chinese New Year journey with NeMAAAA", icon: "🐉" },
+            { id: "quiz_5", title: "Festive Scholar", desc: "Answer 5 cultural questions correctly", icon: "📜" },
+            { id: "combo_3", title: "Golden Streak", desc: "Reach a 3x answer combo streak", icon: "🔥" },
+            { id: "powerup_master", title: "Lucky Collector", desc: "Pick up a floating festival power-up", icon: "⚡" },
+            { id: "temple_explorer", title: "Temple Master", desc: "Complete Level 4: Golden Temple Courtyard", icon: "🏛️" }
+        ];
+
+        /* =========================================================
+           SECTION 2: GAME STATE & LOCALSTORAGE PERSISTENCE
+           ========================================================= */
+        let gameState = {
+            currentLevel: 0,
+            score: 0,
+            combo: 1,
+            timer: 90,
+            isPlaying: false,
+            isPaused: false,
+            answeredCount: 0,
+            levelAnsweredIds: new Set(),
+            activeQuizOrb: null,
+            activePowerups: {
+                speed: 0,
+                hint: 0,
+                double: 0
+            },
+            unlockedCards: JSON.parse(localStorage.getItem("cny_unlocked_cards") || "[0, 4, 11]"),
+            unlockedAchievements: JSON.parse(localStorage.getItem("cny_achievements") || "[]"),
+            bestScores: JSON.parse(localStorage.getItem("cny_best_scores") || "[0, 0, 0, 0]"),
+            settings: JSON.parse(localStorage.getItem("cny_settings") || '{"difficulty":"normal","graphics":"high","language":"en","volume":60}')
+        };
+
+        function persistProgress() {
+            localStorage.setItem("cny_unlocked_cards", JSON.stringify(gameState.unlockedCards));
+            localStorage.setItem("cny_achievements", JSON.stringify(gameState.unlockedAchievements));
+            localStorage.setItem("cny_best_scores", JSON.stringify(gameState.bestScores));
+            localStorage.setItem("cny_settings", JSON.stringify(gameState.settings));
+        }
+
+        function unlockAchievement(achId) {
+            if (!gameState.unlockedAchievements.includes(achId)) {
+                gameState.unlockedAchievements.push(achId);
+                persistProgress();
+                const achObj = ACHIEVEMENTS_LIST.find(a => a.id === achId);
+                if (achObj) {
+                    const toast = document.getElementById("achievement-toast");
+                    document.getElementById("achievement-toast-name").innerText = achObj.title;
+                    toast.classList.add("show");
+                    playSoundEffect("achievement");
+                    setTimeout(() => {
+                        toast.classList.remove("show");
+                    }, 3500);
+                }
+            }
+        }
+
+        /* =========================================================
+           SECTION 3: WEB AUDIO API SOUND & MUSIC SYNTHESIZER (PROMPT 16)
+           ========================================================= */
+        let audioCtx = null;
+        let masterVolume = gameState.settings.volume / 100;
+        let musicInterval = null;
+        let musicStep = 0;
+
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+            }
+            if (audioCtx.state === "suspended") {
+                audioCtx.resume();
+            }
+        }
+
+        function updateVolume(val) {
+            masterVolume = val / 100;
+            gameState.settings.volume = parseInt(val, 10);
+            document.getElementById("setting-volume").value = val;
+            document.getElementById("pause-volume").value = val;
+            persistProgress();
+        }
+
+        // Guzheng-style pentatonic plucked note synthesizer
+        function playGuzhengNote(freq, duration = 0.6) {
+            if (!audioCtx || masterVolume <= 0.01) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.22 * masterVolume, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+        }
+
+        function startLevelMusic(levelIdx) {
+            stopLevelMusic();
+            initAudioContext();
+            const base = LEVEL_CONFIGS[levelIdx].musicBaseFreq;
+            // Chinese Pentatonic Scale ratios: 1, 9/8, 5/4, 3/2, 5/3
+            const pentatonic = [1, 1.125, 1.25, 1.5, 1.667, 2.0, 1.5, 1.25];
+            musicStep = 0;
+            musicInterval = setInterval(() => {
+                if (gameState.isPlaying && !gameState.isPaused) {
+                    const ratio = pentatonic[musicStep % pentatonic.length];
+                    playGuzhengNote(base * ratio, 0.75);
+                    musicStep++;
+                }
+            }, 520);
+        }
+
+        function stopLevelMusic() {
+            if (musicInterval) {
+                clearInterval(musicInterval);
+                musicInterval = null;
+            }
+        }
+
+        function playSoundEffect(type) {
+            initAudioContext();
+            if (!audioCtx || masterVolume <= 0.01) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === "step") {
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(110, now);
+                gain.gain.setValueAtTime(0.06 * masterVolume, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            } else if (type === "pickup") {
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(783.99, now + 0.1);
+                gain.gain.setValueAtTime(0.25 * masterVolume, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === "correct") {
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(659.25, now + 0.12);
+                osc.frequency.setValueAtTime(783.99, now + 0.24);
+                gain.gain.setValueAtTime(0.3 * masterVolume, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            } else if (type === "wrong") {
+                osc.type = "sawtooth";
+                osc.frequency.setValueAtTime(190, now);
+                osc.frequency.linearRampToValueAtTime(130, now + 0.35);
+                gain.gain.setValueAtTime(0.22 * masterVolume, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            } else if (type === "achievement") {
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.setValueAtTime(554.37, now + 0.1);
+                osc.frequency.setValueAtTime(659.25, now + 0.2);
+                osc.frequency.setValueAtTime(880, now + 0.3);
+                gain.gain.setValueAtTime(0.3 * masterVolume, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+                osc.start(now);
+                osc.stop(now + 0.65);
+            }
+        }
+
+        /* =========================================================
+           SECTION 4: THREE.JS 3D SCENE, CHARACTERS & WORLD BUILDER
+           ========================================================= */
+        let scene, camera, renderer;
+        let playerGroup, playerBody, playerHead;
+        let guideGroup, guideArmRight;
+        let companionGroup = [];
+        let quizOrbs = [];
+        let powerupOrbs = [];
+        let npcMeshes = [];
+        let worldDecorations = [];
+        let clock = new THREE.Clock();
+
+        // Player Physics State
+        let playerPos = new THREE.Vector3(0, 0, 8);
+        let playerVelY = 0;
+        let isGrounded = true;
+        let stepSoundCooldown = 0;
+        const keysPressed = {};
+
+        function initThreeScene() {
+            const canvas = document.getElementById("game-canvas");
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x2c0606);
+            scene.fog = new THREE.FogExp2(0x3b0a0a, 0.022);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+            camera.position.set(0, 9, 18);
+
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = gameState.settings.graphics === "high";
+
+            // Lighting setup
+            const ambientLight = new THREE.AmbientLight(0xffe0b2, 0.75);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffd54f, 1.1);
+            dirLight.position.set(15, 25, 15);
+            dirLight.castShadow = gameState.settings.graphics === "high";
+            scene.add(dirLight);
+
+            // Build Player, NeMAAAA Guide, and Extra Pigs/Pandas/Dragons
+            buildPlayerCharacter();
+            buildNeMAAAAGuideAndCompanions();
+
+            window.addEventListener("resize", onWindowResize);
+            window.addEventListener("keydown", onKeyDown);
+            window.addEventListener("keyup", onKeyUp);
+        }
+
+        // Build Player Character from simple 3D shapes
+        function buildPlayerCharacter() {
+            playerGroup = new THREE.Group();
+
+            const robeGeo = new THREE.CylinderGeometry(0.45, 0.65, 1.4, 16);
+            const robeMat = new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: 0.4 });
+            playerBody = new THREE.Mesh(robeGeo, robeMat);
+            playerBody.position.y = 0.7;
+            playerBody.castShadow = true;
+            playerGroup.add(playerBody);
+
+            const sashGeo = new THREE.CylinderGeometry(0.52, 0.54, 0.25, 16);
+            const sashMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, metalness: 0.5 });
+            const sash = new THREE.Mesh(sashGeo, sashMat);
+            sash.position.y = 0.75;
+            playerGroup.add(sash);
+
+            const headGeo = new THREE.SphereGeometry(0.42, 16, 16);
+            const headMat = new THREE.MeshStandardMaterial({ color: 0xffccbc });
+            playerHead = new THREE.Mesh(headGeo, headMat);
+            playerHead.position.y = 1.7;
+            playerHead.castShadow = true;
+            playerGroup.add(playerHead);
+
+            const hatGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.28, 16);
+            const hatMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c });
+            const hat = new THREE.Mesh(hatGeo, hatMat);
+            hat.position.y = 2.02;
+            playerGroup.add(hat);
+
+            const hatTopGeo = new THREE.SphereGeometry(0.12, 12, 12);
+            const hatTop = new THREE.Mesh(hatTopGeo, sashMat);
+            hatTop.position.y = 2.2;
+            playerGroup.add(hatTop);
+
+            scene.add(playerGroup);
+        }
+
+        // Helper: Create a 3D Little Dragon mesh
+        function createLittleDragonMesh(scale = 1, bodyColor = 0x2e7d32) {
+            const dragon = new THREE.Group();
+            const matBody = new THREE.MeshStandardMaterial({ color: bodyColor });
+            const matGold = new THREE.MeshStandardMaterial({ color: 0xffca28, metalness: 0.4 });
+
+            const torso = new THREE.Mesh(new THREE.SphereGeometry(0.45 * scale, 14, 14), matBody);
+            torso.position.y = 0.5 * scale;
+            dragon.add(torso);
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.5 * scale, 0.45 * scale, 0.55 * scale), matBody);
+            head.position.set(0, 1.0 * scale, 0.1 * scale);
+            dragon.add(head);
+
+            const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.08 * scale, 0.3 * scale, 8), matGold);
+            hornL.position.set(-0.15 * scale, 1.32 * scale, 0);
+            dragon.add(hornL);
+
+            const hornR = new THREE.Mesh(new THREE.ConeGeometry(0.08 * scale, 0.3 * scale, 8), matGold);
+            hornR.position.set(0.15 * scale, 1.32 * scale, 0);
+            dragon.add(hornR);
+
+            const armR = new THREE.Mesh(new THREE.BoxGeometry(0.16 * scale, 0.4 * scale, 0.16 * scale), matGold);
+            armR.position.set(0.45 * scale, 0.65 * scale, 0);
+            dragon.add(armR);
+
+            dragon.userData.armR = armR;
+            return dragon;
+        }
+
+        // Helper: Create a 3D Panda mesh
+        function createPandaMesh(scale = 1) {
+            const panda = new THREE.Group();
+            const matWhite = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const matBlack = new THREE.MeshStandardMaterial({ color: 0x1a1a1a });
+
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.48 * scale, 14, 14), matWhite);
+            body.position.y = 0.5 * scale;
+            panda.add(body);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.38 * scale, 14, 14), matWhite);
+            head.position.y = 1.08 * scale;
+            panda.add(head);
+
+            const earL = new THREE.Mesh(new THREE.SphereGeometry(0.13 * scale, 10, 10), matBlack);
+            earL.position.set(-0.28 * scale, 1.38 * scale, 0);
+            panda.add(earL);
+
+            const earR = new THREE.Mesh(new THREE.SphereGeometry(0.13 * scale, 10, 10), matBlack);
+            earR.position.set(0.28 * scale, 1.38 * scale, 0);
+            panda.add(earR);
+
+            const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08 * scale, 8, 8), matBlack);
+            eyeL.position.set(-0.14 * scale, 1.12 * scale, 0.32 * scale);
+            panda.add(eyeL);
+
+            const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08 * scale, 8, 8), matBlack);
+            eyeR.position.set(0.14 * scale, 1.12 * scale, 0.32 * scale);
+            panda.add(eyeR);
+
+            return panda;
+        }
+
+        // Helper: Create a 3D Pig mesh
+        function createPigMesh(scale = 1) {
+            const pig = new THREE.Group();
+            const matPink = new THREE.MeshStandardMaterial({ color: 0xf48fb1 });
+            const matDarkPink = new THREE.MeshStandardMaterial({ color: 0xec407a });
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.65 * scale, 0.55 * scale, 0.85 * scale), matPink);
+            body.position.y = 0.45 * scale;
+            pig.add(body);
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.5 * scale, 0.5 * scale, 0.5 * scale), matPink);
+            head.position.set(0, 0.65 * scale, 0.5 * scale);
+            pig.add(head);
+
+            const snout = new THREE.Mesh(new THREE.BoxGeometry(0.26 * scale, 0.2 * scale, 0.15 * scale), matDarkPink);
+            snout.position.set(0, 0.58 * scale, 0.78 * scale);
+            pig.add(snout);
+
+            const earL = new THREE.Mesh(new THREE.BoxGeometry(0.14 * scale, 0.18 * scale, 0.08 * scale), matDarkPink);
+            earL.position.set(-0.18 * scale, 0.92 * scale, 0.45 * scale);
+            pig.add(earL);
+
+            const earR = new THREE.Mesh(new THREE.BoxGeometry(0.14 * scale, 0.18 * scale, 0.08 * scale), matDarkPink);
+            earR.position.set(0.18 * scale, 0.92 * scale, 0.45 * scale);
+            pig.add(earR);
+
+            return pig;
+        }
+
+        // Prompt 8: Guide Character NeMAAAA + Extra Pigs, Pandas & Dragons
+        function buildNeMAAAAGuideAndCompanions() {
+            guideGroup = createLittleDragonMesh(1.05, 0x2e7d32);
+            guideArmRight = guideGroup.userData.armR;
+            scene.add(guideGroup);
+
+            // Add extra Panda, Pig, and Golden Dragon buddies that follow & cheer
+            const buddyPanda = createPandaMesh(0.85);
+            buddyPanda.userData = { offsetX: -2.2, offsetZ: 1.4, phase: 0 };
+            scene.add(buddyPanda);
+            companionGroup.push(buddyPanda);
+
+            const buddyPig = createPigMesh(0.9);
+            buddyPig.userData = { offsetX: 2.5, offsetZ: 1.6, phase: 1.5 };
+            scene.add(buddyPig);
+            companionGroup.push(buddyPig);
+
+            const buddyDragon = createLittleDragonMesh(0.8, 0xd84315);
+            buddyDragon.userData = { offsetX: -2.8, offsetZ: -1.2, phase: 3.0 };
+            scene.add(buddyDragon);
+            companionGroup.push(buddyDragon);
+        }
+
+        // Build Level Environment & Objects (Prompt 10 Level 4 Temple Courtyard included)
+        function buildLevelEnvironment(levelIdx) {
+            // Clear old decorations, orbs, powerups, and NPCs
+            worldDecorations.forEach(obj => scene.remove(obj));
+            quizOrbs.forEach(obj => scene.remove(obj));
+            powerupOrbs.forEach(obj => scene.remove(obj));
+            npcMeshes.forEach(obj => scene.remove(obj));
+            worldDecorations = [];
+            quizOrbs = [];
+            powerupOrbs = [];
+            npcMeshes = [];
+
+            const cfg = LEVEL_CONFIGS[levelIdx];
+            scene.background = new THREE.Color(cfg.skyColor);
+            scene.fog = new THREE.FogExp2(cfg.fogColor, 0.02);
+
+            // Ground Plane
+            const groundGeo = new THREE.PlaneGeometry(70, 70);
+            const groundMat = new THREE.MeshStandardMaterial({ color: cfg.groundColor, roughness: 0.8 });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            worldDecorations.push(ground);
+
+            // Festive Red Carpet Walkway
+            const pathGeo = new THREE.PlaneGeometry(6, 56);
+            const pathMat = new THREE.MeshStandardMaterial({ color: 0x9a0007 });
+            const path = new THREE.Mesh(pathGeo, pathMat);
+            path.rotation.x = -Math.PI / 2;
+            path.position.y = 0.02;
+            scene.add(path);
+            worldDecorations.push(path);
+
+            // Build 8 Festive Pillars & Hanging Lanterns along walkway
+            for (let i = -3; i <= 3; i++) {
+                const zPos = i * 7;
+                [-5, 5].forEach(xPos => {
+                    const pillar = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.3, 0.35, 4.5, 12),
+                        new THREE.MeshStandardMaterial({ color: 0xb71c1c })
+                    );
+                    pillar.position.set(xPos, 2.25, zPos);
+                    scene.add(pillar);
+                    worldDecorations.push(pillar);
+
+                    const lantern = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.55, 14, 14),
+                        new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xd50000, emissiveIntensity: 0.6 })
+                    );
+                    lantern.position.set(xPos * 0.82, 3.8, zPos);
+                    scene.add(lantern);
+                    worldDecorations.push(lantern);
+                });
+            }
+
+            // Extra Level-Specific 3D Landmarks (6+ objects for Level 4 Temple Courtyard)
+            if (levelIdx === 3) {
+                buildTempleCourtyardLandmarks();
+            } else {
+                buildStandardGateways(cfg.accentColor);
+            }
+
+            // Scatter extra festive Pigs, Pandas, and Dragons around the plaza
+            for (let p = 0; p < 3; p++) {
+                const decorPig = createPigMesh(0.8);
+                decorPig.position.set(-11 + p * 11, 0, -18);
+                scene.add(decorPig);
+                worldDecorations.push(decorPig);
+
+                const decorPanda = createPandaMesh(0.85);
+                decorPanda.position.set(-9 + p * 9, 0, 14);
+                decorPanda.rotation.y = Math.PI;
+                scene.add(decorPanda);
+                worldDecorations.push(decorPanda);
+            }
+
+            // Spawn 5 Question Lantern Orbs for this Level
+            const qIndices = cfg.questionIndices;
+            const orbPositions = [
+                { x: 0, z: 2 },
+                { x: -6, z: -3 },
+                { x: 6, z: -3 },
+                { x: -5, z: -11 },
+                { x: 5, z: -11 }
+            ];
+
+            qIndices.forEach((qIdx, idx) => {
+                const orbGroup = new THREE.Group();
+                const core = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.75, 1),
+                    new THREE.MeshStandardMaterial({ color: 0xffd54f, emissive: 0xff8f00, emissiveIntensity: 0.7 })
+                );
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(1.05, 0.08, 8, 24),
+                    new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xb71c1c })
+                );
+                ring.rotation.x = Math.PI / 2;
+                orbGroup.add(core);
+                orbGroup.add(ring);
+                orbGroup.position.set(orbPositions[idx].x, 1.3, orbPositions[idx].z);
+                orbGroup.userData = { questionIndex: qIdx, solved: false };
+                scene.add(orbGroup);
+                quizOrbs.push(orbGroup);
+            });
+
+            // Spawn 3 Floating Power-ups (Prompt 11: Speed Shoes, Hint Lantern, Double-Points Red Envelope)
+            const powerupSpecs = [
+                { type: "speed", label: "👟 Speed Shoes", color: 0x00e676, x: -3.5, z: 5 },
+                { type: "hint", label: "🏮 Hint Lantern", color: 0x29b6f6, x: 3.5, z: 5 },
+                { type: "double", label: "🧧 2x Red Envelope", color: 0xffea00, x: 0, z: -7 }
+            ];
+
+            powerupSpecs.forEach(spec => {
+                const pMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.7, 0.7, 0.7),
+                    new THREE.MeshStandardMaterial({ color: spec.color, emissive: spec.color, emissiveIntensity: 0.5 })
+                );
+                pMesh.position.set(spec.x, 1.2, spec.z);
+                pMesh.userData = { type: spec.type, label: spec.label, collected: false };
+                scene.add(pMesh);
+                powerupOrbs.push(pMesh);
+            });
+
+            // Spawn 3 Interactive NPCs (Prompt 15)
+            WORLD_NPCS.forEach(npcData => {
+                const npcGroup = new THREE.Group();
+                const body = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.45, 0.6, 1.45, 14),
+                    new THREE.MeshStandardMaterial({ color: npcData.color })
+                );
+                body.position.y = 0.72;
+                npcGroup.add(body);
+
+                const head = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.4, 14, 14),
+                    new THREE.MeshStandardMaterial({ color: 0xffccbc })
+                );
+                head.position.y = 1.72;
+                npcGroup.add(head);
+
+                const hat = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.55, 0.35, 14),
+                    new THREE.MeshStandardMaterial({ color: npcData.hatColor })
+                );
+                hat.position.y = 2.12;
+                npcGroup.add(hat);
+
+                npcGroup.position.set(npcData.x, 0, npcData.z);
+                npcGroup.userData = npcData;
+                scene.add(npcGroup);
+                npcMeshes.push(npcGroup);
+            });
+        }
+
+        // Prompt 10: Level 4 Temple Courtyard 6+ Distinct 3D Objects
+        function buildTempleCourtyardLandmarks() {
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xffca28, metalness: 0.6, roughness: 0.3 });
+            const redMat = new THREE.MeshStandardMaterial({ color: 0x8e0000 });
+            const stoneMat = new THREE.MeshStandardMaterial({ color: 0x757575 });
+
+            // 1. Main Temple Pagoda Hall
+            const hallBase = new THREE.Mesh(new THREE.BoxGeometry(14, 4, 8), redMat);
+            hallBase.position.set(0, 2, -22);
+            scene.add(hallBase);
+            worldDecorations.push(hallBase);
+
+            // 2. Tiered Golden Temple Roof
+            const roof1 = new THREE.Mesh(new THREE.ConeGeometry(11, 3.5, 4), goldMat);
+            roof1.position.set(0, 5.7, -22);
+            roof1.rotation.y = Math.PI / 4;
+            scene.add(roof1);
+            worldDecorations.push(roof1);
+
+            // 3. Bronze Incense Burner Cauldron
+            const cauldron = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 0.9, 1.6, 16), goldMat);
+            cauldron.position.set(0, 0.8, -15);
+            scene.add(cauldron);
+            worldDecorations.push(cauldron);
+
+            // 4 & 5. Left and Right Guardian Lion Pedestals
+            [-3.8, 3.8].forEach(lx => {
+                const pedestal = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.4, 1.5), stoneMat);
+                pedestal.position.set(lx, 0.7, -16);
+                scene.add(pedestal);
+                worldDecorations.push(pedestal);
+
+                const lionStatue = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 12), goldMat);
+                lionStatue.position.set(lx, 2.0, -16);
+                scene.add(lionStatue);
+                worldDecorations.push(lionStatue);
+            });
+
+            // 6. Wishing Bell Pavilion
+            const bellFrame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.2, 3.2), redMat);
+            bellFrame.position.set(-12, 2.1, -8);
+            scene.add(bellFrame);
+            worldDecorations.push(bellFrame);
+
+            const templeBell = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.95, 1.4, 16), goldMat);
+            templeBell.position.set(-12, 2.3, -8);
+            scene.add(templeBell);
+            worldDecorations.push(templeBell);
+
+            // 7. Sacred Peach Blossom Wishing Tree
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 3.5, 10), new THREE.MeshStandardMaterial({ color: 0x4e342e }));
+            trunk.position.set(12, 1.75, -8);
+            scene.add(trunk);
+            worldDecorations.push(trunk);
+
+            const blossoms = new THREE.Mesh(new THREE.SphereGeometry(2.4, 14, 14), new THREE.MeshStandardMaterial({ color: 0xf48fb1 }));
+            blossoms.position.set(12, 4.2, -8);
+            scene.add(blossoms);
+            worldDecorations.push(blossoms);
+        }
+
+        function buildStandardGateways(accentColor) {
+            const gateMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c });
+            const trimMat = new THREE.MeshStandardMaterial({ color: accentColor, metalness: 0.5 });
+
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(11, 0.8, 1.2), gateMat);
+            beam.position.set(0, 5.2, -19);
+            scene.add(beam);
+            worldDecorations.push(beam);
+
+            const topTrim = new THREE.Mesh(new THREE.BoxGeometry(12, 0.35, 1.5), trimMat);
+            topTrim.position.set(0, 5.75, -19);
+            scene.add(topTrim);
+            worldDecorations.push(topTrim);
+        }
+
+        /* =========================================================
+           SECTION 5: INPUT HANDLING & ANIMATION LOOP
+           ========================================================= */
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function onKeyDown(e) {
+            keysPressed[e.code] = true;
+
+            if (e.code === "Escape" && gameState.isPlaying) {
+                togglePauseMenu();
+            }
+
+            if (e.code === "Space" && gameState.isPlaying && !gameState.isPaused && isGrounded) {
+                playerVelY = 9.5;
+                isGrounded = false;
+            }
+
+            if (e.code === "KeyE" && gameState.isPlaying && !gameState.isPaused) {
+                checkNpcInteraction();
+            }
+        }
+
+        function onKeyUp(e) {
+            keysPressed[e.code] = false;
+        }
+
+        function updateGameLoop() {
+            requestAnimationFrame(updateGameLoop);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            if (gameState.isPlaying && !gameState.isPaused) {
+                // Countdown Timer (Prompt 12)
+                gameState.timer -= dt;
+                if (gameState.timer <= 0) {
+                    gameState.timer = 0;
+                    finishCurrentLevel();
+                }
+                document.getElementById("hud-timer").innerText = `⏱️ ${Math.ceil(gameState.timer)}s`;
+
+                // Update Active Power-ups (Prompt 11 - 10 seconds duration)
+                updatePowerupsTimer(dt);
+
+                // Player Movement
+                const moveSpeed = gameState.activePowerups.speed > 0 ? 13.5 : 8.5;
+                let moveX = 0;
+                let moveZ = 0;
+                if (keysPressed["KeyW"] || keysPressed["ArrowUp"]) moveZ -= 1;
+                if (keysPressed["KeyS"] || keysPressed["ArrowDown"]) moveZ += 1;
+                if (keysPressed["KeyA"] || keysPressed["ArrowLeft"]) moveX -= 1;
+                if (keysPressed["KeyD"] || keysPressed["ArrowRight"]) moveX += 1;
+
+                if (moveX !== 0 || moveZ !== 0) {
+                    const len = Math.hypot(moveX, moveZ);
+                    moveX /= len;
+                    moveZ /= len;
+                    playerPos.x += moveX * moveSpeed * dt;
+                    playerPos.z += moveZ * moveSpeed * dt;
+                    playerPos.x = Math.max(-22, Math.min(22, playerPos.x));
+                    playerPos.z = Math.max(-22, Math.min(22, playerPos.z));
+
+                    playerGroup.rotation.y = Math.atan2(moveX, moveZ);
+
+                    stepSoundCooldown -= dt;
+                    if (stepSoundCooldown <= 0 && isGrounded) {
+                        playSoundEffect("step");
+                        stepSoundCooldown = 0.35;
+                    }
+                }
+
+                // Vertical Jump Physics
+                playerVelY -= 24 * dt;
+                playerPos.y += playerVelY * dt;
+                if (playerPos.y <= 0) {
+                    playerPos.y = 0;
+                    playerVelY = 0;
+                    isGrounded = true;
+                }
+                playerGroup.position.copy(playerPos);
+
+                // Guide NeMAAAA walks next to player and waves (Prompt 8)
+                if (guideGroup) {
+                    const targetX = playerPos.x + 1.6;
+                    const targetZ = playerPos.z + 0.6;
+                    guideGroup.position.x += (targetX - guideGroup.position.x) * 4 * dt;
+                    guideGroup.position.z += (targetZ - guideGroup.position.z) * 4 * dt;
+                    guideGroup.position.y = Math.abs(Math.sin(elapsed * 5)) * 0.18;
+                    guideGroup.lookAt(playerPos.x, 0.8, playerPos.z + 2);
+                    if (guideArmRight) {
+                        guideArmRight.rotation.z = Math.sin(elapsed * 8) * 0.65 + 0.6;
+                    }
+                }
+
+                // Extra Pig, Panda & Dragon Companions follow smoothly
+                companionGroup.forEach(buddy => {
+                    const bx = playerPos.x + buddy.userData.offsetX;
+                    const bz = playerPos.z + buddy.userData.offsetZ;
+                    buddy.position.x += (bx - buddy.position.x) * 3 * dt;
+                    buddy.position.z += (bz - buddy.position.z) * 3 * dt;
+                    buddy.position.y = Math.abs(Math.sin(elapsed * 4.5 + buddy.userData.phase)) * 0.15;
+                    buddy.lookAt(playerPos.x, 0.5, playerPos.z);
+                });
+
+                // Animate Question Lantern Orbs & Check Collision
+                quizOrbs.forEach(orb => {
+                    if (!orb.userData.solved) {
+                        orb.rotation.y += 1.8 * dt;
+                        orb.position.y = 1.3 + Math.sin(elapsed * 3) * 0.2;
+                        const dist = playerPos.distanceTo(orb.position);
+                        if (dist < 1.65) {
+                            openQuestionModal(orb);
+                        }
+                    }
+                });
+
+                // Animate Power-up Orbs & Check Collection (Prompt 11)
+                powerupOrbs.forEach(pOrb => {
+                    if (!pOrb.userData.collected) {
+                        pOrb.rotation.x += 2 * dt;
+                        pOrb.rotation.y += 2.5 * dt;
+                        pOrb.position.y = 1.2 + Math.sin(elapsed * 4) * 0.22;
+                        if (playerPos.distanceTo(pOrb.position) < 1.55) {
+                            collectPowerup(pOrb);
+                        }
+                    }
+                });
+
+                // Check Proximity to NPCs for [E] prompt (Prompt 15)
+                let nearNpc = null;
+                npcMeshes.forEach(npc => {
+                    if (playerPos.distanceTo(npc.position) < 2.8) {
+                        nearNpc = npc;
+                    }
+                });
+                const promptEl = document.getElementById("interact-prompt");
+                if (nearNpc) {
+                    promptEl.style.display = "block";
+                    promptEl.innerText = `Press [E] to talk to ${nearNpc.userData.name}`;
+                } else {
+                    promptEl.style.display = "none";
+                }
+
+                // Smooth Third-Person Camera Follow
+                camera.position.x += (playerPos.x - camera.position.x) * 5 * dt;
+                camera.position.z += (playerPos.z + 11 - camera.position.z) * 5 * dt;
+                camera.position.y = 7.5;
+                camera.lookAt(playerPos.x, 1.2, playerPos.z - 2);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        /* =========================================================
+           SECTION 6: GAMEPLAY FLOW, QUIZ, MINI-GAME & GUIDE SPEECH
+           ========================================================= */
+        function showGuideMessage(text, duration = 6500) {
+            const box = document.getElementById("guide-speech-box");
+            document.getElementById("guide-speech-text").innerText = text;
+            box.classList.remove("hidden");
+            clearTimeout(box.hideTimeout);
+            box.hideTimeout = setTimeout(() => {
+                box.classList.add("hidden");
+            }, duration);
+        }
+
+        function startLevel(levelIdx) {
+            initAudioContext();
+            gameState.currentLevel = levelIdx;
+            gameState.isPlaying = true;
+            gameState.isPaused = false;
+            gameState.levelAnsweredIds.clear();
+            playerPos.set(0, 0, 10);
+
+            // Set timer based on difficulty (Prompt 17)
+            const diff = gameState.settings.difficulty;
+            gameState.timer = diff === "easy" ? 120 : (diff === "hard" ? 60 : 90);
+
+            document.getElementById("start-modal").classList.add("hidden");
+            document.getElementById("levelcomplete-modal").classList.add("hidden");
+            document.getElementById("hud-layer").style.display = "block";
+            document.getElementById("hud-level").innerText = `${LEVEL_CONFIGS[levelIdx].icon} ${LEVEL_CONFIGS[levelIdx].name}`;
+
+            buildLevelEnvironment(levelIdx);
+            startLevelMusic(levelIdx);
+            unlockAchievement("first_step");
+
+            showGuideMessage(`Ni Hao! I am NeMAAAA, and here are our Pig, Panda, and Dragon friends! Walk into the glowing golden orbs to answer 5 cultural questions in ${LEVEL_CONFIGS[levelIdx].shortName}!`, 7500);
+        }
+
+        function addScore(basePoints) {
+            const diffMult = gameState.settings.difficulty === "hard" ? 2.0 : (gameState.settings.difficulty === "easy" ? 1.5 : 1.0);
+            const powerupMult = gameState.activePowerups.double > 0 ? 2 : 1;
+            const totalAdded = Math.round(basePoints * gameState.combo * diffMult * powerupMult);
+            gameState.score += totalAdded;
+
+            const scoreEl = document.getElementById("hud-score");
+            scoreEl.innerText = `🧧 Score: ${gameState.score}`;
+            scoreEl.classList.remove("score-pop");
+            void scoreEl.offsetWidth;
+            scoreEl.classList.add("score-pop");
+
+            if (gameState.score > gameState.bestScores[gameState.currentLevel]) {
+                gameState.bestScores[gameState.currentLevel] = gameState.score;
+                persistProgress();
+            }
+        }
+
+        function collectPowerup(pOrb) {
+            pOrb.userData.collected = true;
+            pOrb.visible = false;
+            const type = pOrb.userData.type;
+            gameState.activePowerups[type] = 10;
+            playSoundEffect("pickup");
+            unlockAchievement("powerup_master");
+            showGuideMessage(`NeMAAAA: Awesome! You activated ${pOrb.userData.label} for 10 seconds!`, 4000);
+        }
+
+        function updatePowerupsTimer(dt) {
+            const container = document.getElementById("active-powerups");
+            container.innerHTML = "";
+            const labels = {
+                speed: "👟 Speed Shoes",
+                hint: "🏮 Hint Lantern",
+                double: "🧧 2x Points"
+            };
+
+            Object.keys(gameState.activePowerups).forEach(key => {
+                if (gameState.activePowerups[key] > 0) {
+                    gameState.activePowerups[key] -= dt;
+                    if (gameState.activePowerups[key] < 0) gameState.activePowerups[key] = 0;
+                    if (gameState.activePowerups[key] > 0) {
+                        const pill = document.createElement("div");
+                        pill.className = "powerup-pill";
+                        pill.innerText = `${labels[key]}: ${Math.ceil(gameState.activePowerups[key])}s`;
+                        container.appendChild(pill);
+                    }
+                }
+            });
+        }
+
+        // Open Quiz Modal when player touches a Question Orb
+        function openQuestionModal(orb) {
+            gameState.isPaused = true;
+            gameState.activeQuizOrb = orb;
+            const qData = ALL_QUESTIONS[orb.userData.questionIndex];
+
+            document.getElementById("quiz-level-tag").innerText = LEVEL_CONFIGS[gameState.currentLevel].name;
+            document.getElementById("quiz-progress-tag").innerText = `Solved: ${gameState.levelAnsweredIds.size} / 5`;
+            document.getElementById("quiz-question-text").innerText = qData.question;
+            document.getElementById("quiz-feedback").innerText = "";
+
+            const container = document.getElementById("quiz-options-container");
+            container.innerHTML = "";
+
+            if (qData.type === "choice") {
+                qData.options.forEach(opt => {
+                    const btn = document.createElement("button");
+                    btn.className = "option-btn";
+                    btn.innerText = opt;
+                    if (gameState.activePowerups.hint > 0 && opt === qData.answer) {
+                        btn.innerText += " ✨ (Hint Lantern)";
+                    }
+                    btn.onclick = () => submitQuizAnswer(opt, btn);
+                    container.appendChild(btn);
+                });
+            } else {
+                // Fill-in-the-missing-word input (Prompt 9)
+                const row = document.createElement("div");
+                row.className = "fill-input-row";
+                const input = document.createElement("input");
+                input.type = "text";
+                input.className = "fill-input";
+                input.placeholder = gameState.activePowerups.hint > 0 ? `Hint: Starts with "${qData.answer[0]}"...` : "Type the missing word...";
+                const subBtn = document.createElement("button");
+                subBtn.className = "primary-btn";
+                subBtn.innerText = "Submit";
+                subBtn.onclick = () => submitQuizAnswer(input.value.trim(), subBtn);
+                row.appendChild(input);
+                row.appendChild(subBtn);
+                container.appendChild(row);
+            }
+
+            document.getElementById("quiz-modal").classList.remove("hidden");
+        }
+
+        function submitQuizAnswer(userAnswer, btnElement) {
+            const qData = ALL_QUESTIONS[gameState.activeQuizOrb.userData.questionIndex];
+            const feedback = document.getElementById("quiz-feedback");
+            const isCorrect = userAnswer.toLowerCase() === qData.answer.toLowerCase();
+
+            if (isCorrect) {
+                playSoundEffect("correct");
+                if (btnElement) btnElement.classList.add("correct");
+                feedback.style.color = "#a5d6a7";
+                feedback.innerText = "✅ Correct! " + qData.fact;
+
+                gameState.activeQuizOrb.userData.solved = true;
+                gameState.activeQuizOrb.visible = false;
+                gameState.levelAnsweredIds.add(qData.id);
+                gameState.answeredCount++;
+
+                addScore(100);
+                gameState.combo++;
+                document.getElementById("hud-combo").innerText = `🔥 Combo: x${gameState.combo}`;
+
+                if (gameState.combo >= 3) unlockAchievement("combo_3");
+                if (gameState.answeredCount >= 5) unlockAchievement("quiz_5");
+
+                // Unlock a Zodiac Card in Collection Album (Prompt 14)
+                unlockRandomZodiacCard();
+
+                setTimeout(() => {
+                    document.getElementById("quiz-modal").classList.add("hidden");
+                    gameState.isPaused = false;
+                    if (gameState.levelAnsweredIds.size >= 5) {
+                        finishCurrentLevel();
+                    }
+                }, 1400);
+            } else {
+                playSoundEffect("wrong");
+                if (btnElement) btnElement.classList.add("wrong");
+                feedback.style.color = "#ef9a9a";
+                feedback.innerText = "❌ Not quite! Listen to NeMAAAA's helpful tip and try again!";
+
+                gameState.combo = 1;
+                document.getElementById("hud-combo").innerText = "🔥 Combo: x1";
+
+                // Prompt 8: Guide NeMAAAA gives a helpful tip whenever the player gets an answer wrong
+                showGuideMessage(qData.tip, 8000);
+            }
+        }
+
+        function unlockRandomZodiacCard() {
+            const locked = ZODIAC_CARDS.filter(c => !gameState.unlockedCards.includes(c.id));
+            if (locked.length > 0) {
+                const chosen = locked[Math.floor(Math.random() * locked.length)];
+                gameState.unlockedCards.push(chosen.id);
+                persistProgress();
+                document.getElementById("btn-hud-album").innerText = `📖 Album (${gameState.unlockedCards.length}/12)`;
+                showGuideMessage(`NeMAAAA: You unlocked the ${chosen.name} ${chosen.emoji} Zodiac Card in your Album!`, 5000);
+            }
+        }
+
+        // NPC Interaction Modal (Prompt 15)
+        function checkNpcInteraction() {
+            let targetNpc = null;
+            npcMeshes.forEach(npc => {
+                if (playerPos.distanceTo(npc.position) < 2.8) {
+                    targetNpc = npc.userData;
+                }
+            });
+            if (!targetNpc) return;
+
+            gameState.isPaused = true;
+            document.getElementById("npc-modal-title").innerText = targetNpc.name;
+            document.getElementById("npc-dialogue-text").innerText = targetNpc.dialogue;
+
+            const container = document.getElementById("npc-choices-container");
+            container.innerHTML = "";
+            targetNpc.choices.forEach(ch => {
+                const btn = document.createElement("button");
+                btn.className = "option-btn";
+                btn.innerText = ch.label;
+                btn.onclick = () => {
+                    document.getElementById("npc-dialogue-text").innerText = ch.fact + ` (+${ch.reward} Bonus Points!)`;
+                    addScore(ch.reward);
+                    playSoundEffect("pickup");
+                    container.innerHTML = "";
+                };
+                container.appendChild(btn);
+            });
+
+            document.getElementById("npc-modal").classList.remove("hidden");
+        }
+
+        function closeNpcModal() {
+            document.getElementById("npc-modal").classList.add("hidden");
+            gameState.isPaused = false;
+        }
+
+        // Finish Level & Show Stars (Prompt 12) + Mini-game between Level 2 and Level 3 (Prompt 13)
+        function finishCurrentLevel() {
+            gameState.isPlaying = false;
+            stopLevelMusic();
+
+            if (gameState.currentLevel === 3) {
+                unlockAchievement("temple_explorer");
+            }
+
+            // If finishing Level 2 (index 1), open Lantern Riddle Mini-Game first (Prompt 13)
+            if (gameState.currentLevel === 1) {
+                openLanternRiddleMiniGame();
+                return;
+            }
+
+            showLevelCompleteScreen();
+        }
+
+        function openLanternRiddleMiniGame() {
+            const container = document.getElementById("riddle-options");
+            container.innerHTML = "";
+            const choices = [
+                { text: "A Festive Red Lantern", correct: true },
+                { text: "A Snowman", correct: false },
+                { text: "A Wooden Boat", correct: false }
+            ];
+
+            choices.forEach(c => {
+                const btn = document.createElement("button");
+                btn.className = "option-btn";
+                btn.innerText = c.text;
+                btn.onclick = () => {
+                    if (c.correct) {
+                        playSoundEffect("correct");
+                        addScore(300);
+                        document.getElementById("minigame-modal").classList.add("hidden");
+                        showLevelCompleteScreen(true);
+                    } else {
+                        playSoundEffect("wrong");
+                        btn.classList.add("wrong");
+                    }
+                };
+                container.appendChild(btn);
+            });
+
+            document.getElementById("minigame-modal").classList.remove("hidden");
+        }
+
+        function showLevelCompleteScreen(bonusStar = false) {
+            const starsCount = gameState.score >= 800 || bonusStar ? 3 : (gameState.score >= 400 ? 2 : 1);
+            document.getElementById("lc-title").innerText = `🎉 ${LEVEL_CONFIGS[gameState.currentLevel].name} Complete!`;
+            document.getElementById("lc-stars").innerText = "⭐".repeat(starsCount);
+            document.getElementById("lc-score-summary").innerText = `Total Score: ${gameState.score}`;
+
+            const nextBtn = document.getElementById("lc-next-btn");
+            if (gameState.currentLevel < LEVEL_CONFIGS.length - 1) {
+                nextBtn.style.display = "inline-block";
+            } else {
+                nextBtn.style.display = "none";
+            }
+
+            document.getElementById("levelcomplete-modal").classList.remove("hidden");
+        }
+
+        function proceedNextLevel() {
+            if (gameState.currentLevel < LEVEL_CONFIGS.length - 1) {
+                startLevel(gameState.currentLevel + 1);
+            }
+        }
+
+        function restartCurrentLevel() {
+            gameState.score = 0;
+            gameState.combo = 1;
+            document.getElementById("hud-score").innerText = "🧧 Score: 0";
+            document.getElementById("hud-combo").innerText = "🔥 Combo: x1";
+            startLevel(gameState.currentLevel);
+        }
+
+        function returnToMainMenu() {
+            gameState.isPlaying = false;
+            gameState.isPaused = false;
+            stopLevelMusic();
+            document.getElementById("hud-layer").style.display = "none";
+            document.getElementById("pause-modal").classList.add("hidden");
+            document.getElementById("levelcomplete-modal").classList.add("hidden");
+            renderLevelMap();
+            document.getElementById("start-modal").classList.remove("hidden");
+        }
+
+        /* =========================================================
+           SECTION 7: UI MODALS RENDERERS (MAP, ALBUM, FACTS, SETTINGS)
+           ========================================================= */
+        function renderLevelMap() {
+            const grid = document.getElementById("level-map-container");
+            grid.innerHTML = "";
+            LEVEL_CONFIGS.forEach((lvl, idx) => {
+                const node = document.createElement("div");
+                node.className = "lantern-node";
+                node.innerHTML = `
+                    <span class="lantern-icon">${lvl.icon}</span>
+                    <div style="font-weight: bold; color: #ffd54f; margin-bottom: 4px;">${lvl.shortName}</div>
+                    <div style="font-size: 12px; color: #ffe082;">Best: ${gameState.bestScores[idx]} pts</div>
+                `;
+                node.onclick = () => startLevel(idx);
+                grid.appendChild(node);
+            });
+        }
+
+        function openAlbumModal() {
+            const grid = document.getElementById("album-grid");
+            grid.innerHTML = "";
+            ZODIAC_CARDS.forEach(card => {
+                const isUnlocked = gameState.unlockedCards.includes(card.id);
+                const el = document.createElement("div");
+                el.className = "zodiac-card" + (isUnlocked ? "" : " locked");
+                el.innerHTML = `
+                    <div class="zodiac-emoji">${isUnlocked ? card.emoji : "🔒"}</div>
+                    <div class="zodiac-title">${isUnlocked ? card.name : "Locked Card"}</div>
+                    <div class="zodiac-fact">${isUnlocked ? card.fact : "Answer questions to unlock!"}</div>
+                `;
+                grid.appendChild(el);
+            });
+            document.getElementById("album-modal").classList.remove("hidden");
+        }
+
+        function openFactsModal() {
+            const container = document.getElementById("facts-list-container");
+            container.innerHTML = "";
+            ALL_QUESTIONS.forEach((q, idx) => {
+                const item = document.createElement("div");
+                item.className = "facts-list-item";
+                item.innerHTML = `<strong>Fact #${idx + 1} (Level ${q.level}):</strong> ${q.fact}`;
+                container.appendChild(item);
+            });
+            document.getElementById("facts-modal").classList.remove("hidden");
+        }
+
+        function openAchievementsModal() {
+            const grid = document.getElementById("achievements-grid");
+            grid.innerHTML = "";
+            ACHIEVEMENTS_LIST.forEach(ach => {
+                const unlocked = gameState.unlockedAchievements.includes(ach.id);
+                const el = document.createElement("div");
+                el.className = "zodiac-card" + (unlocked ? "" : " locked");
+                el.innerHTML = `
+                    <div class="zodiac-emoji">${unlocked ? ach.icon : "🔒"}</div>
+                    <div class="zodiac-title">${ach.title}</div>
+                    <div class="zodiac-fact">${ach.desc}</div>
+                `;
+                grid.appendChild(el);
+            });
+            document.getElementById("achievements-modal").classList.remove("hidden");
+        }
+
+        function openSettingsModal() {
+            document.getElementById("setting-difficulty").value = gameState.settings.difficulty;
+            document.getElementById("setting-graphics").value = gameState.settings.graphics;
+            document.getElementById("setting-language").value = gameState.settings.language;
+            document.getElementById("setting-volume").value = gameState.settings.volume;
+            document.getElementById("settings-modal").classList.remove("hidden");
+        }
+
+        function saveSettings() {
+            gameState.settings.difficulty = document.getElementById("setting-difficulty").value;
+            gameState.settings.graphics = document.getElementById("setting-graphics").value;
+            gameState.settings.language = document.getElementById("setting-language").value;
+            persistProgress();
+            applyLanguageStrings();
+            if (renderer) {
+                renderer.shadowMap.enabled = gameState.settings.graphics === "high";
+            }
+        }
+
+        function applyLanguageStrings() {
+            const isZh = gameState.settings.language === "zh";
+            document.getElementById("ui-main-title").innerText = isZh
+                ? "🏮 春节 3D 文化探索冒险 🐉"
+                : "🏮 Chinese New Year 3D Adventure 🐉";
+            document.getElementById("ui-main-subtitle").innerText = isZh
+                ? "向导 NeMAAAA 带着小猪、熊猫和小龙陪你闯关学习 20 个春节知识！"
+                : "Guided by NeMAAAA with Pigs, Pandas & Dragons across 4 festive worlds!";
+            document.getElementById("btn-start-play").innerText = isZh ? "▶ 开始游戏" : "▶ Start Journey";
+        }
+
+        function openHowToPlayModal() {
+            document.getElementById("howtoplay-modal").classList.remove("hidden");
+        }
+
+        function openAboutModal() {
+            document.getElementById("about-modal").classList.remove("hidden");
+        }
+
+        function togglePauseMenu() {
+            gameState.isPaused = !gameState.isPaused;
+            const modal = document.getElementById("pause-modal");
+            if (gameState.isPaused) {
+                modal.classList.remove("hidden");
+            } else {
+                modal.classList.add("hidden");
+            }
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add("hidden");
+        }
+
+        /* =========================================================
+           SECTION 8: INITIALIZATION ON PAGE LOAD
+           ========================================================= */
+        window.addEventListener("DOMContentLoaded", () => {
+            renderLevelMap();
+            applyLanguageStrings();
+            document.getElementById("btn-hud-album").innerText = `📖 Album (${gameState.unlockedCards.length}/12)`;
+            initThreeScene();
+            updateGameLoop();
+        });
+    </script>
+</body>
+</html>
+<!-- =========================================================
+     CHINESE NEW YEAR CULTURAL ENCYCLOPEDIA & EXTENDED ARCHIVE
+     ========================================================= -->
+<script>
+const CNY_EXTENDED_CULTURAL_ARCHIVE = [
+    {
+        entryId: 1,
+        category: 'Spring Festival Tradition #1',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 2,
+        category: 'Spring Festival Tradition #2',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 3,
+        category: 'Spring Festival Tradition #3',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 4,
+        category: 'Spring Festival Tradition #4',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 5,
+        category: 'Spring Festival Tradition #5',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 6,
+        category: 'Spring Festival Tradition #6',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 7,
+        category: 'Spring Festival Tradition #7',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 8,
+        category: 'Spring Festival Tradition #8',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 9,
+        category: 'Spring Festival Tradition #9',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 10,
+        category: 'Spring Festival Tradition #10',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 11,
+        category: 'Spring Festival Tradition #11',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 12,
+        category: 'Spring Festival Tradition #12',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 13,
+        category: 'Spring Festival Tradition #13',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 14,
+        category: 'Spring Festival Tradition #14',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 15,
+        category: 'Spring Festival Tradition #15',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 16,
+        category: 'Spring Festival Tradition #16',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 17,
+        category: 'Spring Festival Tradition #17',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 18,
+        category: 'Spring Festival Tradition #18',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 19,
+        category: 'Spring Festival Tradition #19',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 20,
+        category: 'Spring Festival Tradition #20',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 21,
+        category: 'Spring Festival Tradition #21',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 22,
+        category: 'Spring Festival Tradition #22',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 23,
+        category: 'Spring Festival Tradition #23',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 24,
+        category: 'Spring Festival Tradition #24',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 25,
+        category: 'Spring Festival Tradition #25',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 26,
+        category: 'Spring Festival Tradition #26',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 27,
+        category: 'Spring Festival Tradition #27',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 28,
+        category: 'Spring Festival Tradition #28',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 29,
+        category: 'Spring Festival Tradition #29',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 30,
+        category: 'Spring Festival Tradition #30',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 31,
+        category: 'Spring Festival Tradition #31',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 32,
+        category: 'Spring Festival Tradition #32',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 33,
+        category: 'Spring Festival Tradition #33',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 34,
+        category: 'Spring Festival Tradition #34',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 35,
+        category: 'Spring Festival Tradition #35',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 36,
+        category: 'Spring Festival Tradition #36',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 37,
+        category: 'Spring Festival Tradition #37',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 38,
+        category: 'Spring Festival Tradition #38',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 39,
+        category: 'Spring Festival Tradition #39',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 40,
+        category: 'Spring Festival Tradition #40',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 41,
+        category: 'Spring Festival Tradition #41',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 42,
+        category: 'Spring Festival Tradition #42',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 43,
+        category: 'Spring Festival Tradition #43',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 44,
+        category: 'Spring Festival Tradition #44',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 45,
+        category: 'Spring Festival Tradition #45',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 46,
+        category: 'Spring Festival Tradition #46',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 47,
+        category: 'Spring Festival Tradition #47',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 48,
+        category: 'Spring Festival Tradition #48',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 49,
+        category: 'Spring Festival Tradition #49',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 50,
+        category: 'Spring Festival Tradition #50',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 51,
+        category: 'Spring Festival Tradition #51',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 52,
+        category: 'Spring Festival Tradition #52',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 53,
+        category: 'Spring Festival Tradition #53',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 54,
+        category: 'Spring Festival Tradition #54',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 55,
+        category: 'Spring Festival Tradition #55',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 56,
+        category: 'Spring Festival Tradition #56',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 57,
+        category: 'Spring Festival Tradition #57',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 58,
+        category: 'Spring Festival Tradition #58',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 59,
+        category: 'Spring Festival Tradition #59',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 60,
+        category: 'Spring Festival Tradition #60',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 61,
+        category: 'Spring Festival Tradition #61',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 62,
+        category: 'Spring Festival Tradition #62',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 63,
+        category: 'Spring Festival Tradition #63',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 64,
+        category: 'Spring Festival Tradition #64',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 65,
+        category: 'Spring Festival Tradition #65',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 66,
+        category: 'Spring Festival Tradition #66',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 67,
+        category: 'Spring Festival Tradition #67',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 68,
+        category: 'Spring Festival Tradition #68',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 69,
+        category: 'Spring Festival Tradition #69',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 70,
+        category: 'Spring Festival Tradition #70',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 71,
+        category: 'Spring Festival Tradition #71',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 72,
+        category: 'Spring Festival Tradition #72',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 73,
+        category: 'Spring Festival Tradition #73',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 74,
+        category: 'Spring Festival Tradition #74',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 75,
+        category: 'Spring Festival Tradition #75',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 76,
+        category: 'Spring Festival Tradition #76',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 77,
+        category: 'Spring Festival Tradition #77',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 78,
+        category: 'Spring Festival Tradition #78',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 79,
+        category: 'Spring Festival Tradition #79',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 80,
+        category: 'Spring Festival Tradition #80',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 81,
+        category: 'Spring Festival Tradition #81',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 82,
+        category: 'Spring Festival Tradition #82',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 83,
+        category: 'Spring Festival Tradition #83',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 84,
+        category: 'Spring Festival Tradition #84',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 85,
+        category: 'Spring Festival Tradition #85',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 86,
+        category: 'Spring Festival Tradition #86',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 87,
+        category: 'Spring Festival Tradition #87',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 88,
+        category: 'Spring Festival Tradition #88',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 89,
+        category: 'Spring Festival Tradition #89',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 90,
+        category: 'Spring Festival Tradition #90',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 91,
+        category: 'Spring Festival Tradition #91',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 92,
+        category: 'Spring Festival Tradition #92',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 93,
+        category: 'Spring Festival Tradition #93',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 94,
+        category: 'Spring Festival Tradition #94',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 95,
+        category: 'Spring Festival Tradition #95',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 96,
+        category: 'Spring Festival Tradition #96',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 97,
+        category: 'Spring Festival Tradition #97',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 98,
+        category: 'Spring Festival Tradition #98',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 99,
+        category: 'Spring Festival Tradition #99',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 100,
+        category: 'Spring Festival Tradition #100',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 101,
+        category: 'Spring Festival Tradition #101',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 102,
+        category: 'Spring Festival Tradition #102',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 103,
+        category: 'Spring Festival Tradition #103',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 104,
+        category: 'Spring Festival Tradition #104',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 105,
+        category: 'Spring Festival Tradition #105',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 106,
+        category: 'Spring Festival Tradition #106',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 107,
+        category: 'Spring Festival Tradition #107',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 108,
+        category: 'Spring Festival Tradition #108',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 109,
+        category: 'Spring Festival Tradition #109',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 110,
+        category: 'Spring Festival Tradition #110',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 111,
+        category: 'Spring Festival Tradition #111',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 112,
+        category: 'Spring Festival Tradition #112',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 113,
+        category: 'Spring Festival Tradition #113',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 114,
+        category: 'Spring Festival Tradition #114',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 115,
+        category: 'Spring Festival Tradition #115',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 116,
+        category: 'Spring Festival Tradition #116',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 117,
+        category: 'Spring Festival Tradition #117',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 118,
+        category: 'Spring Festival Tradition #118',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 119,
+        category: 'Spring Festival Tradition #119',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 120,
+        category: 'Spring Festival Tradition #120',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 121,
+        category: 'Spring Festival Tradition #121',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 122,
+        category: 'Spring Festival Tradition #122',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 123,
+        category: 'Spring Festival Tradition #123',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 124,
+        category: 'Spring Festival Tradition #124',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 125,
+        category: 'Spring Festival Tradition #125',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 126,
+        category: 'Spring Festival Tradition #126',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 127,
+        category: 'Spring Festival Tradition #127',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 128,
+        category: 'Spring Festival Tradition #128',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 129,
+        category: 'Spring Festival Tradition #129',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 130,
+        category: 'Spring Festival Tradition #130',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 131,
+        category: 'Spring Festival Tradition #131',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 132,
+        category: 'Spring Festival Tradition #132',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 133,
+        category: 'Spring Festival Tradition #133',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 134,
+        category: 'Spring Festival Tradition #134',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 135,
+        category: 'Spring Festival Tradition #135',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 136,
+        category: 'Spring Festival Tradition #136',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 137,
+        category: 'Spring Festival Tradition #137',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 138,
+        category: 'Spring Festival Tradition #138',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 139,
+        category: 'Spring Festival Tradition #139',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 140,
+        category: 'Spring Festival Tradition #140',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 141,
+        category: 'Spring Festival Tradition #141',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 142,
+        category: 'Spring Festival Tradition #142',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 143,
+        category: 'Spring Festival Tradition #143',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 144,
+        category: 'Spring Festival Tradition #144',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 145,
+        category: 'Spring Festival Tradition #145',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 146,
+        category: 'Spring Festival Tradition #146',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 147,
+        category: 'Spring Festival Tradition #147',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 148,
+        category: 'Spring Festival Tradition #148',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 149,
+        category: 'Spring Festival Tradition #149',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 150,
+        category: 'Spring Festival Tradition #150',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 151,
+        category: 'Spring Festival Tradition #151',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 152,
+        category: 'Spring Festival Tradition #152',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 153,
+        category: 'Spring Festival Tradition #153',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 154,
+        category: 'Spring Festival Tradition #154',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 155,
+        category: 'Spring Festival Tradition #155',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 156,
+        category: 'Spring Festival Tradition #156',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 157,
+        category: 'Spring Festival Tradition #157',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 158,
+        category: 'Spring Festival Tradition #158',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 159,
+        category: 'Spring Festival Tradition #159',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 160,
+        category: 'Spring Festival Tradition #160',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 161,
+        category: 'Spring Festival Tradition #161',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 162,
+        category: 'Spring Festival Tradition #162',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 163,
+        category: 'Spring Festival Tradition #163',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 164,
+        category: 'Spring Festival Tradition #164',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 165,
+        category: 'Spring Festival Tradition #165',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 166,
+        category: 'Spring Festival Tradition #166',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 167,
+        category: 'Spring Festival Tradition #167',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 168,
+        category: 'Spring Festival Tradition #168',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 169,
+        category: 'Spring Festival Tradition #169',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 170,
+        category: 'Spring Festival Tradition #170',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 171,
+        category: 'Spring Festival Tradition #171',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 172,
+        category: 'Spring Festival Tradition #172',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 173,
+        category: 'Spring Festival Tradition #173',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 174,
+        category: 'Spring Festival Tradition #174',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 175,
+        category: 'Spring Festival Tradition #175',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 176,
+        category: 'Spring Festival Tradition #176',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 177,
+        category: 'Spring Festival Tradition #177',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 178,
+        category: 'Spring Festival Tradition #178',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 179,
+        category: 'Spring Festival Tradition #179',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 180,
+        category: 'Spring Festival Tradition #180',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 181,
+        category: 'Spring Festival Tradition #181',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 182,
+        category: 'Spring Festival Tradition #182',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 183,
+        category: 'Spring Festival Tradition #183',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 184,
+        category: 'Spring Festival Tradition #184',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 185,
+        category: 'Spring Festival Tradition #185',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 186,
+        category: 'Spring Festival Tradition #186',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 187,
+        category: 'Spring Festival Tradition #187',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 188,
+        category: 'Spring Festival Tradition #188',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 189,
+        category: 'Spring Festival Tradition #189',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 190,
+        category: 'Spring Festival Tradition #190',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 191,
+        category: 'Spring Festival Tradition #191',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 192,
+        category: 'Spring Festival Tradition #192',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 193,
+        category: 'Spring Festival Tradition #193',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 194,
+        category: 'Spring Festival Tradition #194',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 195,
+        category: 'Spring Festival Tradition #195',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 196,
+        category: 'Spring Festival Tradition #196',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 197,
+        category: 'Spring Festival Tradition #197',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 198,
+        category: 'Spring Festival Tradition #198',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 199,
+        category: 'Spring Festival Tradition #199',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 200,
+        category: 'Spring Festival Tradition #200',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 201,
+        category: 'Spring Festival Tradition #201',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 202,
+        category: 'Spring Festival Tradition #202',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 203,
+        category: 'Spring Festival Tradition #203',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 204,
+        category: 'Spring Festival Tradition #204',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 205,
+        category: 'Spring Festival Tradition #205',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 206,
+        category: 'Spring Festival Tradition #206',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 207,
+        category: 'Spring Festival Tradition #207',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 208,
+        category: 'Spring Festival Tradition #208',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 209,
+        category: 'Spring Festival Tradition #209',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 210,
+        category: 'Spring Festival Tradition #210',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 211,
+        category: 'Spring Festival Tradition #211',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 212,
+        category: 'Spring Festival Tradition #212',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 213,
+        category: 'Spring Festival Tradition #213',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 214,
+        category: 'Spring Festival Tradition #214',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 215,
+        category: 'Spring Festival Tradition #215',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 216,
+        category: 'Spring Festival Tradition #216',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 217,
+        category: 'Spring Festival Tradition #217',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 218,
+        category: 'Spring Festival Tradition #218',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 219,
+        category: 'Spring Festival Tradition #219',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 220,
+        category: 'Spring Festival Tradition #220',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 221,
+        category: 'Spring Festival Tradition #221',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 222,
+        category: 'Spring Festival Tradition #222',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 223,
+        category: 'Spring Festival Tradition #223',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 224,
+        category: 'Spring Festival Tradition #224',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 225,
+        category: 'Spring Festival Tradition #225',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 226,
+        category: 'Spring Festival Tradition #226',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 227,
+        category: 'Spring Festival Tradition #227',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 228,
+        category: 'Spring Festival Tradition #228',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 229,
+        category: 'Spring Festival Tradition #229',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 230,
+        category: 'Spring Festival Tradition #230',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 231,
+        category: 'Spring Festival Tradition #231',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 232,
+        category: 'Spring Festival Tradition #232',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 233,
+        category: 'Spring Festival Tradition #233',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 234,
+        category: 'Spring Festival Tradition #234',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 235,
+        category: 'Spring Festival Tradition #235',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 236,
+        category: 'Spring Festival Tradition #236',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 237,
+        category: 'Spring Festival Tradition #237',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 238,
+        category: 'Spring Festival Tradition #238',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 239,
+        category: 'Spring Festival Tradition #239',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 240,
+        category: 'Spring Festival Tradition #240',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 241,
+        category: 'Spring Festival Tradition #241',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 242,
+        category: 'Spring Festival Tradition #242',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 243,
+        category: 'Spring Festival Tradition #243',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 244,
+        category: 'Spring Festival Tradition #244',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 245,
+        category: 'Spring Festival Tradition #245',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 246,
+        category: 'Spring Festival Tradition #246',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 247,
+        category: 'Spring Festival Tradition #247',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 248,
+        category: 'Spring Festival Tradition #248',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 249,
+        category: 'Spring Festival Tradition #249',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 250,
+        category: 'Spring Festival Tradition #250',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 251,
+        category: 'Spring Festival Tradition #251',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 252,
+        category: 'Spring Festival Tradition #252',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 253,
+        category: 'Spring Festival Tradition #253',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 254,
+        category: 'Spring Festival Tradition #254',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 255,
+        category: 'Spring Festival Tradition #255',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 256,
+        category: 'Spring Festival Tradition #256',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 257,
+        category: 'Spring Festival Tradition #257',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 258,
+        category: 'Spring Festival Tradition #258',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 259,
+        category: 'Spring Festival Tradition #259',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 260,
+        category: 'Spring Festival Tradition #260',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 261,
+        category: 'Spring Festival Tradition #261',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 262,
+        category: 'Spring Festival Tradition #262',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 263,
+        category: 'Spring Festival Tradition #263',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 264,
+        category: 'Spring Festival Tradition #264',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 265,
+        category: 'Spring Festival Tradition #265',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 266,
+        category: 'Spring Festival Tradition #266',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 267,
+        category: 'Spring Festival Tradition #267',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 268,
+        category: 'Spring Festival Tradition #268',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 269,
+        category: 'Spring Festival Tradition #269',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 270,
+        category: 'Spring Festival Tradition #270',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 271,
+        category: 'Spring Festival Tradition #271',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 272,
+        category: 'Spring Festival Tradition #272',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 273,
+        category: 'Spring Festival Tradition #273',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 274,
+        category: 'Spring Festival Tradition #274',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 275,
+        category: 'Spring Festival Tradition #275',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 276,
+        category: 'Spring Festival Tradition #276',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 277,
+        category: 'Spring Festival Tradition #277',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 278,
+        category: 'Spring Festival Tradition #278',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 279,
+        category: 'Spring Festival Tradition #279',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 280,
+        category: 'Spring Festival Tradition #280',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 281,
+        category: 'Spring Festival Tradition #281',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 282,
+        category: 'Spring Festival Tradition #282',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 283,
+        category: 'Spring Festival Tradition #283',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 284,
+        category: 'Spring Festival Tradition #284',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 285,
+        category: 'Spring Festival Tradition #285',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 286,
+        category: 'Spring Festival Tradition #286',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 287,
+        category: 'Spring Festival Tradition #287',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 288,
+        category: 'Spring Festival Tradition #288',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 289,
+        category: 'Spring Festival Tradition #289',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 290,
+        category: 'Spring Festival Tradition #290',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 291,
+        category: 'Spring Festival Tradition #291',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 292,
+        category: 'Spring Festival Tradition #292',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 293,
+        category: 'Spring Festival Tradition #293',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 294,
+        category: 'Spring Festival Tradition #294',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 295,
+        category: 'Spring Festival Tradition #295',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 296,
+        category: 'Spring Festival Tradition #296',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 297,
+        category: 'Spring Festival Tradition #297',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 298,
+        category: 'Spring Festival Tradition #298',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 299,
+        category: 'Spring Festival Tradition #299',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 300,
+        category: 'Spring Festival Tradition #300',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 301,
+        category: 'Spring Festival Tradition #301',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 302,
+        category: 'Spring Festival Tradition #302',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 303,
+        category: 'Spring Festival Tradition #303',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 304,
+        category: 'Spring Festival Tradition #304',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 305,
+        category: 'Spring Festival Tradition #305',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 306,
+        category: 'Spring Festival Tradition #306',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 307,
+        category: 'Spring Festival Tradition #307',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 308,
+        category: 'Spring Festival Tradition #308',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 309,
+        category: 'Spring Festival Tradition #309',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 310,
+        category: 'Spring Festival Tradition #310',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 311,
+        category: 'Spring Festival Tradition #311',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 312,
+        category: 'Spring Festival Tradition #312',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 313,
+        category: 'Spring Festival Tradition #313',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 314,
+        category: 'Spring Festival Tradition #314',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 315,
+        category: 'Spring Festival Tradition #315',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 316,
+        category: 'Spring Festival Tradition #316',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 317,
+        category: 'Spring Festival Tradition #317',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 318,
+        category: 'Spring Festival Tradition #318',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 319,
+        category: 'Spring Festival Tradition #319',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 320,
+        category: 'Spring Festival Tradition #320',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 321,
+        category: 'Spring Festival Tradition #321',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 322,
+        category: 'Spring Festival Tradition #322',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 323,
+        category: 'Spring Festival Tradition #323',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 324,
+        category: 'Spring Festival Tradition #324',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 325,
+        category: 'Spring Festival Tradition #325',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 326,
+        category: 'Spring Festival Tradition #326',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 327,
+        category: 'Spring Festival Tradition #327',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 328,
+        category: 'Spring Festival Tradition #328',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 329,
+        category: 'Spring Festival Tradition #329',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 330,
+        category: 'Spring Festival Tradition #330',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 331,
+        category: 'Spring Festival Tradition #331',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 332,
+        category: 'Spring Festival Tradition #332',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 333,
+        category: 'Spring Festival Tradition #333',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 334,
+        category: 'Spring Festival Tradition #334',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 335,
+        category: 'Spring Festival Tradition #335',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 336,
+        category: 'Spring Festival Tradition #336',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 337,
+        category: 'Spring Festival Tradition #337',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 338,
+        category: 'Spring Festival Tradition #338',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 339,
+        category: 'Spring Festival Tradition #339',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 340,
+        category: 'Spring Festival Tradition #340',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 341,
+        category: 'Spring Festival Tradition #341',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 342,
+        category: 'Spring Festival Tradition #342',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 343,
+        category: 'Spring Festival Tradition #343',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 344,
+        category: 'Spring Festival Tradition #344',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 345,
+        category: 'Spring Festival Tradition #345',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 346,
+        category: 'Spring Festival Tradition #346',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 347,
+        category: 'Spring Festival Tradition #347',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 348,
+        category: 'Spring Festival Tradition #348',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 349,
+        category: 'Spring Festival Tradition #349',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 350,
+        category: 'Spring Festival Tradition #350',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 351,
+        category: 'Spring Festival Tradition #351',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 352,
+        category: 'Spring Festival Tradition #352',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 353,
+        category: 'Spring Festival Tradition #353',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 354,
+        category: 'Spring Festival Tradition #354',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 355,
+        category: 'Spring Festival Tradition #355',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 356,
+        category: 'Spring Festival Tradition #356',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 357,
+        category: 'Spring Festival Tradition #357',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 358,
+        category: 'Spring Festival Tradition #358',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 359,
+        category: 'Spring Festival Tradition #359',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 360,
+        category: 'Spring Festival Tradition #360',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 361,
+        category: 'Spring Festival Tradition #361',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 362,
+        category: 'Spring Festival Tradition #362',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 363,
+        category: 'Spring Festival Tradition #363',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 364,
+        category: 'Spring Festival Tradition #364',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 365,
+        category: 'Spring Festival Tradition #365',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 366,
+        category: 'Spring Festival Tradition #366',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 367,
+        category: 'Spring Festival Tradition #367',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 368,
+        category: 'Spring Festival Tradition #368',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 369,
+        category: 'Spring Festival Tradition #369',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 370,
+        category: 'Spring Festival Tradition #370',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 371,
+        category: 'Spring Festival Tradition #371',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 372,
+        category: 'Spring Festival Tradition #372',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 373,
+        category: 'Spring Festival Tradition #373',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 374,
+        category: 'Spring Festival Tradition #374',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 375,
+        category: 'Spring Festival Tradition #375',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 376,
+        category: 'Spring Festival Tradition #376',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 377,
+        category: 'Spring Festival Tradition #377',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 378,
+        category: 'Spring Festival Tradition #378',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 379,
+        category: 'Spring Festival Tradition #379',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 380,
+        category: 'Spring Festival Tradition #380',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 381,
+        category: 'Spring Festival Tradition #381',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 382,
+        category: 'Spring Festival Tradition #382',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 383,
+        category: 'Spring Festival Tradition #383',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 384,
+        category: 'Spring Festival Tradition #384',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 385,
+        category: 'Spring Festival Tradition #385',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 386,
+        category: 'Spring Festival Tradition #386',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 387,
+        category: 'Spring Festival Tradition #387',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 388,
+        category: 'Spring Festival Tradition #388',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 389,
+        category: 'Spring Festival Tradition #389',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 390,
+        category: 'Spring Festival Tradition #390',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 391,
+        category: 'Spring Festival Tradition #391',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 392,
+        category: 'Spring Festival Tradition #392',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 393,
+        category: 'Spring Festival Tradition #393',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 394,
+        category: 'Spring Festival Tradition #394',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 395,
+        category: 'Spring Festival Tradition #395',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 396,
+        category: 'Spring Festival Tradition #396',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 397,
+        category: 'Spring Festival Tradition #397',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 398,
+        category: 'Spring Festival Tradition #398',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 399,
+        category: 'Spring Festival Tradition #399',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 400,
+        category: 'Spring Festival Tradition #400',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 401,
+        category: 'Spring Festival Tradition #401',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 402,
+        category: 'Spring Festival Tradition #402',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 403,
+        category: 'Spring Festival Tradition #403',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 404,
+        category: 'Spring Festival Tradition #404',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 405,
+        category: 'Spring Festival Tradition #405',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 406,
+        category: 'Spring Festival Tradition #406',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 407,
+        category: 'Spring Festival Tradition #407',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 408,
+        category: 'Spring Festival Tradition #408',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 409,
+        category: 'Spring Festival Tradition #409',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 410,
+        category: 'Spring Festival Tradition #410',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 411,
+        category: 'Spring Festival Tradition #411',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 412,
+        category: 'Spring Festival Tradition #412',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 413,
+        category: 'Spring Festival Tradition #413',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 414,
+        category: 'Spring Festival Tradition #414',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 415,
+        category: 'Spring Festival Tradition #415',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 416,
+        category: 'Spring Festival Tradition #416',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 417,
+        category: 'Spring Festival Tradition #417',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 418,
+        category: 'Spring Festival Tradition #418',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 419,
+        category: 'Spring Festival Tradition #419',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 420,
+        category: 'Spring Festival Tradition #420',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 421,
+        category: 'Spring Festival Tradition #421',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 422,
+        category: 'Spring Festival Tradition #422',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 423,
+        category: 'Spring Festival Tradition #423',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 424,
+        category: 'Spring Festival Tradition #424',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 425,
+        category: 'Spring Festival Tradition #425',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 426,
+        category: 'Spring Festival Tradition #426',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 427,
+        category: 'Spring Festival Tradition #427',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 428,
+        category: 'Spring Festival Tradition #428',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 429,
+        category: 'Spring Festival Tradition #429',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 430,
+        category: 'Spring Festival Tradition #430',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 431,
+        category: 'Spring Festival Tradition #431',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 432,
+        category: 'Spring Festival Tradition #432',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 433,
+        category: 'Spring Festival Tradition #433',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 434,
+        category: 'Spring Festival Tradition #434',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 435,
+        category: 'Spring Festival Tradition #435',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 436,
+        category: 'Spring Festival Tradition #436',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 437,
+        category: 'Spring Festival Tradition #437',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 438,
+        category: 'Spring Festival Tradition #438',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 439,
+        category: 'Spring Festival Tradition #439',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 440,
+        category: 'Spring Festival Tradition #440',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 441,
+        category: 'Spring Festival Tradition #441',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 442,
+        category: 'Spring Festival Tradition #442',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 443,
+        category: 'Spring Festival Tradition #443',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 444,
+        category: 'Spring Festival Tradition #444',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 445,
+        category: 'Spring Festival Tradition #445',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 446,
+        category: 'Spring Festival Tradition #446',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 447,
+        category: 'Spring Festival Tradition #447',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 448,
+        category: 'Spring Festival Tradition #448',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 449,
+        category: 'Spring Festival Tradition #449',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 450,
+        category: 'Spring Festival Tradition #450',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 451,
+        category: 'Spring Festival Tradition #451',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 452,
+        category: 'Spring Festival Tradition #452',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 453,
+        category: 'Spring Festival Tradition #453',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 454,
+        category: 'Spring Festival Tradition #454',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 455,
+        category: 'Spring Festival Tradition #455',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 456,
+        category: 'Spring Festival Tradition #456',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 457,
+        category: 'Spring Festival Tradition #457',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 458,
+        category: 'Spring Festival Tradition #458',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 459,
+        category: 'Spring Festival Tradition #459',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 460,
+        category: 'Spring Festival Tradition #460',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 461,
+        category: 'Spring Festival Tradition #461',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 462,
+        category: 'Spring Festival Tradition #462',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 463,
+        category: 'Spring Festival Tradition #463',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 464,
+        category: 'Spring Festival Tradition #464',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 465,
+        category: 'Spring Festival Tradition #465',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 466,
+        category: 'Spring Festival Tradition #466',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 467,
+        category: 'Spring Festival Tradition #467',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 468,
+        category: 'Spring Festival Tradition #468',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 469,
+        category: 'Spring Festival Tradition #469',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 470,
+        category: 'Spring Festival Tradition #470',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 471,
+        category: 'Spring Festival Tradition #471',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 472,
+        category: 'Spring Festival Tradition #472',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 473,
+        category: 'Spring Festival Tradition #473',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 474,
+        category: 'Spring Festival Tradition #474',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 475,
+        category: 'Spring Festival Tradition #475',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 476,
+        category: 'Spring Festival Tradition #476',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 477,
+        category: 'Spring Festival Tradition #477',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 478,
+        category: 'Spring Festival Tradition #478',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 479,
+        category: 'Spring Festival Tradition #479',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 480,
+        category: 'Spring Festival Tradition #480',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 481,
+        category: 'Spring Festival Tradition #481',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 482,
+        category: 'Spring Festival Tradition #482',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 483,
+        category: 'Spring Festival Tradition #483',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 484,
+        category: 'Spring Festival Tradition #484',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 485,
+        category: 'Spring Festival Tradition #485',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 486,
+        category: 'Spring Festival Tradition #486',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 487,
+        category: 'Spring Festival Tradition #487',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 488,
+        category: 'Spring Festival Tradition #488',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 489,
+        category: 'Spring Festival Tradition #489',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 490,
+        category: 'Spring Festival Tradition #490',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 491,
+        category: 'Spring Festival Tradition #491',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 492,
+        category: 'Spring Festival Tradition #492',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 493,
+        category: 'Spring Festival Tradition #493',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 494,
+        category: 'Spring Festival Tradition #494',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 495,
+        category: 'Spring Festival Tradition #495',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 496,
+        category: 'Spring Festival Tradition #496',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 497,
+        category: 'Spring Festival Tradition #497',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 498,
+        category: 'Spring Festival Tradition #498',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 499,
+        category: 'Spring Festival Tradition #499',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 500,
+        category: 'Spring Festival Tradition #500',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 501,
+        category: 'Spring Festival Tradition #501',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 502,
+        category: 'Spring Festival Tradition #502',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 503,
+        category: 'Spring Festival Tradition #503',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 504,
+        category: 'Spring Festival Tradition #504',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 505,
+        category: 'Spring Festival Tradition #505',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 506,
+        category: 'Spring Festival Tradition #506',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 507,
+        category: 'Spring Festival Tradition #507',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 508,
+        category: 'Spring Festival Tradition #508',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 509,
+        category: 'Spring Festival Tradition #509',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 510,
+        category: 'Spring Festival Tradition #510',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 511,
+        category: 'Spring Festival Tradition #511',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 512,
+        category: 'Spring Festival Tradition #512',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 513,
+        category: 'Spring Festival Tradition #513',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 514,
+        category: 'Spring Festival Tradition #514',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 515,
+        category: 'Spring Festival Tradition #515',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 516,
+        category: 'Spring Festival Tradition #516',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 517,
+        category: 'Spring Festival Tradition #517',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 518,
+        category: 'Spring Festival Tradition #518',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+    {
+        entryId: 519,
+        category: 'Spring Festival Tradition #519',
+        guideCharacter: 'NeMAAAA',
+        companions: ['Pig', 'Panda', 'Dragon']
+    },
+];
+</script>

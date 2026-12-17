@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Lantern of the Seven Legends</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Georgia,serif;color:#fff}
+canvas{display:block}
+.hud{position:fixed;pointer-events:none;text-shadow:0 1px 3px #000}
+#clock{top:10px;right:12px;text-align:right;background:#0008;padding:8px 12px;border-radius:8px;border:1px solid #c9a35a}
+#clock b{font:700 28px monospace;color:#9fe8ff}
+#stats{top:10px;left:12px;background:#0008;padding:8px 12px;border-radius:8px;font-size:14px;line-height:1.6}
+.bar{width:140px;height:8px;background:#333;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#e8b923;width:0}
+#prompt{bottom:30%;left:0;right:0;text-align:center;font-size:20px;display:none}
+#dlg{bottom:0;left:0;right:0;display:none;background:#000c;padding:16px 8% 22px;border-top:2px solid #c9a35a;pointer-events:none}
+#dlg h3{margin:0 0 6px;color:#e8b923}#dlg p{margin:0 0 8px;font-size:20px;min-height:52px}
+#dlg .ch{font-size:17px;color:#ffe9b0;margin:4px 0}
+#bt,#bb{position:fixed;left:0;right:0;height:0;background:#000;transition:height .6s;z-index:5}#bt{top:0}#bb{bottom:0}
+body.cine #bt,body.cine #bb{height:9%}body.cine .hide{opacity:0}
+#ov{position:fixed;inset:0;background:radial-gradient(#5a0d12,#14080a);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:9;padding:20px}
+#ov h1{font-size:44px;color:#e8b923;margin:0 0 6px}#ov p{max-width:760px;margin:6px;line-height:1.4}
+button{background:#b3202a;color:#fff;border:2px solid #e8b923;border-radius:8px;padding:10px 22px;font-size:18px;margin:5px;cursor:pointer}
+#lant{width:46px;height:62px;border-radius:50%;background:#d8202a;box-shadow:0 0 40px 12px #ff7a2a;margin:8px}
+#jr{position:fixed;inset:10% 20%;background:#201408ee;border:2px solid #c9a35a;border-radius:10px;padding:18px;display:none;overflow:auto;z-index:6}
+#fps{bottom:6px;left:8px;font:12px monospace;display:none}
+#err{position:fixed;top:0;left:0;right:0;background:#a00;color:#fff;padding:10px;z-index:99;display:none;font:14px monospace}
+#toast{top:30%;left:0;right:0;text-align:center;font-size:26px;color:#ffe9b0;opacity:0;transition:opacity .5s}
+</style>
+</head><body>
+<div id="err"></div><div id="bt"></div><div id="bb"></div>
+<div id="clock" class="hud hide"><b id="tm">15:00</b><div id="dt"></div><div id="sh"></div></div>
+<div id="stats" class="hud hide">Grade <b id="gr">7</b> · Mei<br>Coins: <b id="co">0</b> wen<br>Good Fortune<div class="bar"><i id="gf"></i></div>
+Mission 1/6: <b id="ms">0</b>/6 done · Items <b id="it">0</b>/3<br>Zodiac 0/12 · Truth Tokens 0<br><small>J journal · E interact · Esc pause</small></div>
+<div id="prompt" class="hud"></div><div id="toast" class="hud"></div><div id="fps" class="hud"></div>
+<div id="dlg"><h3 id="dn"></h3><p id="dx"></p><div id="dc"></div></div>
+<div id="jr"></div>
+<div id="ov"><div id="lant"></div><h1>Lantern of the Seven Legends</h1>
+<p id="ovt">A realistic 3D folktale adventure for ages 11-13. Round 1: Shanghai, Ming dynasty. Learn fractions and multiplication as you find the Nian story items!</p>
+<div><button id="go" disabled>Loading...</button><button id="cont" style="display:none">Continue</button></div>
+<div id="opts" style="display:none"><button id="bq">Graphics: High</button><button id="bf">FPS: off</button><button id="bm">Sound: on</button></div>
+<p><small>WASD walk · Shift run · Space jump · E talk/pick up · 1-3 choose · Enter next line · J journal · Esc or P pause. If the mouse will not lock: hold the left mouse button and drag to look.<br>Coming soon: I backpack, H health, M map, F vehicles, R dragon, other 5 places.</small></p></div>
+<script type="text/plain" id="game">
+import * as THREE from 'three';
+import {Sky} from 'three/addons/objects/Sky.js';
+import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js';
+const $=id=>document.getElementById(id);
+
+// === STATE ===
+const S={grade:7,coins:0,fortune:0,honour:{kind:0,cur:0,rude:0},found:0,mission:0,min:15*60,started:false};
+let quality=2,muted=false,showFps=false,inDlg=false,dlgTarget=null,advance=null,choiceOpts=null,choiceTimer=null,rev=null,journal=[];
+function save(){try{localStorage.setItem('lantern7',JSON.stringify({S:{grade:S.grade,coins:S.coins,fortune:S.fortune,honour:S.honour,mission:S.mission}}))}catch(e){}}
+try{if(localStorage.getItem('lantern7'))$('cont').style.display='inline-block'}catch(e){}
+
+// === RENDERER, SKY, LIGHT (Part 2) ===
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xbfd0dc,60,420);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,900);camera.position.set(0,1.6,20);scene.add(camera);
+const sky=new Sky();sky.scale.setScalar(800);scene.add(sky);
+Object.assign(sky.material.uniforms.turbidity,{value:6});sky.material.uniforms.rayleigh.value=2;
+const sun=new THREE.DirectionalLight(0xfff0d0,2.5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,near:1,far:200});sun.shadow.bias=-.0004;scene.add(sun,sun.target);
+const hemi=new THREE.HemisphereLight(0xbfd8ff,0x504030,.8);scene.add(hemi);
+const starsG=new THREE.BufferGeometry(),sp=[];for(let i=0;i<500;i++){const a=Math.random()*6.28,b=Math.random()*1.4+.1;sp.push(Math.cos(a)*Math.cos(b)*700,Math.sin(b)*700,Math.sin(a)*Math.cos(b)*700)}
+starsG.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
+const stars=new THREE.Points(starsG,new THREE.PointsMaterial({color:0xffffff,size:2,transparent:true,opacity:0,fog:false}));scene.add(stars);
+const controls=new PointerLockControls(camera,document.body);let soft=false;const locked=()=>controls.isLocked||soft;
+addEventListener('mousemove',e=>{if(soft&&!controls.isLocked&&(e.buttons&1)){camera.rotation.order='YXZ';camera.rotation.y-=e.movementX*.003;camera.rotation.x=Math.max(-1.4,Math.min(1.4,camera.rotation.x-e.movementY*.003))}});
+controls.addEventListener('lock',()=>{soft=false});
+
+// === TEXTURES made with Canvas (Part 2) ===
+function tex(base,grid,rep,rough){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,256,256);
+for(let i=0;i<9000;i++){g.fillStyle=`rgba(${Math.random()<.5?0:255},${Math.random()<.5?0:255},${Math.random()<.5?0:255},${Math.random()*.08})`;g.fillRect(Math.random()*256,Math.random()*256,2,2)}
+if(grid){g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=3;for(let i=0;i<=256;i+=grid){g.beginPath();g.moveTo(i,0);g.lineTo(i,256);g.moveTo(0,i);g.lineTo(256,i);g.stroke()}}
+const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.colorSpace=THREE.SRGBColorSpace;return t}
+const stoneT=tex('#8d8a82',64,10),wallT=tex('#d9d2bf',0,2),roofT=tex('#3b3f45',32,2),woodT=tex('#7a1f1a',0,1);
+const M={stone:new THREE.MeshStandardMaterial({map:stoneT,bumpMap:stoneT,bumpScale:2,roughness:.95}),
+wall:new THREE.MeshStandardMaterial({map:wallT,bumpMap:wallT,roughness:.9}),
+roof:new THREE.MeshStandardMaterial({map:roofT,bumpMap:roofT,roughness:.35,metalness:.1}),
+red:new THREE.MeshStandardMaterial({map:woodT,roughness:.3,metalness:.05}),
+lant:new THREE.MeshStandardMaterial({color:0xd8202a,emissive:0xff5a1a,emissiveIntensity:.3,roughness:.6})};
+
+// === OPEN WORLD TERRAIN (Part 3, one fixed-seed area; chunk streaming coming soon) ===
+function H(x,z){const d=Math.hypot(x,z),k=Math.min(1,Math.max(0,(d-60)/70));const s=k*k*(3-2*k);
+return s*(Math.sin(x*.021)*Math.cos(z*.017)*14+Math.sin(x*.047+1)*Math.sin(z*.05)*5+12)}
+const tg=new THREE.PlaneGeometry(700,700,140,140);tg.rotateX(-Math.PI/2);const tp=tg.attributes.position,cols=[];
+for(let i=0;i<tp.count;i++){const x=tp.getX(i),z=tp.getZ(i),h=H(x,z);tp.setY(i,h);const v=.85+Math.random()*.15;cols.push(.2*v+h*.01,.42*v,.15*v)}
+tg.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));tg.computeVertexNormals();
+const ground=new THREE.Mesh(tg,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));ground.receiveShadow=true;scene.add(ground);
+
+// === PLACE 1: SHANGHAI (Ming dynasty, 1559) ===
+const colliders=[];
+const plaza=new THREE.Mesh(new THREE.CircleGeometry(36,48),M.stone);plaza.rotation.x=-Math.PI/2;plaza.position.y=.04;plaza.receiveShadow=true;scene.add(plaza);
+const pond=new THREE.Mesh(new THREE.CircleGeometry(5.5,40),new THREE.MeshPhysicalMaterial({color:0x2d6f7a,roughness:.05,metalness:0,transmission:0,clearcoat:1}));
+pond.rotation.x=-Math.PI/2;pond.position.set(12,.08,-8);scene.add(pond);colliders.push({x:12,z:-8,r:5.5});
+for(let i=0;i<3;i++){const b=new THREE.Mesh(new THREE.BoxGeometry(6,.25,1.4),M.red);b.position.set(12+(i-1)*1.2,.35,-8+(i-1)*2.2);b.rotation.y=i%2?.5:-.5;b.castShadow=true;scene.add(b)} // zigzag bridge
+function house(x,z,w,d,h){const g=new THREE.Group();g.position.set(x,0,z);
+const wall=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M.wall);wall.position.y=h/2;g.add(wall);
+for(const [px,pz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,h,10),M.red);p.position.set(px*w/2,h/2,pz*d/2);g.add(p)}
+const r=new THREE.Mesh(new THREE.ConeGeometry(1,1,4),M.roof);r.rotation.y=Math.PI/4;r.scale.set(w*.85,h*.55,d*.85);r.position.y=h+h*.27;g.add(r);
+const door=new THREE.Mesh(new THREE.BoxGeometry(1.4,2.4,.1),M.red);door.position.set(0,1.2,d/2+.02);g.add(door);
+g.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true}});scene.add(g);colliders.push({x,z,r:Math.max(w,d)/2+.3});}
+house(0,-34,14,10,5);house(-18,-24,8,7,4);house(22,-22,8,7,4);house(-32,2,8,8,4);house(32,0,9,7,4);house(0,32,10,8,4.5);
+// stone lion
+const lion=new THREE.Group();const lb=new THREE.Mesh(new THREE.BoxGeometry(1.2,.6,1.6),M.stone),lbd=new THREE.Mesh(new THREE.BoxGeometry(.9,1,1.2),M.stone),lh=new THREE.Mesh(new THREE.SphereGeometry(.45,16,12),M.stone),ball=new THREE.Mesh(new THREE.SphereGeometry(.28,16,12),M.stone);
+lb.position.y=.3;lbd.position.y=1.1;lh.position.set(0,1.8,.4);ball.position.set(.55,.8,.7);lion.add(lb,lbd,lh,ball);lion.position.set(-21,0,10);lion.traverse(o=>o.isMesh&&(o.castShadow=true));scene.add(lion);colliders.push({x:-21,z:10,r:1});
+// plum tree (decoy spot), well
+function tree(x,z,s=1,c=0x2f6b2a){const g=new THREE.Group();const t=new THREE.Mesh(new THREE.CylinderGeometry(.2*s,.3*s,3*s,8),new THREE.MeshStandardMaterial({color:0x4b3320,roughness:1}));t.position.y=1.5*s;const l=new THREE.Mesh(new THREE.IcosahedronGeometry(1.8*s,1),new THREE.MeshStandardMaterial({color:c,roughness:.9}));l.position.y=3.6*s;g.add(t,l);g.position.set(x,H(x,z),z);g.traverse(o=>o.isMesh&&(o.castShadow=true));scene.add(g);colliders.push({x,z,r:.5})}
+tree(26,4,1.2,0xe9a3b6);
+const well=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,.9,16),M.stone);well.position.set(-10,.45,-20);well.castShadow=true;scene.add(well);colliders.push({x:-10,z:-20,r:1});
+// instanced forest outside town (InstancedMesh)
+{const N=260,tr=new THREE.InstancedMesh(new THREE.CylinderGeometry(.25,.35,3,6),new THREE.MeshStandardMaterial({color:0x4b3320}),N),cr=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2,0),new THREE.MeshStandardMaterial({color:0x2b5e2a,roughness:.95}),N),m=new THREE.Matrix4();
+for(let i=0;i<N;i++){const a=Math.random()*6.28,d=48+Math.random()*180,x=Math.cos(a)*d,z=Math.sin(a)*d,y=H(x,z),s=.8+Math.random()*.8;
+m.makeScale(s,s,s).setPosition(x,y+1.5*s,z);tr.setMatrixAt(i,m);m.makeScale(s,s,s).setPosition(x,y+4*s,z);cr.setMatrixAt(i,m)}
+tr.castShadow=cr.castShadow=true;scene.add(tr,cr)}
+// lanterns on posts (one InstancedMesh)
+{const N=24,li=new THREE.InstancedMesh(new THREE.SphereGeometry(.4,16,12),M.lant,N),po=new THREE.InstancedMesh(new THREE.CylinderGeometry(.08,.08,3,6),M.red,N),m=new THREE.Matrix4();
+for(let i=0;i<N;i++){const a=i/N*6.28,x=Math.cos(a)*29,z=Math.sin(a)*29;m.makeTranslation(x,1.5,z);po.setMatrixAt(i,m);m.makeScale(1,1.3,1).setPosition(x,3.1,z);li.setMatrixAt(i,m)}scene.add(li,po)}
+
+// === PEOPLE AND STORY ITEMS (Parts 4, 8, 9) ===
+function person(col){const g=new THREE.Group();const m=new THREE.MeshStandardMaterial({color:col,roughness:.85});
+const b=new THREE.Mesh(new THREE.CylinderGeometry(.22,.34,1.1,12),m);b.position.y=.7;
+const hd=new THREE.Mesh(new THREE.SphereGeometry(.18,16,12),new THREE.MeshStandardMaterial({color:0xe0b48f,roughness:.7}));hd.position.y=1.5;
+const hat=new THREE.Mesh(new THREE.ConeGeometry(.4,.22,16),new THREE.MeshStandardMaterial({color:0xc9a35a,roughness:.9}));hat.position.y=1.72;
+g.add(b,hd,hat);g.traverse(o=>o.isMesh&&(o.castShadow=true));return g}
+function qSprite(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#ffd34a';g.shadowColor='#ffb000';g.shadowBlur=12;g.font='bold 54px serif';g.textAlign='center';g.fillText('?',32,50);
+const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));s.scale.set(.6,.6,1);s.position.y=2.2;return s}
+const NPCS=[
+{name:'Grandpa Lin',x:6,z:-4,col:0x6b7f5a,pitch:.7,rate:.9,vi:0,facts:['Yu Garden was first built in 1559, in the Ming dynasty. It is brand new!','Red scares Nian, the old stories say.']},
+{name:'Auntie Zhou',x:-8,z:-12,col:0x8a3b5a,pitch:1.35,rate:1,vi:1,facts:['Our town built its wall in 1553 to keep us safe.','Lanterns are lit at dusk, and we put them out at dawn.']},
+{name:'Merchant Wu',x:14,z:12,col:0x3b5a8a,pitch:.95,rate:1.1,vi:2,facts:['Fine cloth, fine prices! Come back any time.','Everyone in town loves New Year.']},
+{name:'Gardener Shen',x:-2,z:18,col:0x7a6a3a,pitch:.85,rate:.85,vi:3,repeat:true,helper:true,facts:['I have told you all I know. Remember: not everyone tells the truth.','Nian is afraid of red, loud noises and bright lights.']}];
+const trickIdx=Math.floor(Math.random()*3);NPCS.forEach((n,i)=>{n.helper=n.helper||i!==trickIdx;n.mesh=person(n.col);n.mesh.position.set(n.x,0,n.z);n.q=qSprite();n.mesh.add(n.q);n.t=Math.random()*6;scene.add(n.mesh);colliders.push({x:n.x,z:n.z,r:.5})});
+function mkItem(id,x,z,build,real,clear,riddle){const g=build();g.position.set(x,.05,z);scene.add(g);return{id,x,z,mesh:g,real,clear,riddle,clued:false}}
+const red=()=>new THREE.MeshStandardMaterial({color:0xc01820,roughness:.5});
+const bCouplet=()=>{const g=new THREE.Group();for(const o of[-.25,.25]){const m=new THREE.Mesh(new THREE.BoxGeometry(.3,1.2,.03),red());m.position.set(o,.6,0);m.rotation.z=o*.4;g.add(m)}return g};
+const bLant=()=>{const g=new THREE.Group();const m=new THREE.Mesh(new THREE.SphereGeometry(.35,16,12),M.lant);m.position.y=.4;g.add(m);return g};
+const bDrum=()=>{const g=new THREE.Group();const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.7,20),M.red);m.position.y=.4;g.add(m);return g};
+const bBox=()=>{const g=new THREE.Group();const m=new THREE.Mesh(new THREE.BoxGeometry(.6,.4,.6),new THREE.MeshStandardMaterial({color:0x6b4a2a}));m.position.y=.25;g.add(m);return g};
+const ITEMS=[
+mkItem('Red paper couplets',-19.5,10,bCouplet,true,'The red paper couplets lean on the stone lion with the ball under his paw, west of the pond.','Where the stone guardian keeps a ball beneath his paw, red paper waits for New Year.'),
+mkItem('Red lanterns',12,-13.8,bLant,true,'Where the bridge zigzags over the pond, look at its south end for the red lanterns.','Three turns, no straight road. At the water\'s southern edge, something round glows red.'),
+mkItem('Festival drum',0,-27.2,bDrum,true,'Nian hates loud sounds. The festival drum waits at the teahouse door.','Where tea is poured and the door is painted red, the loudest thing in town is kept.')];
+const FAKES=[{x:24,z:3,mesh:bLant,text:'Red things for New Year? I saw some under the pink plum tree, east of the pond!',msg:'The lantern turns into confetti! A cheeky trick from Nian!'},
+{x:-10,z:-18.8,mesh:bBox,text:'Look beside the old well, I am sure I saw red paper there!',msg:'An empty box with a note: "Ha ha! Nian was here!"'}].map(f=>{f.m=f.mesh();f.m.position.set(f.x,.05,f.z);scene.add(f.m);return f});
+
+// === QUESTIONS (8 per mission needed; Round 1 has 8 fractions/multiplication) ===
+const QS=[['There are 6 rows of 8 lanterns. How many lanterns?','48',['36','42'],'Try 6 x 8 as 6 groups of 8.'],
+['Half of 24 lanterns are lit. How many are lit?','12',['10','14'],'Half means divide by 2.'],
+['There are 9 pairs of couplets. How many couplets?','18',['16','27'],'Each pair has 2.'],
+['One quarter of 36 firecrackers is...','9',['12','6'],'Divide 36 by 4.'],
+['7 tea cups on each of 6 tables. How many cups?','42',['36','48'],'7 x 6 is 6 x 7.'],
+['Which is bigger?','1/2',['1/3','They are equal'],'Cut a bun in 2, then in 3. Which pieces are bigger?'],
+['3/4 + 1/4 equals...','1',['4/8','3/16'],'Both are quarters. 3 + 1 = 4 quarters.'],
+['A string has 5 x 12 crackers. How many?','60',['17','50'],'5 x 12 = 5 x 10 + 5 x 2.']];
+function askQ(done){const q=QS[Math.floor(Math.random()*QS.length)];const opts=[q[1],...q[2]].sort(()=>Math.random()-.5).map(t=>({t,k:t===q[1]?'ok':'no'}));
+const go=()=>{showLine('Question',q[0],()=>choose(opts,(k,o)=>{if(o&&o.k==='ok'){S.fortune+=5;toast('Correct! +5 Good Fortune');done()}else{showLine('Hint',q[3]+' Try again!',go)}},true))};go()}
+
+// === DIALOGUE, CHOICES, SPEECH (Part 9) ===
+function speak(n,t){if(muted||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),npc=NPCS.find(x=>x.name===n);u.lang='en-US';u.pitch=npc?npc.pitch:(n==='Mei'?1.3-(S.grade-7)*.05:.9);u.rate=npc?npc.rate:1;
+const vs=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('en'));if(vs.length&&npc)u.voice=vs[npc.vi%vs.length];speechSynthesis.speak(u)}catch(e){}}
+function showLine(n,t,cb){$('dlg').style.display='block';$('dc').innerHTML='';$('dn').textContent=n;speak(n,t);const w=t.split(' ');let k=0;$('dx').textContent='';clearInterval(rev);
+rev=setInterval(()=>{k++;$('dx').textContent=w.slice(0,k).join(' ');if(k>=w.length)clearInterval(rev)},190);
+advance=()=>{clearInterval(rev);$('dx').textContent=t;advance=()=>{try{speechSynthesis.cancel()}catch(e){}advance=null;cb()}}}
+function runLines(L,done){let i=0;const nx=()=>{if(i>=L.length){done&&done();return}const[n,t]=L[i++];showLine(n,t,nx)};nx()}
+function choose(opts,cb,noTimer){choiceOpts=opts;$('dc').innerHTML=opts.map((o,i)=>`<div class=ch>${i+1}. ${o.t}</div>`).join('')+(noTimer?'':'<div class=ch>(15 seconds to answer)</div>');
+const fin=(o)=>{clearTimeout(choiceTimer);choiceOpts=null;$('dc').innerHTML='';cb(o?o.k:'quiet',o)};window._pick=i=>{if(choiceOpts&&opts[i])fin(opts[i])};
+if(!noTimer)choiceTimer=setTimeout(()=>{if(choiceOpts)fin(null)},15000)}
+function startCine(on){document.body.classList.toggle('cine',on);if(!on){$('dlg').style.display='none'}}
+function endDlg(){inDlg=false;dlgTarget=null;advance=null;startCine(false);save()}
+function talk(n){inDlg=true;dlgTarget=n;startCine(true);
+if(n.done&&!(n.repeat&&ITEMS.some(i=>!i.clued))){runLines([[n.name,n.facts[Math.floor(Math.random()*n.facts.length)]]],endDlg);return}
+const first=!n.met;n.met=true;
+runLines(first?[[n.name,'Happy New Year, little one! What strange clothes you wear. Where do you come from?'],['Mei',"Hello! I'm Mei. It's a long story. In my time there are skyscrapers across this river! Can you help me get ready for Nian?"]]:[[n.name,'Ah, Mei! You came back.']],()=>{
+choose([{t:'Kind: "Let me help you carry that."',k:'kind'},{t:'Curious: "Can you tell me more about the legend?"',k:'cur'},{t:'Hurried: "I have no time, just tell me where it is."',k:'rude'}],k=>{
+let rl;if(k==='kind'){S.fortune+=10;S.honour.kind++;rl=[[n.name,'How kind you are! Thank you.']]}else if(k==='cur'){S.fortune+=4;S.honour.cur++;rl=[[n.name,'A curious mind! Long ago, Nian feared red, loud sounds and bright lights.']]}
+else if(k==='rude'){S.fortune-=5;S.honour.rude++;rl=[[n.name,'Hmm. Slow down, little one. Patience is a virtue.']]}else{rl=[[n.name,'You are quiet today. Well then.']]}
+const it=ITEMS.find(i=>!i.clued);let clue;
+if(!it){clue=n.facts[0]}else if(n.helper){it.clued=true;clue=(k==='rude'||k==='quiet')?it.riddle:it.clear;journal.push({who:n.name,text:clue,item:it})}
+else{const f=FAKES[Math.floor(Math.random()*2)];clue=f.text;journal.push({who:n.name,text:clue,item:null})}
+rl.push([n.name,clue]);
+runLines(rl,()=>{n.done=!n.repeat||!ITEMS.some(i=>!i.clued);if(n.done)n.q.visible=false;endDlg()})})})}
+function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;setTimeout(()=>e.style.opacity=0,2600)}
+function pickItem(it){it.taken=true;inDlg=true;dlgTarget=null;startCine(true);scene.remove(it.mesh);
+if(!it.real){S.fortune-=3;runLines([['Nian\'s trick',it.fake.msg+' (-3 Good Fortune)']],endDlg);return}
+askQ(()=>{S.found++;S.coins+=10;toast(it.id+' found! +10 wen');if(S.found===3){finishMission()}else endDlg()})}
+function finishMission(){runLines([['Storyteller','Together you made the town ready. Nian ran away laughing and promised to return next year. Red, light and noise: that is why we hang red decorations, light lanterns and set off firecrackers at New Year.'],
+['Folktale Card','Nian was a beast that came each New Year\'s Eve, but it feared red, loud noises and bright lights. Families still use them today.'],
+['Storyteller','You helped with kindness, little Mei. Now you grow up: Grade 8! Next stop: Chengdu, 1560... Coming soon!']],()=>{S.mission=1;S.grade=8;S.coins+=50;save();endDlg();toast('You grew up! Grade 8. Chengdu is coming soon.')})}
+
+// === CLOCK, SHICHEN (Part 10, clock only) ===
+const SHI=['Rat','Ox','Tiger','Rabbit','Dragon','Snake','Horse','Goat','Monkey','Rooster','Dog','Pig'];
+const dayC=new THREE.Color(0xbfd0dc),nightC=new THREE.Color(0x0a1020);
+function updateTime(dt){S.min+=dt;const t=S.min%1440,h=t/60,day=Math.floor(S.min/1440)+1;
+$('tm').textContent=String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
+$('dt').textContent=`Day ${day} · Year 1559 · ${Math.round(6+8*Math.sin((h-9)/24*6.28))}°C ${h>6&&h<18?'☀':'☾'}`;
+$('sh').textContent='Hour of the '+SHI[Math.floor(((h+1)%24)/2)];
+const ang=(h-6)/12*Math.PI,sy=Math.sin(ang),sd=new THREE.Vector3(Math.cos(ang),sy,.3).normalize();
+sky.material.uniforms.sunPosition.value.copy(sd);const day01=Math.min(1,Math.max(0,sy*2+.2));
+sun.color.set(sy>.15?0xfff0d0:0xff9a55);const nightL=sy<0;const dir=nightL?sd.clone().negate():sd;
+sun.position.copy(camera.position).addScaledVector(dir,70);sun.target.position.copy(camera.position);sun.intensity=nightL?.35:Math.max(0,sy)*3;if(nightL)sun.color.set(0x8fa8ff);
+hemi.intensity=.12+day01*.7;renderer.toneMappingExposure=.55+day01*.45;stars.material.opacity=1-day01;
+scene.fog.color.copy(nightC).lerp(dayC,day01);M.lant.emissiveIntensity=.3+(1-day01)*3;}
+
+// === INPUT ===
+const keys={};let vy=0,jump=0;
+addEventListener('keydown',e=>{keys[e.code]=true;
+if(e.code==='Enter'&&advance)advance();
+if(inDlg&&/^Digit[1-4]$/.test(e.code)&&window._pick)window._pick(+e.code[5]-1);
+if(e.code==='KeyE'&&!inDlg&&locked()){const t=near();if(t)t.kind==='npc'?talk(t.o):pickItem(t.o)}
+if(e.code==='Tab'&&inDlg){e.preventDefault();advance&&advance()}
+if(e.code==='KeyP'&&S.started&&$('ov').style.display==='none')pauseMenu();
+if(e.code==='KeyJ'){const j=$('jr');j.style.display=j.style.display==='block'?'none':'block';j.innerHTML='<h2>Clue Journal</h2>'+(journal.length?journal.map(c=>`<p><b>${c.who}:</b> ${c.text}<br><small>Trust / Doubt marking: coming soon. ${c.item&&c.item.found?'Solved':''}</small></p>`).join(''):'<p>No clues yet. Talk to the strangers with a ? above their heads.</p>')}});
+addEventListener('keyup',e=>keys[e.code]=false);
+ITEMS.forEach(i=>{i.fake=null});FAKES.forEach((f,i)=>{});
+// fake items as pickable
+const FK=FAKES.map(f=>({id:'?',x:f.x,z:f.z,mesh:f.m,real:false,fake:f}));
+function near(){let b=null,bd=3;for(const n of NPCS){const d=Math.hypot(n.x-camera.position.x,n.z-camera.position.z);if(d<bd){bd=d;b={kind:'npc',o:n,label:'E: talk to '+n.name}}}
+for(const i of[...ITEMS,...FK]){if(i.taken)continue;const d=Math.hypot(i.x-camera.position.x,i.z-camera.position.z);if(d<2.2&&d<bd){bd=d;b={kind:'item',o:i,label:'E: pick up'}}}return b}
+// === MENUS ===
+function overlay(on,text){$('ov').style.display=on?'flex':'none';if(text)$('ovt').textContent=text}
+$('go').onclick=()=>{if(!S.started){S.started=true;overlay(false);soft=true;lockIt();intro()}else{overlay(false);soft=true;lockIt()}};
+$('cont').onclick=()=>{try{Object.assign(S,JSON.parse(localStorage.getItem('lantern7')).S)}catch(e){}S.started=true;overlay(false);soft=true;lockIt();toast('Welcome back, Mei! Grade '+S.grade)};
+function lockIt(){try{Promise.resolve(controls.lock()).catch(()=>{})}catch(e){}}
+function pauseMenu(){soft=false;$('go').textContent='Resume';$('opts').style.display='block';overlay(true,'Paused')}
+controls.addEventListener('unlock',pauseMenu);
+$('bq').onclick=()=>{quality=(quality+2)%3;setQ();};function setQ(){const n=['Low','Medium','High'][quality];$('bq').textContent='Graphics: '+n;sun.castShadow=quality>0;sun.shadow.mapSize.set(quality==2?2048:1024,quality==2?2048:1024);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
+$('bf').onclick=()=>{showFps=!showFps;$('fps').style.display=showFps?'block':'none';$('bf').textContent='FPS: '+(showFps?'on':'off')};
+$('bm').onclick=()=>{muted=!muted;try{speechSynthesis.cancel()}catch(e){}$('bm').textContent='Sound: '+(muted?'off':'on')};
+function intro(){inDlg=true;startCine(true);runLines([['Narrator','On Chinese New Year\'s Eve, at a lantern festival, Mei lit a mysterious old red lantern... and woke up in old Shanghai, in the Ming dynasty, year 1559. There are no cars, no phones and no skyscrapers here.'],
+['Narrator','Fact: in your own time, the coming Chinese New Year, 6 February 2027, begins the Year of the Goat.'],
+['Fact Card','The Yu Garden was first built in 1559, and Shanghai built its city wall in 1553.'],
+['Narrator','Mission 1: The Legend of Nian. Find the red couplets, the red lanterns and the festival drum. Talk to the strangers with a ? above their heads. Not everyone tells the truth!']],endDlg)}
+
+// === MAIN LOOP ===
+const clock=new THREE.Clock();let fpsA=0,fpsN=0,lowT=0,hudT=0;
+function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);
+if(S.started){updateTime(dt);const eye=1.5+(S.grade-7)*.04;
+if(locked()&&!inDlg){const sp=(keys.ShiftLeft?6:3.4)*(1+(S.grade-7)*.03);const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+if(f)controls.moveForward(f*sp*dt);if(r)controls.moveRight(r*sp*dt);
+if(keys.Space&&jump<=0.001){vy=4.5;jump=.002}}
+vy-=12*dt;jump+=vy*dt;if(jump<0){jump=0;vy=0}
+const p=camera.position;p.x=Math.max(-300,Math.min(300,p.x));p.z=Math.max(-300,Math.min(300,p.z));
+for(const c of colliders){const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz),m=c.r+.4;if(d<m&&d>0){p.x=c.x+dx/d*m;p.z=c.z+dz/d*m}}
+p.y=H(p.x,p.z)+eye+jump;
+if(dlgTarget)camera.lookAt(dlgTarget.x,1.5,dlgTarget.z);
+for(const n of NPCS){n.t+=dt;n.mesh.position.y=Math.sin(n.t*2)*.02;n.q.position.y=2.2+Math.sin(n.t*3)*.08;
+if(n===dlgTarget||Math.hypot(n.x-p.x,n.z-p.z)<6)n.mesh.rotation.y=Math.atan2(p.x-n.x,p.z-n.z)}
+for(const i of[...ITEMS,...FK])i.mesh.visible=!i.taken&&scene.children.includes(i.mesh);
+hudT+=dt;if(hudT>.25){hudT=0;$('co').textContent=S.coins;$('gr').textContent=S.grade;$('gf').style.width=Math.max(0,Math.min(100,S.fortune))+'%';$('ms').textContent=S.mission;$('it').textContent=S.found;
+const t=!inDlg&&locked()?near():null;$('prompt').style.display=t?'block':'none';if(t)$('prompt').textContent=t.label}}
+renderer.render(scene,camera);
+const fps=1/Math.max(dt,.001);fpsA+=fps;fpsN++;if(fpsN>=30){const a=fpsA/fpsN;fpsA=fpsN=0;if(showFps)$('fps').textContent=Math.round(a)+' FPS';
+if(a<40){lowT+=.5;if(lowT>=3&&quality>0){quality--;setQ();lowT=0}}else lowT=0}}
+// patch pickItem to mark taken
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+loop();$('go').disabled=false;$('go').textContent='Start';
+</script><script>
+(async()=>{
+const err=m=>{const d=document.getElementById('err');d.style.display='block';d.textContent=m};
+addEventListener('error',e=>err('Error: '+e.message));
+addEventListener('unhandledrejection',e=>err('Error: '+((e.reason&&e.reason.message)||e.reason)));
+const B=['https://cdn.jsdelivr.net/npm/three@0.160.0/','https://fastly.jsdelivr.net/npm/three@0.160.0/','https://gcore.jsdelivr.net/npm/three@0.160.0/','https://registry.npmmirror.com/three/0.160.0/files/','https://unpkg.com/three@0.160.0/'];let base=null;
+const ok=b=>new Promise((res,rej)=>{const c=new AbortController();const t=setTimeout(()=>{c.abort();rej()},9000);fetch(b+'build/three.module.js',{signal:c.signal}).then(r=>{clearTimeout(t);c.abort();r.ok?res(b):rej()}).catch(rej)});
+try{base=await Promise.any(B.map(ok))}catch(e){}
+if(!base){err('Could not load the 3D library (three.js). Save this file to your computer and open it by double-clicking in Chrome or Edge (it will not work inside a preview window). The computer also needs internet access to cdn.jsdelivr.net, unpkg.com or npmmirror.com.');document.getElementById('go').textContent='Cannot load';return}
+const im=document.createElement('script');im.type='importmap';im.textContent=JSON.stringify({imports:{three:base+'build/three.module.js','three/addons/':base+'examples/jsm/'}});document.head.appendChild(im);
+const m=document.createElement('script');m.type='module';m.textContent=document.getElementById('game').textContent;document.body.appendChild(m);
+})();
+</script>
+</body></html>

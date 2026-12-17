@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shark's New Year Quest</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;font-family:Arial,"Microsoft YaHei",sans-serif;background:#7bdfff}canvas{display:block}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;z-index:3;pointer-events:none;flex-wrap:wrap}
+.pill{background:#fff5d9;border:3px solid #ffad35;border-radius:18px;padding:9px 14px;color:#71337c;font-weight:900;font-size:clamp(13px,2.2vw,19px);box-shadow:0 4px #d9782d}
+#hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:3;background:#fff;border:3px solid #ffd04c;border-radius:18px;padding:10px 16px;text-align:center;font-weight:900;color:#673477;width:min(94vw,650px);box-shadow:0 4px #d99d2d}
+#overlay{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px;background:#2a145b99}
+.panel{background:#fff8df;border:7px solid #ffae35;border-radius:28px;padding:24px;max-width:540px;width:100%;text-align:center;box-shadow:0 9px #cf6a2b}
+h1{color:#e94e73;font-size:clamp(27px,5vw,42px);margin:0 0 8px}p{color:#59346d;font-size:18px;line-height:1.5;font-weight:bold}
+button{cursor:pointer;border:0;border-radius:16px;padding:13px 17px;color:white;background:#28b99b;font-size:19px;font-weight:900;box-shadow:0 5px #16806e}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:10px}.answers button:nth-child(2){background:#f06c8d;box-shadow:0 5px #bd4567}.answers button:nth-child(3){background:#7b83ed;box-shadow:0 5px #5058bd}.answers button:nth-child(4){background:#f5a623;box-shadow:0 5px #c67b0b}
+#feedback{min-height:28px;margin-top:14px;font-size:19px;font-weight:900;color:#15966e}
+#mobile{position:fixed;left:12px;bottom:85px;z-index:4;display:none;grid-template-columns:repeat(3,48px);gap:5px}
+#mobile button{padding:7px;width:48px;height:46px;font-size:21px;background:#7066d9;box-shadow:0 3px #4942a7}
+@media(max-width:700px){#mobile{display:grid}#hint{font-size:13px}.pill{padding:7px 10px}}
+</style></head><body>
+<div id="hud">
+ <div class="pill">🦈 SHARK：<span id="envelopes">0</span>/5 个红包</div>
+ <div class="pill">⭐ Stars：<span id="stars">0</span></div>
+ <div class="pill">👹 Boss：<span id="bossStatus">未出现</span></div>
+</div>
+<div id="hint">游动寻找红包！靠近红包按 E 收集并回答英语问题。</div>
+<div id="mobile">
+ <span></span><button data-key="w">↑</button><span></span>
+ <button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button>
+</div>
+<div id="overlay"><div class="panel" id="panel">
+ <h1>🦈 Shark's New Year Quest!</h1>
+ <p>小鲨鱼的新年大冒险开始啦！<br>在缤纷的新年海底乐园里寻找 5 个红包，回答英语问题。收集完成后，大 Boss 就会出现！<br><br>电脑：WASD / 方向键移动，鼠标调整视角，按 E 互动。<br>手机：使用屏幕方向键。</p>
+ <button id="start">开始冒险！</button>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x64dafa);scene.fog=new THREE.Fog(0x64dafa,28,75);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,120);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xeaffff,0x247a9c,1.65));let sun=new THREE.DirectionalLight(0xffffff,1.25);sun.position.set(-8,18,10);sun.castShadow=true;scene.add(sun);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.75});
+const colors=[0xff5b78,0xffcb36,0x46d5c1,0x9b7cff,0xff984c,0x55aaff];
+function addBox(w,h,d,c,x,y,z){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+let floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),mat(0x51c7a2));floor.rotation.x=-Math.PI/2;floor.position.y=-.15;floor.receiveShadow=true;scene.add(floor);
+// festive underwater garden
+for(let i=0;i<18;i++){let x=(i%6-2.5)*6,z=-8-Math.floor(i/6)*9;let stem=new THREE.Mesh(new THREE.CylinderGeometry(.15,.25,2,8),mat(0x9b5b32));stem.position.set(x,1,z);scene.add(stem);let crown=new THREE.Mesh(new THREE.SphereGeometry(1.2,16,12),mat(colors[i%6]));crown.position.set(x,2.3,z);crown.scale.y=1.15;scene.add(crown);}
+for(let i=0;i<11;i++){let x=-15+i*3;let ball=new THREE.Mesh(new THREE.SphereGeometry(.42,16,12),mat(colors[i%6]));ball.position.set(x,6,-12);scene.add(ball);}
+for(let i=0;i<40;i++){let b=new THREE.Mesh(new THREE.SphereGeometry(.12+Math.random()*.12,10,8),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.65}));b.position.set((Math.random()-.5)*38,Math.random()*7-1,-Math.random()*35);scene.add(b);}
+ // decorative New Year gate
+addBox(1,7,1,0xffc72c,-9,3,-20);addBox(1,7,1,0xffc72c,9,3,-20);addBox(19,1,1,0xf04f72,0,6.5,-20);addBox(5,1,.4,0xffd84a,0,5.7,-19.4);
+// shark player, stylized model
+const shark=new THREE.Group();scene.add(shark);
+let body=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),mat(0x668ba8));body.scale.set(.8,.62,1.55);body.castShadow=true;shark.add(body);
+let belly=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),mat(0xeaf7f5));belly.scale.set(.68,.32,1.35);belly.position.set(0,-.27,-.08);shark.add(belly);
+// shark faces -Z
+function fin(shape,scale,pos,rot){let m=new THREE.Mesh(new THREE.ConeGeometry(.5,.95,4),mat(0x52758f));m.scale.set(...scale);m.position.set(...pos);m.rotation.set(...rot);m.castShadow=true;shark.add(m)}
+fin(null,[.7,1,.6],[0,.85,-.2],[0,0,0]);fin(null,[.7,.75,.5],[0,.1,1.45],[Math.PI,0,0]);
+for(let s of [-1,1]){fin(null,[.8,.45,.45],[s*.83,-.12,.25],[0,0,s*.55]);let eye=new THREE.Mesh(new THREE.SphereGeometry(.11,12,10),mat(0x101c30));eye.position.set(s*.49,.18,-.92);shark.add(eye);let shine=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),mat(0xffffff));shine.position.set(s*.52,.22,-1.0);shark.add(shine);}
+shark.position.set(0,.9,5);
+const gifts=[],giftSpots=[[-8,.8,-2],[7,.8,-5],[-2,.8,-12],[11,.8,-17],[0,.8,0]];
+giftSpots.forEach((p,i)=>{let g=new THREE.Group();g.position.set(...p);let base=new THREE.Mesh(new THREE.BoxGeometry(.8,.75,.25),mat(0xe92345));g.add(base);let ribbon=new THREE.Mesh(new THREE.BoxGeometry(.16,.78,.29),mat(0xffdc4a));g.add(ribbon);let bow=new THREE.Mesh(new THREE.TorusGeometry(.18,.055,8,16),mat(0xffdc4a));bow.position.y=.43;g.add(bow);let glow=new THREE.PointLight(0xffd34e,1.2,3);glow.position.y=.4;g.add(glow);scene.add(g);gifts.push(g);});
+// boss model kept hidden until all gifts found
+const boss=new THREE.Group();scene.add(boss);boss.visible=false;
+let bossBody=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),mat(0x8d4fc4));bossBody.scale.set(2,1.5,1.5);boss.add(bossBody);
+let bossBelly=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),mat(0xffd0ed));bossBelly.scale.set(1.6,.7,1.25);bossBelly.position.set(0,-.65,.05);boss.add(bossBelly);
+for(let s of [-1,1]){let eye=new THREE.Mesh(new THREE.SphereGeometry(.2,14,12),mat(0xffffff));eye.position.set(s*.7,.35,-1.1);boss.add(eye);let pupil=new THREE.Mesh(new THREE.SphereGeometry(.1,12,10),mat(0x24123e));pupil.position.set(s*.7,.35,-1.29);boss.add(pupil);}
+let horn1=new THREE.Mesh(new THREE.ConeGeometry(.3,.9,5),mat(0xffd34e));horn1.position.set(-.8,1.5,0);boss.add(horn1);let horn2=horn1.clone();horn2.position.x=.8;boss.add(horn2);
+boss.position.set(0,2,-23);boss.scale.set(1.25,1.25,1.25);
+const quiz=[
+{q:'What do we say at New Year?',a:['Happy New Year!','Good night!','Goodbye!','Good morning!'],c:0},
+{q:'What is this? 🧧',a:['A kite','A red envelope','A pencil','A cake'],c:1},
+{q:'Which color is lucky at Chinese New Year?',a:['Purple','Blue','Red','Grey'],c:2},
+{q:'What food do many families eat at Chinese New Year?',a:['Dumplings','Socks','Paper','Leaves'],c:0},
+{q:'What can you see in the New Year sky?',a:['Fireworks','Fish tanks','Shoes','Books'],c:0}
+];
+const bossQuiz=[
+{q:'How do you say “新年快乐” in English?',a:['Happy New Year!','Happy birthday!','Good afternoon!','See you!'],c:0},
+{q:'Choose the correct word: red ____',a:['envelope','elephant','window','pencil'],c:0},
+{q:'What is the opposite of “big”?',a:['Tall','Small','Happy','Red'],c:1}
+];
+let collected=0,stars=0,bossHP=3,bossMode=false,bossQuestion=0,active=null,quizIndex=0;
+const $=id=>document.getElementById(id);const keys={};let yaw=0,pitch=0,locked=false;
+$('start').onclick=()=>{$('overlay').style.display='none';renderer.domElement.requestPointerLock?.();};
+document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===renderer.domElement);
+document.addEventListener('mousemove',e=>{if(locked&&$('overlay').style.display==='none'){yaw-=e.movementX*.0025;pitch=Math.max(-.35,Math.min(.35,pitch-e.movementY*.0015));}});
+document.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')interact();});
+document.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+renderer.domElement.addEventListener('click',()=>{if(!locked&&$('overlay').style.display==='none')renderer.domElement.requestPointerLock?.();});
+document.querySelectorAll('#mobile button').forEach(b=>{let k=b.dataset.key;b.onpointerdown=e=>{e.preventDefault();keys[k]=true};['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false));});
+function showQuiz(q,callback,title='🧧 Lucky Question!'){active=callback;$('panel').innerHTML=`<h1>${title}</h1><p>${q.q}</p><div class="answers" id="answers"></div><div id="feedback"></div>`;q.a.forEach((a,i)=>{let b=document.createElement('button');b.textContent=a;b.onclick=()=>{if(i===q.c){$('feedback').textContent='⭐ Correct! Great job!';$('feedback').style.color='#15966e';setTimeout(()=>{ $('overlay').style.display='none';active?.(true);active=null;},650);}else{$('feedback').textContent='Try again! You can do it!';$('feedback').style.color='#e34e69';}};$('answers').appendChild(b);});$('overlay').style.display='flex';if(document.pointerLockElement)document.exitPointerLock();}
+function interact(){
+ if($('overlay').style.display==='flex')return;
+ if(bossMode){if(boss.position.distanceTo(shark.position)<8)showQuiz(bossQuiz[bossQuestion],()=>{bossHP--;stars+=2;$('stars').textContent=stars;$('bossStatus').textContent=bossHP>0?bossHP+' ❤️':'已击败！';if(bossHP<=0){$('hint').textContent='🏆 You win! 大 Boss 被你打败啦！Happy New Year!';showEnd();}else{$('hint').textContent='答对了！Boss 受到了伤害！继续答题！';bossQuestion++;}} ,'👹 BOSS CHALLENGE!');else $('hint').textContent='靠近大 Boss，再按 E 挑战！';return;}
+ let near=-1,dmin=2.7;gifts.forEach((g,i)=>{if(g.visible){let d=g.position.distanceTo(shark.position);if(d<dmin){near=i;dmin=d;}}});
+ if(near>=0){let idx=near;showQuiz(quiz[idx],()=>{gifts[idx].visible=false;collected++;stars++;$('envelopes').textContent=collected;$('stars').textContent=stars;if(collected===5)spawnBoss();else $('hint').textContent='答对啦！继续寻找下一个红包！';});}
+ else $('hint').textContent='再游近一点！Find a red envelope!';
+}
+function spawnBoss(){bossMode=true;boss.visible=true;$('bossStatus').textContent='出现了！';$('hint').textContent='⚠️ 大 Boss 出现！游过去，按 E 回答问题攻击它！';}
+function showEnd(){$('panel').innerHTML='<h1>🏆 YOU WIN! 🏆</h1><p>太棒了，小鲨鱼！<br>你成功收集红包、答对英语问题，还击败了新年大 Boss！<br>⭐ You are a New Year Hero!</p><button onclick="location.reload()">再玩一次</button>';$('overlay').style.display='flex';}
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04),t=performance.now()*.001;
+ gifts.forEach((g,i)=>{if(g.visible){g.rotation.y+=dt;g.position.y=.8+Math.sin(t*2+i)*.14;}});
+ if($('overlay').style.display==='none'){
+  let f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),v=new THREE.Vector3();
+  if(keys.w||keys.arrowup)v.add(f);if(keys.s||keys.arrowdown)v.sub(f);if(keys.d||keys.arrowright)v.add(r);if(keys.a||keys.arrowleft)v.sub(r);
+  if(v.lengthSq()){v.normalize().multiplyScalar(5.2*dt);shark.position.add(v);shark.rotation.y=yaw;shark.position.y=.9+Math.sin(t*5)*.08;}
+  shark.position.x=THREE.MathUtils.clamp(shark.position.x,-19,19);shark.position.z=THREE.MathUtils.clamp(shark.position.z,-25,11);
+  if(bossMode){boss.position.y=2+Math.sin(t*2)*.25;boss.rotation.y=Math.sin(t*.7)*.12;}
+  let target=new THREE.Vector3(shark.position.x+Math.sin(yaw)*7,shark.position.y+3.4,shark.position.z+Math.cos(yaw)*7.5);camera.position.lerp(target,.09);camera.lookAt(shark.position.x,shark.position.y+.25,shark.position.z-2.5);
+  let close=gifts.some(g=>g.visible&&g.position.distanceTo(shark.position)<2.7);
+  if(bossMode&&boss.position.distanceTo(shark.position)<8)$('hint').textContent='👹 靠近大 Boss！按 E 回答问题攻击！';
+  else if(close&&!bossMode)$('hint').textContent='🧧 发现红包！按 E 收集并回答英语问题！';
+ }
+ renderer.render(scene,camera);
+}
+animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+})();
+</script></body></html>

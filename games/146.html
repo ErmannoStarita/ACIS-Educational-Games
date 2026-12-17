@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>冬日春节 · 熊猫暖屋</title>
+<style>
+    body { margin: 0; overflow: hidden; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background: #aaccff; }
+    #info {
+        position: absolute; top: 20px; left: 20px;
+        background: rgba(0,0,0,0.5); color: #fff;
+        padding: 12px 24px; border-radius: 40px;
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(255,255,255,0.2);
+        pointer-events: none; z-index: 10; font-size: 16px;
+    }
+    #dialog-box {
+        position: absolute; bottom: 120px; left: 50%;
+        transform: translateX(-50%);
+        width: 620px; max-width: 90%;
+        background: rgba(30,20,15,0.9);
+        backdrop-filter: blur(12px);
+        color: #fff5e6; padding: 20px 30px;
+        border-radius: 40px;
+        border: 2px solid #ffcf8a;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+        font-size: 20px; text-align: center;
+        pointer-events: none; opacity: 0;
+        transition: opacity 0.4s; z-index: 30;
+    }
+    #dialog-box.show { opacity: 1; }
+    #hint {
+        position: absolute; bottom: 30px; left: 30px;
+        background: rgba(0,0,0,0.6); color: #eee;
+        padding: 10px 18px; border-radius: 30px;
+        font-size: 14px; backdrop-filter: blur(4px);
+        border: 1px solid rgba(255,200,100,0.4);
+        z-index: 15; pointer-events: none;
+        line-height: 1.7;
+    }
+    #interact-prompt {
+        position: absolute; bottom: 200px; left: 50%;
+        transform: translateX(-50%);
+        background: #ffd966; color: #2d1f0c;
+        border-radius: 30px; padding: 10px 24px;
+        font-size: 18px; font-weight: bold;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+        border: 2px solid #fff0b5;
+        pointer-events: none; z-index: 25;
+        opacity: 0; transition: opacity 0.3s;
+        white-space: nowrap;
+    }
+    #interact-prompt.show { opacity: 1; }
+    #scene-title {
+        position: absolute; top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        color: #fff; font-size: 48px; font-weight: bold;
+        text-shadow: 0 4px 30px rgba(0,0,0,0.8);
+        pointer-events: none; z-index: 40;
+        opacity: 0; transition: opacity 0.8s;
+        letter-spacing: 8px;
+    }
+    #scene-title.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="info">❄️ 冬日春节 · 熊猫暖屋 ❄️</div>
+<div id="scene-title"></div>
+<div id="dialog-box"></div>
+<div id="interact-prompt"></div>
+<div id="hint">
+    WASD / 方向键：移动<br>
+    鼠标拖拽：旋转视角<br>
+    走近金色光柱：按 E 回家<br>
+    室内靠近熊猫：按 E 抚摸 / T 对话<br>
+    室内靠近门口：按 E 出门
+</div>
+
+<script type="importmap">
+{
+    "imports": {
+        "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+    }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ==================== 全局 ====================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xaaccff);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 500);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI / 2.1;
+controls.minDistance = 3;
+controls.maxDistance = 25;
+
+// ==================== 场景分组 ====================
+const outdoorScene = new THREE.Group();
+const indoorScene = new THREE.Group();
+scene.add(outdoorScene);
+scene.add(indoorScene);
+indoorScene.visible = false;
+
+// ==================== 工具函数 ====================
+function createLantern(x, y, z, parent) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0x551100, emissiveIntensity: 0.6 })
+    );
+    body.scale.set(1, 1.15, 0.95);
+    body.castShadow = true;
+    g.add(body);
+
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffaa00 });
+    const topRing = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.05, 8, 16), goldMat);
+    topRing.rotation.x = Math.PI / 2;
+    topRing.position.y = 0.55;
+    g.add(topRing);
+
+    const bottomRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 8, 16), goldMat);
+    bottomRing.rotation.x = Math.PI / 2;
+    bottomRing.position.y = -0.55;
+    g.add(bottomRing);
+
+    const tassel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 0.7, 6),
+        new THREE.MeshStandardMaterial({ color: 0xffcc00 })
+    );
+    tassel.position.y = -0.95;
+    g.add(tassel);
+
+    g.position.set(x, y, z);
+    parent.add(g);
+
+    const light = new THREE.PointLight(0xff5533, 0.7, 8);
+    light.position.set(x, y, z);
+    parent.add(light);
+
+    return g;
+}
+
+// ==================== 玩家模型 ====================
+function createPlayerModel() {
+    const player = new THREE.Group();
+
+    const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.65, 0.75, 1.5, 12),
+        new THREE.MeshStandardMaterial({ color: 0xcc2222, roughness: 0.7 })
+    );
+    body.position.y = 0.75;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    player.add(body);
+
+    const buttonMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xaa7700, emissiveIntensity: 0.4 });
+    for (let i = 0; i < 3; i++) {
+        const btn = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6), buttonMat);
+        btn.position.set(0, 1.0 - i * 0.25, 0.65);
+        player.add(btn);
+    }
+
+    const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xffddbb, roughness: 0.5 })
+    );
+    head.position.y = 1.75;
+    head.castShadow = true;
+    player.add(head);
+
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 });
+    const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 16), hairMat);
+    hairTop.position.set(0, 1.83, -0.05);
+    hairTop.scale.set(1, 0.85, 1.05);
+    hairTop.castShadow = true;
+    player.add(hairTop);
+
+    const bangs = new THREE.Mesh(
+        new THREE.SphereGeometry(0.52, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.45),
+        hairMat
+    );
+    bangs.position.set(0, 1.85, 0.08);
+    bangs.scale.set(1, 0.6, 0.65);
+    player.add(bangs);
+
+    const hairSideL = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 1.3, 8), hairMat);
+    hairSideL.position.set(-0.45, 1.2, -0.05);
+    hairSideL.rotation.z = 0.1;
+    hairSideL.castShadow = true;
+    player.add(hairSideL);
+
+    const hairSideR = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 1.3, 8), hairMat);
+    hairSideR.position.set(0.45, 1.2, -0.05);
+    hairSideR.rotation.z = -0.1;
+    hairSideR.castShadow = true;
+    player.add(hairSideR);
+
+    const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 1.4, 8), hairMat);
+    hairBack.position.set(0, 1.2, -0.3);
+    hairBack.scale.set(1.1, 1, 0.8);
+    hairBack.castShadow = true;
+    player.add(hairBack);
+
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+    const pEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8), eyeMat);
+    pEyeL.position.set(-0.18, 1.8, 0.45);
+    player.add(pEyeL);
+    const pEyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8), eyeMat);
+    pEyeR.position.set(0.18, 1.8, 0.45);
+    player.add(pEyeR);
+
+    const blushMat = new THREE.MeshStandardMaterial({ color: 0xff9999, transparent: true, opacity: 0.5 });
+    const blushL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8), blushMat);
+    blushL.position.set(-0.3, 1.65, 0.4);
+    blushL.scale.set(1, 0.5, 0.3);
+    player.add(blushL);
+    const blushR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8), blushMat);
+    blushR.position.set(0.3, 1.65, 0.4);
+    blushR.scale.set(1, 0.5, 0.3);
+    player.add(blushR);
+
+    const armMat = new THREE.MeshStandardMaterial({ color: 0xcc2222 });
+    const pArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.9, 8), armMat);
+    pArmL.position.set(-0.75, 1.2, 0);
+    pArmL.rotation.z = 0.25;
+    pArmL.castShadow = true;
+    player.add(pArmL);
+    const pArmR = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.9, 8), armMat);
+    pArmR.position.set(0.75, 1.2, 0);
+    pArmR.rotation.z = -0.25;
+    pArmR.castShadow = true;
+    player.add(pArmR);
+
+    const handMat = new THREE.MeshStandardMaterial({ color: 0xffddbb });
+    const handL = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8), handMat);
+    handL.position.set(-0.95, 0.8, 0);
+    player.add(handL);
+    const handR = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8), handMat);
+    handR.position.set(0.95, 0.8, 0);
+    player.add(handR);
+
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50 });
+    const pLegL = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.8, 8), legMat);
+    pLegL.position.set(-0.25, -0.05, 0);
+    pLegL.castShadow = true;
+    player.add(pLegL);
+    const pLegR = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.8, 8), legMat);
+    pLegR.position.set(0.25, -0.05, 0);
+    pLegR.castShadow = true;
+    player.add(pLegR);
+
+    const scarf = new THREE.Mesh(
+        new THREE.TorusGeometry(0.45, 0.1, 8, 16),
+        new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0x440000, emissiveIntensity: 0.3 })
+    );
+    scarf.position.y = 1.4;
+    scarf.rotation.x = Math.PI / 2;
+    scarf.castShadow = true;
+    player.add(scarf);
+
+    return player;
+}
+
+// ==================== 户外场景（无房子建模） ====================
+function buildOutdoor() {
+    scene.fog = new THREE.Fog(0xaaccff, 25, 80);
+
+    const ambient = new THREE.AmbientLight(0x8899bb, 0.8);
+    outdoorScene.add(ambient);
+
+    const sunLight = new THREE.DirectionalLight(0xfff5e6, 1.0);
+    sunLight.position.set(15, 25, 10);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.left = -30;
+    sunLight.shadow.camera.right = 30;
+    sunLight.shadow.camera.top = 30;
+    sunLight.shadow.camera.bottom = -30;
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 60;
+    sunLight.shadow.bias = -0.0005;
+    outdoorScene.add(sunLight);
+
+    const warmLight = new THREE.PointLight(0xffaa55, 0.6, 30);
+    warmLight.position.set(-5, 8, 8);
+    outdoorScene.add(warmLight);
+
+    const ground = new THREE.Mesh(
+        new THREE.CircleGeometry(50, 64),
+        new THREE.MeshStandardMaterial({ color: 0xe8f4ff, roughness: 0.9 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    outdoorScene.add(ground);
+
+    for (let i = 0; i < 120; i++) {
+        const snow = new THREE.Mesh(
+            new THREE.SphereGeometry(0.2 + Math.random() * 0.4, 6),
+            new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 })
+        );
+        const a = Math.random() * Math.PI * 2;
+        const r = 5 + Math.random() * 35;
+        snow.position.set(Math.cos(a) * r, 0.05, Math.sin(a) * r);
+        snow.scale.y = 0.4;
+        snow.receiveShadow = true;
+        outdoorScene.add(snow);
+    }
+
+    // 飘雪
+    const snowGeo = new THREE.BufferGeometry();
+    const snowCount = 1000;
+    const snowPos = new Float32Array(snowCount * 3);
+    for (let i = 0; i < snowCount * 3; i += 3) {
+        snowPos[i] = (Math.random() - 0.5) * 80;
+        snowPos[i+1] = Math.random() * 35;
+        snowPos[i+2] = (Math.random() - 0.5) * 80;
+    }
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+    const snowParticles = new THREE.Points(snowGeo, new THREE.PointsMaterial({
+        color: 0xffffff, size: 0.12, transparent: true, opacity: 0.9
+    }));
+    outdoorScene.add(snowParticles);
+    outdoorScene.userData.snowGeo = snowGeo;
+
+    // 树木
+    function createTree(x, z, scale = 1) {
+        const g = new THREE.Group();
+        const trunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.4 * scale, 0.6 * scale, 2.5 * scale, 8),
+            new THREE.MeshStandardMaterial({ color: 0x6b4c3b, roughness: 0.9 })
+        );
+        trunk.position.y = 1.25 * scale;
+        trunk.castShadow = true;
+        g.add(trunk);
+
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x2a6b4a, roughness: 0.8 });
+        const snowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+
+        for (let i = 0; i < 3; i++) {
+            const y = 1.8 * scale + i * 1.0 * scale;
+            const r = (1.4 - i * 0.35) * scale;
+            const leaf = new THREE.Mesh(new THREE.ConeGeometry(r, 1.0 * scale, 8), leafMat);
+            leaf.position.y = y;
+            leaf.castShadow = true;
+            g.add(leaf);
+
+            const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.85, 0.35 * scale, 8), snowMat);
+            snowCap.position.y = y + 0.4 * scale;
+            snowCap.castShadow = true;
+            g.add(snowCap);
+        }
+        g.position.set(x, 0, z);
+        return g;
+    }
+
+    const treePositions = [
+        [-8, -10], [8, -12], [-14, 0], [14, -2],
+        [-10, 12], [10, 14], [-16, -15], [16, -16],
+        [-4, -18], [4, -20]
+    ];
+    treePositions.forEach(([x, z], i) => {
+        outdoorScene.add(createTree(x, z, 0.9 + Math.random() * 0.3));
+        createLantern(x + 1.0, 3.8, z + 0.5, outdoorScene);
+        if (i % 2 === 0) createLantern(x - 1.2, 3.6, z - 0.3, outdoorScene);
+    });
+
+    // ===== 家的入口（金色光柱，不建房子） =====
+    const homeX = -3, homeZ = 12;
+    outdoorScene.userData.homeX = homeX;
+    outdoorScene.userData.homeZ = homeZ;
+
+    // 金色光柱（入口标记）
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.25 });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.0, 14, 24), beamMat);
+    beam.position.set(homeX, 7, homeZ);
+    beam.name = 'homeBeam';
+    outdoorScene.add(beam);
+
+    // 光柱内部旋转光点
+    const glowPoints = new THREE.Group();
+    for (let i = 0; i < 20; i++) {
+        const glow = new THREE.Mesh(
+            new THREE.SphereGeometry(0.06, 6),
+            new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffaa00, emissiveIntensity: 1 })
+        );
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 0.6 + Math.random() * 0.8;
+        glow.position.set(Math.cos(angle) * radius, Math.random() * 8 - 2, Math.sin(angle) * radius);
+        glow.userData.angle = angle;
+        glow.userData.radius = radius;
+        glow.userData.speed = 0.3 + Math.random() * 0.5;
+        glowPoints.add(glow);
+    }
+    glowPoints.position.set(homeX, 4, homeZ);
+    glowPoints.name = 'homeGlow';
+    outdoorScene.add(glowPoints);
+
+    // 顶部金色星星
+    const starMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffaa00, emissiveIntensity: 1 });
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.6), starMat);
+    star.position.set(homeX, 10, homeZ);
+    star.name = 'homeStar';
+    outdoorScene.add(star);
+
+    // 地面上的金色光环
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.4, side: THREE.DoubleSide });
+    const groundRing = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.5, 32), ringMat);
+    groundRing.rotation.x = -Math.PI / 2;
+    groundRing.position.set(homeX, 0.06, homeZ);
+    groundRing.name = 'homeRing';
+    outdoorScene.add(groundRing);
+
+    // 户外玩家
+    const player = createPlayerModel();
+    player.position.set(0, 0, -8);
+    outdoorScene.add(player);
+    outdoorScene.userData.player = player;
+}
+
+// ==================== 室内场景（独立房间，直接切换） ====================
+function buildIndoor() {
+    // 光照
+    const ambient = new THREE.AmbientLight(0xffffff, 0.9);
+    indoorScene.add(ambient);
+
+    const hemiLight = new THREE.HemisphereLight(0xfff0dd, 0x8b6b4b, 1.3);
+    indoorScene.add(hemiLight);
+
+    const mainLight = new THREE.PointLight(0xffcc88, 2.0, 30);
+    mainLight.position.set(0, 5.5, 2);
+    mainLight.castShadow = true;
+    mainLight.shadow.mapSize.width = 1024;
+    mainLight.shadow.mapSize.height = 1024;
+    indoorScene.add(mainLight);
+
+    const fillLight1 = new THREE.PointLight(0xffaa66, 1.2, 20);
+    fillLight1.position.set(-4, 4, -3);
+    indoorScene.add(fillLight1);
+
+    const fillLight2 = new THREE.PointLight(0xffaa66, 1.2, 20);
+    fillLight2.position.set(4, 4, 3);
+    indoorScene.add(fillLight2);
+
+    // 地板
+    const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(14, 0.2, 14),
+        new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.8 })
+    );
+    floor.position.y = -0.1;
+    floor.receiveShadow = true;
+    indoorScene.add(floor);
+
+    // 地毯
+    const rug = new THREE.Mesh(
+        new THREE.CircleGeometry(2.5, 32),
+        new THREE.MeshStandardMaterial({ color: 0xcc3333, roughness: 0.9 })
+    );
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.set(0, 0.02, 2);
+    rug.receiveShadow = true;
+    indoorScene.add(rug);
+
+    const rugRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.3, 2.5, 32),
+        new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xaa7700, emissiveIntensity: 0.3 })
+    );
+    rugRing.rotation.x = -Math.PI / 2;
+    rugRing.position.set(0, 0.03, 2);
+    indoorScene.add(rugRing);
+
+    // 墙壁
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xf5e6d3, roughness: 0.9 });
+    const wallMatDark = new THREE.MeshStandardMaterial({ color: 0xd4b89a, roughness: 0.9 });
+
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(14, 6, 0.3), wallMat);
+    backWall.position.set(0, 3, -7);
+    backWall.receiveShadow = true;
+    indoorScene.add(backWall);
+
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6, 14), wallMat);
+    leftWall.position.set(-7, 3, 0);
+    leftWall.receiveShadow = true;
+    indoorScene.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6, 14), wallMat);
+    rightWall.position.set(7, 3, 0);
+    rightWall.receiveShadow = true;
+    indoorScene.add(rightWall);
+
+    const frontWallL = new THREE.Mesh(new THREE.BoxGeometry(5.5, 6, 0.3), wallMat);
+    frontWallL.position.set(-4.25, 3, 7);
+    frontWallL.receiveShadow = true;
+    indoorScene.add(frontWallL);
+
+    const frontWallR = new THREE.Mesh(new THREE.BoxGeometry(5.5, 6, 0.3), wallMat);
+    frontWallR.position.set(4.25, 3, 7);
+    frontWallR.receiveShadow = true;
+    indoorScene.add(frontWallR);
+
+    const frontWallTop = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 0.3), wallMat);
+    frontWallTop.position.set(0, 5, 7);
+    frontWallTop.receiveShadow = true;
+    indoorScene.add(frontWallTop);
+
+    const ceiling = new THREE.Mesh(new THREE.BoxGeometry(14, 0.3, 14), wallMatDark);
+    ceiling.position.set(0, 6, 0);
+    ceiling.receiveShadow = true;
+    indoorScene.add(ceiling);
+
+    // 家具
+    const tableMat = new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.8 });
+    const chairMat = new THREE.MeshStandardMaterial({ color: 0x6b4c3b, roughness: 0.8 });
+
+    // 餐桌
+    const tableTop = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.15, 2), tableMat);
+    tableTop.position.set(0, 1.2, 2);
+    tableTop.castShadow = true;
+    tableTop.receiveShadow = true;
+    indoorScene.add(tableTop);
+
+    for (let i = -1; i <= 1; i += 2) {
+        for (let j = -1; j <= 1; j += 2) {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.2, 0.15), tableMat);
+            leg.position.set(i * 1.5, 0.6, 2 + j * 0.8);
+            leg.castShadow = true;
+            indoorScene.add(leg);
+        }
+    }
+
+    // 盘子
+    const plate = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.0, 1.0, 0.08, 24),
+        new THREE.MeshStandardMaterial({ color: 0xffffff })
+    );
+    plate.position.set(0, 1.32, 2);
+    plate.receiveShadow = true;
+    indoorScene.add(plate);
+
+    // 饺子
+    for (let i = 0; i < 9; i++) {
+        const dumpling = new THREE.Mesh(
+            new THREE.SphereGeometry(0.16, 10),
+            new THREE.MeshStandardMaterial({ color: 0xffdd99, roughness: 0.6 })
+        );
+        const angle = (i / 9) * Math.PI * 2;
+        const r = i < 6 ? 0.5 : 0.2;
+        dumpling.position.set(Math.cos(angle) * r, 1.42, 2 + Math.sin(angle) * r);
+        dumpling.scale.y = 0.6;
+        dumpling.castShadow = true;
+        indoorScene.add(dumpling);
+    }
+
+    // 鱼
+    const fish = new THREE.Mesh(
+        new THREE.SphereGeometry(0.3, 12),
+        new THREE.MeshStandardMaterial({ color: 0xff6644 })
+    );
+    fish.position.set(1.1, 1.35, 1.6);
+    fish.scale.set(1.8, 0.6, 0.8);
+    fish.castShadow = true;
+    indoorScene.add(fish);
+
+    const fishTail = new THREE.Mesh(
+        new THREE.ConeGeometry(0.2, 0.4, 6),
+        new THREE.MeshStandardMaterial({ color: 0xff5533 })
+    );
+    fishTail.position.set(1.55, 1.35, 1.6);
+    fishTail.rotation.z = Math.PI / 2;
+    fishTail.castShadow = true;
+    indoorScene.add(fishTail);
+
+    // 酒杯
+    const cupMat = new THREE.MeshStandardMaterial({ color: 0xffdd88, transparent: true, opacity: 0.7, roughness: 0.2 });
+    for (let i = 0; i < 3; i++) {
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.35, 8), cupMat);
+        cup.position.set(-1.2 + i * 0.4, 1.45, 2.6);
+        cup.castShadow = true;
+        indoorScene.add(cup);
+    }
+
+    // 椅子
+    function createChair(x, z, rotY) {
+        const g = new THREE.Group();
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 0.7), chairMat);
+        seat.position.y = 0.7;
+        seat.castShadow = true;
+        seat.receiveShadow = true;
+        g.add(seat);
+
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.0, 0.1), chairMat);
+        back.position.set(0, 1.2, -0.3);
+        back.castShadow = true;
+        g.add(back);
+
+        for (let i = -1; i <= 1; i += 2) {
+            for (let j = -1; j <= 1; j += 2) {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.08), chairMat);
+                leg.position.set(i * 0.28, 0.35, j * 0.28);
+                leg.castShadow = true;
+                g.add(leg);
+            }
+        }
+        g.position.set(x, 0, z);
+        g.rotation.y = rotY;
+        return g;
+    }
+
+    indoorScene.add(createChair(-2.2, 1.3, Math.PI / 6));
+    indoorScene.add(createChair(2.2, 1.3, -Math.PI / 6));
+    indoorScene.add(createChair(-2.2, 2.7, Math.PI * 5 / 6));
+    indoorScene.add(createChair(2.2, 2.7, -Math.PI * 5 / 6));
+
+    // 柜子
+    const cabinet = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 2.5, 0.8),
+        new THREE.MeshStandardMaterial({ color: 0x6b4c3b, roughness: 0.8 })
+    );
+    cabinet.position.set(-4, 1.25, -6);
+    cabinet.castShadow = true;
+    cabinet.receiveShadow = true;
+    indoorScene.add(cabinet);
+
+    const ingot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.25, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xaa7700, emissiveIntensity: 0.5 })
+    );
+    ingot.position.set(-4, 2.65, -6);
+    ingot.scale.set(1.4, 0.6, 1);
+    ingot.castShadow = true;
+    indoorScene.add(ingot);
+
+    // 沙发
+    const sofaMat = new THREE.MeshStandardMaterial({ color: 0x8b2222, roughness: 0.9 });
+    const sofaSeat = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.4, 1.2), sofaMat);
+    sofaSeat.position.set(-5.5, 0.4, 0);
+    sofaSeat.castShadow = true;
+    sofaSeat.receiveShadow = true;
+    indoorScene.add(sofaSeat);
+
+    const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.0, 0.3), sofaMat);
+    sofaBack.position.set(-6.8, 0.9, 0);
+    sofaBack.rotation.y = Math.PI / 2;
+    sofaBack.castShadow = true;
+    indoorScene.add(sofaBack);
+
+    const pillowMat = new THREE.MeshStandardMaterial({ color: 0xffcc33, emissive: 0x553300, emissiveIntensity: 0.2 });
+    const pillow1 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.2), pillowMat);
+    pillow1.position.set(-6.5, 0.8, -0.7);
+    pillow1.rotation.y = Math.PI / 2;
+    pillow1.castShadow = true;
+    indoorScene.add(pillow1);
+    const pillow2 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.2), pillowMat);
+    pillow2.position.set(-6.5, 0.8, 0.7);
+    pillow2.rotation.y = Math.PI / 2;
+    pillow2.castShadow = true;
+    indoorScene.add(pillow2);
+
+    // 墙上福字
+    const paintingFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(2, 2, 0.1),
+        new THREE.MeshStandardMaterial({ color: 0x8b4513 })
+    );
+    paintingFrame.position.set(0, 4, -6.85);
+    indoorScene.add(paintingFrame);
+
+    const paintingFu = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 1.6, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0xcc2222, emissive: 0x330000, emissiveIntensity: 0.3 })
+    );
+    paintingFu.position.set(0, 4, -6.78);
+    paintingFu.rotation.z = Math.PI / 4;
+    indoorScene.add(paintingFu);
+
+    const fuText = new THREE.Mesh(
+        new THREE.BoxGeometry(0.5, 0.5, 0.02),
+        new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xaa7700, emissiveIntensity: 0.6 })
+    );
+    fuText.position.set(0, 4, -6.75);
+    fuText.rotation.z = Math.PI / 4;
+    indoorScene.add(fuText);
+
+    // 吊灯
+    const lampCord = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6),
+        new THREE.MeshStandardMaterial({ color: 0x333333 })
+    );
+    lampCord.position.set(0, 5.25, 2);
+    indoorScene.add(lampCord);
+
+    const lampBody = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0xaa2200, emissiveIntensity: 0.8 })
+    );
+    lampBody.position.set(0, 4.5, 2);
+    lampBody.scale.set(1, 1.1, 1);
+    lampBody.castShadow = true;
+    indoorScene.add(lampBody);
+
+    // 门口位置标记（出门用，没有门建模，只有一个提示区域）
+    // 玩家走到 (0, 0, 6) 附近可以按 E 出门
+
+    // 熊猫
+    const pandaGroup = new THREE.Group();
+    pandaGroup.position.set(0, 0, 0);
+
+    const pandaBody = new THREE.Mesh(
+        new THREE.SphereGeometry(0.7, 20, 20),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 })
+    );
+    pandaBody.position.y = 1.0;
+    pandaBody.scale.set(1, 1.15, 0.95);
+    pandaBody.castShadow = true;
+    pandaBody.receiveShadow = true;
+    pandaGroup.add(pandaBody);
+
+    const blackMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a });
+
+    const legBL = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10), blackMat);
+    legBL.position.set(-0.5, 0.4, -0.2);
+    legBL.scale.set(1.2, 0.9, 1);
+    legBL.castShadow = true;
+    pandaGroup.add(legBL);
+
+    const legBR = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10), blackMat);
+    legBR.position.set(0.5, 0.4, -0.2);
+    legBR.scale.set(1.2, 0.9, 1);
+    legBR.castShadow = true;
+    pandaGroup.add(legBR);
+
+    const legFL = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10), blackMat);
+    legFL.position.set(-0.45, 0.4, 0.4);
+    legFL.castShadow = true;
+    pandaGroup.add(legFL);
+
+    const legFR = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10), blackMat);
+    legFR.position.set(0.45, 0.4, 0.4);
+    legFR.castShadow = true;
+    pandaGroup.add(legFR);
+
+    const armL = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10), blackMat);
+    armL.position.set(-0.7, 0.9, 0.3);
+    armL.castShadow = true;
+    pandaGroup.add(armL);
+
+    const armR = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10), blackMat);
+    armR.position.set(0.7, 0.9, 0.3);
+    armR.castShadow = true;
+    pandaGroup.add(armR);
+
+    const pandaHead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.55, 20, 20),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 })
+    );
+    pandaHead.position.y = 1.75;
+    pandaHead.castShadow = true;
+    pandaGroup.add(pandaHead);
+
+    const earL = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10), blackMat);
+    earL.position.set(-0.42, 2.15, 0);
+    earL.castShadow = true;
+    pandaGroup.add(earL);
+
+    const earR = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10), blackMat);
+    earR.position.set(0.42, 2.15, 0);
+    earR.castShadow = true;
+    pandaGroup.add(earR);
+
+    const eyePatchL = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2, 10),
+        new THREE.MeshStandardMaterial({ color: 0x1a1a1a })
+    );
+    eyePatchL.position.set(-0.24, 1.8, 0.42);
+    eyePatchL.scale.set(1.3, 1, 0.4);
+    pandaGroup.add(eyePatchL);
+
+    const eyePatchR = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2, 10),
+        new THREE.MeshStandardMaterial({ color: 0x1a1a1a })
+    );
+    eyePatchR.position.set(0.24, 1.8, 0.42);
+    eyePatchR.scale.set(1.3, 1, 0.4);
+    pandaGroup.add(eyePatchR);
+
+    const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10), eyeWhiteMat);
+    eyeL.position.set(-0.24, 1.82, 0.52);
+    pandaGroup.add(eyeL);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10), eyeWhiteMat);
+    eyeR.position.set(0.24, 1.82, 0.52);
+    pandaGroup.add(eyeR);
+
+    const pupilMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+    const pupilL = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10), pupilMat);
+    pupilL.position.set(-0.24, 1.82, 0.59);
+    pandaGroup.add(pupilL);
+    const pupilR = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10), pupilMat);
+    pupilR.position.set(0.24, 1.82, 0.59);
+    pandaGroup.add(pupilR);
+
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8), blackMat);
+    nose.position.set(0, 1.66, 0.56);
+    pandaGroup.add(nose);
+
+    const mouth = new THREE.Mesh(
+        new THREE.TorusGeometry(0.09, 0.025, 6, 12, Math.PI),
+        new THREE.MeshStandardMaterial({ color: 0x333333 })
+    );
+    mouth.position.set(0, 1.55, 0.56);
+    mouth.rotation.x = Math.PI;
+    mouth.rotation.z = Math.PI;
+    pandaGroup.add(mouth);
+
+    const pandaScarf = new THREE.Mesh(
+        new THREE.TorusGeometry(0.55, 0.1, 8, 16),
+        new THREE.MeshStandardMaterial({ color: 0xff3333 })
+    );
+    pandaScarf.position.y = 1.25;
+    pandaScarf.rotation.x = Math.PI / 2;
+    pandaScarf.castShadow = true;
+    pandaGroup.add(pandaScarf);
+
+    indoorScene.add(pandaGroup);
+    indoorScene.userData.pandaGroup = pandaGroup;
+    indoorScene.userData.pandaArmL = armL;
+    indoorScene.userData.pandaArmR = armR;
+
+    // 室内玩家
+    const indoorPlayer = createPlayerModel();
+    indoorPlayer.position.set(0, 0, 5);
+    indoorScene.add(indoorPlayer);
+    indoorScene.userData.player = indoorPlayer;
+}
+
+// 构建场景
+buildOutdoor();
+buildIndoor();
+
+// ==================== 场景状态 ====================
+let currentScene = 'outdoor';
+let activePlayer = outdoorScene.userData.player;
+
+// 相机初始 - 户外
+camera.position.set(0, 8, 0);
+camera.lookAt(0, 1.5, -5);
+controls.target.set(0, 1.5, -5);
+
+// ==================== 移动 ====================
+const keys = {};
+window.addEventListener('keydown', (e) => {
+    const key = e.key.toLowerCase();
+    keys[key] = true;
+    if (key === 'e') handleEKey();
+    if (key === 't') handleTKey();
+});
+window.addEventListener('keyup', (e) => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+function updatePlayerMovement(dt) {
+    const speed = 6 * dt;
+    const moveVec = new THREE.Vector3();
+
+    if (keys['w'] || keys['arrowup']) moveVec.z -= 1;
+    if (keys['s'] || keys['arrowdown']) moveVec.z += 1;
+    if (keys['a'] || keys['arrowleft']) moveVec.x -= 1;
+    if (keys['d'] || keys['arrowright']) moveVec.x += 1;
+
+    if (moveVec.lengthSq() > 0) {
+        moveVec.normalize();
+
+        const forward = new THREE.Vector3();
+        camera.getWorldDirection(forward);
+        forward.y = 0;
+        forward.normalize();
+
+        const right = new THREE.Vector3();
+        right.crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+        const move = new THREE.Vector3();
+        move.addScaledVector(forward, -moveVec.z);
+        move.addScaledVector(right, moveVec.x);
+        move.normalize();
+
+        activePlayer.position.x += move.x * speed;
+        activePlayer.position.z += move.z * speed;
+
+        if (currentScene === 'outdoor') {
+            activePlayer.position.x = THREE.MathUtils.clamp(activePlayer.position.x, -22, 22);
+            activePlayer.position.z = THREE.MathUtils.clamp(activePlayer.position.z, -22, 22);
+        } else {
+            activePlayer.position.x = THREE.MathUtils.clamp(activePlayer.position.x, -6, 6);
+            activePlayer.position.z = THREE.MathUtils.clamp(activePlayer.position.z, -6, 6);
+        }
+
+        const targetAngle = Math.atan2(move.x, move.z);
+        activePlayer.rotation.y = targetAngle;
+
+        controls.target.lerp(new THREE.Vector3(activePlayer.position.x, activePlayer.position.y + 1.5, activePlayer.position.z), 0.1);
+    }
+}
+
+// ==================== 场景切换 ====================
+const sceneTitle = document.getElementById('scene-title');
+const dialogBox = document.getElementById('dialog-box');
+const interactPrompt = document.getElementById('interact-prompt');
+let dialogTimer = null;
+
+function showDialog(text, duration = 3500) {
+    if (dialogTimer) clearTimeout(dialogTimer);
+    dialogBox.textContent = text;
+    dialogBox.classList.add('show');
+    dialogTimer = setTimeout(() => {
+        dialogBox.classList.remove('show');
+    }, duration);
+}
+
+function showSceneTitle(text) {
+    sceneTitle.textContent = text;
+    sceneTitle.classList.add('show');
+    setTimeout(() => {
+        sceneTitle.classList.remove('show');
+    }, 1800);
+}
+
+function enterIndoor() {
+    outdoorScene.visible = false;
+    indoorScene.visible = true;
+    currentScene = 'indoor';
+    activePlayer = indoorScene.userData.player;
+
+    activePlayer.position.set(0, 0, 5);
+
+    scene.background = new THREE.Color(0x2a1a10);
+    scene.fog = new THREE.Fog(0x2a1a10, 15, 45);
+
+    camera.position.set(0, 5, 10);
+    controls.target.set(0, 1.5, 2);
+    controls.minDistance = 2;
+    controls.maxDistance = 15;
+    controls.update();
+
+    showSceneTitle('🏠 温暖的家');
+    showDialog('🐼 熊猫正在家里等你呢！走近它按 E 抚摸 / T 对话', 3500);
+}
+
+function exitIndoor() {
+    indoorScene.visible = false;
+    outdoorScene.visible = true;
+    currentScene = 'outdoor';
+    activePlayer = outdoorScene.userData.player;
+
+    activePlayer.position.set(-3, 0, 15);
+
+    scene.background = new THREE.Color(0xaaccff);
+    scene.fog = new THREE.Fog(0xaaccff, 25, 80);
+
+    camera.position.set(-3, 8, 22);
+    controls.target.set(-3, 1.5, 15);
+    controls.minDistance = 4;
+    controls.maxDistance = 25;
+    controls.update();
+
+    showSceneTitle('❄️ 屋外雪地');
+    showDialog('❄️ 你走出了家门，外面雪还在下~', 2500);
+}
+
+// ==================== 互动 ====================
+function handleEKey() {
+    if (currentScene === 'outdoor') {
+        const homeX = outdoorScene.userData.homeX;
+        const homeZ = outdoorScene.userData.homeZ;
+        const dist = activePlayer.position.distanceTo(new THREE.Vector3(homeX, 0, homeZ));
+
+        if (dist < 3.0) {
+            enterIndoor();
+        } else {
+            showDialog('✨ 走近金色光柱再按 E 回家~', 2000);
+        }
+    } else {
+        const pandaPos = new THREE.Vector3();
+        indoorScene.userData.pandaGroup.getWorldPosition(pandaPos);
+        const distToPanda = activePlayer.position.distanceTo(pandaPos);
+
+        // 出门区域：房间前方 (0, 0, 6.5) 附近
+        const exitPos = new THREE.Vector3(0, 0, 6.5);
+        const distToExit = activePlayer.position.distanceTo(exitPos);
+
+        if (distToExit < 2.0) {
+            exitIndoor();
+        } else if (distToPanda < 3.0) {
+            pandaJumping = true;
+            pandaJumpTimer = 0.6;
+            showDialog(pandaPats[Math.floor(Math.random() * pandaPats.length)], 2500);
+        } else {
+            showDialog('🐼 走近熊猫或门口再互动吧~', 2000);
+        }
+    }
+}
+
+function handleTKey() {
+    if (currentScene === 'indoor') {
+        const pandaPos = new THREE.Vector3();
+        indoorScene.userData.pandaGroup.getWorldPosition(pandaPos);
+        const dist = activePlayer.position.distanceTo(pandaPos);
+        if (dist < 3.0) {
+            showDialog(pandaTalks[Math.floor(Math.random() * pandaTalks.length)], 3500);
+        } else {
+            showDialog('🐼 走近一点才能和熊猫说话哦~', 2000);
+        }
+    }
+}
+
+// ==================== 台词 ====================
+const pandaTalks = [
+    "🐼 新年快乐！谢谢你陪我过年~",
+    "🐼 哇！你回来啦！我等你好久啦！",
+    "🐼 外面的雪好大呀，家里真暖和~",
+    "🐼 桌上的年夜饭可香啦，一起吃吧！",
+    "🐼 今年也要开开心心的哦！",
+    "🐼 我最喜欢你啦！新年快乐！",
+    "🐼 这个家好温馨呀，有你在真好~"
+];
+
+const pandaPats = [
+    "🐼 咕噜咕噜~ 好舒服呀~",
+    "🐼 嘿嘿，再摸摸嘛~",
+    "🐼 呜哇！吓我一跳！",
+    "🐼 （蹭了蹭你的手）",
+    "🐼 毛茸茸的，对吧？"
+];
+
+// ==================== 动画 ====================
+let pandaAnimTime = 0;
+let pandaJumping = false;
+let pandaJumpTimer = 0;
+
+const clock = new THREE.Clock();
+
+function animate() {
+    requestAnimationFrame(animate);
+
+    const dt = Math.min(clock.getDelta(), 0.1);
+
+    updatePlayerMovement(dt);
+
+    if (currentScene === 'outdoor') {
+        const snowGeo = outdoorScene.userData.snowGeo;
+        if (snowGeo) {
+            const positions = snowGeo.attributes.position.array;
+            for (let i = 1; i < positions.length; i += 3) {
+                positions[i] -= dt * 2;
+                if (positions[i] < 0) positions[i] = 35;
+            }
+            snowGeo.attributes.position.needsUpdate = true;
+        }
+
+        // 光柱脉冲
+        const beam = outdoorScene.getObjectByName('homeBeam');
+        if (beam) {
+            beam.material.opacity = 0.18 + Math.sin(Date.now() * 0.003) * 0.1;
+        }
+
+        // 光点旋转
+        const glowGroup = outdoorScene.getObjectByName('homeGlow');
+        if (glowGroup) {
+            glowGroup.children.forEach((glow) => {
+                const t = Date.now() * 0.001;
+                glow.userData.angle += dt * glow.userData.speed;
+                glow.position.x = Math.cos(glow.userData.angle) * glow.userData.radius;
+                glow.position.z = Math.sin(glow.userData.angle) * glow.userData.radius;
+                glow.position.y = 4 + Math.sin(t * 2 + glow.userData.angle) * 1.5;
+            });
+        }
+
+        // 星星旋转
+        const star = outdoorScene.getObjectByName('homeStar');
+        if (star) {
+            star.rotation.y += dt * 2;
+            star.rotation.x += dt * 0.8;
+            star.position.y = 10 + Math.sin(Date.now() * 0.002) * 0.3;
+        }
+
+        // 地面光环脉冲
+        const ring = outdoorScene.getObjectByName('homeRing');
+        if (ring) {
+            const s = 1 + Math.sin(Date.now() * 0.004) * 0.1;
+            ring.scale.set(s, s, 1);
+            ring.material.opacity = 0.3 + Math.sin(Date.now() * 0.004) * 0.15;
+        }
+    }
+
+    if (currentScene === 'indoor') {
+        pandaAnimTime += dt;
+        const pandaGroup = indoorScene.userData.pandaGroup;
+        const armL = indoorScene.userData.pandaArmL;
+        const armR = indoorScene.userData.pandaArmR;
+
+        if (pandaGroup && armL && armR) {
+            if (!pandaJumping) {
+                pandaGroup.position.y = Math.sin(pandaAnimTime * 2) * 0.03;
+                pandaGroup.rotation.y = Math.sin(pandaAnimTime * 0.8) * 0.08;
+                armL.position.z = 0.3 + Math.sin(pandaAnimTime * 2) * 0.05;
+                armR.position.z = 0.3 + Math.sin(pandaAnimTime * 2 + 1) * 0.05;
+            } else {
+                pandaJumpTimer -= dt;
+                const t = Math.max(0, pandaJumpTimer);
+                const jumpHeight = Math.sin((1 - t / 0.6) * Math.PI) * 0.35;
+                pandaGroup.position.y = jumpHeight;
+                armL.position.z = 0.3 + Math.sin(pandaAnimTime * 20) * 0.25;
+                armR.position.z = 0.3 + Math.sin(pandaAnimTime * 20 + 2) * 0.25;
+                pandaGroup.rotation.y = Math.sin(pandaAnimTime * 15) * 0.12;
+
+                if (pandaJumpTimer <= 0) {
+                    pandaJumping = false;
+                    pandaGroup.position.y = 0;
+                }
+            }
+        }
+    }
+
+    // 互动提示
+    if (currentScene === 'outdoor') {
+        const homeX = outdoorScene.userData.homeX;
+        const homeZ = outdoorScene.userData.homeZ;
+        const dist = activePlayer.position.distanceTo(new THREE.Vector3(homeX, 0, homeZ));
+
+        if (dist < 3.0) {
+            interactPrompt.textContent = '✨ 按 E 回家';
+            interactPrompt.classList.add('show');
+        } else {
+            interactPrompt.classList.remove('show');
+        }
+    } else {
+        const pandaPos = new THREE.Vector3();
+        indoorScene.userData.pandaGroup.getWorldPosition(pandaPos);
+        const distToPanda = activePlayer.position.distanceTo(pandaPos);
+        const exitPos = new THREE.Vector3(0, 0, 6.5);
+        const distToExit = activePlayer.position.distanceTo(exitPos);
+
+        if (distToExit < 2.0) {
+            interactPrompt.textContent = '🚪 按 E 出门';
+            interactPrompt.classList.add('show');
+        } else if (distToPanda < 3.0) {
+            interactPrompt.textContent = '🐼 按 E 抚摸 / T 对话';
+            interactPrompt.classList.add('show');
+        } else {
+            interactPrompt.classList.remove('show');
+        }
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+}
+
+animate();
+
+// ==================== 窗口调整 ====================
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

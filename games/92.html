@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chinese New Year</title>
+<meta name="claude:search" content="A first-person 3D English learning game for Grade 7 and 8 students. Walk through a Chinese New Year village and step up to the sign with the right answer about new year proverbs and figurative language such as simile, metaphor and personification. Three lantern levels (easy, harder, hardest) in different 3D scenes, random item order, Check my facts for teachers, how-to-play screen, an optional 60-second timer mode, a mini-map, hints, gold star rewards, a red envelope finale, a dragon helper, swaying glowing lanterns and optional music. Title in English and Chinese.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#2a0a0a;--card:#fff3d6;--ink:#4a0d0d;--red:#c62828;--gold:#ffc83d;--ok:#2e7d32;--bad:#b71c1c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#3a1414;--ink:#ffe9b8}}
+:root[data-theme="dark"]{--card:#3a1414;--ink:#ffe9b8}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);font-family:Georgia,"Times New Roman",serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+#q{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;margin:8px auto 0;width:min(92%,760px);background:var(--card);color:var(--ink);border:3px solid var(--red);border-radius:14px;padding:10px 14px;font-size:clamp(15px,2.6vw,21px);text-align:center;display:none;z-index:5}
+#q small{display:block;color:var(--red);font-weight:bold;margin-bottom:2px}
+#msg{position:fixed;left:0;right:0;top:22%;margin:auto;width:min(88%,560px);padding:16px;border-radius:14px;text-align:center;font-size:clamp(16px,3vw,22px);color:#fff;display:none;z-index:6}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(circle at 50% 30%,#a31515,#3a0707);color:var(--gold);z-index:10;padding:20px}
+.ov h1{font-size:clamp(34px,8vw,72px);margin:0 0 8px;text-shadow:0 3px 0 #5a0b0b}
+.ov p{color:#ffe9b8;font-size:clamp(15px,2.6vw,20px);max-width:520px;margin:6px 0 20px}
+.btn{background:var(--gold);color:#5a0b0b;border:0;border-radius:40px;padding:14px 44px;font:bold clamp(20px,4vw,28px) Georgia,serif;cursor:pointer;box-shadow:0 5px 0 #b8860b}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #b8860b}
+#pad{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:0;right:0;display:none;justify-content:space-between;padding:0 14px;z-index:5;pointer-events:none}
+#pad div{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,64px);gap:6px;pointer-events:auto}
+.ab{background:rgba(255,243,214,.82);color:#8b1111;border:3px solid var(--red);border-radius:16px;font-size:30px;font-weight:bold;display:flex;align-items:center;justify-content:center}
+.ab:active,.ab.on{background:var(--gold)}
+#hint{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;color:#ffe9b8;font-size:13px;display:none;z-index:4;text-shadow:0 1px 2px #000}
+#hud{position:fixed;right:10px;bottom:calc(144px + env(safe-area-inset-bottom,0px));display:none;flex-direction:column;align-items:flex-end;gap:3px;z-index:5;color:#fff3d6;font-weight:bold;font-size:15px;text-shadow:0 1px 3px #000}
+#map{position:fixed;top:auto;left:auto;right:10px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border:3px solid var(--gold);border-radius:12px;background:rgba(40,10,10,.6);display:none;z-index:5}
+#how,#facts,#end{justify-content:safe center;overflow-y:auto}
+#env{position:relative;width:210px;height:140px;margin:86px auto 18px;perspective:700px}
+#env .body{position:absolute;inset:0;background:#c62828;border:3px solid var(--gold);border-radius:8px;z-index:3;display:flex;align-items:center;justify-content:center;font-size:48px;color:var(--gold);padding-top:26px}
+#env .flap{position:absolute;left:0;top:0;width:210px;height:92px;background:#a31515;clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;transition:transform .9s ease;z-index:4}
+#env .card{position:absolute;left:16px;top:12px;width:178px;height:124px;background:#fff3d6;color:#8b1111;border-radius:8px;z-index:2;text-align:center;font-size:26px;padding-top:6px;transition:transform 1s ease .8s}
+#env.open .flap{transform:rotateX(180deg);z-index:1}
+#env.open .card{transform:translateY(-84px)}
+#conf{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#conf span{position:absolute;top:-30px;font-size:22px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+#flist{text-align:left;max-width:700px;width:100%;margin-bottom:14px}
+.fi{background:rgba(255,243,214,.12);border-left:4px solid var(--gold);padding:8px 12px;margin:0 0 8px;color:#ffe9b8;font-size:clamp(13px,2.2vw,16px);line-height:1.4}
+.fi b{color:var(--gold)}
+.fi .ans{color:#9be39e;font-weight:bold}
+#lvlmap{justify-content:safe center;overflow-y:auto}
+#lanes{position:relative;display:flex;gap:clamp(12px,5vw,44px);margin:16px 0 8px;padding-top:26px}
+#lanes::before{content:"";position:absolute;left:-14px;right:-14px;top:10px;height:3px;background:var(--gold);border-radius:2px}
+.lv{background:none;border:0;color:#ffe9b8;font-family:Georgia,serif;cursor:pointer;text-align:center;width:clamp(92px,26vw,170px);padding:0}
+.lan{position:relative;width:76px;height:88px;margin:0 auto 12px;background:radial-gradient(circle at 35% 30%,#ff6a5a,#c62828 60%,#8b1111);border-radius:50%/46%;box-shadow:0 0 22px rgba(255,80,60,.7);display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:bold;color:var(--gold);transition:transform .2s}
+.lan::before,.lan::after{content:"";position:absolute;left:50%;transform:translateX(-50%);width:34px;height:9px;background:var(--gold);border-radius:3px}
+.lan::before{top:-6px}.lan::after{bottom:-6px}
+.lv:hover .lan,.lv:active .lan{transform:scale(1.1)}
+.lv .nm{font-weight:bold;color:var(--gold);font-size:clamp(15px,2.8vw,20px)}
+.lv small{display:block;color:#ffe9b8;font-weight:normal;font-size:clamp(12px,2.2vw,14px)}
+.lv .bs{font-size:12px;margin-top:4px;color:#ffe9b8}
+.ov{box-shadow:inset 0 0 0 5px #b8860b,inset 0 0 0 9px #ffc83d}
+.zh{font-size:clamp(30px,7vw,56px);color:#fff3d6;margin:-4px 0 4px;letter-spacing:.2em;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",serif}
+#mus{position:fixed;left:6px;top:calc(6px + env(safe-area-inset-top,0px));width:42px;height:42px;border-radius:50%;border:2px solid var(--gold);background:rgba(120,12,12,.9);color:var(--gold);font-size:20px;z-index:20;cursor:pointer;padding:0}
+#mus.on{background:var(--gold);color:#8b1111;box-shadow:0 0 14px #ffc83d}
+#dsay{position:fixed;left:10px;top:44%;max-width:150px;background:#fff3d6;color:#8b1111;border:2px solid #c62828;border-radius:14px;padding:6px 10px;font-size:14px;font-weight:bold;display:none;z-index:6}
+@media (max-width:620px){#q{padding-left:50px;padding-right:50px}}
+.steps{text-align:left;color:#ffe9b8;max-width:600px;font-size:clamp(14px,2.4vw,18px);line-height:1.4;margin:4px 0 10px;padding-left:24px}
+.steps li{margin-bottom:5px}
+.chk{display:flex;align-items:center;gap:10px;color:var(--gold);font-weight:bold;font-size:clamp(15px,2.6vw,19px);margin:6px 0 16px}
+.chk input{width:22px;height:22px;accent-color:#ffc83d}
+</style>
+</head>
+<body>
+<div id="q"></div>
+<div id="msg"></div>
+<button id="mus" aria-label="Music on or off" title="Music on/off">🔇</button>
+<div id="dsay"></div>
+<div id="hud"><span id="hs"></span><span id="hb"></span><span id="ht"></span></div>
+<canvas id="map" width="120" height="120"></canvas>
+<div id="pad">
+  <div><span></span><span class="ab" data-k="f">▲</span><span></span><span class="ab" data-k="l">◀</span><span class="ab" data-k="b">▼</span><span class="ab" data-k="r">▶</span></div>
+</div>
+<div id="hint">Arrow keys or WASD to walk and turn. Step up to a sign to answer.</div>
+<div class="ov" id="start">
+  <h1>🏮 Chinese New Year 🏮</h1>
+  <div class="zh">中国新年</div>
+  <div style="color:#ffe9b8;margin:0 0 10px;font-size:15px">Zhōngguó Xīnnián</div>
+  <p>Walk through the festival village and step up to the sign with the right answer about new year proverbs and figurative language.</p>
+  <button class="btn" id="play">Play</button>
+  <button class="btn" id="chk" style="margin-top:14px;font-size:clamp(15px,3vw,20px);padding:10px 28px;background:#fff3d6">Check my facts</button>
+  <button class="btn" id="aboutBtn" style="margin-top:10px;font-size:clamp(15px,3vw,20px);padding:10px 28px;background:#fff3d6">About</button>
+  <p id="bestTxt" style="font-size:14px;margin-top:16px"></p>
+</div>
+<div class="ov" id="lvlmap" style="display:none">
+  <h1 style="font-size:clamp(28px,6vw,52px)">Choose a level</h1>
+  <div id="lanes">
+    <button class="lv" data-l="0"><div class="lan">1</div><div class="nm">Level 1<small>Easy · Village at Dusk</small></div><div class="bs" id="bs0"></div></button>
+    <button class="lv" data-l="1"><div class="lan">2</div><div class="nm">Level 2<small>Harder · Lantern Market</small></div><div class="bs" id="bs1"></div></button>
+    <button class="lv" data-l="2"><div class="lan">3</div><div class="nm">Level 3<small>Hardest · Golden Temple</small></div><div class="bs" id="bs2"></div></button>
+  </div>
+  <p style="font-size:clamp(13px,2.3vw,16px);max-width:560px">Level 1: meanings of idioms and proverbs. Level 2: figures of speech. Level 3: all 10 items, no hints, one try.</p>
+  <button class="btn" id="lback" style="font-size:16px;padding:8px 26px;background:#fff3d6">Back</button>
+</div>
+<div class="ov" id="about" style="display:none">
+  <h1 style="font-size:clamp(28px,6vw,52px)">About</h1>
+  <div class="zh" style="font-size:clamp(26px,6vw,44px)">中国新年 · Chinese New Year</div>
+  <p style="font-size:clamp(18px,3.4vw,26px);color:#fff3d6;margin:10px 0 2px">Made by Dean (G8F), ACIS.</p>
+  <p style="font-size:clamp(18px,3.4vw,26px);color:#fff3d6;margin:2px 0">For Grade 7 and Grade 8.</p>
+  <p style="font-size:clamp(18px,3.4vw,26px);color:#fff3d6;margin:2px 0 18px">Subject: English.</p>
+  <button class="btn" id="aback">Back</button>
+</div>
+<div class="ov" id="facts" style="display:none">
+  <h1 style="font-size:clamp(26px,5vw,44px)">Check my facts</h1>
+  <p style="margin:0 0 10px">All 10 items with the right answers.</p>
+  <div id="flist"></div>
+  <button class="btn" id="fback">Back</button>
+</div>
+<div class="ov" id="how" style="display:none">
+  <h1 style="font-size:clamp(28px,6vw,52px)">How to play</h1>
+  <ol class="steps">
+    <li>Read the question at the top of the screen.</li>
+    <li>Three signs stand ahead of you. Each sign shows one answer.</li>
+    <li>Walk up to the sign with the right answer. Each correct answer is 1 point.</li>
+    <li><b>Move:</b> W or ↑ to walk forward, S or ↓ to walk back, A D or ← → to turn. On a phone or tablet, use the big arrow buttons.</li>
+    <li><b>Mini-map</b> (bottom right): the red arrow is you, the gold dots are the signs, and N is north. Use it if you get lost.</li>
+    <li>Your dragon helper cheers you on. The 🔇 button (top left) turns the music on or off.</li>
+    <li>Right answer first time = 1 ⭐ and a spinning gold star. Wrong? You get a hint and one more try.</li>
+    <li>Pick a level on the lantern map. <b>Level 1</b> (easy) and <b>Level 2</b> (harder) give a hint and a second try. <b>Level 3</b> (hardest) mixes all 10 items with no hints and one try. Items come in a random order each time. Your best score for each level is saved on this device.</li>
+  </ol>
+  <label class="chk"><input type="checkbox" id="timerChk"> Timer mode: 12 seconds per question in total (60 s for 5 questions)</label>
+  <button class="btn" id="go">Let’s go!</button>
+</div>
+<div class="ov" id="end" style="display:none">
+  <h1>Happy New Year!</h1>
+  <div id="conf"></div>
+  <div id="env"><div class="card" id="ecard"></div><div class="body">福</div><div class="flap"></div></div>
+  <p id="starsEnd" style="font-size:clamp(26px,6vw,40px);margin:0 0 4px"></p>
+  <p id="score" style="font-size:clamp(22px,5vw,36px)"></p>
+  <p id="grade"></p>
+  <p id="bestEnd"></p>
+  <button class="btn" id="again">Play again</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var POOL=[
+{q:"“Out with the old, in with the new.” What does this proverb mean?",a:["Get rid of old things and make a fresh start","Throw away all your old friends","Buy a new house every year"],e:"It means we clear away the old to welcome a fresh start."},
+{q:"If you “turn over a new leaf” this year, you…",a:["Begin to behave in a better way","Plant a new tree in the garden","Read the last page of a book"],e:"“Turn over a new leaf” is an idiom for changing for the better."},
+{q:"“The new year is a blank page.” Which figure of speech is this?",a:["Metaphor","Simile","Hyperbole"],e:"It says the year IS a page, without using “like” or “as”: a metaphor."},
+{q:"“The dragon dance was as loud as thunder.” Which figure of speech is this?",a:["Simile","Metaphor","Personification"],e:"It compares two things using “as”: a simile."},
+{q:"“The fireworks danced across the sky.” Which figure of speech is this?",a:["Personification","Simile","Idiom"],e:"Fireworks cannot dance, so a human action is given to a thing: personification."},
+{q:"“I waited a thousand years for the new year to come!” Which figure of speech is this?",a:["Hyperbole","Simile","Metaphor"],e:"Nobody waits a thousand years. It is an exaggeration for effect: hyperbole."},
+{q:"What does it mean to “ring in the new year”?",a:["Celebrate the start of the new year","Phone a friend at midnight","Buy a new ring"],e:"“Ring in” is an idiom for welcoming the new year with celebration."},
+{q:"If you “start the year on the right foot”, you…",a:["Begin the year well","Dance with only one foot","Wear new shoes"],e:"This idiom means to make a good beginning."},
+{q:"“Every new year is a clean slate.” What does “clean slate” mean here?",a:["A fresh start, with past mistakes forgotten","A roof that has just been cleaned","A school board covered in homework"],e:"A “clean slate” is a fresh start. The new year lets us begin again.",k:1},
+{q:"“A journey of a thousand miles begins with a single step.” Why is this a good saying for a new year’s resolution?",a:["Even a big goal starts with one small action","You should walk a thousand miles every January","Travelling is the best way to celebrate"],e:"Big goals, like new year’s resolutions, start with one small step. The saying comes from the Chinese thinker Laozi."}
+];
+var $=function(id){return document.getElementById(id)};
+["Think about what “out” and “in” mean for old things and new things.","A leaf turns over to show a fresh side. What changes for you?","Is there a “like” or an “as”? If not, the sentence says one thing IS another.","Look for the word “as”. It compares two things.","Can fireworks really dance? Who usually dances?","Can anyone really wait a thousand years? Think of a big exaggeration.","Think of bells ringing to welcome midnight.","It is about how you begin something. A good beginning is a good step.","A slate is a writing board. What happens when it is wiped clean?","Picture the first step of a very long walk. What does it say about big goals?"].forEach(function(h,i){POOL[i].h=h});
+var HAPPY=["Great job! 🎉","Fantastic! 新年快乐!","Excellent! Gong xi fa cai!","Well done, you’re a star! 🌟"];
+function pick(a){return a[Math.floor(Math.random()*a.length)]}
+function starStr(n,t){return "⭐".repeat(n)+"☆".repeat(Math.max(0,t-n))}
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0xf6a58a);
+scene.fog=new THREE.Fog(0xf6a58a,25,70);
+var cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,120);
+var ren=new THREE.WebGLRenderer({antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));
+ren.setSize(innerWidth,innerHeight);
+document.body.insertBefore(ren.domElement,document.body.firstChild);
+var amb=new THREE.AmbientLight(0xffe0cc,0.75);scene.add(amb);
+var sun=new THREE.DirectionalLight(0xfff0d0,0.7);sun.position.set(10,20,10);scene.add(sun);
+
+function mat(c,em){return new THREE.MeshLambertMaterial({color:c,emissive:em||0x000000})}
+function box(w,h,d,c,x,y,z,p){var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);(p||scene).add(m);return m}
+
+var ground=new THREE.Mesh(new THREE.PlaneGeometry(120,120),mat(0x7a3b2e));
+ground.rotation.x=-Math.PI/2;scene.add(ground);
+var path=new THREE.Mesh(new THREE.PlaneGeometry(26,40),mat(0xd9b27a));
+path.rotation.x=-Math.PI/2;path.position.set(0,0.02,-4);scene.add(path);
+
+function house(x,z,ry){
+  var g=new THREE.Group();
+  box(6,4,5,0xb71c1c,0,2,0,g);
+  var r=new THREE.Mesh(new THREE.ConeGeometry(5,2.6,4),mat(0x3e2723));
+  r.rotation.y=Math.PI/4;r.position.y=5.3;g.add(r);
+  box(1.3,2.2,0.2,0xffc83d,0,1.1,2.55,g);
+  box(1.2,1.2,0.2,0xffe08a,-2,2.4,2.55,g);
+  box(1.2,1.2,0.2,0xffe08a,2,2.4,2.55,g);
+  g.position.set(x,0,z);g.rotation.y=ry||0;scene.add(g);
+}
+house(-18,-26,0.2);house(-6,-30,0);house(8,-30,0);house(19,-26,-0.2);
+house(-26,-6,Math.PI/2);house(26,-6,-Math.PI/2);house(-26,8,Math.PI/2);house(26,8,-Math.PI/2);
+
+var lanterns=[];
+function lantern(x,y,z,s){
+  var g=new THREE.Group();
+  var b=new THREE.Mesh(new THREE.SphereGeometry(0.55*s,14,12),mat(0xe53935,0xa01010));
+  b.scale.y=0.85;g.add(b);
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.95*s,12,10),new THREE.MeshBasicMaterial({color:0xff5a3c,transparent:true,opacity:0.22,depthWrite:false,fog:false})));
+  var t=new THREE.Mesh(new THREE.CylinderGeometry(0.2*s,0.2*s,0.12*s,10),mat(0xffc83d));
+  t.position.y=0.5*s;g.add(t);
+  var u=t.clone();u.position.y=-0.5*s;g.add(u);
+  var f=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.5*s,5),mat(0xffc83d));
+  f.position.y=-0.8*s;g.add(f);
+  g.position.set(x,y,z);g.userData.y=y;g.userData.p=Math.random()*6;
+  scene.add(g);lanterns.push(g);
+}
+function pole(x,z){
+  var p=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.12,5,8),mat(0x4e2a1a));
+  p.position.set(x,2.5,z);scene.add(p);
+  box(2.4,0.1,0.1,0x4e2a1a,x+1.2*(x<0?1:-1),4.9,z);
+  lantern(x+2.2*(x<0?1:-1),4.2,z,1.1);
+  lantern(x,5.4,z,0.8);
+}
+for(var i=0;i<6;i++){pole(-13,-18+i*6);pole(13,-18+i*6)}
+// string of lanterns across the far end
+for(var j=-5;j<=5;j++){lantern(j*2.4,6.2+Math.abs(j)*-0.08,-20,1)}
+// trees as simple cylinders+spheres
+[[-9,-20],[9,-20],[-20,0],[20,0],[-16,12],[16,12]].forEach(function(p){
+  var t=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.4,2.4,8),mat(0x5d4037));t.position.set(p[0],1.2,p[1]);scene.add(t);
+  var l=new THREE.Mesh(new THREE.SphereGeometry(1.6,12,10),mat(0xf48fb1));l.position.set(p[0],3.2,p[1]);scene.add(l);
+});
+
+// signs
+function wrap(c,text,x,y,w,lh){
+  var words=text.split(" "),line="",lines=[];
+  words.forEach(function(wd){var t=line?line+" "+wd:wd;if(c.measureText(t).width>w&&line){lines.push(line);line=wd}else line=t});
+  lines.push(line);
+  var y0=y-(lines.length-1)*lh/2;
+  lines.forEach(function(l,i){c.fillText(l,x,y0+i*lh)});
+}
+function signTex(text,color){
+  var cv=document.createElement("canvas");cv.width=512;cv.height=256;
+  var c=cv.getContext("2d");
+  c.fillStyle="#fff3d0";c.fillRect(0,0,512,256);
+  c.strokeStyle=color;c.lineWidth=14;c.strokeRect(7,7,498,242);
+  c.fillStyle="#4a0d0d";c.font="bold 38px Georgia,serif";c.textAlign="center";c.textBaseline="middle";
+  wrap(c,text,256,128,440,46);
+  var t=new THREE.CanvasTexture(cv);return t;
+}
+var signs=[];
+[-7.5,0,7.5].forEach(function(x){
+  var g=new THREE.Group();
+  box(0.25,2.2,0.25,0x4e2a1a,-2.2,1.1,0,g);
+  box(0.25,2.2,0.25,0x4e2a1a,2.2,1.1,0,g);
+  box(5.2,2.7,0.2,0xc62828,0,2.6,0,g);
+  var pl=new THREE.Mesh(new THREE.PlaneGeometry(4.9,2.45),new THREE.MeshBasicMaterial());
+  pl.position.set(0,2.6,0.12);g.add(pl);
+  g.position.set(x,0,-10);scene.add(g);
+  signs.push({g:g,pl:pl,x:x,z:-10,ans:null});
+});
+
+// state
+var LV=[{sky:0xf6a58a,fog:[25,70],gnd:0x7a3b2e,pth:0xd9b27a,amb:0xffe0cc,ai:0.75,si:0.7},{sky:0x6a3d7a,fog:[22,60],gnd:0x4d2a2a,pth:0xc9a06a,amb:0xe0b8ff,ai:0.6,si:0.5},{sky:0x10163a,fog:[24,90],gnd:0x2e2424,pth:0xb89048,amb:0x9fb0ff,ai:0.55,si:0.35}];
+var gMarket=new THREE.Group(),gTemple=new THREE.Group();scene.add(gMarket);scene.add(gTemple);gMarket.visible=false;gTemple.visible=false;
+function GL(grp,x,y,z,s){lantern(x,y,z,s);var l=lanterns[lanterns.length-1];scene.remove(l);grp.add(l)}
+[-1,1].forEach(function(sd){[-12,-3,6].forEach(function(z){
+  box(1.6,1.1,3.4,0x8d5a2b,sd*20,0.55,z,gMarket);
+  box(0.2,2.6,0.2,0x4e2a1a,sd*19.3,1.3,z-1.6,gMarket);box(0.2,2.6,0.2,0x4e2a1a,sd*19.3,1.3,z+1.6,gMarket);
+  box(2.2,0.18,4,0xc62828,sd*19.6,2.7,z,gMarket);box(2.2,0.19,1.3,0xfff3d0,sd*19.6,2.72,z,gMarket);
+  GL(gMarket,sd*19,2.2,z,0.6);
+})});
+for(var mi=-4;mi<=4;mi++)GL(gMarket,mi*3,5.6,-4,0.8);
+function pcone(r,h,y){var m=new THREE.Mesh(new THREE.ConeGeometry(r,h,4),mat(0x3e2723));m.rotation.y=Math.PI/4;m.position.set(0,y,-38);gTemple.add(m)}
+box(9,3,9,0xb71c1c,0,1.5,-38,gTemple);pcone(7,2,4);
+box(6,2.5,6,0xb71c1c,0,6.25,-38,gTemple);pcone(5.5,2,8.5);
+box(4,2,4,0xb71c1c,0,10.5,-38,gTemple);pcone(4,2,12.5);
+(function(){var f=new THREE.Mesh(new THREE.SphereGeometry(0.5,10,8),mat(0xffc83d,0x8a5a00));f.position.set(0,14,-38);gTemple.add(f)})();
+[-1,1].forEach(function(sd){[-6,-14].forEach(function(z){
+  var p=new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.45,6,10),mat(0xc62828));p.position.set(sd*17,3,z);gTemple.add(p);
+  var c=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.5,0.4,10),mat(0xffc83d));c.position.set(sd*17,6.2,z);gTemple.add(c);
+  GL(gTemple,sd*15.6,5,z,0.8);
+})});
+(function(){var moon=new THREE.Mesh(new THREE.SphereGeometry(4,16,12),new THREE.MeshBasicMaterial({color:0xfff5cc,fog:false}));moon.position.set(-30,32,-70);gTemple.add(moon);
+  var sg=new THREE.SphereGeometry(0.2,6,5),sm=new THREE.MeshBasicMaterial({color:0xffffff,fog:false});
+  for(var i=0;i<45;i++){var s=new THREE.Mesh(sg,sm);s.position.set((Math.random()-0.5)*140,18+Math.random()*32,-45-Math.random()*40);gTemple.add(s)}})();
+function setScene(n){var c=LV[n];scene.background=new THREE.Color(c.sky);scene.fog=new THREE.Fog(c.sky,c.fog[0],c.fog[1]);ground.material.color.setHex(c.gnd);path.material.color.setHex(c.pth);amb.color.setHex(c.amb);amb.intensity=c.ai;sun.intensity=c.si;gMarket.visible=n===1;gTemple.visible=n===2}
+(function(){var r=new THREE.Mesh(new THREE.PlaneGeometry(6,24),mat(0xb71c1c,0x3a0606));r.rotation.x=-Math.PI/2;r.position.set(0,0.05,2);scene.add(r);
+  [-1,1].forEach(function(s){var e=new THREE.Mesh(new THREE.PlaneGeometry(0.3,24),mat(0xffc83d,0x5a3a00));e.rotation.x=-Math.PI/2;e.position.set(s*3.15,0.07,2);scene.add(e)})})();
+var dragon=new THREE.Group(),dSeg=[],dCheer=0,CHEERS=["Hooray! 🎉","You’re amazing!","Gong xi fa cai! 🧧","Roar! Great job! 🐉","Way to go!"];
+(function(){
+ var red=mat(0xd32f2f,0x4a0808),gold=mat(0xffc83d,0x6a4500),wht=mat(0xffffff,0x666666),blk=new THREE.MeshBasicMaterial({color:0x1a1a1a}),pink=mat(0xff8a80,0x552222);
+ function sp(r,m,x,y,z,p){var o=new THREE.Mesh(new THREE.SphereGeometry(r,14,12),m);o.position.set(x,y,z);p.add(o);return o}
+ function cn(r,h,m,x,y,z,rx,rz,p){var o=new THREE.Mesh(new THREE.ConeGeometry(r,h,6),m);o.position.set(x,y,z);o.rotation.set(rx,0,rz);p.add(o);return o}
+ var head=new THREE.Group();dragon.add(head);dragon.userData.head=head;
+ sp(0.22,red,0,0,0,head);
+ var sn=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.13,0.2),gold);sn.position.set(0,-0.05,0.22);head.add(sn);
+ [-1,1].forEach(function(s){
+  sp(0.065,wht,s*0.1,0.08,0.17,head);sp(0.032,blk,s*0.1,0.08,0.23,head);sp(0.04,pink,s*0.16,-0.04,0.14,head);
+  cn(0.04,0.2,gold,s*0.1,0.27,-0.02,0,-s*0.35,head);
+  var w=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.008,0.35,5),gold);w.position.set(s*0.22,-0.07,0.26);w.rotation.z=s*1.3;head.add(w);
+ });
+ for(var k=0;k<3;k++)cn(0.04,0.14,gold,0,0.2-k*0.02,-0.12-k*0.09,-0.5,0,head);
+ var sm=new THREE.Mesh(new THREE.TorusGeometry(0.05,0.009,6,12,Math.PI),blk);sm.position.set(0,-0.045,0.32);sm.rotation.z=Math.PI;head.add(sm);
+ for(var i=0;i<5;i++){var g=new THREE.Group(),r=0.2-i*0.02;sp(r,i%2?gold:red,0,0,0,g);cn(0.05,0.14,gold,0,r+0.04,0,0,0,g);g.position.set(0,-0.05,-0.3-i*0.24);dragon.add(g);dSeg.push(g)}
+ cn(0.07,0.2,gold,0,-0.05,-1.5,-Math.PI/2,0,dragon);
+ dragon.position.set(-0.1,-0.42,-1.7);dragon.rotation.y=0.55;dragon.scale.setScalar(0.85);
+ scene.add(cam);cam.add(dragon);
+})();
+function cheer(){dCheer=1.8}
+var sayT=null;
+function say(t,ms){var d=$("dsay");d.textContent=t;d.style.display="block";clearTimeout(sayT);sayT=setTimeout(function(){d.style.display="none"},ms||2800)}
+function animDragon(dt,t){
+ dragon.visible=state==="play";if(!dragon.visible)return;
+ var c=dCheer>0;if(c)dCheer-=dt;
+ dragon.position.y=-0.42+Math.sin(t*2)*0.03+(c?Math.abs(Math.sin(t*9))*0.18:0);
+ dragon.rotation.y=0.55+(c?Math.sin(t*12)*0.35:0);
+ dragon.userData.head.rotation.z=c?Math.sin(t*14)*0.22:Math.sin(t*1.6)*0.06;
+ dSeg.forEach(function(s,i){s.position.x=Math.sin(t*3-i*0.9)*(c?0.16:0.07);s.position.y=-0.05+Math.sin(t*2.2-i*0.6)*0.04});
+}
+var AC=null,master=null,musicOn=false,mTimer=null,BEAT=0.3;
+var HZ={C4:261.63,G4:392,C5:523.25,D5:587.33,E5:659.25,G5:783.99,A5:880,C6:1046.5};
+var TUNE=[["E5",1],["E5",1],["G5",1],["A5",1],["G5",1],["E5",1],["D5",1],["C5",1],["D5",1],["E5",1],["G5",1],["E5",1],["D5",1],["C5",1],["D5",2],["A5",1],["A5",1],["C6",1],["A5",1],["G5",1],["E5",1],["G5",1],["A5",1],["G5",1],["E5",1],["D5",1],["D5",1],["C5",4]];
+function tone(f,t,d,v,ty){var o=AC.createOscillator(),g=AC.createGain();o.type=ty||"triangle";o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+0.015);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+0.05)}
+function thump(t){var o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(50,t+0.15);g.gain.setValueAtTime(0.5,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.2);o.connect(g);g.connect(master);o.start(t);o.stop(t+0.25)}
+function loop(t0){
+ var t=t0,b,s;
+ TUNE.forEach(function(n){tone(HZ[n[0]],t,n[1]*BEAT*0.95,0.22);tone(HZ[n[0]]*2,t,n[1]*BEAT*0.5,0.05,"sine");t+=n[1]*BEAT});
+ for(b=0;b<32;b++){if(b%4===0)thump(t0+b*BEAT);if(b%2===1)tone(1800,t0+b*BEAT,0.04,0.04,"square")}
+ for(s=0;s<4;s++)tone(HZ[s%2?"G4":"C4"],t0+s*8*BEAT,8*BEAT*0.9,0.1,"sine");
+ [110,165,233].forEach(function(f,i){tone(f,t0,2.2,0.12/(i+1),"sine")});
+ var nx=t;mTimer=setTimeout(function(){if(musicOn)loop(nx)},Math.max(100,(nx-AC.currentTime-0.8)*1000));
+}
+function toggleMusic(){
+ var b=$("mus");
+ if(!musicOn){
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();master=AC.createGain();master.gain.value=0.35;master.connect(AC.destination);musicOn=true;loop(AC.currentTime+0.1)}catch(e){musicOn=false;return}
+  b.classList.add("on");b.textContent="🎵";
+ }else{musicOn=false;clearTimeout(mTimer);try{master.gain.value=0;master.disconnect()}catch(e){}b.classList.remove("on");b.textContent="🔇"}
+}
+var starMesh=(function(){var sh=new THREE.Shape(),n=5,R=0.35,r=0.15;for(var i=0;i<n*2;i++){var a=Math.PI/2+i*Math.PI/n,rad=i%2?r:R,x=Math.cos(a)*rad,y=Math.sin(a)*rad;if(i)sh.lineTo(x,y);else sh.moveTo(x,y)}sh.closePath();var g=new THREE.ExtrudeGeometry(sh,{depth:0.12,bevelEnabled:true,bevelThickness:0.03,bevelSize:0.03,bevelSegments:1});g.center();var m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0xffc800,emissive:0x8a5a00,shininess:100,specular:0xffffaa}));m.visible=false;scene.add(m);return m})();
+function showStar(){var p=cam.position;starMesh.position.set(p.x-Math.sin(yaw)*1.5,1.55,p.z-Math.cos(yaw)*1.5);starMesh.rotation.y=0;starMesh.visible=true}
+var lv=0,TIERS=[[0,1,6,7,8],[2,3,4,5,9],[0,1,2,3,4,5,6,7,8,9]],tries=0,QS=POOL,timerMode=false,tLeft=60,state="menu",round=0,score=0,yaw=0,keys={f:0,b:0,l:0,r:0},lock=false,current=null;
+cam.position.set(0,1.7,8);
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+
+function getBest(k){try{return +localStorage.getItem(k)||0}catch(e){return 0}}
+function bestKey(){return "cny-best-"+(timerMode?"timer":"normal")+"-L"+(lv+1)}
+function openMap(){showBest();$("lvlmap").style.display="flex"}
+var LTOT=[5,5,10];
+function showBest2(){var s=[];for(var i=0;i<3;i++){var a=getBest("cny-best-normal-L"+(i+1)),b=getBest("cny-best-timer-L"+(i+1));if($("bs"+i))$("bs"+i).textContent="Best "+a+" / "+LTOT[i]+" · ⏱ "+b+" / "+LTOT[i];s.push("L"+(i+1)+": "+a+"/"+LTOT[i])}$("bestTxt").textContent="🏆 Best stars — "+s.join(" · ")}
+function showBest(){showBest2();return;$("bestTxt").textContent="🏆 Best score: "+getBest("cny-best-normal")+" / 5   ·   Timer mode: "+getBest("cny-best-timer")+" / 5"}
+function updateHud(){
+  $("hs").textContent="Stars: "+starStr(score,QS.length);
+  $("hb").textContent="🏆 Best: "+getBest(bestKey());
+  $("ht").textContent=timerMode?"⏱ "+Math.ceil(tLeft)+" s":"";
+}
+var mc=$("map").getContext("2d");
+function drawMap(){
+  var W=120,p=cam.position;
+  function X(x){return (x+20)/40*W}
+  function Z(z){return (z+20)/40*W}
+  mc.clearRect(0,0,W,W);
+  mc.fillStyle="#d9b27a";mc.fillRect(X(-13),Z(-24),26/40*W,W);
+  signs.forEach(function(s){mc.beginPath();mc.arc(X(s.x),Z(s.z),5,0,6.3);mc.fillStyle="#ffc83d";mc.fill();mc.strokeStyle="#8b1111";mc.lineWidth=2;mc.stroke()});
+  mc.save();mc.translate(X(p.x),Z(p.z));mc.rotate(-yaw);
+  mc.beginPath();mc.moveTo(0,-8);mc.lineTo(6,7);mc.lineTo(0,3);mc.lineTo(-6,7);mc.closePath();
+  mc.fillStyle="#e53935";mc.fill();mc.strokeStyle="#fff";mc.lineWidth=1.5;mc.stroke();mc.restore();
+  mc.fillStyle="#fff";mc.font="bold 13px Georgia,serif";mc.textAlign="center";mc.fillText("N",W/2,13);
+}
+function setRound(){
+  current=QS[round];tries=0;starMesh.visible=false;updateHud();say("Walk up to the right sign! 🏮",2600);
+  $("q").style.display="block";
+  $("q").innerHTML="<small>Level "+(lv+1)+" · Question "+(round+1)+" of "+QS.length+"</small>"+current.q;
+  var order=shuffle([0,1,2]);
+  signs.forEach(function(s,i){
+    var idx=order[i];s.correct=(idx===0);
+    if(s.pl.material.map)s.pl.material.map.dispose();
+    s.pl.material.map=signTex(current.a[idx],"#c62828");
+    s.pl.material.needsUpdate=true;
+  });
+  cam.position.set(0,1.7,8);yaw=0;lock=false;
+}
+function showMsg(ok,text){
+  var m=$("msg");m.style.display="block";
+  m.style.background=ok?"#2e7d32":"#c2570c";
+  m.innerHTML=text;
+}
+function choose(s){
+  if(lock)return;lock=true;
+  var ok=s.correct,first=tries===0;if(!ok&&first&&lv<2){tries=1;say("Don’t give up, you can do it! 💪",3200);showMsg(false,"Not quite, but good try! 💡 Hint: "+current.h);setTimeout(function(){$("msg").style.display="none";cam.position.set(0,1.7,8);yaw=0;lock=false},3400);return}if(ok&&first)score++;if(ok){showStar();cheer();say(pick(CHEERS))}updateHud();
+  showMsg(ok,ok?pick(HAPPY)+" "+(first?"":"You used the hint well! ")+current.e:"Good try! The answer is “"+current.a[0]+"”. "+current.e);
+  setTimeout(function(){
+    $("msg").style.display="none";round++;
+    if(round>=QS.length)finish();else setRound();
+  },3200);
+}
+function finish(why){
+  state="end";
+  $("q").style.display="none";$("pad").style.display="none";$("hud").style.display="none";$("map").style.display="none";$("msg").style.display="none";
+  starMesh.visible=false;
+  $("dsay").style.display="none";
+  $("starsEnd").textContent=starStr(score,QS.length);
+  $("ecard").innerHTML=starStr(score,QS.length)+'<br><small style="font-size:15px">'+score+' / '+QS.length+' stars earned</small>';
+  var ev=$("env");ev.className="";setTimeout(function(){ev.className="open"},700);
+  var cf=$("conf"),E=["🎉","✨","🧧","🏮","🪙"];cf.innerHTML="";
+  for(var ci=0;ci<26;ci++){var sp=document.createElement("span");sp.textContent=E[ci%5];sp.style.left=Math.random()*96+"%";sp.style.animationDuration=(3+Math.random()*3)+"s";sp.style.animationDelay=(Math.random()*2)+"s";cf.appendChild(sp)}
+  $("score").textContent=(why==="time"?"Time’s up! ":"")+"Your score: "+score+" / "+QS.length;
+  var key=bestKey(),b=getBest(key),nb=false;
+  if(score>b){b=score;nb=true;try{localStorage.setItem(key,score)}catch(e){}}
+  $("bestEnd").textContent=(nb?"🏆 New best score! ":"Best score: ")+b+" / "+QS.length+(timerMode?" (timer mode)":"");
+  $("grade").textContent=score===QS.length?"Perfect! 新年快乐 (Xīnnián kuàilè)!":score>=QS.length*0.6?"Great work! Gong xi fa cai!":"Good try! Play again to learn more proverbs.";
+  $("end").style.display="flex";
+}
+function begin(l){lv=l||0;QS=shuffle(TIERS[lv].map(function(i){return POOL[i]}));tLeft=QS.length*12;setScene(lv);timerMode=$("timerChk").checked;$("msg").style.display="none";
+  score=0;round=0;state="play";
+  $("start").style.display="none";$("end").style.display="none";$("how").style.display="none";$("lvlmap").style.display="none";
+  $("pad").style.display="flex";$("hud").style.display="flex";$("map").style.display="block";
+  setRound();
+}
+$("play").onclick=function(){$("start").style.display="none";$("how").style.display="flex"};
+$("go").onclick=function(){$("how").style.display="none";openMap()};
+document.querySelectorAll(".lv").forEach(function(b){b.onclick=function(){begin(+b.dataset.l)}});
+$("lback").onclick=function(){$("lvlmap").style.display="none";$("how").style.display="flex"};
+$("aboutBtn").onclick=function(){$("start").style.display="none";$("about").style.display="flex"};
+$("aback").onclick=function(){$("about").style.display="none";$("start").style.display="flex"};
+$("mus").onclick=toggleMusic;
+$("chk").onclick=function(){var h="";POOL.forEach(function(it,i){h+='<div class="fi"><b>'+(i+1)+'. </b>'+it.q+(it.k?' <b>★ Uses the chosen word: “new year”</b>':'')+'<br>✔ <span class="ans">'+it.a[0]+'</span><br>'+it.e+'<br>💡 Hint after a wrong answer: '+it.h+'<br><i>Wrong choices: '+it.a[1]+' · '+it.a[2]+'</i></div>'});$("flist").innerHTML=h;$("start").style.display="none";$("facts").style.display="flex"};
+$("fback").onclick=function(){$("facts").style.display="none";$("start").style.display="flex"};
+$("again").onclick=function(){$("end").style.display="none";openMap()};
+
+// input
+var map={ArrowUp:"f",KeyW:"f",ArrowDown:"b",KeyS:"b",ArrowLeft:"l",KeyA:"l",ArrowRight:"r",KeyD:"r"};
+addEventListener("keydown",function(e){if(map[e.code]){keys[map[e.code]]=1;e.preventDefault()}});
+addEventListener("keyup",function(e){if(map[e.code])keys[map[e.code]]=0});
+document.querySelectorAll(".ab").forEach(function(b){
+  var k=b.dataset.k;
+  function on(e){e.preventDefault();keys[k]=1;b.classList.add("on")}
+  function off(e){e.preventDefault();keys[k]=0;b.classList.remove("on")}
+  b.addEventListener("pointerdown",on);b.addEventListener("pointerup",off);
+  b.addEventListener("pointercancel",off);b.addEventListener("pointerleave",off);
+});
+addEventListener("resize",function(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+
+showBest();var last=performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  var dt=Math.min((now-last)/1000,0.05);last=now;
+  var t=now/1000;
+  lanterns.forEach(function(l){l.position.y=l.userData.y+Math.sin(t*1.5+l.userData.p)*0.08;l.rotation.z=Math.sin(t*1.3+l.userData.p)*0.17;l.rotation.x=Math.sin(t*0.9+l.userData.p)*0.06});
+  if(state==="play"&&!lock){
+    if(timerMode){var c0=Math.ceil(tLeft);tLeft-=dt;if(tLeft<=0){tLeft=0;updateHud();finish("time");return}if(Math.ceil(tLeft)!==c0)updateHud()}
+    yaw+=(keys.l-keys.r)*1.9*dt;
+    var m=(keys.f-keys.b)*6*dt;
+    var p=cam.position;
+    p.x=Math.max(-18,Math.min(18,p.x-Math.sin(yaw)*m));
+    p.z=Math.max(-17,Math.min(14,p.z-Math.cos(yaw)*m));
+    for(var i=0;i<signs.length;i++){
+      var s=signs[i];
+      if(Math.hypot(p.x-s.x,p.z-s.z)<2.6){choose(s);break}
+    }
+  }
+  animDragon(dt,t);
+  if(starMesh.visible){starMesh.rotation.y+=dt*3.5;starMesh.position.y=1.55+Math.sin(t*4)*0.05}
+  cam.rotation.set(0,yaw,0);if(state==="play")drawMap();
+  if(state!=="play")cam.rotation.y=Math.sin(t*0.2)*0.4;
+  ren.render(scene,cam);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

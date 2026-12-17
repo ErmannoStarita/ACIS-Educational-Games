@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rise Up! Hot Air Adventure</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; font-family: system-ui, Arial, sans-serif; background: #07152d; color: white; }
+  #game { position: fixed; inset: 0; }
+  canvas { display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #question { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: min(900px, calc(100% - 28px)); padding: 13px 18px; border: 2px solid #ffd45c; border-radius: 16px; background: rgba(95, 13, 32, .92); text-align: center; font-size: clamp(15px, 2.2vw, 22px); font-weight: 750; box-shadow: 0 5px 18px #0006; display: none; }
+  #progress { position: absolute; top: 88px; left: 50%; transform: translateX(-50%); padding: 6px 13px; border-radius: 20px; background: #14294cdd; font-weight: 700; display:none; }
+  #message { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); background: #102448ee; border: 2px solid #ffd45c; border-radius: 14px; padding: 14px 20px; font-weight: 750; font-size: 19px; text-align: center; display:none; max-width: 90%; }
+  #minimapWrap { position:absolute; top:14px; right:14px; width:150px; padding:7px; border:2px solid #ffd45c; border-radius:12px; background:#102448dd; display:none; text-align:center; }
+  #minimap { width:100%; height:auto; display:block; }
+  #mapLabel { font-size:11px; font-weight:800; letter-spacing:1px; margin-bottom:3px; color:#ffe38a; }
+  #timer { position:absolute; top:88px; left:50%; transform:translateX(-50%); padding:6px 13px; border-radius:20px; background:#14294cdd; font-weight:800; display:none; }
+  #controls { position: absolute; bottom: 20px; left: 20px; display:none; pointer-events:auto; user-select:none; touch-action:none; }
+  .padrow { display:flex; justify-content:center; gap:8px; margin:5px; }
+  .move { width:62px; height:58px; border:2px solid #ffe08a; border-radius:15px; background:#9d1839dd; color:white; font-size:26px; font-weight:900; box-shadow:0 4px 0 #5e1025; }
+  .move:active { transform:translateY(3px); box-shadow:0 1px 0 #5e1025; }
+  .panel { position:fixed; z-index:5; inset:0; display:flex; align-items:center; justify-content:center; padding:20px; background:linear-gradient(145deg, #081a38ee, #68132bee); }
+  .card { width:min(680px, 96vw); text-align:center; padding:30px 25px; border:3px solid #ffd45c; border-radius:24px; background:linear-gradient(160deg,#a51e3c,#58152e); box-shadow:0 18px 55px #0009; }
+  h1 { margin:0 0 12px; color:#ffe38a; font-size:clamp(32px,6vw,58px); line-height:1.05; text-shadow:0 4px #6b1427; }
+  .subtitle { font-size:clamp(16px,2.6vw,20px); line-height:1.5; margin:12px auto 22px; max-width:560px; }
+  .mainbtn { border:0; border-radius:14px; padding:14px 30px; background:#ffd45c; color:#5b1427; font-weight:900; font-size:20px; cursor:pointer; box-shadow:0 5px 0 #bd8426; }
+  .mainbtn:active { transform:translateY(3px); box-shadow:0 2px 0 #bd8426; }
+  #endPanel { display:none; }
+  #howPanel { display:none; }
+  .instructions { text-align:left; line-height:1.55; margin:14px auto 20px; max-width:560px; background:#5b142766; border:1px solid #ffd45c88; border-radius:14px; padding:14px 18px; }
+  .instructions li { margin:6px 0; }
+  .modeRow { display:flex; align-items:center; justify-content:center; gap:10px; margin:14px 0 20px; font-weight:750; }
+  .modeRow input { width:20px; height:20px; accent-color:#ffd45c; }
+  .bestline { margin:10px 0; color:#ffe38a; font-weight:800; }
+  .small { font-size:14px; opacity:.9; margin-top:16px; }
+  @media (max-width:600px) { #controls { bottom:12px; left:10px; } .move {width:56px;height:52px;} #progress{top:82px;} }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+  <div id="question"></div><div id="progress"></div><div id="timer"></div><div id="message"></div>
+  <div id="minimapWrap"><div id="mapLabel">FESTIVAL MAP</div><canvas id="minimap" width="180" height="150"></canvas></div>
+  <div id="controls" aria-label="Touch movement controls">
+    <div class="padrow"><button class="move" data-key="ArrowUp" aria-label="Forward">▲</button></div>
+    <div class="padrow">
+      <button class="move" data-key="ArrowLeft" aria-label="Left">◀</button>
+      <button class="move" data-key="ArrowDown" aria-label="Back">▼</button>
+      <button class="move" data-key="ArrowRight" aria-label="Right">▶</button>
+    </div>
+  </div>
+</div>
+
+<div id="startPanel" class="panel">
+  <div class="card">
+    <h1>🏮 Rise Up!<br>Hot Air Adventure</h1>
+    <div class="subtitle">A Chinese New Year STEM quest<br>Discover why hot air rises, and help the lantern festival begin!</div>
+    <button class="mainbtn" id="playBtn">Play</button>
+    <div class="small">Grade 7–8 · Use WASD / arrow keys or the touch arrows.<br>Walk up to the answer gate you think is correct.</div>
+  </div>
+</div>
+<div id="howPanel" class="panel">
+  <div class="card">
+    <h1>How to Play</h1>
+    <div class="instructions">
+      <ol>
+        <li>Use <b>WASD</b> or the <b>arrow keys</b> to move your character. On a touch screen, use the large arrow buttons.</li>
+        <li>Read the STEM question at the top of the screen.</li>
+        <li>Explore the festival grounds and walk through the gate showing the answer you think is correct.</li>
+        <li>Each correct answer earns <b>1 point</b>. Read the explanation after each choice to learn the science.</li>
+        <li>Use the mini-map in the top-right corner to find your position and the answer gates.</li>
+        <li>Answer all five questions to finish. Your best score is saved on this device.</li>
+      </ol>
+    </div>
+    <label class="modeRow"><input type="checkbox" id="timedMode"> Optional challenge: 60-second timer</label>
+    <div class="bestline" id="howBest">Best score: 0 / 5</div>
+    <button class="mainbtn" id="beginBtn">Start Adventure</button>
+    <div class="small">Untimed mode is the default. In timer mode, answer as many questions as you can before time runs out.</div>
+  </div>
+</div>
+<div id="endPanel" class="panel">
+  <div class="card">
+    <h1>恭喜! Well done!</h1>
+    <div id="finalScore" class="subtitle"></div>
+    <div class="bestline" id="endBest"></div>
+    <button class="mainbtn" id="againBtn">Play Again</button>
+    <div class="small">Keep asking questions and exploring the science around you.</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  const host = document.getElementById('game');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x8dc8ef);
+  scene.fog = new THREE.Fog(0x8dc8ef, 32, 95);
+  const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, .1, 180);
+  const renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  host.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xfff1d0, 0x49627c, 1.25));
+  const sun = new THREE.DirectionalLight(0xffe2aa, 1.25);
+  sun.position.set(-12,24,12); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024);
+  scene.add(sun);
+
+  const mat = (color, roughness=.8) => new THREE.MeshStandardMaterial({color, roughness});
+  const red=mat(0xb51f39), gold=mat(0xffd45c), dark=mat(0x342b42), cream=mat(0xffe9bd), green=mat(0x397b55), groundMat=mat(0x4b9b69);
+  function box(parent, x,y,z, sx,sy,sz, material) {
+    const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);
+    m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
+  }
+  function cylinder(parent,x,y,z,r1,r2,h,material,segments=12) {
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);
+    m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m;
+  }
+  function sphere(parent,x,y,z,r,material,sx=1,sy=1,sz=1) {
+    const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),material);
+    m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.castShadow=true; parent.add(m); return m;
+  }
+
+  // Festival island and path
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(120,120),groundMat);
+  floor.rotation.x=-Math.PI/2; floor.position.y=-.08; floor.receiveShadow=true; scene.add(floor);
+  const pathMat=mat(0xd7b77c);
+  box(scene,0,.01,0,9,.12,58,pathMat);
+  // Decorative circular plaza
+  cylinder(scene,0,.02,-10,8,8,.18,mat(0xd7b77c),48);
+  cylinder(scene,0,.13,-10,5.8,5.8,.12,mat(0xb52b3f),48);
+
+  // Simple Chinese-style houses
+  function house(x,z,scale=1) {
+    const g=new THREE.Group(); g.position.set(x,0,z); g.scale.setScalar(scale); scene.add(g);
+    box(g,0,1.3,0,4,2.6,3.4,cream);
+    box(g,0,2.65,0,4.6,.22,3.9,red);
+    // roof tiers
+    const roof= new THREE.Mesh(new THREE.ConeGeometry(3.25,1.35,4),red);
+    roof.rotation.y=Math.PI/4; roof.position.y=3.35; roof.scale.set(1.15,1,1); roof.castShadow=true; g.add(roof);
+    box(g,0,.75,1.73,.95,1.5,.12,dark);
+    for(let i=-1;i<=1;i++) box(g,i*1.25,1.55,1.76,.55,.85,.1,gold);
+    return g;
+  }
+  house(-12,-16,1.25); house(13,-19,1.15); house(-15,14,.9); house(15,17,.9);
+
+  // Lanterns
+  const lanterns=[];
+  function lantern(x,y,z,s=1) {
+    const g=new THREE.Group(); g.position.set(x,y,z); g.scale.setScalar(s); scene.add(g);
+    sphere(g,0,0,0,.8,red,1,.92,1);
+    cylinder(g,0,.77,0,.55,.55,.12,gold,16);
+    cylinder(g,0,-.77,0,.55,.55,.12,gold,16);
+    cylinder(g,0,-1.1,0,.035,.035,.55,gold,8);
+    for(let i=-1;i<=1;i++) box(g,i*.23,-1.42,0,.06,.45,.06,gold);
+    cylinder(g,0,1.02,0,.035,.035,.45,dark,8);
+    lanterns.push(g);
+  }
+  lantern(-7,5,-9,1.1); lantern(7,5,-12,1.1); lantern(-17,4,1,.85);
+  lantern(17,4,3,.85); lantern(-8,4,17,.8); lantern(8,4,18,.8);
+  // Poles and strings
+  for (const x of [-7,7]) {
+    cylinder(scene,x,3,-10,.09,.09,6,dark,8);
+    cylinder(scene,x,6,-10,.06,.06,4,gold,8);
+  }
+
+  // Player: friendly block character
+  const player=new THREE.Group(); scene.add(player); player.position.set(0,0,17);
+  const skin=mat(0xf2c69c), blue=mat(0x2866a8), black=mat(0x242638), white=mat(0xffffff);
+  sphere(player,0,1.65,0,.48,skin,1,.98,.9);
+  box(player,0,.92,0,.9,1.05,.52,blue);
+  sphere(player,-.18,1.72,.41,.055,black); sphere(player,.18,1.72,.41,.055,black);
+  box(player,0,1.43,.44,.23,.08,.04,red);
+  const legs=[];
+  for(const x of [-.25,.25]) { const leg=box(player,x,.22,0,.25,.55,.28,dark); legs.push(leg); }
+  for(const x of [-.63,.63]) cylinder(player,x,1.02,0,.12,.12,.65,skin,10).rotation.z=x<0?-.35:.35;
+
+  // Canvas-textured answer boards / gates
+  function signTexture(text, sub, color='#fff1c7') {
+    const c=document.createElement('canvas'); c.width=512; c.height=256;
+    const ctx=c.getContext('2d');
+    ctx.fillStyle='#7c1730'; ctx.fillRect(0,0,512,256);
+    ctx.strokeStyle='#ffd45c'; ctx.lineWidth=14; ctx.strokeRect(9,9,494,238);
+    ctx.fillStyle=color; ctx.textAlign='center'; ctx.font='bold 42px Arial';
+    const words=text.split('\n');
+    if(words.length===1) ctx.fillText(words[0],256,125);
+    else {ctx.fillText(words[0],256,104);ctx.fillText(words[1],256,157);}
+    ctx.font='26px Arial'; ctx.fillStyle='#ffe09a'; ctx.fillText(sub,256,211);
+    const tex=new THREE.CanvasTexture(c); tex.anisotropy=4; return tex;
+  }
+  const questions=[
+    {q:'1/5  Why does warm air rise?', a:['It becomes less dense','It becomes heavier','Gravity switches off'], correct:0, why:'Heating makes air expand. The same mass takes up more space, so its density decreases.'},
+    {q:'2/5  What happens to air particles when heated?', a:['They move faster and spread out','They stop moving','They turn into light'], correct:0, why:'Heating gives particles more kinetic energy. They move faster and spread farther apart on average.'},
+    {q:'3/5  Why can a hot-air balloon lift?', a:['The air inside is less dense','The balloon has no mass','Cold air pushes it down'], correct:0, why:'The warmer, less-dense air inside means the surrounding cooler air exerts a greater buoyant force.'},
+    {q:'4/5  What makes a sky lantern rise?', a:['A flame warms the air inside','The paper pulls it upward','The night sky attracts it'], correct:0, why:'The flame heats the air inside the lantern, making it less dense than the cooler air outside.'},
+    {q:'5/5  What happens when the air inside cools?', a:['The lift decreases','The lift gets stronger forever','Its mass disappears'], correct:0, why:'As the air cools, it becomes denser. The density difference and upward buoyant force decrease.'}
+  ];
+  let round=0, score=0, active=false, waiting=false, gameEnded=false;
+  let timedMode=false, timeLeft=60, timerLast=0;
+  const BEST_KEY='riseUpHotAirAdventureBestScore';
+  function getBestScore(){ try { return Math.max(0, Math.min(5, Number(localStorage.getItem(BEST_KEY)) || 0)); } catch(e) { return 0; } }
+  function saveBestScore(){ const best=Math.max(getBestScore(),score); try { localStorage.setItem(BEST_KEY,String(best)); } catch(e) {} return best; }
+  const questionEl=document.getElementById('question'), progressEl=document.getElementById('progress'), messageEl=document.getElementById('message');
+  const timerEl=document.getElementById('timer'), mapWrap=document.getElementById('minimapWrap'), mapCanvas=document.getElementById('minimap'), mapCtx=mapCanvas.getContext('2d');
+  const gates=[];
+  function makeGate(x,z,index,answer) {
+    const g=new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+    // gate frame
+    box(g,0,1.6,0,3.6,.22,.35,gold);
+    box(g,-1.65,.8,0,.22,1.6,.35,red); box(g,1.65,.8,0,.22,1.6,.35,red);
+    box(g,0,.08,0,3.4,.16,.55,dark);
+    const board=new THREE.Mesh(new THREE.PlaneGeometry(3.25,1.6),new THREE.MeshBasicMaterial({map:signTexture(answer,'CHOOSE THIS GATE'),side:THREE.DoubleSide}));
+    board.position.set(0,1.15,.2); g.add(board);
+    // gate number plaque
+    const plaque=new THREE.Mesh(new THREE.PlaneGeometry(.55,.45),new THREE.MeshBasicMaterial({map:signTexture(String.fromCharCode(65+index),'ANSWER'),side:THREE.DoubleSide}));
+    plaque.position.set(0,2.45,.2); g.add(plaque);
+    return g;
+  }
+  function buildRound() {
+    gates.forEach(g=>scene.remove(g)); gates.length=0;
+    const q=questions[round];
+    questionEl.textContent=q.q;
+    progressEl.textContent=`Round ${round+1} of 5  ·  Score: ${score}/5  ·  Best: ${getBestScore()}/5`;
+    // shuffle answer placement but keep correct index tracked
+    const options=q.a.map((a,i)=>({a,correct:i===q.correct}));
+    for(let i=options.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[options[i],options[j]]=[options[j],options[i]];}
+    options.forEach((o,i)=>{
+      const x=(i-1)*8;
+      const gate=makeGate(x,-5,i,o.a);
+      gate.userData.correct=o.correct; gates.push(gate);
+    });
+    player.position.set(0,0,17); player.rotation.y=Math.PI;
+    waiting=false; messageEl.style.display='none';
+  }
+  function endGame(timeExpired=false) {
+    active=false; gameEnded=true;
+    document.getElementById('controls').style.display='none';
+    questionEl.style.display='none'; progressEl.style.display='none';
+    timerEl.style.display='none'; mapWrap.style.display='none';
+    const best=saveBestScore();
+    document.getElementById('finalScore').innerHTML=`${timeExpired?'Time is up!<br>':''}You scored <b>${score} out of 5</b>.<br><br>${score===5?'Perfect science thinking!':score>=3?'Great work exploring hot air!':'Good effort! Review the science and try again.'}`;
+    document.getElementById('endBest').textContent=`Best score on this device: ${best} / 5`;
+    document.getElementById('endPanel').style.display='flex';
+  }
+  function chooseGate(gate) {
+    if(!active||waiting) return;
+    waiting=true;
+    const q=questions[round];
+    if(gate.userData.correct) score++;
+    progressEl.textContent=`Round ${round+1} of 5  ·  Score: ${score}/5  ·  Best: ${getBestScore()}/5`;
+    messageEl.innerHTML=(gate.userData.correct?'✓ Correct! ':'Not quite. ')+q.why;
+    messageEl.style.display='block';
+    setTimeout(()=>{
+      if(!active) return;
+      round++;
+      if(round>=5) endGame(); else buildRound();
+    },2600);
+  }
+
+  // Keyboard + touch movement
+  const keys={};
+  addEventListener('keydown',e=>{ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault(); keys[e.key.toLowerCase()]=true; });
+  addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+  document.querySelectorAll('.move').forEach(btn=>{
+    const k=btn.dataset.key.toLowerCase();
+    const down=e=>{e.preventDefault();keys[k]=true;};
+    const up=e=>{e.preventDefault();keys[k]=false;};
+    btn.addEventListener('pointerdown',down); btn.addEventListener('pointerup',up);
+    btn.addEventListener('pointerleave',up); btn.addEventListener('pointercancel',up);
+  });
+  const clock=new THREE.Clock();
+  function drawMiniMap() {
+    const w=mapCanvas.width, h=mapCanvas.height, ctx=mapCtx;
+    ctx.clearRect(0,0,w,h);
+    ctx.fillStyle='#244b43'; ctx.fillRect(0,0,w,h);
+    // Main path and plaza
+    ctx.fillStyle='#c6a66e'; ctx.fillRect(w*.43,0,w*.14,h);
+    ctx.beginPath(); ctx.arc(w*.5,h*.32,25,0,Math.PI*2); ctx.fillStyle='#a52a40'; ctx.fill();
+    // Gate markers
+    gates.forEach((g,i)=>{
+      const px=w*.5+(g.position.x/28)*(w*.43);
+      const py=h*.18+(Math.abs(g.position.z+5)/32)*(h*.7);
+      ctx.fillStyle='#ffd45c'; ctx.fillRect(px-5,py-5,10,10);
+      ctx.fillStyle='#4a1730'; ctx.font='bold 10px Arial'; ctx.textAlign='center'; ctx.fillText(String.fromCharCode(65+i),px,py+3);
+    });
+    // Player position
+    const px=w*.5+(player.position.x/28)*(w*.43);
+    const py=h*.18+(player.position.z/30)*(h*.72);
+    ctx.beginPath(); ctx.arc(px,py,6,0,Math.PI*2); ctx.fillStyle='#72d7ff'; ctx.fill();
+    ctx.strokeStyle='#ffffff'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.font='10px Arial'; ctx.textAlign='left'; ctx.fillText('YOU',Math.min(px+8,w-30),Math.max(12,py-7));
+  }
+  function update(dt) {
+    if(active && timedMode && !waiting) {
+      timeLeft=Math.max(0,timeLeft-dt);
+      timerEl.textContent=`Time: ${Math.ceil(timeLeft)}s`;
+      if(timeLeft<=0){ endGame(true); }
+    }
+    if(active&&!waiting) {
+      let forward=(keys['w']||keys['arrowup']?1:0)-(keys['s']||keys['arrowdown']?1:0);
+      let side=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0);
+      const len=Math.hypot(forward,side);
+      if(len>0){
+        forward/=len; side/=len;
+        const speed=7;
+        player.position.x+=side*speed*dt;
+        player.position.z-=forward*speed*dt;
+        player.position.x=THREE.MathUtils.clamp(player.position.x,-22,22);
+        player.position.z=THREE.MathUtils.clamp(player.position.z,-1,25);
+        player.rotation.y=Math.atan2(side,-forward);
+        const swing=Math.sin(clock.elapsedTime*12)*.12;
+        legs[0].rotation.x=swing; legs[1].rotation.x=-swing;
+      } else { legs[0].rotation.x=0; legs[1].rotation.x=0; }
+      // detect entry into an answer gate
+      for(const gate of gates){
+        const dx=player.position.x-gate.position.x, dz=player.position.z-gate.position.z;
+        if(Math.abs(dx)<1.8 && Math.abs(dz)<1.5) { chooseGate(gate); break; }
+      }
+    }
+    // Camera follows behind and above the player
+    const behind=new THREE.Vector3(0,5.4,9.5).applyAxisAngle(new THREE.Vector3(0,1,0),player.rotation.y);
+    const desired=player.position.clone().add(behind);
+    camera.position.lerp(desired,.09);
+    const look=player.position.clone().add(new THREE.Vector3(0,1.4,0));
+    camera.lookAt(look);
+    lanterns.forEach((l,i)=>{l.rotation.y=Math.sin(clock.elapsedTime*.5+i)*.08;});
+    if(active) drawMiniMap();
+  }
+  function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);renderer.render(scene,camera);}
+  animate();
+  function showHowToPlay(){
+    document.getElementById('startPanel').style.display='none';
+    document.getElementById('endPanel').style.display='none';
+    document.getElementById('howBest').textContent=`Best score on this device: ${getBestScore()} / 5`;
+    document.getElementById('howPanel').style.display='flex';
+  }
+  function start(){
+    document.getElementById('startPanel').style.display='none';
+    document.getElementById('howPanel').style.display='none';
+    document.getElementById('endPanel').style.display='none';
+    document.getElementById('controls').style.display='block';
+    mapWrap.style.display='block';
+    questionEl.style.display='block';progressEl.style.display='block';
+    timedMode=document.getElementById('timedMode').checked;
+    timeLeft=60; timerEl.style.display=timedMode?'block':'none';
+    timerEl.textContent='Time: 60s';
+    round=0;score=0;active=true;gameEnded=false;buildRound();
+  }
+  document.getElementById('playBtn').addEventListener('click',showHowToPlay);
+  document.getElementById('beginBtn').addEventListener('click',start);
+  document.getElementById('againBtn').addEventListener('click',showHowToPlay);
+  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+})();
+</script>
+</body>
+</html>

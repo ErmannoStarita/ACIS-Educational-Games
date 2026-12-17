@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>CNY Legends</title>
+<!-- GAME BIBLE: "CNY Legends", hero Lin, ages 11-13, subject multiplication. Built: Shanghai slice, red envelope history hunt, Nian drum chase, Mission 1 (Nian), strangers, trickster, challenge, journal, clock, day/night.
+Objects: CONFIG, state, npcs, items, spots, solids. Functions: talk(), ask(), quiz(), interact(), blocked(), lantern(). -->
+<style>
+body{margin:0;overflow:hidden;font:22px/1.4 Georgia,serif;color:#fff3dc;background:#000}
+.box{position:fixed;background:#3b0f0de8;border:2px solid #d9a441;border-radius:6px;padding:10px 14px}
+#hud{top:10px;left:10px}#watch{top:10px;right:10px;font-size:22px;text-align:right}
+#dlg{left:10%;right:10%;bottom:9vh;display:none;font-size:27px;z-index:3}
+#journal{inset:12% 20%;display:none;overflow:auto;z-index:4}
+#tip{position:fixed;bottom:2vh;width:100%;text-align:center;text-shadow:0 1px 3px #000;z-index:3}
+.bar{position:fixed;left:0;right:0;height:0;background:#000;transition:.5s}.talk .bar{height:7vh}
+#menu{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#1c0605ee;padding:20px}
+h1{font-size:56px;color:#ffcf5c;margin:0}button{font:22px Georgia;background:#b3231b;color:#fff3dc;border:2px solid #d9a441;padding:10px 36px;cursor:pointer}
+#toast{top:12px;left:28%;right:28%;display:none;text-align:center;font-size:25px;z-index:2}
+</style></head><body>
+<div class="bar" style="top:0"></div><div class="bar" style="bottom:0"></div>
+<div id="hud" class="box"></div><div id="watch" class="box"></div><div id="dlg" class="box"></div><div id="journal" class="box"></div><div id="toast" class="box"></div><div id="tip"></div>
+<div id="menu"><h1>CNY Legends</h1><p>On New Year’s Eve, Lin lights an old red lantern and wakes in Ming dynasty Shanghai.<br>Back home, 6 February 2027 begins the Year of the Goat.</p>
+<button id="go">Start</button><p>Mouse: look. WASD: walk. Shift: run. Space: jump.<br>E: talk or pick up. 1 to 4: choose. Enter: next. J: clue journal. Esc: pause.</p></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js';
+import {Sky} from 'three/addons/objects/Sky.js';
+// === MY CHOICES (edit here) ===
+const CONFIG={hero:'Lin',maxTable:12};
+const $=id=>document.getElementById(id), rnd=n=>Math.floor(Math.random()*n), mix=a=>[...a].sort(()=>Math.random()-.5);
+
+// === RENDERER, SKY, LIGHT ===
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.setSize(innerWidth,innerHeight);
+R.toneMapping=THREE.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.toneMappingExposure=.6;R.shadowMap.type=THREE.PCFSoftShadowMap;document.body.prepend(R.domElement);
+const S=new THREE.Scene(), cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,2000);cam.position.set(0,1.6,30);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
+const sky=new Sky();sky.scale.setScalar(900);S.add(sky);S.fog=new THREE.Fog(0xbfd0dd,70,420);
+const hemi=new THREE.HemisphereLight(0xcfe4ff,0x6b5a40,1), sun=new THREE.DirectionalLight(0xffe0b0,2);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-50,right:50,top:50,bottom:-50,far:200});S.add(hemi,sun);
+
+// === TEXTURES AND BUILDERS ===
+function tex(base,kind,rep){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,256,256);
+ for(let i=0;i<5000;i++){g.fillStyle=`rgba(${i%2?255:0},${i%2?255:0},${i%2?255:0},.07)`;g.fillRect(rnd(256),rnd(256),3,kind=='wood'?24:3)}
+ g.strokeStyle='#0005';g.lineWidth=3;
+ if(kind=='brick')for(let y=0;y<256;y+=32)for(let x=y%64?-32:0;x<256;x+=64)g.strokeRect(x,y,64,32);
+ if(kind=='tile')for(let x=0;x<256;x+=24){g.fillStyle='#0004';g.fillRect(x,0,8,256);g.fillRect(0,x,256,3)}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);return t}
+const mat=(o)=>new THREE.MeshStandardMaterial({roughness:.8,...o});
+const stone=mat({map:tex('#8f8a80','brick',2)}), paving=mat({map:tex('#9a9184','brick',40)}), wood=mat({map:tex('#7a2a1c','wood',1),roughness:.35}),
+ plaster=mat({map:tex('#d8cfbb','',1)}), tile=mat({map:tex('#3d4448','tile',3),roughness:.4,side:THREE.DoubleSide});
+function add(geo,m,x,y,z,parent=S){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o}
+const box=(w,h,d,m,x,y,z,p)=>add(new THREE.BoxGeometry(w,h,d),m,x,y,z,p);
+const cyl=(a,b,h,m,x,y,z,p)=>add(new THREE.CylinderGeometry(a,b,h,12),m,x,y,z,p);
+const ball=(r,m,x,y,z,p)=>add(new THREE.SphereGeometry(r,16,12),m,x,y,z,p);
+const solids=[];const solid=(x,z,w,d)=>solids.push([x-w/2-.4,x+w/2+.4,z-d/2-.4,z+d/2+.4]);
+function roof(w,d,h,x,y,z){const g=new THREE.PlaneGeometry(w,d,20,20);g.rotateX(-Math.PI/2);const p=g.attributes.position;
+ for(let i=0;i<p.count;i++){const u=p.getX(i)/w*2,v=p.getZ(i)/d*2;p.setY(i,h*Math.pow(1-Math.max(Math.abs(u),Math.abs(v)),1.5)+.9*Math.pow(Math.abs(u*v),3))}
+ g.computeVertexNormals();add(g,tile,x,y,z)}
+const glow=mat({color:0xd8261c,emissive:0xff3b14,emissiveIntensity:.3,roughness:.6}), gold=mat({color:0xd9a441,metalness:.9,roughness:.3});
+function lantern(x,y,z){ball(.32,glow,x,y,z).scale.y=.85;cyl(.16,.16,.1,gold,x,y+.3,z);cyl(.16,.16,.1,gold,x,y-.3,z)}
+
+// === PLACE 1: SHANGHAI, YU GARDEN ===
+add(new THREE.PlaneGeometry(1200,1200),mat({map:tex('#6f8248','',160)}),0,-.03,0).rotation.x=-Math.PI/2;
+add(new THREE.PlaneGeometry(246,188),paving,0,0,39).rotation.x=-Math.PI/2;
+const water=new THREE.MeshPhysicalMaterial({color:0x1d5a58,roughness:.08,metalness:.2,clearcoat:1});
+const blob=new THREE.Shape(around0(48).map(a=>new THREE.Vector2(Math.cos(a)*14.8*(1+Math.sin(a*5)*.03),Math.sin(a)*9.3*(1+Math.cos(a*3)*.03))));
+function around0(n){return Array.from({length:n},(_,i)=>i/n*Math.PI*2)}
+add(new THREE.ShapeGeometry(blob),water,0,.04,0).rotation.x=-Math.PI/2;
+const rock=mat({color:0x77746c,roughness:.9,flatShading:true});
+around0(80).forEach((a,i)=>{const x=Math.cos(a)*15,z=Math.sin(a)*9.5;if(x>-2.6&&x<1.6&&z>0||x>4.4&&x<8.6&&z<0)return;const o=add(new THREE.DodecahedronGeometry(.45+(i%4)*.15),rock,x,.2,z);o.rotation.set(i,i*2,0);o.scale.y=.6});
+for(let i=0;i<22;i++){const a=i*2.4,k=.3+(i%5)*.12;cyl(.5,.5,.03,mat({color:0x3f7a35}),Math.cos(a)*13*k,.07,Math.sin(a)*8*k);if(i%4==0)ball(.18,mat({color:0xff8fb1}),Math.cos(a)*13*k,.2,Math.sin(a)*8*k)}
+const koi=Array.from({length:9},(_,i)=>{const f=ball(.18,mat({color:i%3?0xff7a1a:0xf5eee0}),0,.07,0);f.scale.set(2.4,.3,1);return f});
+const bridge=[[-2,1,2.9,10],[-2,8,0,3],[5,8,-10,.1]];
+for(const [a,b,c,d] of bridge)for(let z=c;z<=d;z+=1.5)for(const x of [a,b])if(!(x>-2.1&&x<8.1&&z>0&&z<3))box(.12,.8,.12,wood,x,.6,z);
+for(const [a,b,c,d] of bridge)box(b-a,.22,d-c,stone,(a+b)/2,.12,(c+d)/2);
+for(const [x,z] of [[-24,10],[-24,-8],[24,6],[24,-12],[-10,-28],[12,-28]]){box(8,3.4,6,plaster,x,1.7,z);solid(x,z,8,6);roof(10.5,8.5,2.6,x,3.4,z);
+ box(1.4,2.4,.1,wood,x,1.2,z+3.05);for(const s of [-1,1]){cyl(.18,.18,3.4,wood,x+s*3.8,1.7,z+3.2);lantern(x+s*2.2,2.8,z+3.5)}}
+// pavilion, stone lion, well, bamboo, river and junk
+for(const s of [-1,1])for(const t of [-1,1])cyl(.2,.2,3,wood,-20+s*2,1.5,-19+t*2);roof(6,6,2,-20,3,-19);
+box(1.6,1,1.6,stone,18,.5,22);ball(.6,stone,18,1.45,22);ball(.42,stone,18,2.2,22.3);ball(.2,stone,18.4,1.2,22.7);solid(18,22,1.6,1.6);
+cyl(1,1,.9,stone,-18,.45,22);solid(-18,22,2,2);
+const bam=new THREE.InstancedMesh(new THREE.CylinderGeometry(.09,.12,7,7),mat({color:0x5f8f3a,roughness:.5}),90),M=new THREE.Matrix4();
+for(let i=0;i<90;i++){M.setPosition((Math.random()-.5)*12,3.5,-36-Math.random()*5);bam.setMatrixAt(i,M)}S.add(bam);solid(0,-38.5,12,5);
+box(300,.05,30,water,0,.04,-70);box(9,1.4,3,wood,10,.8,-66);cyl(.15,.15,9,wood,10,5,-66);box(4,5,.12,mat({color:0xc9a574}),10,6,-66);
+
+// === PEOPLE ===
+function person(name,x,z,robe,pitch,old){const g=new THREE.Group();g.position.set(x,0,z);S.add(g);const cloth=mat({color:robe}),skin=mat({color:0xd9a67e});
+ cyl(.25,.36,.55,cloth,0,.9,0,g);
+ const legs=[-1,1].map(k=>{const l=new THREE.Group();l.position.set(k*.14,.75,0);g.add(l);cyl(.1,.08,.7,mat({color:0x2b2630}),0,-.35,0,l);box(.18,.12,.34,mat({color:0x17120f}),0,-.69,.07,l);return l});cyl(.27,.27,.5,cloth,0,1.28,0,g);const head=ball(.2,skin,0,1.72,0,g),hair=mat({color:old?0xcfcfcf:0x14100e});
+ ball(.21,hair,0,.04,-.04,head);ball(.09,hair,0,.24,-.03,head);for(const s of [-1,1])ball(.025,mat({color:0x111111}),s*.07,.02,.19,head);
+ const arms=[-1,1].map(s=>{const a=cyl(.07,.11,.7,cloth,s*.35,1.15,0,g);a.rotation.z=s*.25;return a});
+ const mark=ball(.12,mat({color:0xffe066,emissive:0xffcc00}),0,2.4,0,g);return{name,g,head,arms,legs,mark,pitch}}
+const teller=person('Grandma Su',3,22,0x6a2c50,1.1,true);
+const folk=mix([['Painter Wen',-9,16,0x35607a,.9],['Tea Seller Bo',11,13,0x4f6b3a,.75],['Young Scholar Han',-14,-13,0xb9b4a4,1.2],['Mother Qiao',12,-16,0x9a5a2c,1.35]]).map(a=>person(...a));
+const factFolk=person('Fisherman Gu',-6,-52,0x7b6a4a,.65,true);
+const npcs=[teller,...folk,factFolk];
+
+// === BACKGROUND: TOWN, CITY WALL, TREES, FIELDS, SKY ===
+Object.assign(sky.material.uniforms.turbidity,{value:3});sky.material.uniforms.rayleigh.value=1.6;
+function inst(geo,m,list){const o=new THREE.InstancedMesh(geo,m,list.length),d=new THREE.Object3D();list.forEach(([x,y,z,a=1,b=1,c=1],i)=>{d.position.set(x,y,z);d.scale.set(a,b,c);d.updateMatrix();o.setMatrixAt(i,d.matrix)});o.castShadow=o.receiveShadow=true;S.add(o);return o}
+const around=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+function house(x,z){const h=3+Math.random()*1.5;box(9,h,7,plaster,x,h/2,z);roof(11.5,9.5,2.8,x,h,z);box(1.4,2.3,7.1,wood,x,1.15,z);solid(x,z,9,7)}
+for(const z of [-36,-20,-4,12,28,44])for(const x of [-50,-37,37,50])house(x,z);
+for(const x of [-24,-12,12,24])house(x,48);
+box(246,6,3,stone,0,3,133);for(const x of [-123,123])box(3,6,188,stone,x,3,39);
+inst(new THREE.BoxGeometry(1.4,1.2,1.4),stone,[...around(82,i=>[-121+i*3,6.5,133]),...around(62,i=>[-123,6.5,-53+i*3]),...around(62,i=>[123,6.5,-53+i*3])]);
+for(const x of [-98,-82,-66,66,82,98])for(let z=-36;z<=108;z+=18)house(x,z);
+for(const z of [96,116])for(let x=-48;x<=48;x+=16)house(x,z);
+const awning=[0xb3231b,0xd9a441,0x2f6d73].map(c=>mat({color:c}));
+for(const z of [62,78])for(let x=-40;x<=40;x+=10){if(!x)continue;box(3,1,1.4,wood,x,.5,z);box(3.4,.15,2.4,awning[Math.abs(x/10+z)%3],x,2.7,z);for(const k of [-1.5,1.5])cyl(.07,.07,2.7,wood,x+k,1.35,z);for(let i=-1;i<2;i++)ball(.25,gold,x+i*.7,1.2,z);solid(x,z,3,1.4)}
+const trees=[[-30,22],[-30,-2],[30,18],[30,-4],[-28,36],[28,36],[-12,38],[12,38],[-30,-36],[30,-34],[24,-20],[-26,16]];
+trees.forEach(([x,z])=>solid(x,z,.6,.6));
+inst(new THREE.CylinderGeometry(.18,.35,3,7),mat({color:0x4a3024}),trees.map(([x,z])=>[x,1.5,z]));
+inst(new THREE.IcosahedronGeometry(.8,1),mat({color:0xf29ab5,flatShading:false}),trees.flatMap(([x,z])=>around(14,()=>[x+(Math.random()-.5)*3.4,3+Math.random()*1.8,z+(Math.random()-.5)*3.4,.5+Math.random()*.7,.5+Math.random()*.5,.5+Math.random()*.7])));
+// across the river: only fields and marshes
+['#8f9a4a','#a38c52','#5f7c3c'].forEach((c,k)=>inst(new THREE.BoxGeometry(34,.1,26),mat({color:c}),around(12,i=>[-210+i*38,.02+k*.01,-104-k*30-(i%2)*8])));
+inst(new THREE.ConeGeometry(.12,1.6,4),mat({color:0xb7a45c}),around(500,()=>[(Math.random()-.5)*260,.8,-86-Math.random()*12]));
+for(const z of [13,-13]){for(const x of [-15,15]){cyl(.15,.15,4.6,wood,x,2.3,z);solid(x,z,.3,.3)}box(30,.05,.05,wood,0,4.55,z);for(let x=-12;x<=12;x+=3)lantern(x,4.1,z)}
+const puff=document.createElement('canvas');puff.width=puff.height=128;{const g=puff.getContext('2d'),q=g.createRadialGradient(64,64,5,64,64,62);q.addColorStop(0,'#fff');q.addColorStop(1,'#fff0');g.fillStyle=q;g.fillRect(0,0,128,128)}
+const cloudMat=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(puff),transparent:true,opacity:.7,fog:false});
+const clouds=around(40,i=>{const c=new THREE.Sprite(cloudMat);c.position.set((Math.floor(i/4)*110)-500+(i%4)*22,110+(i%3)*8,-380+(Math.floor(i/4)%3)*90);c.scale.set(70,26,1);S.add(c);return c});
+const petalPos=new Float32Array(900);for(let i=0;i<900;i+=3)petalPos.set([(Math.random()-.5)*70,Math.random()*9,(Math.random()-.5)*80],i);
+const petalGeo=new THREE.BufferGeometry();petalGeo.setAttribute('position',new THREE.BufferAttribute(petalPos,3));
+const petals=new THREE.Points(petalGeo,new THREE.PointsMaterial({color:0xffb7cc,size:.12}));petals.frustumCulled=false;S.add(petals);
+
+// === WALKING PEOPLE ===
+const MOVES={'Grandma Su':[5,3],'Painter Wen':[7,-4],'Tea Seller Bo':[-9,5],'Young Scholar Han':[8,-5],'Mother Qiao':[-8,-4],'Fisherman Gu':[12,0]};
+function route(p,dx,dz){const a=p.g.position.clone();p.ends=[a,a.clone().add(new THREE.Vector3(dx,0,dz))];p.to=1;p.wait=Math.random()*3}
+npcs.forEach(p=>route(p,...MOVES[p.name]));
+const walkers=[[-14,14,28,0],[16,-12,0,26],[-16,14,0,-26],[-6,-22,12,0],[-12,26,10,0],[4,40,-20,0],[31,6,0,22],[-30,70,60,0],[30,86,-60,0],[-74,0,0,70],[74,60,0,-60],[0,52,0,55],[-110,-20,0,80]].map(([x,z,dx,dz],i)=>{const p=person('Townsperson',x,z,[0x8c2f25,0x2f5d73,0x6b7a3a,0xb07a30][i%4],1,i%3==0);p.mark.visible=false;if(i%2)p.g.scale.setScalar(.75);route(p,dx,dz);p.wait=0;return p});
+function walk(p,dt){const q=p.g.position,dx=cam.position.x-q.x,dz=cam.position.z-q.z,d=Math.hypot(dx,dz);
+ let moving=false;
+ if(d<3.2||(cur&&focus===p))p.g.rotation.y=Math.atan2(dx,dz);
+ else if(p.wait>0)p.wait-=dt;
+ else{const g=p.ends[p.to],x=g.x-q.x,z=g.z-q.z,l=Math.hypot(x,z);
+  if(l<.1){p.to=1-p.to;p.wait=1+Math.random()*3}else{const m=Math.min(l,1.2*dt);q.x+=x/l*m;q.z+=z/l*m;p.g.rotation.y=Math.atan2(x,z);moving=true}}
+ const w=moving?Math.sin(clock.elapsedTime*7+p.pitch*9):0;q.y=Math.abs(w)*.07;p.arms[0].rotation.x=w*.6;p.arms[1].rotation.x=-w*.6;p.legs[0].rotation.x=-w*.7;p.legs[1].rotation.x=w*.7}
+
+// === STORY ITEMS, HELPERS AND THE TRICKSTER ===
+const ITEMS=[['red paper couplets',18,24,'beside the stone lion, in the south-east of the garden'],
+ ['red lanterns',-18,24,'by the old well, in the south-west of the garden'],
+ ['festival drum',0,-33,'in front of the tall bamboo, to the north']];
+const items=ITEMS.map(([n,x,z,where],i)=>{const o=i==2?cyl(.6,.6,.7,glow,x,.5,z):box(.7,.4,.5,glow,x,.3,z);return{n,x,z,where,o,got:false}});
+const trick=folk[0], wrong=rnd(3), fake=box(.7,.4,.5,glow,-20,.3,-19);fake.visible=false;
+folk.slice(1).forEach((p,i)=>p.item=i);trick.item=wrong;trick.trick=true;
+
+// === DIALOGUE, SPEECH, QUESTIONS ===
+const state={fortune:50,tokens:0,got:0,heard:false,done:false,clock:840,day:1}, journal=[];
+let cur=null,focus=null;
+function speak(t,p){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.pitch=p;speechSynthesis.speak(u)}
+function show(name,text,opts,time){cur={opts,time};document.body.classList.add('talk');$('dlg').style.display='block';
+ $('dlg').innerHTML=`<b>${name}</b><br>${text}<br><br>${opts.map((o,i)=>`${i+1}. ${o[0]}`).join('<br>')}<span id="count"></span>`;speak(text,focus?focus.pitch:1)}
+function close(){cur=null;$('dlg').style.display='none';document.body.classList.remove('talk');window.speechSynthesis?.cancel()}
+function talk(name,lines,after){const next=i=>{if(i>=lines.length){close();after&&after();return}show(name,lines[i],[['Next (or Enter)',()=>next(i+1)]])};next(0)}
+const ask=(name,text,opts,time=0)=>show(name,text,opts,time);
+function quiz(name,q,right,others,after,hint){ask(name,q,mix([right,...others]).map(a=>[a,()=>{
+ if(a===right){state.fortune+=5;close();after()}else talk(name,['Not quite. '+hint],()=>quiz(name,q,right,others,after,hint))}]))}
+function times(name,thing,after){const a=2+rnd(CONFIG.maxTable-1),b=2+rnd(CONFIG.maxTable-1);
+ quiz(name,`There are ${a} rows of ${b} ${thing}. How many ${thing} altogether?`,''+a*b,[''+(a*b+a),''+(a*b-b)],after,`Add ${b} again and again, ${a} times.`)}
+const mood=(d,line,p,after)=>{state.fortune+=d;talk(p.name,[line],after)};
+
+function interact(){
+ const x=cam.position.x,z=cam.position.z;
+ if(sail>0||quest())return;
+ if(state.q>10&&z<300&&Math.hypot(x-20,z+53)<5){sail=10;toast('A year passes. Your boat sails up the Yangtze towards Chengdu. Lin is now in Grade 8!');return}
+ if(z>300&&near(2,415)){focus=luo;talk(luo.name,['Welcome to Chengdu, the Brocade City!','Here we tell of Ma Liang, a kind boy with a magic brush. What he painted came to life.','He used it to help poor people. Chengdu quests are coming next.']);return}
+ if(x>150){const c=x>215?230:200;if(Math.hypot(x-c,z-3.5)<1.8){go(back.x,back.z);return}
+  if(c==200&&near(197,-1)){state.clock=420;state.day++;toast('You sleep well. Good morning!');return}}
+ else{const d=DOORS.findIndex(([a,b])=>Math.hypot(x-a,z-b)<2);if(d>=0){back={x,z};go(d?230:200,2);return}}
+ if(nian.visible&&Math.hypot(cam.position.x-nian.position.x,cam.position.z-nian.position.z)<6){bang();return}
+ const it=items.find(i=>!i.got&&near(i.x,i.z));
+ if(it){if(!state.heard){talk(CONFIG.hero,['I should hear Grandma Su’s story first.']);return}
+  focus=null;times('The '+it.n,'lanterns',()=>{it.got=true;it.o.visible=false;state.got++;talk(CONFIG.hero,[`I found the ${it.n}!`])});return}
+ if(fake.visible&&near(-20,-19)){fake.visible=false;state.fortune-=3;talk('A cheeky note',['Poof! Only confetti. “Too slow!” signed, Nian.']);return}
+ const p=npcs.find(p=>near(p.g.position.x,p.g.position.z));if(!p)return;focus=p;
+ if(p===teller){
+  if(state.done)talk(p.name,['Follow your quests. Gold gems show where to go.']);
+  else if(!state.heard)talk(p.name,['Long ago, a creature called Nian came out every New Year’s Eve and frightened the village.',
+   'Then the villagers found that Nian was afraid of the colour red, loud noises and bright lights.',
+   'So help us get ready! Find red couplets, red lanterns and a festival drum. Ask around, but think: not every clue is true.'],()=>state.heard=true);
+  else if(state.got<3)talk(p.name,[`You have ${state.got} of 3 things. Compare your clues with J.`]);
+  else if(!state.scared)talk(p.name,['You found everything. Look, here comes Nian!','Get close to it and press E to beat the festival drum. Do it three times!'],()=>{nian.visible=true;boom(100)});
+  else talk(p.name,['Red paper, bright lanterns, a booming drum… and Nian runs off giggling, promising to come back!',
+   state.fortune>=60?'You listened with a kind heart.':'Next time, be patient and gentle with people.'],()=>quiz(p.name,'Which of these is Nian afraid of?','The colour red',['The colour green','Quiet music'],()=>{state.done=true;talk(p.name,['Quest 1 done! Nine more quests, then the boat can take you to Chengdu. Follow the gold gems.'],nextQuest)},'Think of New Year decorations.'));
+  return}
+ if(p===factFolk){talk(p.name,['Yu Garden was first built in 1559, in the Ming dynasty.','Our town built its city wall in 1553. What strange clothes you wear!']);return}
+ const item=items[p.item];
+ const clue=()=>p.trick?`I saw the ${item.n} in the pavilion, to the north-west.`:`Look for the ${item.n} ${item.where}.`;
+ const give=()=>{const c=clue();p.heard=true;p.mark.visible=false;if(!journal.some(j=>j.p===p))journal.push({p,c});if(p.trick&&!item.got)fake.visible=true;talk(p.name,[c])};
+ if(p.unmasked){talk(p.name,[`All right! Look ${item.where}.`]);return}
+ const opts=[['“Good day! May I help you, and ask about the festival?”',()=>mood(p.heard?0:5,'How kind! Listen carefully.',p,give)],
+  ['“Can you tell me what you have seen?”',()=>mood(p.heard?0:2,'A curious one! Well now…',p,give)],
+  ['“No time. Just tell me where it is.”',()=>mood(-5,'Hmph. Very well.',p,give)]];
+ if(p.heard)opts.push(['Challenge: “I doubt your clue.”',()=>quiz(p.name,'Why do families hang red at New Year, in the Nian tale?','Nian fears red',['Nian loves red','To hide the doors'],()=>{
+  if(p.trick){p.unmasked=true;state.tokens++;fake.visible=false;const j=journal.find(j=>j.p===p);j.c=`Look for the ${item.n} ${item.where}.`;talk(p.name,['Oh no, you caught me! My disguise is slipping!',j.c])}
+  else mood(-3,'I was telling the truth… Still, a good answer.',p)},'Remember the story.')]);
+ ask(p.name,'Happy New Year, traveller! What odd clothes. What do you need?',opts,15)}
+
+// === FUN: RED ENVELOPES, NIAN CHASE, SPARKS ===
+let audio,toastT,found=0,hits=0;
+function boom(f){if(!audio)return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(40,t+.4);g.gain.setValueAtTime(.4,t);g.gain.exponentialRampToValueAtTime(.001,t+.45);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.5)}
+function toast(h){$('toast').innerHTML=h;$('toast').style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>$('toast').style.display='none',9000)}
+const FACTS=['Before gunpowder, people burned bamboo, which burst with a loud crack.','Red couplets grew out of older peachwood charms hung by doors.','Staying up late on New Year’s Eve is a custom called shousui.','Elders give children lucky money in red envelopes to wish them a safe year.','Chinese New Year follows the lunar calendar and falls between 21 January and 20 February.','New Year celebrations traditionally end with the Lantern Festival, on day 15 of the first lunar month.'];
+const envs=[[8,26],[-8,18],[20,0],[-20,0],[0,-18],[6.5,-4]].map(([x,z])=>{const e=box(.5,.7,.08,glow,x,1.1,z);box(.2,.2,.1,gold,0,.08,0,e);return e});
+const nian=new THREE.Group();S.add(nian);nian.visible=false;
+const fur=mat({color:0x2f7d6d}),white=mat({color:0xffffff}),dark=mat({color:0x111111});
+ball(1.3,fur,0,1.4,0,nian);ball(.9,fur,0,2.8,.6,nian);
+for(const k of [-1,1]){ball(.28,white,k*.35,3.1,1.35,nian);ball(.12,dark,k*.35,3.1,1.6,nian);cyl(0,.2,.8,gold,k*.5,3.8,.5,nian);cyl(.3,.35,.8,fur,k*.7,.4,.3,nian)}
+for(let i=0;i<10;i++)ball(.35,gold,Math.cos(i*.63)*.9,2.8+Math.sin(i*.63)*.9,.5,nian);
+const SPOTS=[[0,17],[-17,2],[17,-4]];nian.position.set(0,0,17);
+const N=240,pos=new Float32Array(N*3),vel=[];let life=0;
+const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+const sparks=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffc83d,size:.18}));sparks.visible=false;sparks.frustumCulled=false;S.add(sparks);
+function burst(x,y,z){for(let i=0;i<N;i++){pos.set([x,y,z],i*3);vel[i]=[(Math.random()-.5)*9,Math.random()*8,(Math.random()-.5)*9]}life=2;sparks.visible=true}
+function bang(){const q=nian.position;burst(q.x,3,q.z);boom(150);hits++;
+ if(hits<3){const [x,z]=SPOTS[hits];q.set(x,0,z);toast(`BOOM! Nian squeaks and hops away. Find it again! (${hits}/3)`)}
+ else{nian.visible=false;state.scared=true;state.fortune+=10;toast('Nian runs off giggling! Go and tell Grandma Su.')}}
+function party(dt){envs.forEach(e=>{if(!e.visible)return;e.rotation.y+=dt*2;
+  if(Math.hypot(cam.position.x-e.position.x,cam.position.z-e.position.z)<1.3){e.visible=false;state.fortune+=3;boom(900);
+   toast(`🧧 Red envelope ${++found}/6<br>${FACTS[found-1]}`);if(found==6){burst(cam.position.x,5,cam.position.z-6);state.tokens++}}});
+ if(nian.visible){nian.position.y=Math.abs(Math.sin(clock.elapsedTime*4))*.5;nian.rotation.y=Math.atan2(cam.position.x-nian.position.x,cam.position.z-nian.position.z)}
+ if(life>0){life-=dt;vel.forEach((v,i)=>{v[1]-=9*dt;for(let k=0;k<3;k++)pos[i*3+k]+=v[k]*dt});sg.attributes.position.needsUpdate=true;sparks.visible=life>0}}
+
+// === ROOMS YOU CAN ENTER ===
+function label(t,x,y,z){const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');g.fillStyle='#8f1d16';g.fillRect(0,0,512,96);g.fillStyle='#ffe08a';g.font='52px Georgia';g.textAlign='center';g.fillText(t,256,66);const o=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));o.position.set(x,y,z);o.material.sizeAttenuation=false;o.material.depthTest=false;o.material.fog=false;o.scale.set(.34,.064,1);o.renderOrder=9;S.add(o);return o}
+const DOORS=[[-24,13.7],[-24,-4.3],[24,9.7],[24,-8.3],[-10,-24.3],[12,-24.3]];
+const signs=[label('Lin’s home',-24,2.7,13.8),label('Boat to Chengdu',20,2.4,-54)];
+const floor=mat({map:tex('#8a5a32','wood',4)});
+for(const c of [200,230]){box(10,.1,8,floor,c,0,0);box(10,3.6,.2,plaster,c,1.8,-4);box(10,3.6,.2,plaster,c,1.8,4);box(.2,3.6,8,plaster,c-5,1.8,0);box(.2,3.6,8,plaster,c+5,1.8,0);box(10,.2,8,wood,c,3.7,0);
+ box(1.4,2.4,.1,wood,c,1.2,3.85);const l=new THREE.PointLight(0xffb060,25,14);l.position.set(c,3,0);S.add(l);lantern(c+3,2.8,-2);
+ box(1.8,.15,1,wood,c+1,.8,-3);box(.2,.8,.2,wood,c+1,.4,-3);solid(c+1,-3,1.8,1);ball(.2,mat({color:0x4f8f86,roughness:.2}),c+1,1.05,-3)}
+box(2,.5,3,wood,197,.3,-2.3);box(1.8,.2,2,glow,197,.65,-2);box(1.2,.2,.6,plaster,197,.65,-3.4);solid(197,-2.3,2,3);
+let back=null;
+function go(x,z){cam.position.set(x,1.6,z);cam.rotation.set(0,0,0)}
+
+// === 10 QUESTS ===
+const P=(...a)=>a.map(([x,z])=>({x,z}));
+const QUESTS=[null,{n:'Help Grandma Su scare Nian',f:''},
+ {n:'Sweep your house (4 dust piles)',p:()=>P([203,-1],[198,2],[202,2],[199,-.5]),f:'Families clean before New Year to sweep away bad luck.'},
+ {n:'Paste red couplets on 3 doors',p:()=>P(DOORS[2],DOORS[3],DOORS[5]),f:'Couplets carry lucky wishes for the new year.'},
+ {n:'Catch the runaway piglet 3 times',p:()=>[pig.position,pig.position,pig.position],f:'The Pig is the 12th animal of the zodiac.'},
+ {n:'Solve riddles with Young Scholar Han',p:()=>[folk.find(p=>p.name=='Young Scholar Han').g.position],f:'Lantern riddles are an old Lantern Festival game.'},
+ {n:'Gather 5 mandarins',p:()=>P([-74,30],[74,60],[0,70],[-35,70],[25,86]),f:'Mandarins are a New Year symbol of good luck.'},
+ {n:'Find dumpling food in a neighbour’s house',p:()=>P([233,-2],[227,-2],[233,2]),f:'Dumplings are a favourite New Year food, especially in northern China.'},
+ {n:'Pop 5 bamboo crackers',p:()=>P([-8,26],[8,34],[-22,30],[22,32],[0,18]),f:'Bamboo crackers came before gunpowder firecrackers.'},
+ {n:'Wish 3 neighbours a Happy New Year',p:()=>[teller,...folk.filter(p=>p.name=='Painter Wen'||p.name=='Mother Qiao')].map(p=>p.g.position),f:'Visiting to give New Year greetings is called bainian.'},
+ {n:'Night has fallen. Go home to bed',p:()=>P([197,0]),f:'Staying up late on New Year’s Eve is called shousui.'}];
+state.q=1;let targets=[],sail=0;
+const marks=Array.from({length:5},()=>{const m=add(new THREE.OctahedronGeometry(.3),mat({color:0xffd34d,emissive:0xffa800}),0,-9,0);return m});
+const pig=new THREE.Group();S.add(pig);pig.position.set(10,0,20);pig.visible=false;const pink=mat({color:0xf0a0a0});
+ball(.5,pink,0,.6,0,pig).scale.z=1.4;ball(.3,pink,0,.85,.75,pig);cyl(.12,.12,.15,pink,0,.82,1.05,pig).rotation.x=1.57;for(const x of [-.25,.25])for(const z of [-.4,.4])cyl(.1,.1,.35,pink,x,.18,z,pig);
+function nextQuest(){state.q++;const q=QUESTS[state.q];pig.visible=state.q==4;
+ if(!q){targets=[];toast('All 10 quests done! Take the boat at the north river.');return}
+ if(state.q==10)state.clock=1140;targets=q.p();toast(`New quest ${state.q}/10: ${q.n}`)}
+function finish(){const f=QUESTS[state.q].f;state.fortune+=5;boom(900);burst(cam.position.x,4,cam.position.z-4);nextQuest();toast(`Quest done! ${f}<br>${$('toast').innerHTML}`)}
+function quest(){const i=targets.findIndex(t=>near(t.x,t.z));if(i<0||state.q<2)return false;
+ const done=()=>{targets.splice(i,1);boom(600);if(!targets.length)finish()};
+ if(state.q==5){focus=folk.find(p=>p.name=='Young Scholar Han');quiz(focus.name,'Riddle: I hang in pairs beside doors, full of lucky words. What am I?','Red couplets',['Chopsticks','Boots'],()=>quiz(focus.name,'Riddle: Elders give me to children, red outside, lucky inside. What am I?','A red envelope',['A dumpling','A drum'],()=>{close();done()},'Think of lucky money.'),'Think of red paper.')}
+ else if(state.q==7&&targets.length==1){focus=null;times('Neighbour','dumplings',done)}
+ else{if(state.q==4){pig.position.set(...[[-18,16],[18,15],[0,24]][targets.length-1].flatMap((v,k)=>k?[0,v]:[v]))}
+  if(state.q==8)burst(targets[i].x,1,targets[i].z);
+  if(state.q==10){state.clock=420;state.day++;toast('You stay up a little, then sleep until morning.')}
+  done()}
+ return true}
+
+// === BOAT AND CHENGDU ===
+const boat=new THREE.Group();S.add(boat);boat.position.set(20,0,-58.5);
+box(3,.9,7,wood,0,.5,0,boat);cyl(.12,.12,6,wood,0,3.8,0,boat);box(3.4,3.8,.1,mat({color:0xc9a574}),0,4.3,0,boat);
+for(const x of [-13,13])for(const z of [390,412]){house(x,z)}
+inst(new THREE.CylinderGeometry(.1,.14,8,7),mat({color:0x5f8f3a}),around(900,i=>{const x=(i%2?1:-1)*(20+Math.random()*28);return [x,4,365+Math.random()*85]}));
+inst(new THREE.CylinderGeometry(.1,.14,8,7),mat({color:0x6f9a44}),around(300,()=>[(Math.random()-.5)*70,4,356+Math.random()*16]));
+const black=mat({color:0x151515}),cream=mat({color:0xf2eee4});
+for(const [x,z] of [[-6,385],[7,392],[-4,400]]){ball(.8,cream,x,.8,z);ball(.55,cream,x,1.75,z+.2);for(const k of [-1,1]){ball(.2,black,x+k*.4,2.25,z+.2);ball(.14,black,x+k*.2,1.85,z+.68);ball(.35,black,x+k*.65,.4,z+.4)}solid(x,z,1.5,1.5)}
+const luo=person('Storyteller Luo',2,415,0x3d5a6b,.8,true);luo.g.rotation.y=0;
+
+// === QUEST LABELS AND MINI-MAP ===
+const TAG=['','','Dust here','Couplet here','Piglet','Riddles here','Mandarin','Dumpling food','Cracker','Greet me','Your bed'];
+const tags=Array.from({length:8},()=>label('',0,-9,0)),cache={};
+const tagMap=t=>cache[t]||(cache[t]=(o=>{S.remove(o);return o.material.map})(label(t,0,0,0)));
+function goals(){const inside=cam.position.x>150,at=(o,text)=>({x:o.x,z:o.z,text});let l=[];
+ if(state.q==1){if(!state.heard||(state.got==3&&!nian.visible))l=[at(teller.g.position,'Grandma Su')];
+  else if(nian.visible)l=[at(nian.position,'Nian')];
+  else l=[...folk.filter(p=>!p.heard).map(p=>at(p.g.position,'Ask me')),...journal.filter(j=>!items[j.p.item].got).map(j=>at(j.p.trick&&!j.p.unmasked?{x:-20,z:-19}:items[j.p.item],'Clue spot'))]}
+ else if(state.q>10)l=cam.position.z<300?[{x:20,z:-54,text:'Boat'}]:[at(luo.g.position,'Storyteller')];
+ else l=targets.map(t=>at(t,TAG[state.q]));
+ return l.map(t=>{const c=cam.position.x>215?230:200;
+  if(!inside&&t.x>150){const [x,z]=DOORS[t.x>215?2:0];return{x,z,text:t.x>215?'Go in this house':'Go in your home'}}
+  if(inside&&Math.abs(t.x-c)>5)return{x:c,z:3.5,text:'Go outside'};return t})}
+const map=document.createElement('canvas');map.width=map.height=220;map.style.cssText='position:fixed;left:10px;bottom:10px;border:3px solid #d9a441;border-radius:50%;background:#cdbb93;z-index:2';document.body.append(map);
+function drawMap(G){const g=map.getContext('2d'),k=1.6,X=x=>110+(x-cam.position.x)*k,Y=z=>110+(z-cam.position.z)*k,dot=(x,z,c,r)=>{g.fillStyle=c;g.beginPath();g.arc(x,z,r,0,7);g.fill()};
+ g.clearRect(0,0,220,220);g.fillStyle='#4f8f9a';g.fillRect(0,Y(-85),220,30*k);g.beginPath();g.ellipse(X(0),Y(0),14.8*k,9.3*k,0,0,7);g.fill();
+ g.fillStyle='#6b3b2a';for(const [a,b,c,d] of solids)if(b-a>5)g.fillRect(X(a),Y(c),(b-a)*k,(d-c)*k);
+ dot(X(-24),Y(10),'#e0231b',7);g.fillStyle='#fff';g.font='bold 11px sans-serif';g.fillText('H',X(-24)-4,Y(10)+4);
+ for(const t of G){const dx=X(t.x)-110,dy=Y(t.z)-110,f=Math.min(1,98/(Math.hypot(dx,dy)||1));dot(110+dx*f,110+dy*f,'#ffb300',6)}
+ const d=cam.getWorldDirection(sv.clone()),a=Math.atan2(d.x,-d.z);g.save();g.translate(110,110);g.rotate(a);g.fillStyle='#111';g.beginPath();g.moveTo(0,-11);g.lineTo(7,8);g.lineTo(-7,8);g.fill();g.restore()}
+function guide(G){if(!G.length)return'';const q=cam.position,d=cam.getWorldDirection(sv.clone());
+ const t=[...G].sort((a,b)=>Math.hypot(a.x-q.x,a.z-q.z)-Math.hypot(b.x-q.x,b.z-q.z))[0],rel=Math.atan2(t.x-q.x,q.z-t.z)-Math.atan2(d.x,-d.z);
+ return `<br><b>${['⬆','↗','➡','↘','⬇','↙','⬅','↖'][(Math.round(rel/(Math.PI/4))+16)%8]} ${t.text}: ${Math.round(Math.hypot(t.x-q.x,t.z-q.z))} m</b>`}
+
+// === CONTROLS, COLLISION, JOURNAL ===
+const ctl=new PointerLockControls(cam,document.body),keys={};
+$('go').onclick=()=>{audio=audio||new AudioContext();ctl.lock()};ctl.addEventListener('lock',()=>$('menu').style.display='none');
+ctl.addEventListener('unlock',()=>{$('menu').style.display='flex';$('go').textContent='Resume';for(const k in keys)keys[k]=false;window.speechSynthesis?.cancel()});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keydown',e=>{if(!ctl.isLocked)return;keys[e.code]=true;if(e.repeat)return;
+ if(cur){const n=+e.key-1;if(cur.opts[n])cur.opts[n][1]();else if(e.code=='Enter'&&cur.opts.length==1)cur.opts[0][1]();return}
+ if(e.code=='KeyE')interact();
+ if(e.code=='KeyJ'){const j=$('journal');j.style.display=j.style.display=='block'?'none':'block';
+  j.innerHTML='<h2>Clue journal</h2>'+(journal.map(x=>`<p><b>${x.p.name}</b>: ${x.c} ${items[x.p.item].got?'(Solved)':''}</p>`).join('')||'<p>No clues yet.</p>')}});
+function near(x,z){return Math.hypot(cam.position.x-x,cam.position.z-z)<2.8}
+function blocked(x,z){
+ const hit=()=>solids.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d);
+ if(x>150){const c=x>215?230:200;return Math.abs(x-c)>4.6||Math.abs(z)>3.6||hit()}
+ if(z>300)return Math.abs(x)>30||z<375||z>435||hit();
+ if(Math.abs(x)>120||z<-54||z>130)return true;
+ if((x/14.8)**2+(z/9.3)**2<1&&!bridge.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d))return true;
+ if([...npcs,...walkers].some(p=>Math.hypot(x-p.g.position.x,z-p.g.position.z)<.8))return true;
+ return solids.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d)}
+
+// === CLOCK AND GAME LOOP ===
+const SHI=['Rat 🐀','Ox 🐂','Tiger 🐅','Rabbit 🐇','Dragon 🐉','Snake 🐍','Horse 🐎','Goat 🐐','Monkey 🐒','Rooster 🐓','Dog 🐕','Pig 🐖'];
+const clock=new THREE.Clock(),sv=new THREE.Vector3(),look=new THREE.Object3D();let vy=0,hudT=0;
+R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+ if(ctl.isLocked){state.clock+=dt;if(state.clock>=1440){state.clock-=1440;state.day++}
+  if(sail>0){sail-=dt;vy=0;boat.position.x-=dt*5;cam.position.set(boat.position.x+9,4,boat.position.z+7);cam.lookAt(boat.position.x,2,boat.position.z);if(sail<=0)go(0,428)}
+  else if(!cur){const sp=(keys.ShiftLeft?8:4)*dt,f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0),o=cam.position.clone();
+   ctl.moveForward(f*sp);ctl.moveRight(r*sp);const nx=cam.position.x,nz=cam.position.z;
+   if(blocked(nx,o.z))cam.position.x=o.x;if(blocked(cam.position.x,nz))cam.position.z=o.z;
+   if(keys.Space&&cam.position.y<=1.6)vy=4.5}
+  else{if(focus){look.position.copy(cam.position);look.lookAt(focus.g.position.x,1.5,focus.g.position.z);look.rotateY(Math.PI);cam.quaternion.slerp(look.quaternion,dt*4)}
+   if(cur.time){cur.time-=dt;if(cur.time<=0){cur.time=0;mood(0,'So quiet? Come back when you are ready.',focus)}else $('count').textContent=` (${Math.ceil(cur.time)}s)`}}
+  vy-=12*dt;cam.position.y=Math.max(1.6,cam.position.y+vy*dt);if(cam.position.y==1.6)vy=0}
+ const h=state.clock/60,el=Math.sin((h-6.25)/12*Math.PI),day=Math.max(0,el);
+ sv.set(Math.cos((h-6.25)/12*Math.PI),el,.35).normalize();sky.material.uniforms.sunPosition.value.copy(sv);
+ sun.position.copy(sv).multiplyScalar(80);if(el<0)sun.position.y=40;sun.position.add(cam.position);sun.target.position.copy(cam.position);sun.target.updateMatrixWorld();S.fog.near=cam.position.z>300?15:70;S.fog.far=cam.position.z>300?110:420;
+ const G=goals();signs.forEach(o=>o.visible=cam.position.z<300&&cam.position.x<150);tags.forEach((o,i)=>{const q=G[i];o.visible=!!q;if(q){o.position.set(q.x,3.9,q.z);const m=tagMap(q.text);if(o.material.map!==m)o.material.map=m}});
+ marks.forEach((m,i)=>{const q=G[i];m.visible=!!q;if(q)m.position.set(q.x,2.9+Math.sin(t*3)*.15,q.z);m.rotation.y=t*2});
+ koi.forEach((f,i)=>{const a=t*(.2+i*.02)+i*.7;f.position.set(Math.cos(a)*(5+i*.8),.07,Math.sin(a)*(3+i*.5));f.rotation.y=-a-1.57});
+ if(ctl.isLocked&&state.q==4){const dx=pig.position.x-cam.position.x,dz=pig.position.z-cam.position.z,d=Math.hypot(dx,dz);if(d<7){const nx=pig.position.x+dx/d*dt*2.5,nz=pig.position.z+dz/d*dt*2.5;if(!blocked(nx,nz))pig.position.set(nx,0,nz);pig.rotation.y=Math.atan2(dx,dz)}}sun.intensity=.35+day*3.2;sun.color.set(el<0?0x8fa8ff:el<.3?0xff9a55:0xfff0d8);
+ hemi.intensity=.5+day*1.3;S.fog.color.set(0x141c33).lerp(new THREE.Color(0xc7d6e2),Math.min(1,day*2));glow.emissiveIntensity=.2+(1-day)*1.6;
+ npcs.forEach((p,i)=>{p.mark.position.y=2.4+Math.sin(t*3+i)*.08;const talking=cur&&focus===p;p.head.rotation.x=talking?Math.sin(t*7)*.08:0;
+  p.arms[1].rotation.z=talking?.8+Math.sin(t*4)*.4:.25;if(ctl.isLocked)walk(p,dt)});
+ if(ctl.isLocked){walkers.forEach(p=>walk(p,dt));clouds.forEach(c=>{c.position.x+=dt*1.5;if(c.position.x>520)c.position.x=-520});
+  for(let i=0;i<900;i+=3){petalPos[i]+=Math.sin(t+i)*dt*.5;petalPos[i+1]-=dt*.6;if(petalPos[i+1]<0)petalPos[i+1]=9}petalGeo.attributes.position.needsUpdate=true}
+ if((hudT+=dt)>.25){hudT=0;const m=Math.floor(state.clock);
+  $('watch').innerHTML=`⌚ ${String(m/60|0).padStart(2,'0')}:${String(m%60).padStart(2,'0')} ${el>0?'☀':'☾'}<br>Day ${state.day}, Ming dynasty<br>${Math.round(6+day*7)}°C<br>Hour of the ${SHI[Math.floor((h+1)/2)%12]}`;
+  $('hud').innerHTML=`<b>${CONFIG.hero}</b>, Grade ${cam.position.z>300?8:7}<br>${state.q>10?'Take the boat (north river)':`Quest ${state.q}/10: ${QUESTS[state.q].n}`}${state.q==1?`<br>Story items ${state.got}/3`:''}<br>Good Fortune ${state.fortune}<br>Truth Tokens ${state.tokens}<br>🧧 ${found}/6`+guide(G);drawMap(G);
+  $('tip').textContent=cur?'':!state.heard?'Find Grandma Su ahead of you and press E.':'E: talk or pick up. J: clue journal.'}
+ if(ctl.isLocked)party(dt);
+ R.render(S,cam)});
+</script></body></html>

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>年 · 乡村集市夜 | Nian Village Market — by Kevin</title>
+<style>
+:root{--gold:#f6c453;--paper:#fff1d6;--red:#c4161c}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#140a24;color:var(--paper);font-family:"Noto Serif SC","Songti SC","STSong","SimSun","Times New Roman",serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(18,4,8,.86);z-index:10;text-align:center;padding:14px;overflow:auto}
+.ov.on{display:flex}
+.card{max-width:680px;width:100%;border:3px double var(--gold);background:linear-gradient(#400b12,#1c0509);padding:26px 34px;box-shadow:0 0 70px #c4161c88}
+h1{font-size:clamp(44px,9vw,84px);color:var(--gold);letter-spacing:.25em;text-indent:.25em;line-height:1.1}
+h2{font-size:clamp(24px,4vw,34px);color:var(--gold);margin-bottom:10px}
+.sub{font-size:18px;margin:6px 0 14px;opacity:.9}
+.by{display:inline-block;margin:6px 0 16px;padding:3px 16px;border:1px solid var(--gold);color:var(--gold);font-size:18px}
+table{margin:0 auto 14px;border-collapse:collapse;text-align:left;font-size:16px}
+td{padding:4px 12px;border-bottom:1px solid #f6c45344}
+td:first-child{color:var(--gold);white-space:nowrap}
+.btn{display:inline-block;margin-top:8px;padding:11px 34px;background:var(--red);color:#ffe9b0;border:2px solid var(--gold);font:inherit;font-size:20px;cursor:pointer;letter-spacing:.1em}
+.btn:hover{background:#e0232a}
+p.en{font-size:16px;line-height:1.5;margin:10px 0;font-family:Georgia,serif}
+p.zh{font-size:22px;line-height:1.6;margin:10px 0;color:var(--gold)}
+p.py{font-size:15px;line-height:1.5;margin:8px 0 14px;opacity:.85;font-style:italic}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5;display:none}
+#hud.on{display:block}
+#stat{position:absolute;left:14px;top:12px;background:#1c050acc;border:1px solid var(--gold);padding:8px 14px;line-height:1.6;font-size:16px}
+#stat b{color:var(--gold)}
+#map{position:absolute;right:14px;top:12px;width:160px;height:160px;border:2px solid var(--gold);background:#10061acc}
+#stamw{position:absolute;left:50%;bottom:22px;width:min(320px,60vw);transform:translateX(-50%);text-align:center;font-size:14px}
+#stam{height:12px;border:1px solid var(--gold);background:#0008;margin-top:3px}
+#stb{display:block;height:100%;width:100%;background:#7fe07a}
+#msg{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:24px;color:var(--gold);text-shadow:0 2px 6px #000;opacity:0;transition:opacity .4s;text-align:center;width:90%}
+#warn{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#c4161ccc;padding:6px 18px;font-size:20px;display:none;border:1px solid var(--gold)}
+#vig{position:absolute;inset:0;background:radial-gradient(transparent 45%,#c4161c 130%);opacity:0}
+#cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff9;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div id="stat"><b id="obj">寻找红包 Find the red envelopes <span id="cnt">0/5</span></b><br>分数 Score: <span id="sc">0</span> &nbsp; 时间 Time: <span id="tm">00:00</span></div>
+  <canvas id="map" width="160" height="160"></canvas>
+  <div id="warn">年兽发现你了！快跑！ The Nian sees you!</div>
+  <div id="vig"></div><div id="cross"></div>
+  <div id="msg"></div>
+  <div id="stamw">体力 Stamina<div id="stam"><i id="stb"></i></div></div>
+</div>
+
+<div class="ov on" id="ovStart"><div class="card">
+  <h1>年</h1>
+  <div class="sub">乡村集市夜 &nbsp;·&nbsp; Night at the Village Market</div>
+  <div class="by">作者 Author: Kevin</div>
+  <table>
+    <tr><td>目标 Goal</td><td>找到 5 个红包，然后前往出口。Find 5 red envelopes, then reach the exit.</td></tr>
+    <tr><td>鼠标 Mouse</td><td>环顾四周 Look around</td></tr>
+    <tr><td>W A S D</td><td>移动 Move</td></tr>
+    <tr><td>空格 Space</td><td>跳跃 Jump</td></tr>
+    <tr><td>Shift</td><td>奔跑（消耗体力）Run (uses stamina)</td></tr>
+    <tr><td>Esc</td><td>暂停 Pause</td></tr>
+    <tr><td>小心 Beware</td><td>“年”兽会巡逻并追你；躲进房子里它就进不来！The Nian patrols and hunts you. Hide inside a house, it cannot enter!</td></tr>
+  </table>
+  <button class="btn" id="bStart">点击开始 Click to Start</button>
+</div></div>
+
+<div class="ov" id="ovPause"><div class="card">
+  <h2>已暂停 Paused</h2>
+  <div class="sub">点击继续并重新锁定鼠标<br>Click to resume and lock the mouse</div>
+  <button class="btn" id="bResume">继续 Resume</button>
+</div></div>
+
+<div class="ov" id="ovLegend"><div class="card">
+  <h2 id="lgT">年的传说 Legend of Nian</h2>
+  <p class="en" id="lgE"></p><p class="zh" id="lgZ"></p><p class="py" id="lgP"></p>
+  <button class="btn" id="bCont">继续 Continue</button>
+</div></div>
+
+<div class="ov" id="ovWin"><div class="card">
+  <h1>福</h1>
+  <h2>恭喜发财！新年快乐！ Happy New Year!</h2>
+  <div class="sub" id="winTxt"></div>
+  <button class="btn" onclick="location.reload()">再玩一次 Play Again</button>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id), cv=$('c');
+const LEG=[
+["The ancient beast Nian lived deep in the mountains or under the sea. Every New Year's Eve it crept into villages to devour livestock and people.",
+ "相传远古时代，有一头叫“年”的凶猛怪兽，住在深山或海底。每到除夕，它就出来吞食牲畜，伤害村民。",
+ "Xiāngchuán yuǎngǔ shídài, yǒu yì tóu jiào “Nián” de xiōngměng guàishòu, zhù zài shēnshān huò hǎidǐ. Měi dào chúxī, tā jiù chūlái tūnshí shēngchù, shānghài cūnmín."],
+["One New Year's Eve, villagers fled into the hills. Only an old woman shared food with a white-haired beggar and urged him to run.",
+ "有一年除夕，村民们纷纷逃进深山。只有一位老婆婆给了白发乞讨老人一些食物，劝他快点离开。",
+ "Yǒu yì nián chúxī, cūnmínmen fēnfēn táojìn shēnshān. Zhǐyǒu yí wèi lǎopópo gěi le báifà qǐtǎo lǎorén yìxiē shíwù, quàn tā kuài diǎn líkāi."],
+["The old man smiled and said he could drive Nian away. At midnight, Nian burst in and saw red paper on the door and a brightly lit house. It trembled.",
+ "老人笑着说他有办法赶走“年”。半夜，“年”冲进村子，却看见门上贴着红纸，屋里灯火通明，吓得浑身发抖。",
+ "Lǎorén xiàozhe shuō tā yǒu bànfǎ gǎnzǒu “Nián”. Bànyè, “Nián” chōngjìn cūnzi, què kànjiàn mén shàng tiēzhe hóngzhǐ, wū lǐ dēnghuǒ tōngmíng, xià de húnshēn fādǒu."],
+["Suddenly firecrackers crackled. Terrified by the red, the fire and the noise, Nian fled and never dared to return.",
+ "忽然，爆竹声噼里啪啦响起。“年”害怕红色、火光和巨响，惊慌逃走，再也不敢回来。",
+ "Hūrán, bàozhú shēng pīlipālā xiǎngqǐ. “Nián” hàipà hóngsè, huǒguāng hé jùxiǎng, jīnghuāng táozǒu, zài yě bù gǎn huílái."],
+["Villagers returned to find their homes safe. Ever since, families hang red couplets, light firecrackers and stay up late. “Guo nian” means “to pass the Nian”.",
+ "村民们回来后发现家中平安无事。从此，家家贴红对联、放鞭炮、点灯守岁。“过年”就是“度过年兽”的意思。",
+ "Cūnmínmen huílái hòu fāxiàn jiā zhōng píng'ān wúshì. Cóngcǐ, jiājiā tiē hóng duìlián, fàng biānpào, diǎndēng shǒusuì. “Guònián” jiù shì “dùguò Niánshòu” de yìsi."]
+];
+
+/* ---------- renderer / scene ---------- */
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x140a24);
+scene.fog=new THREE.Fog(0x140a24,20,95);
+const cam=new THREE.PerspectiveCamera(75,1,.1,300);
+cam.rotation.order='YXZ';
+function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+scene.add(new THREE.HemisphereLight(0x9aa0ff,0x4a3020,1.0));
+const moonL=new THREE.DirectionalLight(0xb8c0ff,.6);moonL.position.set(-30,50,-20);scene.add(moonL);
+
+const M=(c,e)=>new THREE.MeshLambertMaterial({color:c,emissive:e||0});
+const RED=M(0xc4161c,0x300000),GOLD=M(0xf0b429,0x3a2800);
+function box(w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);scene.add(o);return o}
+function ball(r,x,y,z,m){const o=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),m);o.position.set(x,y,z);scene.add(o);return o}
+function cyl(r1,r2,h,x,y,z,m,seg){const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg||8),m);o.position.set(x,y,z);scene.add(o);return o}
+const solids=[],nsol=[];
+const S=(l,x0,x1,z0,z1)=>l.push({x0,x1,z0,z1});
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
+
+/* ground, sky, mountains */
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),M(0x3a3a2a));ground.rotation.x=-Math.PI/2;scene.add(ground);
+const path=new THREE.Mesh(new THREE.PlaneGeometry(13,125),M(0x74604a));path.rotation.x=-Math.PI/2;path.position.set(0,.02,-2);scene.add(path);
+const carpet=new THREE.Mesh(new THREE.PlaneGeometry(2.2,125),M(0x8a1218,0x200000));carpet.rotation.x=-Math.PI/2;carpet.position.set(0,.03,-2);scene.add(carpet);
+{const g=new THREE.BufferGeometry(),p=[];for(let i=0;i<500;i++){const a=rnd()*6.283,e=.15+rnd()*1.2,r=200;p.push(Math.cos(a)*Math.cos(e)*r,Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r)}
+ g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:1.6,fog:false})))}
+{const m=new THREE.Mesh(new THREE.SphereGeometry(9,16,12),new THREE.MeshBasicMaterial({color:0xfff2c8,fog:false}));m.position.set(-90,90,-140);scene.add(m)}
+for(let i=0;i<30;i++){const a=i/30*6.283,r=82+rnd()*10,h=22+rnd()*24;
+ const m=new THREE.Mesh(new THREE.ConeGeometry(13+rnd()*10,h,5),M(0x241f46));m.position.set(Math.cos(a)*r,h/2-1,Math.sin(a)*r);scene.add(m)}
+
+/* houses (hollow, door faces +z) */
+const houses=[];
+function house(x,z,w,d,wc){
+ const h=3.2,t=.4,dw=2.2,wm=M(wc);
+ const wall=(cx,cz,sx,sz)=>{box(sx,h,sz,cx,h/2,cz,wm);S(solids,cx-sx/2,cx+sx/2,cz-sz/2,cz+sz/2)};
+ const fz=z+d/2-t/2,sw=(w-dw)/2;
+ wall(x,z-d/2+t/2,w,t);wall(x-w/2+t/2,z,t,d);wall(x+w/2-t/2,z,t,d);
+ wall(x-dw/2-sw/2,fz,sw,t);wall(x+dw/2+sw/2,fz,sw,t);
+ box(dw,h-2.5,t,x,2.5+(h-2.5)/2,fz,wm);
+ for(const s of[-1,1]){box(.2,2.5,.3,x+s*(dw/2),1.25,fz+.1,RED);box(.35,1.8,.05,x+s*(dw/2+.55),1.6,z+d/2+.04,RED);box(.2,.2,.06,x+s*(dw/2+.55),1.6,z+d/2+.08,GOLD)}
+ const fu=box(.55,.55,.06,x,2.85,z+d/2+.04,RED);fu.rotation.z=Math.PI/4;
+ const rf=new THREE.Mesh(new THREE.ConeGeometry(w*.5*1.45,2.6,4),M(0x6a1a1c));
+ rf.rotation.y=Math.PI/4;rf.scale.z=d/w;rf.position.set(x,h+1.3,z);scene.add(rf);
+ const fl=new THREE.Mesh(new THREE.PlaneGeometry(w-1,d-1),M(0x8a6a44));fl.rotation.x=-Math.PI/2;fl.position.set(x,.04,z);scene.add(fl);
+ box(1.4,.8,.8,x+w/2-2,.4,z-d/2+1.2,M(0x5a3318));
+ ball(.28,x,2.7,z,M(0xff3a1a,0xff3a1a));
+ const L=new THREE.PointLight(0xffa860,1.5,11);L.position.set(x,2.6,z);scene.add(L);
+ ball(.3,x-dw/2-1.3,2.6,z+d/2+.3,M(0xff2a1a,0xff2a1a));ball(.3,x+dw/2+1.3,2.6,z+d/2+.3,M(0xff2a1a,0xff2a1a));
+ S(nsol,x-w/2,x+w/2,z-d/2,z+d/2);
+ houses.push({x,z,w,d,ix0:x-w/2+t,ix1:x+w/2-t,iz0:z-d/2+t,iz1:z+d/2-t});
+}
+house(-30,20,8,7,0xd9b98a);house(28,25,8,7,0xcfa97a);house(-35,-15,9,8,0xd9b98a);
+house(30,-10,8,7,0xe0c090);house(0,-28,10,8,0xd2b080);house(45,-40,7,6,0xd9b98a);
+const inHouse=(x,z)=>houses.some(h=>x>h.ix0&&x<h.ix1&&z>h.iz0&&z<h.iz1);
+
+/* market stalls + lanterns */
+let si=0;
+function stall(x,z){
+ const c=(si++%2)?0xc4161c:0xf0b429;
+ box(3,.9,1.6,x,.45,z,M(0x7b4a24));
+ for(const a of[-1.5,1.5])for(const b of[-1,1])cyl(.07,.07,2.4,x+a,1.2,z+b,M(0x5a3015),6);
+ box(3.8,.15,2.6,x,2.45,z,M(c,0x200800));
+ box(3.8,.5,.1,x,2.1,z+1.3,M(c===0xc4161c?0xf0b429:0xc4161c));
+ const cols=[0xff5a3a,0xffd23a,0x62c46a,0xff9ac0,0xe33b3b];
+ for(let i=0;i<5;i++)ball(.2,x-1.1+i*.55,1.1,z+(i%2?.2:-.2),M(cols[i],0x201010));
+ ball(.25,x-1.8,2.1,z+1.3,M(0xff2a1a,0xff2a1a));ball(.25,x+1.8,2.1,z+1.3,M(0xff2a1a,0xff2a1a));
+ S(solids,x-1.7,x+1.7,z-1.2,z+1.2);S(nsol,x-1.9,x+1.9,z-1.4,z+1.4);
+}
+for(const z of[34,24,14,4,-6,-16])for(const x of[-9,9])stall(x,z);
+for(const z of[40,30,18,8,-2,-12,-22]){for(const s of[-1,1]){cyl(.08,.08,3.8,s*5.3,1.9,z,M(0x4a2a14),6);ball(.35,s*5.3,3.9,z,M(0xff2a1a,0xff2a1a))}}
+for(const z of[36,12,-10]){box(10.6,.04,.04,0,4.4,z,M(0x3a2010));for(let i=0;i<6;i++)ball(.3,-4.5+i*1.8,4.1,z,M(i%2?0xff2a1a:0xffb020,i%2?0xff2a1a:0xffb020))}
+
+/* trees */
+const spots=[[-30,19],[30,-12.5],[-11.5,-8.5],[-35,-17.5],[45,12]];
+const blocked=(x,z,r,l)=>l.some(s=>x>s.x0-r&&x<s.x1+r&&z>s.z0-r&&z<s.z1+r);
+for(let i=0;i<110&&nsol.length<140;i++){
+ const x=(rnd()-.5)*112,z=(rnd()-.5)*112;
+ if(Math.abs(x)<8||blocked(x,z,3,nsol)||Math.hypot(x,z-48)<8||Math.hypot(x,z+54)<9||spots.some(p=>Math.hypot(p[0]-x,p[1]-z)<4))continue;
+ cyl(.2,.3,2.2,x,1.1,z,M(0x4a2c17),6);
+ if(rnd()<.45){for(let k=0;k<5;k++)ball(.8,x+(rnd()-.5)*1.6,2.7+rnd()*1.2,z+(rnd()-.5)*1.6,M(0xf4a6c0,0x3a1020))}
+ else{const c=new THREE.Mesh(new THREE.ConeGeometry(1.6,3.8,7),M(0x1f4a2e));c.position.set(x,3.7,z);scene.add(c)}
+ S(solids,x-.4,x+.4,z-.4,z+.4);S(nsol,x-.5,x+.5,z-.5,z+.5);
+}
+
+/* red envelopes */
+const env=spots.map(p=>{
+ const g=new THREE.Group();
+ g.add(new THREE.Mesh(new THREE.BoxGeometry(.55,.8,.08),M(0xe0121a,0xaa0008)));
+ const co=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.1,14),M(0xffd24a,0xaa8000));co.rotation.x=Math.PI/2;co.position.z=.03;g.add(co);
+ const bm=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,9,10,1,true),new THREE.MeshBasicMaterial({color:0xffd24a,transparent:true,opacity:.22,depthWrite:false,fog:false}));bm.position.y=3.5;g.add(bm);
+ g.position.set(p[0],1.2,p[1]);scene.add(g);return{g,x:p[0],z:p[1],found:false}});
+
+/* exit gate */
+const EX={x:0,z:-54};
+const exitG=new THREE.Group();
+for(const s of[-1,1]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,6,10),RED);p.position.set(s*3,3,0);exitG.add(p)}
+const bm1=new THREE.Mesh(new THREE.BoxGeometry(7.6,.7,.7),GOLD);bm1.position.y=6.2;exitG.add(bm1);
+const bm2=new THREE.Mesh(new THREE.BoxGeometry(5,.5,.5),RED);bm2.position.y=5.2;exitG.add(bm2);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.6,.15,8,24),new THREE.MeshBasicMaterial({color:0x7dffa0}));ring.position.y=2.6;exitG.add(ring);
+const eb=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,60,16,1,true),new THREE.MeshBasicMaterial({color:0x7dffa0,transparent:true,opacity:.2,depthWrite:false,fog:false}));eb.position.y=30;exitG.add(eb);
+exitG.position.set(EX.x,0,EX.z);exitG.visible=false;scene.add(exitG);
+
+/* the Nian beast */
+const nian=new THREE.Group(),legs=[];
+{const fur=M(0x8a1414,0x200000),hd=M(0xb01c1c,0x300000),mane=M(0xff7a00,0x803000);
+ const b=new THREE.Mesh(new THREE.SphereGeometry(1,12,10),fur);b.scale.set(1.1,.95,1.7);b.position.y=1.6;nian.add(b);
+ const h=new THREE.Group();h.position.set(0,2.1,1.7);nian.add(h);
+ h.add(new THREE.Mesh(new THREE.BoxGeometry(1.5,1.3,1.3),hd));
+ const sn=new THREE.Mesh(new THREE.BoxGeometry(1,.6,.6),hd);sn.position.set(0,-.35,.8);h.add(sn);
+ for(const s of[-1,1]){
+  const e=new THREE.Mesh(new THREE.SphereGeometry(.17,8,6),new THREE.MeshBasicMaterial({color:0xffee33}));e.position.set(s*.42,.3,.66);h.add(e);
+  const hr=new THREE.Mesh(new THREE.ConeGeometry(.22,1,6),GOLD);hr.position.set(s*.55,.95,0);hr.rotation.z=-s*.4;h.add(hr);
+  const tt=new THREE.Mesh(new THREE.ConeGeometry(.09,.35,5),new THREE.MeshBasicMaterial({color:0xffffff}));tt.position.set(s*.3,-.7,1.0);tt.rotation.x=Math.PI;h.add(tt)}
+ for(let i=0;i<9;i++){const a=i/9*6.283,m=new THREE.Mesh(new THREE.SphereGeometry(.45,8,6),mane);m.position.set(Math.cos(a)*.95,Math.sin(a)*.85,-.55);h.add(m)}
+ [[-.8,1],[.8,1],[-.8,-1],[.8,-1]].forEach(([x,z],i)=>{const l=new THREE.Group();l.position.set(x,1.1,z);const m=new THREE.Mesh(new THREE.BoxGeometry(.45,1.1,.45),fur);m.position.y=-.55;l.add(m);nian.add(l);legs.push(l)});
+ const tl=new THREE.Mesh(new THREE.ConeGeometry(.35,1.6,6),mane);tl.rotation.x=-1.9;tl.position.set(0,2,-2.3);nian.add(tl);
+ nian.scale.setScalar(1.5);scene.add(nian)}
+const WP=[[0,40],[-20,5],[20,5],[-45,0],[45,0],[0,-15],[20,-45],[-25,-45],[-45,35],[45,40]];
+const N={x:20,z:-45,wp:6,mode:'patrol',lost:0,ang:0,walk:0};
+
+/* ---------- state ---------- */
+const P={x:0,y:0,z:48};let vy=0,yaw=0,pitch=0;
+let state='menu',elapsed=0,found=0,caughtN=0,grace=0,st=100,tired=false,exitOpen=false,last=0,bob=0;
+const keys={};
+let actx=null;
+function beep(f,d,ty,v){if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.type=ty||'sine';o.frequency.value=f;g.gain.value=v||.08;g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+d);o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+d)}
+const score=()=>Math.max(0,found*100-caughtN*50);
+const fmt=t=>{t=Math.floor(t);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+let mt=0;function toast(t){const m=$('msg');m.innerHTML=t;m.style.opacity=1;clearTimeout(mt);mt=setTimeout(()=>m.style.opacity=0,2800)}
+function show(id){['ovStart','ovPause','ovLegend','ovWin'].forEach(k=>$(k).classList.toggle('on',k===id))}
+
+/* ---------- input ---------- */
+const lock=()=>{if(!actx)try{actx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}cv.requestPointerLock()};
+['bStart','bResume','bCont'].forEach(i=>$(i).addEventListener('click',lock));
+document.addEventListener('pointerlockchange',()=>{
+ if(document.pointerLockElement===cv){state='play';show(null);$('hud').classList.add('on');last=performance.now()}
+ else if(state==='play'){state='pause';show('ovPause')}
+});
+document.addEventListener('mousemove',e=>{if(state!=='play')return;yaw-=e.movementX*.0022;pitch=Math.max(-1.5,Math.min(1.5,pitch-e.movementY*.0022))});
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')e.preventDefault();
+ if(e.code==='Enter'&&(state==='menu'||state==='pause'||state==='legend'))lock()});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+
+/* ---------- logic ---------- */
+function push(p,r,l){for(let k=0;k<2;k++)for(const s of l){
+ const cx=Math.max(s.x0,Math.min(p.x,s.x1)),cz=Math.max(s.z0,Math.min(p.z,s.z1));
+ const dx=p.x-cx,dz=p.z-cz,d2=dx*dx+dz*dz;
+ if(d2<r*r){if(d2>1e-8){const d=Math.sqrt(d2);p.x+=dx/d*(r-d);p.z+=dz/d*(r-d)}
+ else{const a=p.x-s.x0,b=s.x1-p.x,c=p.z-s.z0,e=s.z1-p.z,m=Math.min(a,b,c,e);
+  if(m===a)p.x=s.x0-r;else if(m===b)p.x=s.x1+r;else if(m===c)p.z=s.z0-r;else p.z=s.z1+r}}}}
+
+function collect(e){
+ e.found=true;e.g.visible=false;found++;beep(880,.25,'triangle');beep(1320,.4,'triangle');
+ $('cnt').textContent=found+'/5';
+ if(found===5){exitOpen=true;exitG.visible=true;$('obj').innerHTML='出口已开启！看小地图 Exit open! Check the map';}
+ const L=LEG[Math.min(found-1,4)];
+ $('lgT').textContent='年的传说 Legend of Nian ('+found+'/5)';
+ $('lgE').textContent=L[0];$('lgZ').textContent=L[1];$('lgP').textContent=L[2];
+ state='legend';document.exitPointerLock();show('ovLegend');
+}
+function caught(){
+ caughtN++;elapsed+=15;grace=5;P.x=0;P.z=48;P.y=0;vy=0;yaw=0;
+ let b=0,bd=0;WP.forEach((w,i)=>{const d=Math.hypot(w[0]-P.x,w[1]-P.z);if(d>bd){bd=d;b=i}});
+ N.x=WP[b][0];N.z=WP[b][1];N.wp=(b+1)%WP.length;N.mode='patrol';
+ beep(110,.6,'sawtooth',.15);toast('被年兽抓到了！罚时 +15 秒<br>Caught! +15 s penalty');
+}
+function win(){
+ state='win';document.exitPointerLock();$('hud').classList.remove('on');
+ const tb=Math.max(0,600-Math.floor(elapsed)),tot=score()+200+tb;
+ $('winTxt').innerHTML='用时 Time: '+fmt(elapsed)+' &nbsp; 被抓 Caught: '+caughtN+'<br>红包 Envelopes: '+found*100+' − 罚分 Penalty: '+caughtN*50+' + 出口 Exit: 200 + 时间奖励 Time bonus: '+tb+'<br><b style="color:#f6c453;font-size:26px">总分 Total score: '+tot+'</b>';
+ show('ovWin');beep(660,.3,'triangle');setTimeout(()=>beep(990,.5,'triangle'),250);
+}
+function stepNian(dt){
+ const dx=P.x-N.x,dz=P.z-N.z,dist=Math.hypot(dx,dz),hid=inHouse(P.x,P.z);
+ if(N.mode==='patrol'){if(dist<30&&!hid&&grace<=0){N.mode='chase';N.lost=0;beep(90,.8,'sawtooth',.12)}}
+ else{if(hid)N.lost+=dt;else N.lost=0;if(N.lost>1.5||dist>50)N.mode='patrol'}
+ let tx,tz,sp;
+ if(N.mode==='chase'){tx=P.x;tz=P.z;sp=6.1}
+ else{const w=WP[N.wp];tx=w[0];tz=w[1];sp=3.2;if(Math.hypot(tx-N.x,tz-N.z)<3)N.wp=(N.wp+1)%WP.length}
+ const base=Math.atan2(tx-N.x,tz-N.z);let moved=false;
+ for(const a of[0,.5,-.5,1,-1,1.6,-1.6,2.4]){
+  const ang=base+a,ux=Math.sin(ang),uz=Math.cos(ang);
+  if(!blocked(N.x+ux*2.4,N.z+uz*2.4,1.1,nsol)){
+   let da=ang-N.ang;da=Math.atan2(Math.sin(da),Math.cos(da));N.ang+=da*Math.min(1,dt*6);
+   N.x+=ux*sp*dt;N.z+=uz*sp*dt;moved=true;break}}
+ if(!moved&&N.mode==='patrol')N.wp=(N.wp+1)%WP.length;
+ N.x=Math.max(-58,Math.min(58,N.x));N.z=Math.max(-58,Math.min(58,N.z));
+ N.walk+=dt*sp*1.2;
+ nian.position.set(N.x,0,N.z);nian.rotation.y=N.ang;
+ legs.forEach((l,i)=>l.rotation.x=Math.sin(N.walk+(i%2?Math.PI:0)+(i>1?Math.PI/2:0))*.6);
+ nian.position.y=Math.abs(Math.sin(N.walk))*.12;
+ if(dist<2.6&&!hid&&grace<=0)caught();
+ const chase=N.mode==='chase';
+ $('warn').style.display=chase?'block':'none';
+ $('vig').style.opacity=chase?Math.max(0,Math.min(.85,(24-dist)/24)):0;
+}
+function update(dt){
+ elapsed+=dt;if(grace>0)grace-=dt;
+ const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),mv=f||s;
+ let sp=5,run=false;
+ if((keys.ShiftLeft||keys.ShiftRight)&&mv&&!tired&&st>0){run=true;sp=8.6;st-=22*dt;if(st<=0){st=0;tired=true;toast('体力耗尽！ Out of stamina!')}}
+ else{st=Math.min(100,st+(mv?9:20)*dt);if(tired&&st>=25)tired=false}
+ if(mv){const l=Math.hypot(f,s),fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+  P.x+=(fx*f+rx*s)/l*sp*dt;P.z+=(fz*f+rz*s)/l*sp*dt;bob+=dt*(run?13:9)}
+ if(keys.Space&&P.y<=.001)vy=7.2;
+ vy-=20*dt;P.y+=vy*dt;if(P.y<0){P.y=0;vy=0}
+ P.x=Math.max(-58,Math.min(58,P.x));P.z=Math.max(-58,Math.min(58,P.z));
+ push(P,.45,solids);
+ for(const e of env)if(!e.found&&Math.hypot(P.x-e.x,P.z-e.z)<1.8){collect(e);return}
+ if(exitOpen&&Math.hypot(P.x-EX.x,P.z-EX.z)<2.8){win();return}
+ stepNian(dt);
+ $('stb').style.width=st+'%';$('stb').style.background=tired?'#ff9a3a':(st<30?'#ffd23a':'#7fe07a');
+ $('sc').textContent=score();$('tm').textContent=fmt(elapsed);
+ cam.fov+=((run?84:75)-cam.fov)*Math.min(1,dt*8);cam.updateProjectionMatrix();
+}
+const mc=$('map').getContext('2d');
+function drawMap(t){
+ const W=160,k=W/130,X=x=>(x+65)*k,Z=z=>(z+65)*k;
+ mc.clearRect(0,0,W,W);mc.fillStyle='#2a2a1c';mc.fillRect(X(-6.5),0,13*k,W);
+ mc.fillStyle='#b8552a';houses.forEach(h=>mc.fillRect(X(h.x-h.w/2),Z(h.z-h.d/2),h.w*k,h.d*k));
+ if(exitOpen){mc.fillStyle='#7dffa0';mc.beginPath();mc.arc(X(EX.x),Z(EX.z),5+Math.sin(t*6)*1.5,0,6.283);mc.fill();mc.fillStyle='#000';mc.font='9px sans-serif';mc.fillText('出口',X(EX.x)-9,Z(EX.z)+3)}
+ if(Math.hypot(N.x-P.x,N.z-P.z)<38&&Math.sin(t*8)>-.3){mc.fillStyle='#ff2a2a';mc.beginPath();mc.arc(X(N.x),Z(N.z),4,0,6.283);mc.fill()}
+ mc.save();mc.translate(X(P.x),Z(P.z));mc.rotate(-yaw);mc.fillStyle='#fff';mc.beginPath();mc.moveTo(0,-7);mc.lineTo(5,5);mc.lineTo(-5,5);mc.closePath();mc.fill();mc.restore();
+}
+function frame(now){
+ requestAnimationFrame(frame);
+ const dt=Math.min(.05,(now-last)/1000||0);last=now;const t=now/1000;
+ if(state==='play')update(dt);
+ env.forEach((e,i)=>{if(!e.found){e.g.rotation.y=t*2;e.g.position.y=1.3+Math.sin(t*2+i)*.15}});
+ ring.rotation.y=t*2;ring.rotation.x=Math.sin(t)*.3;
+ cam.position.set(P.x,1.7+P.y+Math.sin(bob)*.05,P.z);cam.rotation.set(pitch,yaw,0);
+ if(state==='play')drawMap(t);
+ renderer.render(scene,cam);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

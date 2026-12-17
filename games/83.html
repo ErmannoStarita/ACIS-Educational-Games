@@ -1,0 +1,333 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>CNY Legends</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Georgia,serif;color:#fff}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;font-size:14px;text-shadow:0 1px 3px #000}
+#clock{position:absolute;top:10px;right:14px;text-align:right;background:#0007;padding:8px 12px;border-radius:8px}
+#meters{position:absolute;left:14px;bottom:14px;background:#0007;padding:8px 12px;border-radius:8px;line-height:1.5}
+#info{position:absolute;left:14px;top:10px;background:#0007;padding:8px 12px;border-radius:8px;line-height:1.5}
+#prompt{position:absolute;bottom:90px;width:100%;text-align:center;font-size:18px}
+#toast{position:absolute;top:70px;width:100%;text-align:center;font-size:18px;color:#ffe08a}
+#bars div{position:fixed;left:0;width:100%;height:0;background:#000;transition:height .6s;z-index:5}
+#bars .t{top:0}#bars .b{bottom:0}body.cut #bars div{height:11vh}
+#dlg{position:fixed;left:8%;right:8%;bottom:13vh;background:#2a0d0dee;border:2px solid #d4a017;border-radius:12px;padding:14px 18px;display:none;z-index:6}
+#dlg b{color:#ffcf5a}#txt{font-size:19px;min-height:48px;margin-top:4px}
+#ch button{display:block;margin:6px 0 0;padding:7px 12px;background:#7a1616;color:#fff;border:1px solid #d4a017;border-radius:8px;font-size:16px;cursor:pointer;width:100%;text-align:left}
+.panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#1c0b0bf2;border:2px solid #d4a017;border-radius:12px;padding:16px 22px;display:none;z-index:7;min-width:320px;max-width:600px}
+.panel button{margin:3px;padding:5px 10px;background:#7a1616;color:#fff;border:1px solid #d4a017;border-radius:6px;cursor:pointer}
+#start{position:fixed;inset:0;background:radial-gradient(#7a1616,#1a0505);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:9;padding:20px}
+#start h1{font-size:52px;color:#ffcf5a;margin:0}#start button{font-size:22px;padding:10px 40px;margin:12px;background:#c0272d;color:#fff;border:2px solid #ffcf5a;border-radius:10px;cursor:pointer}
+#dth{display:none;position:fixed;inset:0;z-index:10;background:#000e;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}#dth button{font-size:20px;padding:10px 30px;margin:8px;background:#c0272d;color:#fff;border:2px solid #ffcf5a;border-radius:10px;cursor:pointer}#vig{position:fixed;inset:0;pointer-events:none;z-index:4;transition:box-shadow .5s}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<div id="start"><h1>CNY Legends</h1><p style="max-width:640px;font-size:17px">Mei, a Grade 7 student, lights an old red lantern at the New Year's Eve festival and wakes up in Ming-dynasty Shanghai, year 1560. Fun fact from Mei's own time: the coming Chinese New Year (6 February 2027) begins the Year of the Goat, so everyone here is a goat! 🐐</p>
+<button id="go">Start</button><button id="amb" style="display:none">Imposter Mode</button><button id="cont" style="display:none!important">Continue</button>
+<p style="font-size:14px;max-width:700px">WASD walk · Shift run · Space jump · E talk/interact · F ride the Lantern Boat · N sound · hold B look behind · I backpack · J clue journal · H health · Esc pause · Dialogue: keys 1-4 choose, Enter/click continue, Tab skip</p></div>
+<div id="bars"><div class="t"></div><div class="b"></div></div><div id="vig"></div>
+<div id="hud"><div id="info"></div><div id="clock"></div><div id="meters"></div><div id="am" style="position:absolute;left:14px;top:84px;background:#0007;padding:8px 12px;border-radius:8px;display:none;line-height:1.5"></div><div id="prompt"></div><div id="toast"></div></div>
+<div id="dlg"><b id="nm"></b><div id="txt"></div><div id="ch"></div></div>
+<button id="kbtn" style="display:none;position:fixed;right:24px;bottom:24px;z-index:6;font-size:22px;padding:16px 26px;background:#c0272d;color:#fff;border:3px solid #ffcf5a;border-radius:14px;cursor:pointer;font-family:Georgia,serif;box-shadow:0 4px 14px #000a">💫 FAINT</button><div id="dth"><h1 id="dt1"></h1><p id="dt2" style="max-width:580px;font-size:18px"></p><div id="dv"></div><button id="dbtn"></button></div><div class="panel" id="pk"></div><div class="panel" id="jr"></div><div class="panel" id="hl"></div>
+<script type="module">
+import * as THREE from 'three';
+import {Sky} from 'three/addons/objects/Sky.js';
+import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js';
+const $=id=>document.getElementById(id), R=Math.random;
+// === STATE ===
+let S={t:14*60,day:1,grade:7,coins:30,hp:100,thirst:100,hunger:100,energy:100,bt:50,fort:50,bag:{bun:1,fruit:0,gourd:3},items:[0,0,0],mission:0,tokens:0,clues:[],honour:{k:0,c:0,r:0},coat:0,done:0};
+const SAVE='cnyLegends1';
+try{if(localStorage.getItem(SAVE))$('cont').style.display=''}catch(e){}
+function save(){try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
+// === RENDERER ===
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,1.5));ren.setSize(innerWidth,innerHeight);
+ren.toneMapping=THREE.ACESFilmicToneMapping;ren.outputColorSpace=THREE.SRGBColorSpace;ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.prepend(ren.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,900);scene.add(cam);cam.rotation.order='YXZ'; // yaw, then pitch, then roll: stops the view flipping upside down
+scene.fog=new THREE.FogExp2(0xbfc9d1,.006);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+const sky=new Sky();sky.scale.setScalar(800);scene.add(sky);
+const sun=new THREE.DirectionalLight(0xffffff,2);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-60,right:60,top:60,bottom:-60,near:1,far:300});scene.add(sun,sun.target);
+const hemi=new THREE.HemisphereLight(0xbcd4ff,0x554433,.6);scene.add(hemi);
+// === TEXTURES (Canvas) ===
+function tex(base,v,rep,bump){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,256,256);
+ for(let i=0;i<5000;i++){g.fillStyle=`rgba(${R()<.5?0:255},${R()<.5?0:255},${R()<.5?0:255},${v*R()})`;g.fillRect(R()*256,R()*256,2+R()*3,2+R()*3)}
+ if(bump==='brick'){g.strokeStyle='#0006';for(let y=0;y<256;y+=32){g.beginPath();g.moveTo(0,y);g.lineTo(256,y);g.stroke();for(let x=(y/32%2)*32;x<256;x+=64){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+32);g.stroke()}}}
+ if(bump==='wood'){g.strokeStyle='#0004';for(let x=0;x<256;x+=6){g.beginPath();g.moveTo(x,0);g.lineTo(x+R()*4,256);g.stroke()}}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.colorSpace=THREE.SRGBColorSpace;return t}
+const M={grass:new THREE.MeshStandardMaterial({map:tex('#4f7a3a',.15,60),roughness:1}),
+ brick:new THREE.MeshStandardMaterial({map:tex('#8a8a84',.12,3,'brick'),roughness:.9}),
+ wall:new THREE.MeshStandardMaterial({map:tex('#d9cfb8',.08,2),roughness:.95}),
+ wood:new THREE.MeshStandardMaterial({map:tex('#8b1a1a',.1,1,'wood'),roughness:.35,metalness:.1}),
+ roof:new THREE.MeshPhysicalMaterial({color:0x3a3d40,roughness:.35,clearcoat:.6}),
+ water:new THREE.MeshPhysicalMaterial({color:0x2d6f8f,roughness:.05,metalness:.1,transparent:true,opacity:.85}),
+ lant:new THREE.MeshStandardMaterial({color:0xcc1111,emissive:0xff3300,emissiveIntensity:.3,roughness:.5}),
+ path:new THREE.MeshStandardMaterial({map:tex('#9a8f7a',.1,25),roughness:1})};
+// === WORLD: SHANGHAI (Ming 1560) ===
+const solids=[];function solid(x,z,hw,hd){solids.push({x,z,hw,hd})}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(600,600),M.grass);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(12,200),M.path);road.rotation.x=-Math.PI/2;road.position.set(0,.02,0);road.receiveShadow=true;scene.add(road);
+const river=new THREE.Mesh(new THREE.PlaneGeometry(600,70),M.water);river.rotation.x=-Math.PI/2;river.position.set(0,.05,100);scene.add(river);solid(0,100,300,32); // Huangpu River
+const pond=new THREE.Mesh(new THREE.CircleGeometry(14,32),M.water);pond.rotation.x=-Math.PI/2;pond.position.set(-30,.06,-25);scene.add(pond);solid(-30,-25,13,13);
+const lanterns=[];function lantern(x,y,z){const m=new THREE.Mesh(new THREE.SphereGeometry(.4,12,10),M.lant);m.scale.y=1.2;m.position.set(x,y,z);scene.add(m);lanterns.push(m)}
+function box(w,h,d,x,y,z,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;scene.add(m);return m}
+function house(x,z,w,d,h){box(w,h,d,x,h/2,z,M.wall);for(const[sx,sz]of[[1,1],[1,-1],[-1,1],[-1,-1]])box(.6,h,.6,x+sx*w/2,h/2,z+sz*d/2,M.wood);
+ const r=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.85,h*.6,4),M.roof);r.rotation.y=Math.PI/4;r.scale.set(w/Math.max(w,d),1,d/Math.max(w,d));r.position.set(x,h+h*.3,z);r.castShadow=true;scene.add(r);
+ box(w+3,.4,d+3,x,h,z,M.roof);solid(x,z,w/2+.5,d/2+.5);for(let i=-1;i<=1;i+=2)lantern(x+i*w/3,h-.8,z+d/2+1.2)}
+house(-22,6,14,10,6);house(24,-8,12,10,6);house(22,30,10,8,5);house(-24,40,10,8,5);house(40,10,10,10,5);
+box(10,.3,40,0,.1,-45,M.brick);   // zigzag bridge pieces over pond edge
+for(let i=0;i<5;i++){box(8,.4,3,-30+(i%2?4:-4),.4,-34+i*4.2,M.wood)}
+for(let i=0;i<14;i++){box(2,10,1,-60+i*2,5,-70,M.brick);} // piece of town wall (1553)
+box(120,10,2,0,5,-72,M.brick);solid(0,-72,60,2);
+for(let i=0;i<6;i++){const a=box(.3,3,.3,-6,1.5,-4+i*6,M.wood);lantern(-6,3.2,-4+i*6);lantern(6,3.2,-4+i*6);box(.3,3,.3,6,1.5,-4+i*6,M.wood)}
+// plum trees (instanced)
+const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.2,.3,3,6),new THREE.MeshStandardMaterial({color:0x4a3322,roughness:1}),140),crowns=new THREE.InstancedMesh(new THREE.SphereGeometry(1.8,8,6),new THREE.MeshStandardMaterial({color:0xe8a3b5,roughness:.9}),140),D=new THREE.Object3D();
+for(let i=0;i<140;i++){let x,z;do{x=(R()-.5)*260;z=-70+R()*135}while(Math.abs(x)<10||(x>-58&&x<-2&&z>-45&&z<-5)||Math.hypot(x+22,z-6)<14);D.position.set(x,1.5,z);D.updateMatrix();trunks.setMatrixAt(i,D.matrix);D.position.y=4;D.scale.setScalar(.8+R()*.5);D.updateMatrix();crowns.setMatrixAt(i,D.matrix);D.scale.setScalar(1);if(i<40)solid(x,z,.4,.4)}
+trunks.castShadow=crowns.castShadow=true;scene.add(trunks,crowns);
+// junks (boats) on river
+for(let i=0;i<3;i++){const g=new THREE.Group();g.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(10,1.2,3),M.wood),{castShadow:true}));const s=new THREE.Mesh(new THREE.PlaneGeometry(5,7),new THREE.MeshStandardMaterial({color:0xcbb68a,side:2}));s.position.set(0,4.5,0);g.add(s);g.position.set(-80+i*70,.6,95+i*8);g.userData.s=.5+R();scene.add(g);lanterns.boats=(lanterns.boats||[]).concat(g)}
+// === INTERACTABLES ===
+const things=[];function thing(x,z,label,act,mesh){things.push({x,z,label,act,mesh,on:1});return things[things.length-1]}
+thing(12,24,'E: Buy steamed bun (2 wen)',()=>{if(S.coins>=2){S.coins-=2;S.bag.bun++;toast('Bought a steamed bun. Vegetables give your body vitamins!')}else toast('Not enough wen.')});box(3,2,2,12,1,26,M.wood);box(4,.2,3,12,2.6,26,M.lant);solid(12,26,2,1.5);
+thing(-8,20,'E: Refill water gourd at the well',()=>{S.bag.gourd=3;toast('Gourd refilled. (Stream water must be boiled first!)')});box(1.6,1,1.6,-8,.5,22,M.brick);solid(-8,22,1,1);
+thing(30,-22,'E: Sleep at the inn',async()=>{S.t=(Math.floor(S.t/1440)+1)*1440+7*60;S.day++;S.energy=100;save();toast('You slept until 07:00. Game saved.')});box(3,.8,2,30,.4,-22,M.wood);
+thing(20,16,'E: Buy warm cotton coat (300 wen)',()=>{if(S.coat)toast('You already own it.');else if(S.coins>=300){S.coins-=300;S.coat=1;toast('You are wearing a padded coat!')}else toast('A padded coat costs 300 wen. Earn coins first.')});box(3,2,2,20,1,18,M.wall);solid(20,18,2,1.5);
+// === NPCs ===
+function person(col,hat){const g=new THREE.Group(),M2=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r}),cm=M2([0xf2ead8,0xc9a77c,0x8a6a4a,0xe8e0cf][col%4],.95),sc=M2(col,.6),dk=M2(0x3a2a20,.8),hn=M2(0xe9dcc0,.5);
+ const add=(m,x,y,z,sx=1,sy=1,sz=1)=>{m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;g.add(m);return m};
+ add(new THREE.Mesh(new THREE.SphereGeometry(.5,14,10),cm),0,.85,0,.75,.7,1.3);                                   // body
+ for(const x of[-.2,.2])for(const z of[-.42,.42])add(new THREE.Mesh(new THREE.CylinderGeometry(.06,.05,.6,6),dk),x,.3,z); // legs
+ add(new THREE.Mesh(new THREE.CylinderGeometry(.13,.17,.5,8),cm),0,1.15,.6).rotation.x=.6;                         // neck
+ add(new THREE.Mesh(new THREE.TorusGeometry(.16,.05,8,12),sc),0,1.08,.56).rotation.x=1.0;                           // coloured scarf
+ add(new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),cm),0,1.38,.8,1,1,1.25);                                    // head
+ for(const sx of[-1,1]){add(new THREE.Mesh(new THREE.ConeGeometry(.04,.32,6),hn),sx*.09,1.6,.7).rotation.set(-.5,0,sx*-.25);   // horns
+  add(new THREE.Mesh(new THREE.BoxGeometry(.18,.03,.09),cm),sx*.22,1.42,.74).rotation.z=sx*-.4;                                   // ears
+  add(new THREE.Mesh(new THREE.SphereGeometry(.03,6,6),dk),sx*.1,1.43,.96)}                                                        // eyes
+ add(new THREE.Mesh(new THREE.ConeGeometry(.04,.16,6),cm),0,1.2,1.0).rotation.x=Math.PI;                             // beard
+ add(new THREE.Mesh(new THREE.ConeGeometry(.05,.2,6),cm),0,1.0,-.66).rotation.x=-2;                                  // tail
+ if(hat){add(new THREE.Mesh(new THREE.ConeGeometry(.3,.14,12),M2(0xc9a95a)),0,1.58,.8)}
+ scene.add(g);return g}
+const names=[['Grandpa Lin',0x3b5b8a,0.8],['Auntie Hua',0x8a3b6a,1.4],['Scholar Wen',0x2f6b4f,1.1],['Merchant Qiu',0x7a5a2a,0.6],['Boy Xiao',0xa07a3a,1.7]];
+const trickIdx=R()<.5?3:4; // random trickster (4 = fun-fact stranger is the other)
+const spots=[[-4,36],[6,-14],[-14,-12],[14,52],[-16,25]];
+const fakeSpot=[18,50],itemPos=[[-2,-24],[-12,12],[26,-18]];
+const itemNames=['red paper couplets','red lanterns','festival drum'];
+const clueTrue=[["Something red and paper-thin waits near the zigzag bridge, where the water bends.","Where the water bends and the bridge turns nine times... look beside the last turn."],["Red lanterns hide between the great house and the road, on the left as you walk north.","Look where the roofs shade the lane to the west."],["A drum sits beside the inn's bed, near the eastern wall of the garden.","Where weary travellers sleep, there is a sound waiting."]];
+const npcs=names.map((n,i)=>{const m=person(n[1],i%2==0);m.position.set(spots[i][0],0,spots[i][1]);const o={name:n[0],pitch:n[2],m,home:[...spots[i]],i,told:0,tr:i==trickIdx};
+ o.th=thing(spots[i][0],spots[i][1],'E: Talk to '+n[0],()=>talk(o),m);o.q=new THREE.Sprite(new THREE.SpriteMaterial({color:0xffe066}));o.q.scale.set(.6,.6,.6);o.q.position.set(0,2.5,0);m.add(o.q);return o});
+const story=person(0x6a2a2a,false);story.position.set(0,0,32);const stor=thing(0,32,'E: Talk to the Old Storyteller',()=>storyteller(),story);
+// story items
+const itemMesh=itemPos.map((p,i)=>{const m=box(.8,.8,.8,p[0],.5,p[1],M.lant);m.visible=true;thing(p[0],p[1],'E: Pick up '+itemNames[i],()=>pick(i),m);return m});
+const fake=box(.8,.8,.8,fakeSpot[0],.5,fakeSpot[1],new THREE.MeshStandardMaterial({color:0xaa2222}));thing(fakeSpot[0],fakeSpot[1],'E: Pick up the red box',()=>{toast('Confetti pops out! A note: "Ha ha! -N". Good Fortune -3.');S.fort-=3;fake.visible=false;things.find(t=>t.mesh===fake).on=0},fake);
+// === RAIN ===
+const rg=new THREE.BufferGeometry(),rp=new Float32Array(2400*3);for(let i=0;i<2400;i++){rp[i*3]=(R()-.5)*40;rp[i*3+1]=R()*25;rp[i*3+2]=(R()-.5)*40}rg.setAttribute('position',new THREE.BufferAttribute(rp,3));
+const rain=new THREE.Points(rg,new THREE.PointsMaterial({color:0xaabbdd,size:.08,transparent:true,opacity:.7}));rain.frustumCulled=false;scene.add(rain);let wx=0,wxT=0;
+// === CONTROLS ===
+const ctrl=new PointerLockControls(cam,ren.domElement);const keys={};let vy=0,inDlg=0,paused=1;
+cam.position.set(0,1.5,38);
+addEventListener('keydown',e=>{keys[e.code]=1;if(inDlg)return;if(e.code=='KeyE')interact();if(e.code=='KeyF')ride();if(e.code=='KeyB'&&!e.repeat&&!inDlg&&ctrl.isLocked&&!lb){cam.rotation.y+=Math.PI;lb=1}if(e.code=='KeyR')amReport();if(e.code=='KeyQ')amKill();if(e.code=='KeyN'){mute=!mute;toast(mute?'Sound off':'Sound on')}if(e.code=='KeyI')panel('pk');if(e.code=='KeyJ')panel('jr');if(e.code=='KeyH')panel('hl')});
+let lb=0;addEventListener('keyup',e=>{keys[e.code]=0;if(e.code=='KeyB'&&lb){cam.rotation.y-=Math.PI;lb=0}});
+const clr=()=>{for(const k in keys)keys[k]=0;if(lb){cam.rotation.y-=Math.PI;lb=0}};addEventListener('blur',clr);document.addEventListener('visibilitychange',clr);ctrl.addEventListener('unlock',clr);addEventListener('contextmenu',e=>e.preventDefault());
+$('go').onclick=()=>{paused=0;$('start').style.display='none';chime();amStart()};
+$('cont').onclick=()=>{try{S=JSON.parse(localStorage.getItem(SAVE))}catch(e){}paused=0;$('start').style.display='none';ctrl.lock()};
+ren.domElement.addEventListener('click',()=>{if(!inDlg&&!paused)ctrl.lock()});
+ctrl.addEventListener('unlock',()=>{if(!inDlg){paused=1;$('start').style.display='flex';$('go').textContent='Resume';$('go').onclick=()=>{paused=0;$('start').style.display='none';ctrl.lock()}}});
+function panel(id){for(const p of['pk','jr','hl']){if(p!=id)$(p).style.display='none'}const el=$(id);if(el.style.display=='block'){el.style.display='none';return}
+ if(id=='pk')el.innerHTML=`<h3>Backpack (school bag)</h3><p>Steamed buns (healthy): ${S.bag.bun} <button id=a1>Eat</button></p><p>Candied fruit (junk): ${S.bag.fruit} <button id=a2>Eat</button></p><p>Water gourd sips: ${S.bag.gourd} <button id=a3>Drink</button></p><p>ID card: Grade ${S.grade} · Wristwatch · ${S.coat?'Padded coat (worn)':'Light school uniform'}</p>`;
+ if(id=='jr')el.innerHTML='<h3>Clue Journal</h3>'+(S.clues.length?S.clues.map(c=>`<p>${c}</p>`).join(''):'<p>No clues yet. Talk to strangers!</p>')+'<p style="color:#ffcf5a">Not everyone tells the truth. Compare clues with the Folktale Card!</p>';
+ if(id=='hl')el.innerHTML=`<h3>Health</h3><p>Health ${S.hp|0} · Thirst ${S.thirst|0} · Hunger ${S.hunger|0} · Energy ${S.energy|0}</p><p>Body temperature: ${btName()}</p><p>Tip: dress for the weather, drink water, eat healthy food and rest.</p>`;
+ el.style.display='block';if(id=='pk'){$('a1').onclick=()=>eat('bun');$('a2').onclick=()=>eat('fruit');$('a3').onclick=()=>eat('gourd')}}
+function eat(k){if(!S.bag[k])return;S.bag[k]--;if(k=='bun'){S.hunger=Math.min(100,S.hunger+40);S.hp=Math.min(100,S.hp+4);toast('Healthy! Vegetables give your body vitamins.')}
+ if(k=='fruit'){S.hunger=Math.min(100,S.hunger+30);S.energy-=3;S.junk=(S.junk||0)+1;toast('Sweet, but you will be hungry again soon.')}
+ if(k=='gourd'){S.thirst=Math.min(100,S.thirst+35);toast('Water helps your brain think clearly.')}panel('pk');panel('pk')}
+// === FUN: SOUND, FIREWORKS, RED ENVELOPES, LANTERN BOAT ===
+let AC,riding=0,mute=0;
+function snd(f,d=.15,ty='sine',vol=.12){if(mute)return;try{AC=AC||new AudioContext();if(AC.state=='suspended')AC.resume();const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(vol,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+const PENT=[262,294,330,392,440,523,587,659];
+const chime=()=>[0,1,2].forEach(i=>setTimeout(()=>snd(PENT[3+i],.35,'triangle'),i*90));
+const gong=()=>{snd(110,1.5,'triangle',.25);snd(165,1.2,'sine',.15)};
+setInterval(()=>{if(!paused&&!inDlg&&AC&&R()<.55)snd(PENT[Math.floor(R()*8)]/2,1.4,'sine',.035)},650); // soft pentatonic music
+const PN=500,pg=new THREE.BufferGeometry(),pp=new Float32Array(PN*3),pv=new Float32Array(PN*3),pl=new Float32Array(PN);for(let i=0;i<PN;i++)pp[i*3+1]=-100;
+pg.setAttribute('position',new THREE.BufferAttribute(pp,3));const pts=new THREE.Points(pg,new THREE.PointsMaterial({color:0xffd24a,size:.3,transparent:true,depthWrite:false}));pts.frustumCulled=false;scene.add(pts);let pIdx=0;
+function burst(x,y,z,n=40,spd=6){for(let k=0;k<n;k++){const i=pIdx++%PN,a=R()*6.28,b=R()*3.14-1.57;pp.set([x,y,z],i*3);pv.set([Math.cos(a)*Math.cos(b)*spd*R(),Math.sin(b)*spd*R()+2,Math.sin(a)*Math.cos(b)*spd*R()],i*3);pl[i]=1+R()}}
+const envMat=new THREE.MeshStandardMaterial({color:0xd8141c,emissive:0xff2200,emissiveIntensity:.8,roughness:.4}),envs=[];
+for(let i=0;i<30;i++){let x,z;do{x=(R()-.5)*200;z=-65+R()*125}while(solids.some(s=>Math.abs(x-s.x)<s.hw+1.5&&Math.abs(z-s.z)<s.hd+1.5));const m=new THREE.Mesh(new THREE.BoxGeometry(.5,.75,.08),envMat);m.position.set(x,1.1,z);scene.add(m);envs.push(m)}
+const boat=new THREE.Group();{const hull=new THREE.Mesh(new THREE.BoxGeometry(2.4,.7,5),M.wood),bow=new THREE.Mesh(new THREE.ConeGeometry(1.2,2,4),M.wood),lg=new THREE.Mesh(new THREE.SphereGeometry(.7,14,12),M.lant),pole=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1.8),M.wood);
+ hull.castShadow=true;bow.rotation.x=-Math.PI/2;bow.position.set(0,0,-3.4);lg.scale.y=1.3;lg.position.set(0,2.4,.8);pole.position.set(0,1.4,.8);boat.add(hull,bow,lg,pole)}
+boat.position.set(0,.45,69);boat.userData={h:0,s:0};scene.add(boat);const mei=person(0x2a4a9a,false);mei.visible=false;boat.add(mei);mei.position.set(0,.4,1.2);
+function ride(){if(inDlg||paused)return;if(riding){riding=0;mei.visible=false;boat.userData.s=0;cam.position.set(Math.max(-40,Math.min(40,boat.position.x)),1.5,62);cam.fov=70;toast('You hopped off the boat.');return}
+ if(Math.hypot(cam.position.x-boat.position.x,cam.position.z-boat.position.z)<7){riding=1;mei.visible=true;chime();toast('Lantern Boat! W go · A/D steer · Shift boost · F get off')}else toast('Walk to the glowing Lantern Boat on the river bank, then press F.')}
+// === LOSE / DIE / REVIVE ===
+const TIPS={cold:'You got too cold. Buy a padded coat, stay dry, go indoors or warm up by a fire.',heat:'You overheated. Rest in the shade and drink cool water.',thirst:'You ran out of water. Drink often and refill your gourd at wells.',hunger:'You ran out of food. Eat healthy food like steamed buns and dumplings.'};
+function die(){if(inDlg)return;S.hp=1;S.lives=(S.lives??3)-1;inDlg=1;riding=0;mei.visible=false;ctrl.unlock();snd(130,1.2,'sawtooth',.08);
+ const tip=TIPS[S.cause||'cold'],b=$('dbtn');$('dth').style.display='flex';
+ if(S.lives>0){$('dt1').textContent='😵 You fainted...';$('dt2').innerHTML=tip+'<br><br>Kind villagers carry you to the inn. Lives left: <b>'+S.lives+' 🏮</b>';b.textContent='Revive at the inn (−20 wen)';b.onclick=revive}
+ else{$('dt1').textContent='Game over';$('dt2').textContent='Nian chuckles: "Even a hero needs rest, water and warm clothes!" '+tip;b.textContent='Try again';b.onclick=()=>{try{const sv=JSON.parse(localStorage.getItem(SAVE));if(sv){sv.lives=3;localStorage.setItem(SAVE,JSON.stringify(sv))}}catch(e){}location.reload()}}}
+function revive(){$('dth').style.display='none';Object.assign(S,{hp:60,thirst:60,hunger:60,energy:70,bt:50,cause:null});S.coins=Math.max(0,S.coins-20);S.t+=240;cam.position.set(28,1.5,-17);vy=0;
+ inDlg=0;paused=0;ctrl.lock();chime();toast('You woke up at the inn. Drink, eat and dress warmly! Lives left: '+S.lives)}
+// === IMPOSTER MODE (Among Us style, friendly "faint" version) ===
+const AM={on:0,bots:[],prog:0,goal:20,tasks:0,saves:3,down:0,out:0,cd:12,witness:null,saw:0,repT:0,role:'crew',over:0,met:0};
+const BN=[['Red',0xd32f2f],['Blue',0x1976d2],['Green',0x388e3c],['Yellow',0xfbc02d],['Pink',0xec407a],['Orange',0xf57c00]];
+function label(t){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 40px sans-serif';g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=6;g.textAlign='center';g.strokeText(t,128,46);g.fillText(t,128,46);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));sp.scale.set(2,.5,1);sp.position.y=2.2;return sp}
+const nurse=person(0xf5f5f5,false);nurse.add(label('Nurse Lan'));nurse.visible=false;
+const near=(o,x,z)=>Math.hypot(o.position.x-x,o.position.z-z);
+$('kbtn').onclick=()=>amKill();addEventListener('mousedown',e=>{if(e.button==0&&ctrl.isLocked&&AM.on&&AM.role=='imposter')amKill()});
+$('amb').onclick=()=>{paused=0;$('start').style.display='none';amStart()};
+function amStart(){AM.on=1;AM.role=R()<1/7?'imposter':'crew'; // 1 imposter among 7 players (you + 6 bots)const ii=Math.floor(R()*6);AM.goal=AM.role=='crew'?20:18;
+ BN.forEach((b,i)=>{const m=person(b[1],false);m.position.set((R()-.5)*8,0,15+R()*25);m.add(label(b[0]));AM.bots.push({name:b[0],m,alive:1,down:0,dt:0,imp:AM.role=='crew'&&i==ii,tg:[0,30],tt:0,cd:25+R()*15,tp:R()*20,tk:0})});
+ nurse.visible=true;nurse.position.set(0,0,50);stor.on=0;npcs.forEach(n=>{n.th.on=0;n.told=1;n.q.visible=false});itemMesh.forEach((m,i)=>{m.visible=false;things.find(t=>t.mesh===m).on=0});fake.visible=false;things.find(t=>t.mesh===fake).on=0;$('am').style.display='block';
+ [[3,-30,'Hang the lanterns'],[-3,-5,'Fix the festival drum'],[4,12,'Paste the red couplets'],[-4,28,'Sort the copper coins'],[8,45,'Read the lantern riddle']].forEach(t=>{const m=box(.9,.9,.9,t[0],.7,t[1],new THREE.MeshStandardMaterial({color:0xffd24a,emissive:0xffaa00,emissiveIntensity:1}));const th=thing(t[0],t[1],'E: Task - '+t[2],()=>amTask(th,m,t[2]),m)});
+ inDlg=1;ctrl.unlock();$('dth').style.display='flex';$('dv').innerHTML='';$('dt1').textContent=AM.role=='crew'?'You are a CREWMATE':'You are the IMPOSTER';
+ $('dt2').textContent=AM.role=='crew'?'Finish your 5 glowing tasks (they teach Chinese culture!). If you see someone make a friend faint, go near the fainted player and press R to REPORT. Nurse Lan can wake fainted friends up (3 times). Vote out the Imposter!':'Press Q near a crew bot to make them faint (every 20 seconds). Do not get caught! Do fake tasks and blend in. You win when almost everyone has fainted. Nurse Lan may wake them up!';
+ $('dbtn').style.display='';$('dbtn').textContent='Begin';$('dbtn').onclick=()=>{$('dth').style.display='none';inDlg=0;ctrl.lock()};shuffleReveal()}
+function amTask(th,m,txt){if(AM.down||AM.over)return;if(AM.role=='imposter'){toast('😏 Fake task done... look busy!');th.on=0;m.material.color.set(0x888888);m.material.emissiveIntensity=0;return}
+ cutscene(null,async()=>{await say('Task',txt+'! Answer to finish it.',1);if(await quiz('Task',1)){th.on=0;m.material.color.set(0x44cc66);m.material.emissive.set(0x00aa33);AM.prog++;AM.tasks++;chime();toast('Task done! '+AM.tasks+'/5')}})}
+function fell(b){b.down=1;b.dt=0;b.m.rotation.z=1.5;b.m.position.y=.3}
+function amSeen(imp,x,z){if(AM.role=='crew'&&!AM.down&&near(cam,imp.m.position.x,imp.m.position.z)<14&&near(cam,x,z)<14){AM.witness=imp.name;toast('👀 You saw '+imp.name+' make someone faint! Go near them and press R to REPORT!');snd(660,.3,'square',.1)}}
+function faintMe(b){AM.down=1;AM.dx=cam.position.x;AM.dz=cam.position.z;$('vig').style.background='#000b';toast('💫 You fainted! Nurse Lan is coming...')}
+function amKill(){if(!AM.on||AM.role!='imposter'||AM.cd>0||AM.down||AM.over||inDlg)return;let v=null,bd=3.5;AM.bots.forEach(b=>{const d=near(cam,b.m.position.x,b.m.position.z);if(b.alive&&!b.down&&d<bd){bd=d;v=b}});if(!v){toast('Get close to a crew bot first.');return}
+ AM.cd=20;fell(v);snd(150,.4,'sawtooth',.12);toast('💫 '+v.name+' fainted! Run away before someone reports it!');
+ if(AM.bots.some(b=>b!==v&&b.alive&&!b.down&&near(b.m,v.m.position.x,v.m.position.z)<10&&R()<.6)){AM.saw=1;AM.repT=2.5}}
+function amReport(){if(!AM.on||AM.down||AM.over||inDlg)return;const nb=AM.bots.find(b=>b.down&&b.alive&&near(cam,b.m.position.x,b.m.position.z)<9);if(nb)meeting('You',nb.name);else toast('No fainted player nearby to report.')}
+function amEnd(crewWin,msg){$('kbtn').style.display='none';AM.over=1;inDlg=1;ctrl.unlock();const w=(crewWin&&AM.role=='crew')||(!crewWin&&AM.role=='imposter');$('dth').style.display='flex';$('dv').innerHTML='';$('vig').style.background='';
+ $('dt1').textContent=w?'🎉 You win!':'😢 You lose';const imp=AM.bots.find(b=>b.imp);$('dt2').textContent=msg+(imp?' The Imposter was '+imp.name+'.':' The Imposter was YOU.');$('dbtn').style.display='';$('dbtn').textContent='Play again';$('dbtn').onclick=()=>{try{sessionStorage.setItem('cnyAgain','1')}catch(e){}location.reload()}}
+function meeting(by,who){if(AM.met||AM.over)return;AM.met=1;inDlg=1;ctrl.unlock();snd(220,.7,'square',.12);
+ AM.bots.forEach(b=>{if(b.down&&b.alive){b.alive=0;b.m.visible=false}});if(AM.down)AM.out=1;
+ const cand=AM.bots.filter(b=>b.alive),imp=AM.bots.find(b=>b.imp);const dv=$('dv');dv.innerHTML='';$('dbtn').style.display='none';
+ $('dth').style.display='flex';$('dt1').textContent='🚨 Emergency meeting!';
+ $('dt2').textContent=by+' found '+who+' fainted.'+(AM.witness&&!AM.down?' You saw '+AM.witness+' near them!':'')+' Who is the Imposter? Vote!';
+ const done=pv=>{dv.innerHTML='';const t={},add=n=>t[n]=(t[n]||0)+1;if(pv)add(pv);const names=cand.map(b=>b.name).concat(AM.out?[]:['Mei']);
+  cand.forEach(b=>{if(b.down)return;let v;if(b.imp)v=R()<.5?'Mei':null;else if(AM.role=='imposter'&&AM.saw&&R()<.8)v='Mei';else if(imp&&imp.alive&&R()<.35)v=imp.name;
+   if(!v||v==b.name){const o=names.filter(n=>n!==b.name);v=o[Math.floor(R()*o.length)]}if(v&&R()>.15)add(v)});
+  let top=null,mx=0,tie=0;for(const k in t){if(t[k]>mx){mx=t[k];top=k;tie=0}else if(t[k]==mx)tie=1}
+  let msg='No one was sent home (tie or skipped).',res=null;
+  if(top&&!tie){if(top=='Mei'){msg='Mei was sent home by vote!';res=AM.role=='imposter'?'caught':'home'}else{const b=AM.bots.find(x=>x.name==top);b.alive=0;b.m.visible=false;msg=top+' was sent home. '+(b.imp?top+' WAS the Imposter!':top+' was NOT the Imposter...');if(b.imp)res='win'}}
+  $('dt2').textContent=msg;$('dbtn').style.display='';$('dbtn').textContent='Continue';
+  $('dbtn').onclick=()=>{$('dth').style.display='none';if(res=='win')return amEnd(true,'The Imposter was found!');if(res=='caught')return amEnd(true,'You were caught!');if(res=='home')return amEnd(false,'You were sent home by mistake.');
+   AM.met=0;AM.witness=null;AM.saw=0;AM.repT=0;AM.cd=Math.max(AM.cd,10);AM.bots.forEach(b=>{if(b.imp)b.cd=Math.max(b.cd,15)});inDlg=0;ctrl.lock()}};
+ if(AM.out||AM.down)done(null);else{cand.forEach(b=>{const bt=document.createElement('button');bt.textContent='Vote '+b.name;bt.onclick=()=>done(b.name);dv.appendChild(bt)});const sk=document.createElement('button');sk.textContent='Skip vote';sk.onclick=()=>done(null);dv.appendChild(sk)}}
+function amUpdate(dt){if(AM.over)return;{const w=performance.now()/1000;story.position.x=Math.sin(w*.12)*7;story.position.z=32+Math.cos(w*.1)*10;story.rotation.y=Math.atan2(Math.cos(w*.12)*.84,-Math.sin(w*.1)*1)}if(AM.met)return;S.hp=100;S.thirst=S.hunger=S.energy=100;S.bt=50;AM.cd-=dt;const tt=performance.now()/1000;
+ AM.bots.forEach((b,i)=>{if(!b.alive)return;const p=b.m.position;if(b.down){b.dt+=dt;return}
+  b.tt-=dt;if(b.tt<=0){b.tt=4+R()*5;b.tg=[(R()-.5)*16,-35+R()*100]}let tx=b.tg[0],tz=b.tg[1];
+  if(b.imp){b.cd-=dt;if(b.cd<10){let v=null,bd=99;AM.bots.forEach(o=>{if(o!==b&&o.alive&&!o.down){const d=near(o.m,p.x,p.z);if(d<bd){bd=d;v=o}}});if(!AM.down&&AM.role=='crew'){const d=near(cam,p.x,p.z);if(d<bd){bd=d;v='me'}}
+   if(v){const q=v=='me'?cam.position:v.m.position;tx=q.x;tz=q.z;if(bd<2.2&&b.cd<=0){b.cd=35;if(v=='me')faintMe(b);else{amSeen(b,q.x,q.z);fell(v)}}}}}
+  const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);if(d>.6){p.x+=dx/d*2.4*dt;p.z+=dz/d*2.4*dt;b.m.rotation.y=Math.atan2(dx,dz);p.y=Math.abs(Math.sin(tt*5+i))*.05}
+  if(!b.imp){b.tp+=dt;if(b.tp>25&&b.tk<3){b.tp=0;b.tk++;AM.prog++}
+   if(!AM.repT){const body=AM.bots.find(o=>o.down&&o.alive&&o.dt>7&&near(o.m,p.x,p.z)<6);if(body)meeting(b.name,body.name)}}});
+ if(AM.met)return;
+ if(AM.repT>0){AM.repT-=dt;if(AM.repT<=0){const v=AM.bots.find(o=>o.down&&o.alive);if(v)meeting('A crewmate',v.name)}}
+ if(AM.met)return;
+ let tg=AM.bots.find(o=>o.down&&o.alive&&AM.saves>0),tx=0,tz=45;const np=nurse.position;
+ if(tg){tx=tg.m.position.x;tz=tg.m.position.z}else if(AM.down&&!AM.out&&AM.saves>0){tx=AM.dx;tz=AM.dz;tg='me'}
+ const nx=tx-np.x,nz=tz-np.z,nd=Math.hypot(nx,nz);
+ if(nd>1.4){np.x+=nx/nd*6*dt;np.z+=nz/nd*6*dt;nurse.rotation.y=Math.atan2(nx,nz)}
+ else if(tg&&AM.saves>0){AM.saves--;if(tg=='me'){AM.down=0;cam.position.y=1.5;$('vig').style.background='';toast('💚 Nurse Lan woke you up! Saves left: '+AM.saves)}else{tg.down=0;tg.m.rotation.z=0;tg.m.position.y=0;toast('💚 Nurse Lan woke up '+tg.name+'! Saves left: '+AM.saves)}chime()}
+ if(AM.down)cam.position.set(AM.dx,.35,AM.dz);
+ const crew=AM.bots.filter(b=>!b.imp&&b.alive&&!b.down).length+(AM.role=='crew'&&!AM.down?1:0);
+ if(AM.prog>=AM.goal)amEnd(true,'All the tasks are finished! Crew wins! 🎉');else if(crew<=2)amEnd(false,'Almost everyone has fainted. The Imposter wins!');
+ {const kb=$('kbtn');kb.style.display=AM.role=='imposter'?'block':'none';kb.textContent=AM.cd>0?'💫 Faint ('+Math.ceil(AM.cd)+'s)':'💫 FAINT! (Q or click)';kb.style.opacity=AM.cd>0?.5:1}
+ $('am').innerHTML='Role: <b>'+AM.role.toUpperCase()+'</b><br>Team tasks: '+AM.prog+'/'+AM.goal+'<br>Your tasks: '+AM.tasks+'/5<br>💚 Nurse saves: '+AM.saves+(AM.role=='imposter'?'<br>[Q] Make faint: '+(AM.cd>0?Math.ceil(AM.cd)+'s':'READY'):'')+'<br>[R] Report'+(AM.down?'<br>💤 You fainted...':'')}
+// === ROLE SHUFFLE, PLAYER COLOUR, ARMS AND MOUSE SWAY ===
+const MC=[['Purple',0x8e24aa],['Cyan',0x00acc1],['White',0xeeeeee],['Brown',0x6d4c41],['Lime',0xaeea00],['Teal',0x00897b]],myCol=MC[Math.floor(R()*6)];
+const hexc=c=>'#'+c.toString(16).padStart(6,'0');
+const ODDS='<div style="font-size:16px;margin-bottom:10px">🎲 Chance you are the Imposter: <b>1 in 7 (about 14%)</b><br><span style="font-size:24px"><span style="color:#ff4444">●</span> ○ ○ ○ ○ ○ ○</span></div>';
+function shuffleReveal(){const b=$('dbtn'),f=$('dt2'),h=$('dt1'),fin=f.textContent,title=h.textContent;b.style.display='none';let n=0;
+ const iv=setInterval(()=>{n++;const c=MC[Math.floor(R()*6)],r=R()<.5?'CREWMATE':'IMPOSTER';h.textContent='🔀 '+r+'?';h.style.color=r=='IMPOSTER'?'#ff5555':'#7fd7ff';f.innerHTML=ODDS+'Your colour: <b style="color:'+hexc(c[1])+'">'+c[0]+'</b>';snd(300+R()*500,.06,'square',.05);
+  if(n>=28){clearInterval(iv);h.style.color=AM.role=='crew'?'#7fd7ff':'#ff5555';h.textContent=title;f.innerHTML=ODDS+'Your colour: <b style="color:'+hexc(myCol[1])+'">'+myCol[0]+'</b><br><br>'+fin;b.style.display='';chime()}},90)}
+const SW={x:0,y:0,p:0,b:0,lx:0,lz:0};let mdx=0,mdy=0;addEventListener('mousemove',e=>{if(ctrl.isLocked){mdx+=e.movementX;mdy+=e.movementY}});
+const arms=new THREE.Group();{const sl=new THREE.MeshStandardMaterial({color:myCol[1],roughness:.8}),sk=new THREE.MeshStandardMaterial({color:0xe3b48a,roughness:.7});
+ for(const sx of[-1,1]){const a=new THREE.Mesh(new THREE.BoxGeometry(.11,.11,.5),sl);a.position.set(sx*.32,-.34,-.5);a.rotation.set(.15,sx*-.2,0);const h=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),sk);h.position.set(sx*.28,-.33,-.78);arms.add(a,h)}}arms.visible=false;cam.add(arms);
+// === CUTSCENE / DIALOGUE ===
+function toast(s){$('toast').textContent=s;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').textContent='',4000)}
+function speak(n,t,p=1){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.pitch=p;u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
+function say(n,t,p){return new Promise(res=>{$('nm').textContent=n;$('txt').textContent='';$('ch').innerHTML='';$('dlg').style.display='block';speak(n,t,p);let i=0;const iv=setInterval(()=>{$('txt').textContent=t.slice(0,++i);if(i>=t.length)clearInterval(iv)},25);
+ const done=()=>{clearInterval(iv);$('txt').textContent=t;removeEventListener('keydown',kd);$('dlg').removeEventListener('click',done);res()};const kd=e=>{if(e.code=='Enter'||e.code=='Space'||e.code=='Tab'){e.preventDefault();done()}};
+ setTimeout(()=>{addEventListener('keydown',kd);$('dlg').addEventListener('click',done)},200)})}
+function choose(opts,timer=15){return new Promise(res=>{$('ch').innerHTML='';let n=timer;const fin=v=>{clearInterval(iv);removeEventListener('keydown',kd);res(v)};
+ opts.forEach((o,i)=>{const b=document.createElement('button');b.textContent=(i+1)+'. '+o;b.onclick=()=>fin(i);$('ch').appendChild(b)});
+ const kd=e=>{const k=+e.key;if(k>=1&&k<=opts.length)fin(k-1)};addEventListener('keydown',kd);
+ const tm=document.createElement('div');tm.style.marginTop='6px';$('ch').appendChild(tm);const iv=setInterval(()=>{tm.textContent='⏳ '+(--n);if(n<=0)fin(-1)},1000);tm.textContent='⏳ '+n})}
+async function cutscene(target,fn){clr();inDlg=1;document.body.classList.add('cut');ctrl.unlock();const sp=cam.position.clone(),sq=cam.quaternion.clone();
+ if(target){const tp=target.position.clone(),hp=sp.clone();const mid=hp.clone().add(tp).multiplyScalar(.5);const side=new THREE.Vector3(tp.z-hp.z,0,hp.x-tp.x).normalize().multiplyScalar(2.2);cam.position.set(mid.x+side.x,1.7,mid.z+side.z);cam.lookAt(tp.x,1.5,tp.z);target.lookAt(hp.x,0,hp.z)}
+ try{await fn()}finally{$('dlg').style.display='none';document.body.classList.remove('cut');cam.position.copy(sp);cam.quaternion.copy(sq);inDlg=0;toast('Walk with WASD. Click the screen to turn the view with the mouse.')}}
+const greet=()=>['Hello, little one!','Hello, young traveller!'][0];
+async function intro(){await cutscene(null,async()=>{await say('Narrator','On New Year\'s Eve, Mei lights an old red lantern at the festival... and the world fills with golden light.',1);await say('Narrator','Mei wakes up in Shanghai in the year 1560, the Ming dynasty. Everything is lantern-red, and there is nothing modern here but Mei\'s school bag, ID card and watch.',1);await say('Mei','Wow! In my time there are skyscrapers across this river!',1.2)})}
+// === MISSION 1: THE LEGEND OF NIAN ===
+const Q=[["Which colour was Nian afraid of?",["Red","Blue","White"],0],["Yu Garden in Shanghai was first built in which year?",["1559","1259","1859"],0],["Which dynasty built Shanghai's city wall in 1553?",["Ming","Tang","Qin"],0],["Another name for Chinese New Year is...",["Spring Festival","Autumn Festival","Boat Festival"],0],["In old times, firecrackers were made by burning...",["Bamboo","Rice","Silk"],0],["The new year that begins on 6 February 2027 is the Year of the...",["Goat","Rat","Horse"],0],["The Lantern Festival is on which day of the first lunar month?",["15th","1st","30th"],0],["Ancient Chinese copper coins had which shape?",["Round with a square hole","Square","Triangle"],0]];
+function ask(extra){const q=Q[Math.floor(R()*Q.length)],c=q[1][q[2]],sh=q[1].map((o,i)=>[o,i]).sort(()=>R()-.5);return {text:q[0],opts:sh.map(s=>s[0]),ok:sh.findIndex(s=>s[1]==q[2]),hint:'Think about the Folktale Card and what you learned in Shanghai!'}}
+async function quiz(name,p){for(;;){const q=ask();await say(name,q.text,p);const a=await choose(q.opts,30);if(a==q.ok){S.fort+=5;return true}await say(name,'Not quite. '+q.hint,p)}}
+async function storyteller(){await cutscene(story,async()=>{const p=.9;
+ if(S.mission==0){await say('Old Storyteller','Long ago, a creature called Nian came every New Year\'s Eve to frighten the villagers.',p);await say('Old Storyteller','Then they discovered Nian was afraid of the colour red, loud noises and bright lights.',p);await say('Old Storyteller','That is why we hang red couplets, light lanterns and beat the festival drum! Please find those three things, young traveller. Ask around: not everyone tells the truth.',p);
+  await say('Folktale Card','The Legend of Nian explains why families use red decorations, lanterns and firecrackers at Chinese New Year (the Spring Festival).',1);await say('Fact Card','Yu Garden was first built in 1559 in the Ming dynasty. The town of Shanghai built its city wall in 1553.',1);S.mission=1;S.clues.push('Mission: find red couplets, red lanterns and a festival drum.')}
+ else if(S.mission==1&&S.items.every(x=>x)){await say('Old Storyteller','You found them all! Nian was big, clumsy and a bit silly, and it ran away laughing, promising to return next year.',p);
+  if(await quiz('Old Storyteller',p)){await say('Old Storyteller','Remember: kindness is the best New Year\'s gift.',p);await say('Nian','Hmm-hmm! I\'ll be back at the Great Wall... Ha ha ha!',.6);S.mission=2;S.done=1;S.grade=8;S.coins+=50;S.lives=Math.min(5,(S.lives??3)+1);save();gong();for(let k=0;k<8;k++)setTimeout(()=>burst(cam.position.x+(R()-.5)*14,5+R()*6,cam.position.z+(R()-.5)*14,60,8),k*350);await say('Narrator','You grew up! Mei is now in Grade 8. (Next: Chengdu, "Ma Liang and the Magic Paintbrush". Coming soon!)',1)}}
+ else await say('Old Storyteller',S.mission>=2?'Happy New Year! Chengdu awaits you... coming soon!':'Bring me the three story items first. Listen to the clues!',p)})}
+async function pick(i){if(S.mission<1){toast('Talk to the Old Storyteller first.');return}if(S.items[i])return;await cutscene(null,async()=>{await say('Mei','I found the '+itemNames[i]+'!',1.2);if(await quiz('Mei',1.2)){S.items[i]=1;itemMesh[i].visible=false;things.find(t=>t.mesh===itemMesh[i]).on=0;S.coins+=10;chime();burst(itemPos[i][0],1.5,itemPos[i][1],60,6);toast('Story item found! +10 wen')}})}
+async function talk(n){await cutscene(n.m,async()=>{const p=n.pitch;if(!n.told)await say(n.name,greet()+' You wear strange clothes! Where do you come from?',p);else await say(n.name,'Ah, you again, Mei!',p);
+ if(n.i>=3&&!n.tr){await say(n.name,'Chinese New Year is also called the Spring Festival. Families gather, share dumplings and hang red lanterns for luck!',p);S.fort+=2;n.told=1;n.q.visible=false;return}
+ const c=await choose(['Let me help you, please. (kind)','Can you tell me more about the legend? (curious)',"I don't have time. Just tell me where it is. (hurried)",'Challenge: I think you are not telling the truth!']);
+ if(c==0){S.fort+=8;S.honour.k++}else if(c==1){S.fort+=3;S.honour.c++}else if(c==2||c==-1){S.fort-=5;S.honour.r++}
+ if(c==3){const real=n.tr;if(real){const q=ask();await say(n.name,'A challenge? '+q.text,p);const a=await choose(q.opts,30);if(a==q.ok){await say(n.name,'Oh dear! You caught me! My disguise goes poof! Here is the real clue...',.5);S.tokens++;S.fort+=8;S.clues.push(n.name+' (trickster, caught!): the three items are near the pond, the inn and the market.');n.q.visible=false;n.told=1;return}await say(n.name,'Ha ha! No, no. Off you go!',p);return}
+  await say(n.name,'Oh... that makes me sad. I only tell what I know.',p);S.fort-=3;await say('Mei','I am sorry, I should not have doubted you.',1.2);S.fort+=1;return}
+ let txt;if(n.tr){txt='I saw something red on the east bank, near that red box by the river road!';S.clues.push(n.name+': "'+txt+'"')}else{const k=n.i;txt=clueTrue[k][c==2||c==-1?1:0];S.clues.push(n.name+': "'+txt+'"')}
+ await say(n.name,(c==2||c==-1)?'Hmph. '+txt:txt,p);n.told=1;if(!n.tr)n.q.visible=false})}
+// === HUD / SURVIVAL / TIME ===
+const SH=['Rat','Ox','Tiger','Rabbit','Dragon','Snake','Horse','Goat','Monkey','Rooster','Dog','Pig'];
+function btName(){return S.bt<15?'Freezing':S.bt<35?'Cold':S.bt<65?'Comfortable':S.bt<85?'Warm':'Overheating'}
+let nearest=null;function interact(){if(nearest&&!inDlg&&!AM.down)nearest.act()}
+function hud(h,m,tmp){$('clock').innerHTML=`⌚ <b>${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}</b> ${h>=6&&h<18?'☀':'🌙'} · Day ${S.day}<br>Year ${1560+(S.grade-7)} (Ming) · ${tmp|0}°C<br>Hour of the ${SH[Math.floor(((h+1)%24)/2)]}`;
+ $('meters').innerHTML=`❤ ${S.hp|0} 💧 ${S.thirst|0} 🍚 ${S.hunger|0} ⚡ ${S.energy|0} 🌡 ${btName()}<br>🏮 Lives ${S.lives??3} · 🪙 ${S.coins} wen · ☯ Fortune ${S.fort|0} · Truth Tokens ${S.tokens}`;
+ $('info').innerHTML=`Grade ${S.grade} · Mission ${S.done}/6<br>🧧 ${S.env||0}/30 · Zodiac 0/12 · ${S.mission<1?'Talk to the Old Storyteller':S.mission==1?'Find: couplets '+(S.items[0]?'✔':'•')+' lanterns '+(S.items[1]?'✔':'•')+' drum '+(S.items[2]?'✔':'•'):'Mission 1 complete!'}`;
+ $('vig').style.boxShadow=S.bt<25?'inset 0 0 120px #5af':S.bt>80?'inset 0 0 120px #f93':'none'}
+// === MAIN LOOP ===
+const clk=new THREE.Clock();let hudT=0,wxTimer=0;const v=new THREE.Vector3();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clk.getDelta(),.1);
+ if(!paused&&!inDlg){S.t+=dt;const gh=S.t/60%24;
+  // move
+  const grow=1+.03*(S.grade-7),sp=(keys.ShiftLeft?10:5)*grow*(S.energy<15||S.bt<15?.6:1);let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0);const o=cam.position.clone();
+  if(f||r){const fw=new THREE.Vector3();cam.getWorldDirection(fw);fw.y=0;fw.normalize();const rt=new THREE.Vector3(-fw.z,0,fw.x);cam.position.addScaledVector(fw,f*sp*dt).addScaledVector(rt,r*sp*dt)}
+  vy-=22*dt;cam.position.y+=vy*dt;const eye=1.5+.03*(S.grade-7);if(cam.position.y<eye){cam.position.y=eye;vy=0;if(keys.Space)vy=8}
+  for(const s of solids)if(Math.abs(cam.position.x-s.x)<s.hw+.4&&Math.abs(cam.position.z-s.z)<s.hd+.4){cam.position.x=o.x;cam.position.z=o.z}
+  const tf=((keys.ShiftLeft&&(f||r))||riding)?78:70;cam.fov+=(tf-cam.fov)*dt*6;cam.updateProjectionMatrix();
+  if(riding){const b=boat.userData,tur=(keys.KeyA?1:0)-(keys.KeyD?1:0);b.h+=tur*1.8*dt;b.s+=((keys.KeyW?(keys.ShiftLeft?24:13):keys.KeyS?-4:0)-b.s)*dt*1.5;
+   boat.position.x=Math.max(-280,Math.min(280,boat.position.x-Math.sin(b.h)*b.s*dt));boat.position.z=Math.max(69,Math.min(128,boat.position.z-Math.cos(b.h)*b.s*dt));
+   boat.rotation.y=b.h;boat.rotation.z=-tur*.08*Math.min(1,Math.abs(b.s)/10);boat.position.y=.45+Math.sin(performance.now()/400)*.06;
+   cam.position.set(boat.position.x+Math.sin(b.h)*9,4.2,boat.position.z+Math.cos(b.h)*9);cam.lookAt(boat.position.x,1.8,boat.position.z);if(Math.abs(b.s)>6&&R()<.3)burst(boat.position.x,.6,boat.position.z,2,1.5)}
+  const tn=performance.now()/1000;
+  envs.forEach(e=>{if(!e.visible)return;e.rotation.y=tn*2;e.position.y=1.1+Math.sin(tn*3+e.position.x)*.15;
+   if(!riding&&Math.hypot(e.position.x-cam.position.x,e.position.z-cam.position.z)<1.8){e.visible=false;S.env=(S.env||0)+1;const g=3+Math.floor(R()*5);S.coins+=g;S.fort+=1;snd(880,.12,'triangle');snd(1320,.2,'triangle');burst(e.position.x,1.3,e.position.z,18,3);
+    const bonus=S.env%10==0;toast('🧧 Red envelope! +'+g+' wen'+(bonus?'  ·  BONUS! +20 wen':''));
+    if(bonus){S.coins+=20;S.lives=Math.min(5,(S.lives??3)+1);toast('🧧 BONUS! +20 wen and an extra life 🏮');chime();for(let k=0;k<4;k++)setTimeout(()=>burst(cam.position.x+(R()-.5)*8,6+R()*4,cam.position.z+(R()-.5)*8,50,7),k*250)}}});
+  itemMesh.forEach((m,i)=>{if(m.visible){m.rotation.y+=dt*2;m.position.y=.9+Math.sin(tn*3+i)*.2}});
+  // sky and light
+  const ang=(gh-6)/24*Math.PI*2,el=Math.sin(ang),dayF=Math.max(0,Math.min(1,el*3+.3));
+  const sd=new THREE.Vector3(Math.cos(ang),el,.3).normalize();sky.material.uniforms.sunPosition.value.copy(sd);const u=sky.material.uniforms;u.turbidity.value=6;u.rayleigh.value=.5+dayF*1.5;u.mieCoefficient.value=.005;u.mieDirectionalG.value=.8;
+  sun.position.copy(cam.position).addScaledVector(el>0?sd:sd.clone().multiplyScalar(-1),120);sun.position.y=Math.abs(sun.position.y-cam.position.y)+10;sun.target.position.copy(cam.position);
+  sun.color.set(el>0?(el<.3?0xffb070:0xfff2dd):0x8fa8ff);sun.intensity=el>0?.4+2*Math.min(1,el*2):.25;hemi.intensity=.12+.55*dayF;ren.toneMappingExposure=.55+.5*dayF;
+  M.lant.emissiveIntensity=.3+(1-dayF)*3;
+  scene.fog.color.setHSL(.58,.25,.1+.55*dayF);scene.fog.density=.005+wx*.01;
+  // weather
+  wxTimer-=dt;if(wxTimer<=0){wxTimer=60+R()*90;wxT=R()<.35?1:0}wx+=(wxT-wx)*dt*.2;rain.visible=wx>.15;rain.material.opacity=Math.min(.7,wx);
+  if(rain.visible){const a=rg.attributes.position;for(let i=0;i<2400;i++){a.array[i*3+1]-=18*dt;if(a.array[i*3+1]<0)a.array[i*3+1]=25}a.needsUpdate=true;rain.position.set(cam.position.x,0,cam.position.z)}
+  // survival
+  const tmp=9+6*Math.sin((gh-9)/24*Math.PI*2)-wx*3+(S.grade>9?-4:0);const coat=S.coat?10:0;const tgt=50+(tmp+coat-14)*2.2;S.bt+=(Math.max(0,Math.min(100,tgt))-S.bt)*dt*.03;
+  S.thirst-=dt*(keys.ShiftLeft?.15:.08);S.hunger-=dt*.06*(1+(S.junk||0)*.02);S.energy-=dt*.012;if(S.bt<20||S.bt>85||S.thirst<10||S.hunger<10){S.hp-=dt*.8;S.cause=S.bt<20?'cold':S.bt>85?'heat':S.thirst<10?'thirst':'hunger'}else if(S.hp<100)S.hp+=dt*.05;
+  for(const k of['thirst','hunger','energy'])S[k]=Math.max(0,Math.min(100,S[k]));
+  if(S.hp<=0)die();
+  cam.rotation.z=(S.bt<20?Math.sin(S.t*40)*.01:0)+(riding?0:SW.x*1.2+Math.sin(SW.p*.5)*.004*SW.b);
+  hudT-=dt;if(hudT<=0){hudT=.25;hud(Math.floor(gh),Math.floor(S.t%60),tmp)}
+  // nearest interactable
+  nearest=null;let best=3.5;for(const t of things){if(!t.on)continue;const d=Math.hypot(t.x-cam.position.x,t.z-cam.position.z);if(d<best){best=d;nearest=t}}$('prompt').textContent=nearest?nearest.label:(riding?'F: Get off the boat':Math.hypot(cam.position.x-boat.position.x,cam.position.z-boat.position.z)<7?'F: Ride the Lantern Boat':'');
+  if(AM.on)amUpdate(dt);
+  // npcs wander
+  const tt=performance.now()/1000;npcs.forEach(n=>{if(!inDlg){n.m.position.x=n.home[0]+Math.sin(tt*.2+n.i)*2;n.m.position.z=n.home[1]+Math.cos(tt*.17+n.i)*2;n.m.rotation.y=Math.atan2(Math.cos(tt*.2+n.i),-Math.sin(tt*.17+n.i));n.m.position.y=Math.abs(Math.sin(tt*3+n.i))*.04;n.th.x=n.m.position.x;n.th.z=n.m.position.z;n.q.visible=!n.told&&gh>=6&&gh<22}n.m.visible=gh>=6&&gh<22||true});
+  (lanterns.boats||[]).forEach(b=>{b.position.x+=b.userData.s*dt;if(b.position.x>150)b.position.x=-150});
+ }
+ for(let i=0;i<PN;i++){if(pl[i]>0){pl[i]-=dt;pv[i*3+1]-=6*dt;pp[i*3]+=pv[i*3]*dt;pp[i*3+1]+=pv[i*3+1]*dt;pp[i*3+2]+=pv[i*3+2]*dt}else pp[i*3+1]=-100}pg.attributes.position.needsUpdate=true;
+ {const mv=Math.hypot(cam.position.x-SW.lx,cam.position.z-SW.lz)/Math.max(dt,.001);SW.lx=cam.position.x;SW.lz=cam.position.z;const k=Math.min(1,dt*10),cl=v=>Math.max(-.08,Math.min(.08,v));
+  SW.x+=(cl(-mdx*.0007)-SW.x)*k;SW.y+=(cl(mdy*.0007)-SW.y)*k;mdx=mdy=0;const w=mv>1&&mv<30&&!riding&&!inDlg&&!paused;if(w)SW.p+=dt*Math.min(mv,10)*1.4;SW.b+=((w?1:0)-SW.b)*k;
+  arms.visible=!!AM.on&&!riding&&!inDlg&&!AM.down;arms.position.set(SW.x*.8+Math.sin(SW.p*.5)*.02*SW.b,-.02+SW.y*.5+Math.abs(Math.sin(SW.p))*.025*SW.b,0);arms.rotation.set(SW.y*.8,SW.x*1.5,SW.x*.8)}
+ ren.render(scene,cam)}
+try{if(sessionStorage.getItem('cnyAgain')){sessionStorage.removeItem('cnyAgain');paused=0;$('start').style.display='none';amStart()}}catch(e){}
+frame();
+</script></body></html>
