@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>银原子 3D 模型</title>
+<style>
+:root{--bg:#f4f6f8;--panel:#ffffff;--text:#1d2733;--sub:#5c6a79;--line:rgba(80,90,100,.35);--edge:rgba(0,0,0,.12)}
+@media (prefers-color-scheme:dark){:root{--bg:#12161b;--panel:#1b2128;--text:#e8edf2;--sub:#9aa7b4;--line:rgba(190,200,210,.3);--edge:rgba(255,255,255,.14)}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"PingFang SC","Noto Sans SC",sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px}
+main{width:100%;max-width:560px}
+h1{font-size:20px;font-weight:500;margin:0 0 4px}
+p{margin:0 0 12px;color:var(--sub);font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--sub);margin-bottom:10px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+canvas{width:100%;height:min(70vh,420px);display:block;touch-action:none;cursor:grab;background:var(--panel);border:1px solid var(--edge);border-radius:12px}
+.bar{display:flex;gap:8px;margin-top:10px;align-items:center}
+button{font:inherit;font-size:14px;padding:8px 14px;color:var(--text);background:var(--panel);border:1px solid var(--edge);border-radius:8px}
+button:active{transform:scale(.98)}
+.hint{margin-left:auto;font-size:13px;color:var(--sub)}
+</style>
+</head>
+<body>
+<main>
+<h1>银原子(Ag)3D 模型</h1>
+<p>47 个质子、61 个中子,电子层排布 2, 8, 18, 18, 1</p>
+<div class="legend">
+<span><i class="dot" style="background:#E24B4A"></i>质子 47</span>
+<span><i class="dot" style="background:#888780"></i>中子 61</span>
+<span><i class="dot" style="background:#378ADD"></i>电子 46</span>
+<span><i class="dot" style="background:#EF9F27"></i>最外层电子 1</span>
+</div>
+<canvas id="c"></canvas>
+<div class="bar">
+<button id="pp">暂停</button>
+<button id="rs">重置视角</button>
+<span class="hint">拖动旋转</span>
+</div>
+</main>
+<script>
+(function () {
+  var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  var W, H, U, dpr = window.devicePixelRatio || 1;
+
+  function size() {
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    U = Math.min(W, H) / 340 * 1.1;
+  }
+  size();
+  window.addEventListener('resize', size);
+
+  var seed = 7;
+  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+
+  var nuc = [];
+  for (var i = 0; i < 108; i++) {
+    var x, y, z;
+    do { x = rnd() * 2 - 1; y = rnd() * 2 - 1; z = rnd() * 2 - 1; } while (x * x + y * y + z * z > 1);
+    nuc.push([x * 13, y * 13, z * 13, i < 47 ? '#E24B4A' : '#888780']);
+  }
+
+  var cnt = [2, 8, 18, 18, 1];
+  var R = [26, 48, 70, 92, 116];
+  var sp = [1.6, 1.2, 0.9, 0.7, 0.5];
+  var tilt = [[0.5, 0.2], [1.1, 0.6], [0.2, 1.0], [0.9, -0.8], [0.7, 0.4]];
+
+  function rX(p, a) { var c = Math.cos(a), s = Math.sin(a); return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c]; }
+  function rY(p, a) { var c = Math.cos(a), s = Math.sin(a); return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c]; }
+  function rZ(p, a) { var c = Math.cos(a), s = Math.sin(a); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]]; }
+  function T(p, s) { return rZ(rX(p, tilt[s][0]), tilt[s][1]); }
+
+  var v0 = { x: -0.35, y: 0.5 }, v = { x: v0.x, y: v0.y };
+  function pr(p) {
+    p = rX(rY(p, v.y), v.x);
+    var z = p[2] * U, k = 600 / (600 + z);
+    return { x: W / 2 + p[0] * U * k, y: H / 2 + p[1] * U * k, z: z, k: k };
+  }
+
+  var t = 0, playing = true, dragging = false, lx = 0, ly = 0;
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--line');
+
+    for (var s = 0; s < 5; s++) {
+      ctx.beginPath();
+      for (var j = 0; j <= 72; j++) {
+        var a = j / 72 * 6.2832;
+        var q = pr(T([R[s] * Math.cos(a), 0, R[s] * Math.sin(a)], s));
+        if (j) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y);
+      }
+      ctx.stroke();
+    }
+
+    var items = [];
+    for (var i = 0; i < nuc.length; i++) {
+      var n = nuc[i], q = pr([n[0], n[1], n[2]]);
+      items.push({ x: q.x, y: q.y, z: q.z, r: 3.6 * U * q.k, c: n[3] });
+    }
+    for (var s = 0; s < 5; s++) {
+      for (var e = 0; e < cnt[s]; e++) {
+        var a = e / cnt[s] * 6.2832 + t * sp[s];
+        var q = pr(T([R[s] * Math.cos(a), 0, R[s] * Math.sin(a)], s));
+        var last = s === 4;
+        items.push({ x: q.x, y: q.y, z: q.z, r: (last ? 5.8 : 4.4) * U * q.k, c: last ? '#EF9F27' : '#378ADD' });
+      }
+    }
+
+    items.sort(function (a, b) { return b.z - a.z; });
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      ctx.beginPath();
+      ctx.arc(it.x, it.y, it.r, 0, 6.2832);
+      ctx.fillStyle = it.c;
+      ctx.fill();
+    }
+
+    if (playing && !dragging) { t += 0.016; v.y += 0.004; }
+    requestAnimationFrame(draw);
+  }
+
+  cv.addEventListener('pointerdown', function (e) {
+    dragging = true; lx = e.clientX; ly = e.clientY;
+    cv.setPointerCapture(e.pointerId);
+    cv.style.cursor = 'grabbing';
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    v.y += (e.clientX - lx) * 0.01;
+    v.x = Math.max(-1.5, Math.min(1.5, v.x + (e.clientY - ly) * 0.01));
+    lx = e.clientX; ly = e.clientY;
+  });
+  function up() { dragging = false; cv.style.cursor = 'grab'; }
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+
+  document.getElementById('pp').addEventListener('click', function () {
+    playing = !playing;
+    this.textContent = playing ? '暂停' : '播放';
+  });
+  document.getElementById('rs').addEventListener('click', function () {
+    v.x = v0.x; v.y = v0.y;
+  });
+
+  draw();
+})();
+</script>
+</body>
+</html>

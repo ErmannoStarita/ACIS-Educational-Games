@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Indian Skies - 印度飞行模拟器 | 地标建筑完整版</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Poppins', 'Segoe UI', system-ui, sans-serif;
+        }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0,0,0,0.65);
+            padding: 12px 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(5px);
+            z-index: 100;
+            pointer-events: none;
+            font-size: 14px;
+            border-left: 4px solid #ff9933;
+            font-weight: 500;
+            font-family: monospace;
+        }
+        #controls-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(8px);
+            border-radius: 20px;
+            padding: 12px 20px;
+            color: white;
+            font-size: 14px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            pointer-events: none;
+            font-family: monospace;
+            letter-spacing: 1px;
+            border-top: 1px solid #ff9933;
+            border-bottom: 1px solid #138808;
+        }
+        .stats {
+            display: flex;
+            gap: 25px;
+        }
+        .stats span {
+            color: #ffd966;
+            font-weight: bold;
+        }
+        .controls-hint {
+            display: flex;
+            gap: 20px;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 12px;
+            border-radius: 30px;
+        }
+        .controls-hint kbd {
+            background: #2c2c2c;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-weight: bold;
+            color: #ffaa33;
+            margin: 0 4px;
+        }
+        @media (max-width: 700px) {
+            .controls-hint { display: none; }
+            .stats { font-size: 10px; gap: 12px; }
+            #info { font-size: 10px; top: 10px; left: 10px; }
+        }
+        #instruction {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.85);
+            color: #ffd966;
+            padding: 12px 24px;
+            border-radius: 40px;
+            font-size: 18px;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 200;
+            white-space: nowrap;
+            border: 1px solid #ff9933;
+            font-family: monospace;
+            transition: opacity 1s;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        🇮🇳 INDIA FLIGHT SIMULATOR | 泰姬陵 · 印度门 · 迈索尔宫 · 莲花寺 · 黄金 temple
+    </div>
+    <div id="controls-panel">
+        <div class="stats">
+            <div>✈️ 空速: <span id="speedVal">0</span> km/h</div>
+            <div>📈 高度: <span id="altVal">0</span> m</div>
+            <div>🧭 航向: <span id="headingVal">0</span>°</div>
+            <div>📍 地标: <span id="landmark">德里上空</span></div>
+        </div>
+        <div class="controls-hint">
+            <kbd>W A S D</kbd> 俯仰/滚转 &nbsp;|&nbsp; <kbd>↑ ↓</kbd> 油门 &nbsp;|&nbsp; <kbd>Q/E</kbd> 偏航
+        </div>
+    </div>
+    <div id="instruction">🛩️ 点击画面开始飞行 | 驾驶飞机穿越印度著名地标建筑群</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- 初始化场景、相机、渲染器 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x071a3b);
+        scene.fog = new THREE.FogExp2(0x071a3b, 0.0006);
+        
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 20000);
+        camera.position.set(0, 100, 180);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+        
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+        
+        // --- 光照系统 ---
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xfff5e6, 1.3);
+        dirLight.position.set(500, 800, 400);
+        dirLight.castShadow = true;
+        dirLight.receiveShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 0.5;
+        dirLight.shadow.camera.far = 1800;
+        scene.add(dirLight);
+        const fillLight = new THREE.PointLight(0x557799, 0.5);
+        fillLight.position.set(0, 200, 0);
+        scene.add(fillLight);
+        const backLight = new THREE.PointLight(0xffaa66, 0.3);
+        backLight.position.set(-200, 100, -300);
+        scene.add(backLight);
+        
+        // --- 地形系统 (印度风格: 北部山脉、中部平原、南部高原) ---
+        const terrainWidth = 2400;
+        const terrainDepth = 2400;
+        const segments = 280;
+        const geometry = new THREE.PlaneGeometry(terrainWidth, terrainDepth, segments, segments);
+        geometry.rotateX(-Math.PI / 2);
+        
+        const positions = geometry.attributes.position.array;
+        for (let i = 0; i < positions.length; i += 3) {
+            const x = positions[i];
+            const z = positions[i+2];
+            let y = 0;
+            const northFactor = Math.max(0, (-z - 300) / 550);
+            let mountainNoise = Math.sin(x * 0.012) * Math.cos(z * 0.012) * 14;
+            mountainNoise += Math.sin(x * 0.025) * 6;
+            const plateauFactor = Math.sin(x * 0.008) * Math.cos(z * 0.008) * 9;
+            // 地标附近增加微地形
+            let specialY = 0;
+            const landmarksPos = [[-230, -280], [120, -200], [380, 360], [-100, 380], [300, 220]];
+            landmarksPos.forEach(lm => {
+                const dist = Math.hypot(x - lm[0], z - lm[1]);
+                if (dist < 60) specialY += 5 * (1 - dist/60);
+            });
+            y = 6 + (northFactor * 32) + mountainNoise + plateauFactor + specialY;
+            if (Math.abs(x) < 400 && z > -150 && z < 200) y = Math.max(5, y - 7);
+            if (z > 500) y = Math.max(3, y - 4);
+            positions[i+1] = y;
+        }
+        geometry.computeVertexNormals();
+        
+        const terrainMat = new THREE.MeshStandardMaterial({
+            roughness: 0.7,
+            metalness: 0.1,
+            vertexColors: true
+        });
+        const vertexColors = [];
+        for (let i = 0; i < positions.length; i += 3) {
+            const y = positions[i+1];
+            let r,g,b;
+            if (y < 12) { r=0.4; g=0.7; b=0.3; }
+            else if (y < 32) { r=0.7; g=0.55; b=0.35; }
+            else { r=0.85; g=0.8; b=0.7; }
+            vertexColors.push(r,g,b);
+        }
+        geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(vertexColors), 3));
+        const terrain = new THREE.Mesh(geometry, terrainMat);
+        terrain.receiveShadow = true;
+        terrain.castShadow = true;
+        scene.add(terrain);
+        
+        // 河流
+        const riverMat = new THREE.MeshStandardMaterial({ color: 0x3a86ff, emissive: 0x1a4480, transparent: true, opacity: 0.7 });
+        const river = new THREE.Mesh(new THREE.PlaneGeometry(220, 45), riverMat);
+        river.rotation.x = -Math.PI/2;
+        river.position.set(60, 5.2, -50);
+        river.receiveShadow = true;
+        scene.add(river);
+        
+        // --- 辅助函数: 获取地形高度 ---
+        function getTerrainHeight(x, z) {
+            const half = terrainWidth/2;
+            const step = terrainWidth / segments;
+            const ix = (x + half) / step;
+            const iz = (z + half) / step;
+            if (ix < 0 || ix >= segments || iz < 0 || iz >= segments) return 0;
+            const i1 = Math.floor(ix), i2 = Math.ceil(ix);
+            const j1 = Math.floor(iz), j2 = Math.ceil(iz);
+            const getY = (i,j) => {
+                const idx = (j * (segments+1) + i) * 3 + 1;
+                return positions[idx] || 0;
+            };
+            const y11=getY(i1,j1), y21=getY(i2,j1), y12=getY(i1,j2), y22=getY(i2,j2);
+            const fx=ix-i1, fz=iz-j1;
+            const y0 = y11*(1-fx)+y21*fx;
+            const y1 = y12*(1-fx)+y22*fx;
+            return y0*(1-fz)+y1*fz;
+        }
+        
+        // ========= 印度著名地标建筑模型 (精细版) =========
+        
+        // 1. 泰姬陵 (Taj Mahal)
+        const tajGroup = new THREE.Group();
+        const marbleMat = new THREE.MeshStandardMaterial({ color: 0xeeddcc, metalness: 0.85, roughness: 0.2 });
+        const basePlat = new THREE.Mesh(new THREE.BoxGeometry(38, 4, 38), marbleMat);
+        basePlat.position.y = 0;
+        basePlat.castShadow = true;
+        tajGroup.add(basePlat);
+        const mainDome = new THREE.Mesh(new THREE.SphereGeometry(7.5, 32, 32), marbleMat);
+        mainDome.position.y = 5.5;
+        mainDome.castShadow = true;
+        tajGroup.add(mainDome);
+        const smallDomeL = new THREE.Mesh(new THREE.SphereGeometry(3.2, 24, 24), marbleMat);
+        smallDomeL.position.set(-8, 4, 0);
+        tajGroup.add(smallDomeL);
+        const smallDomeR = new THREE.Mesh(new THREE.SphereGeometry(3.2, 24, 24), marbleMat);
+        smallDomeR.position.set(8, 4, 0);
+        tajGroup.add(smallDomeR);
+        const minaretGeo = new THREE.CylinderGeometry(2, 2.3, 16, 12);
+        const minaretMat = new THREE.MeshStandardMaterial({ color: 0xddccaa });
+        const positionsMin = [[-14,0,-14],[14,0,-14],[-14,0,14],[14,0,14]];
+        positionsMin.forEach(pos => {
+            const min = new THREE.Mesh(minaretGeo, minaretMat);
+            min.position.set(pos[0], pos[1]+7, pos[2]);
+            min.castShadow = true;
+            tajGroup.add(min);
+        });
+        tajGroup.position.set(-230, getTerrainHeight(-230, -280) + 0.5, -280);
+        scene.add(tajGroup);
+        
+        // 2. 印度门 (India Gate, 德里拱门)
+        const gateGroup = new THREE.Group();
+        const sandstoneMat = new THREE.MeshStandardMaterial({ color: 0xbc9a6c, metalness: 0.2 });
+        const pillar = new THREE.BoxGeometry(5, 22, 5);
+        const leftP = new THREE.Mesh(pillar, sandstoneMat);
+        leftP.position.set(-8, 11, 0);
+        const rightP = new THREE.Mesh(pillar, sandstoneMat);
+        rightP.position.set(8, 11, 0);
+        const topArch = new THREE.BoxGeometry(22, 3.5, 6);
+        const topMesh = new THREE.Mesh(topArch, sandstoneMat);
+        topMesh.position.set(0, 20.5, 0);
+        const midArch = new THREE.BoxGeometry(14, 2.5, 5);
+        const midMesh = new THREE.Mesh(midArch, sandstoneMat);
+        midMesh.position.set(0, 12, 0);
+        gateGroup.add(leftP, rightP, topMesh, midMesh);
+        gateGroup.position.set(120, getTerrainHeight(120, -200) + 0.2, -200);
+        scene.add(gateGroup);
+        
+        // 3. 莲花寺 (Lotus Temple, 德里)
+        const lotusGroup = new THREE.Group();
+        const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f0, metalness: 0.4, roughness: 0.3 });
+        const baseLotus = new THREE.Mesh(new THREE.CylinderGeometry(12, 14, 2.5, 16), whiteMat);
+        baseLotus.position.y = 0;
+        lotusGroup.add(baseLotus);
+        for (let i = 0; i < 9; i++) {
+            const angle = (i / 9) * Math.PI * 2;
+            const petal = new THREE.Mesh(new THREE.ConeGeometry(2.8, 7, 8), whiteMat);
+            petal.position.set(Math.cos(angle) * 9, 2.5, Math.sin(angle) * 9);
+            petal.castShadow = true;
+            lotusGroup.add(petal);
+        }
+        const centerDome = new THREE.Mesh(new THREE.SphereGeometry(4.5, 24, 24), whiteMat);
+        centerDome.position.y = 3.5;
+        lotusGroup.add(centerDome);
+        lotusGroup.position.set(-100, getTerrainHeight(-100, 380) + 0.3, 380);
+        scene.add(lotusGroup);
+        
+        // 4. 迈索尔宫 (Mysore Palace, 南印度风格)
+        const palaceGroup = new THREE.Group();
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.7, roughness: 0.4 });
+        const redMat = new THREE.MeshStandardMaterial({ color: 0xaa5a3a });
+        const mainPalace = new THREE.Mesh(new THREE.BoxGeometry(24, 12, 28), redMat);
+        mainPalace.position.y = 6;
+        palaceGroup.add(mainPalace);
+        const domePal = new THREE.Mesh(new THREE.SphereGeometry(4.2, 24, 24), goldMat);
+        domePal.position.y = 12;
+        palaceGroup.add(domePal);
+        for (let i = -1; i <= 1; i++) {
+            const tower = new THREE.Mesh(new THREE.CylinderGeometry(2, 2.5, 8, 8), goldMat);
+            tower.position.set(i * 12, 4, 12);
+            palaceGroup.add(tower);
+        }
+        palaceGroup.position.set(380, getTerrainHeight(380, 360) + 0.2, 360);
+        scene.add(palaceGroup);
+        
+        // 5. 金庙 (Harmandir Sahib, Amritsar 风格简化)
+        const goldenGroup = new THREE.Group();
+        const goldMatLight = new THREE.MeshStandardMaterial({ color: 0xffcc55, metalness: 0.9 });
+        const waterBase = new THREE.Mesh(new THREE.BoxGeometry(26, 1.2, 26), new THREE.MeshStandardMaterial({ color: 0x2288aa, emissive: 0x004466 }));
+        waterBase.position.y = 0;
+        goldenGroup.add(waterBase);
+        const templeCore = new THREE.Mesh(new THREE.BoxGeometry(12, 5, 12), goldMatLight);
+        templeCore.position.y = 2.5;
+        goldenGroup.add(templeCore);
+        const goldenDome = new THREE.Mesh(new THREE.SphereGeometry(3.8, 32, 32), goldMatLight);
+        goldenDome.position.y = 6.5;
+        goldenGroup.add(goldenDome);
+        goldenGroup.position.set(300, getTerrainHeight(300, 220) + 0.2, 220);
+        scene.add(goldenGroup);
+        
+        // 6. 德里红堡片段 (象征)
+        const fortGroup = new THREE.Group();
+        const redSand = new THREE.MeshStandardMaterial({ color: 0xb55a3a });
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(50, 8, 4), redSand);
+        wall.position.set(0, 4, 0);
+        fortGroup.add(wall);
+        const towerL = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.5, 12, 8), redSand);
+        towerL.position.set(-22, 6, 0);
+        fortGroup.add(towerL);
+        const towerR = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.5, 12, 8), redSand);
+        towerR.position.set(22, 6, 0);
+        fortGroup.add(towerR);
+        fortGroup.position.set(180, getTerrainHeight(180, -150) + 0.2, -150);
+        scene.add(fortGroup);
+        
+        // 散布椰子树群组 (营造热带氛围)
+        const palmMatTrunk = new THREE.MeshStandardMaterial({ color: 0x7c5e3a });
+        const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x3c9e3a });
+        for (let i = 0; i < 120; i++) {
+            const x = (Math.random() - 0.5) * 1800;
+            const z = (Math.random() - 0.5) * 1700;
+            const yTerrain = getTerrainHeight(x, z);
+            if (yTerrain > 5 && yTerrain < 35 && Math.hypot(x+230, z+280) > 50 && Math.hypot(x-120, z+200) > 50) {
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.1, 4.5, 5), palmMatTrunk);
+                trunk.position.set(x, yTerrain, z);
+                trunk.castShadow = true;
+                const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.6, 2.2, 6), palmLeafMat);
+                leaves.position.y = 2.8;
+                trunk.add(leaves);
+                scene.add(trunk);
+            }
+        }
+        
+        // CSS2D 文字标签
+        function makeLabel(text, color, pos) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            div.style.color = color;
+            div.style.fontSize = '16px';
+            div.style.fontWeight = 'bold';
+            div.style.background = 'rgba(0,0,0,0.6)';
+            div.style.padding = '3px 12px';
+            div.style.borderRadius = '30px';
+            div.style.borderLeft = `3px solid ${color}`;
+            div.style.backdropFilter = 'blur(4px)';
+            const label = new CSS2DObject(div);
+            label.position.copy(pos);
+            scene.add(label);
+        }
+        makeLabel('🕌 TAJ MAHAL 泰姬陵', '#ffaa88', new THREE.Vector3(-230, 32, -280));
+        makeLabel('🏛️ INDIA GATE 印度门', '#ffaa88', new THREE.Vector3(120, 32, -200));
+        makeLabel('🌸 LOTUS TEMPLE 莲花寺', '#aaffdd', new THREE.Vector3(-100, 28, 380));
+        makeLabel('👑 MYSORE PALACE 迈索尔宫', '#ffcc66', new THREE.Vector3(380, 30, 360));
+        makeLabel('✨ GOLDEN TEMPLE 金庙', '#ffdd99', new THREE.Vector3(300, 26, 220));
+        makeLabel('🏰 RED FORT 红堡', '#ff9966', new THREE.Vector3(180, 28, -150));
+        makeLabel('⛰️ HIMALAYAN VIEW', '#bbddff', new THREE.Vector3(-80, 85, -680));
+        
+        // --- 飞机模型 (印度配色) ---
+        const aircraft = new THREE.Group();
+        const bodyMatPlane = new THREE.MeshStandardMaterial({ color: 0xdd5544, metalness: 0.8, roughness: 0.2 });
+        const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.6, 4.8, 24), bodyMatPlane);
+        fuselage.rotation.z = Math.PI/2;
+        fuselage.castShadow = true;
+        aircraft.add(fuselage);
+        const wingMat = new THREE.MeshStandardMaterial({ color: 0xccaa77 });
+        const wings = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.2, 2), wingMat);
+        wings.position.set(0, 0, 0);
+        wings.castShadow = true;
+        aircraft.add(wings);
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.4, 6), bodyMatPlane);
+        tail.position.set(-2.2, 0.6, 0);
+        aircraft.add(tail);
+        const cockpit = new THREE.Mesh(new THREE.SphereGeometry(0.75, 24, 24), new THREE.MeshStandardMaterial({ color: 0x88ccff, emissive: 0x2266aa }));
+        cockpit.position.set(1.9, 0.4, 0);
+        aircraft.add(cockpit);
+        scene.add(aircraft);
+        
+        // 飞机初始位置
+        aircraft.position.set(80, 55, -80);
+        let pitch = 0, yaw = 0, roll = 0;
+        let velocity = 100;
+        let throttle = 0.65;
+        let altitude = 55;
+        let targetAlt = 55;
+        let heading = 0.3;
+        
+        // 键盘
+        const keyState = {
+            KeyW: false, KeyS: false, KeyA: false, KeyD: false,
+            ArrowUp: false, ArrowDown: false, KeyQ: false, KeyE: false
+        };
+        window.addEventListener('keydown', (e) => {
+            if (keyState.hasOwnProperty(e.code)) {
+                keyState[e.code] = true;
+                e.preventDefault();
+            }
+            const instrDiv = document.getElementById('instruction');
+            if (instrDiv) instrDiv.style.opacity = '0';
+        });
+        window.addEventListener('keyup', (e) => {
+            if (keyState.hasOwnProperty(e.code)) keyState[e.code] = false;
+        });
+        window.addEventListener('click', () => {
+            const instr = document.getElementById('instruction');
+            if (instr) instr.style.opacity = '0';
+        });
+        
+        let lastTime = performance.now();
+        const cameraOffset = new THREE.Vector3(-9, 6, 14);
+        
+        const speedSpan = document.getElementById('speedVal');
+        const altSpan = document.getElementById('altVal');
+        const headingSpan = document.getElementById('headingVal');
+        const landmarkSpan = document.getElementById('landmark');
+        
+        function updateLandmark(px, pz) {
+            const landmarks = [
+                { name: '泰姬陵上空', x: -230, z: -280, dist: 130 },
+                { name: '印度门上空', x: 120, z: -200, dist: 120 },
+                { name: '莲花寺上空', x: -100, z: 380, dist: 120 },
+                { name: '迈索尔宫上空', x: 380, z: 360, dist: 130 },
+                { name: '金庙上空', x: 300, z: 220, dist: 110 },
+                { name: '红堡上空', x: 180, z: -150, dist: 110 }
+            ];
+            let current = '印度北部山脉';
+            for (let lm of landmarks) {
+                if (Math.hypot(px - lm.x, pz - lm.z) < lm.dist) {
+                    current = lm.name;
+                    break;
+                }
+            }
+            if (pz < -450) current = '喜马拉雅山麓';
+            else if (pz > 350 && px > 200) current = '德干高原';
+            landmarkSpan.innerText = current;
+        }
+        
+        function animate() {
+            const now = performance.now();
+            let delta = Math.min(0.033, (now - lastTime) / 1000);
+            if (delta <= 0) delta = 0.016;
+            lastTime = now;
+            
+            if (keyState.ArrowUp) throttle = Math.min(1.25, throttle + 0.9 * delta);
+            if (keyState.ArrowDown) throttle = Math.max(0.2, throttle - 0.9 * delta);
+            velocity = 55 + throttle * 210;
+            const pitchRate = 1.3 * delta;
+            if (keyState.KeyW) pitch = Math.min(0.75, pitch + pitchRate);
+            if (keyState.KeyS) pitch = Math.max(-0.55, pitch - pitchRate);
+            const rollRate = 1.6 * delta;
+            if (keyState.KeyA) roll = Math.min(1.3, roll + rollRate);
+            if (keyState.KeyD) roll = Math.max(-1.3, roll - rollRate);
+            let yawRate = 0;
+            if (keyState.KeyQ) yawRate = -1.1 * delta;
+            if (keyState.KeyE) yawRate = 1.1 * delta;
+            heading += yawRate * (velocity / 85);
+            if (!keyState.KeyA && !keyState.KeyD) roll *= 0.97;
+            if (!keyState.KeyW && !keyState.KeyS) pitch *= 0.97;
+            
+            const climbEffect = pitch * velocity * delta * 0.85;
+            targetAlt += climbEffect;
+            const groundY = getTerrainHeight(aircraft.position.x, aircraft.position.z) + 8;
+            targetAlt = Math.max(groundY + 14, targetAlt);
+            altitude += (targetAlt - altitude) * 0.12;
+            if (altitude < groundY + 5) altitude = groundY + 6;
+            
+            const speedMps = velocity / 3.6;
+            const forward = new THREE.Vector3(0, 0, -1);
+            const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, heading, roll, 'YXZ'));
+            const direction = forward.clone().applyQuaternion(quat);
+            aircraft.position.x += direction.x * speedMps * delta;
+            aircraft.position.z += direction.z * speedMps * delta;
+            aircraft.position.y = altitude;
+            aircraft.position.x = Math.min(850, Math.max(-850, aircraft.position.x));
+            aircraft.position.z = Math.min(780, Math.max(-780, aircraft.position.z));
+            aircraft.quaternion.copy(quat);
+            
+            const targetCam = aircraft.position.clone().add(cameraOffset.clone().applyQuaternion(quat));
+            camera.position.lerp(targetCam, 0.1);
+            camera.lookAt(aircraft.position);
+            
+            speedSpan.innerText = Math.floor(velocity);
+            altSpan.innerText = Math.floor(altitude);
+            let deg = (heading * 180 / Math.PI + 360) % 360;
+            headingSpan.innerText = Math.floor(deg);
+            updateLandmark(aircraft.position.x, aircraft.position.z);
+            
+            // 地标自转微动 (增加生动性)
+            tajGroup.rotation.y = Math.sin(Date.now() * 0.0008) * 0.03;
+            lotusGroup.rotation.y = Math.sin(Date.now() * 0.0005) * 0.02;
+            goldenGroup.rotation.y = Math.sin(Date.now() * 0.0006) * 0.02;
+            
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+        
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

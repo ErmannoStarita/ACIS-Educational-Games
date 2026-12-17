@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>PH-AERO: INFINITY PRO</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&family=JetBrains+Mono:wght@500&display=swap');
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'JetBrains Mono', monospace; }
+        
+        #hud {
+            position: absolute; width: 100%; height: 100%;
+            pointer-events: none; color: #00f2ff;
+        }
+
+        .mfd {
+            position: absolute; background: rgba(0, 15, 30, 0.7);
+            backdrop-filter: blur(15px); border: 2px solid rgba(0, 242, 255, 0.4);
+            padding: 15px; border-radius: 4px; box-shadow: 0 0 30px rgba(0, 242, 255, 0.2);
+        }
+
+        #spd-box { left: 40px; top: 50%; transform: translateY(-50%); width: 130px; border-left: 8px solid #00f2ff; }
+        #alt-box { right: 40px; top: 50%; transform: translateY(-50%); width: 130px; text-align: right; border-right: 8px solid #ffcc00; color: #ffcc00; }
+        
+        #top-nav { top: 20px; left: 50%; transform: translateX(-50%); width: 500px; text-align: center; font-family: 'Orbitron', sans-serif; letter-spacing: 5px; font-size: 14px; }
+
+        .val { font-size: 38px; font-weight: 900; display: block; }
+        .lbl { font-size: 10px; opacity: 0.6; letter-spacing: 2px; }
+
+        #cross { position: absolute; top: 50%; left: 50%; width: 40px; height: 40px; border: 1px solid rgba(0, 242, 255, 0.5); border-radius: 50%; transform: translate(-50%, -50%); }
+        #cross::after { content: ''; position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; background: #00f2ff; border-radius: 50%; transform: translate(-50%, -50%); }
+    </style>
+</head>
+<body>
+
+    <div id="hud">
+        <div id="top-nav">CEBU SECTOR // APPROACH ACTIVE</div>
+        <div id="spd-box" class="mfd"><span class="lbl">KNOTS</span><span id="spd" class="val">0</span></div>
+        <div id="alt-box" class="mfd"><span class="lbl">FEET</span><span id="alt" class="val">0</span></div>
+        <div id="cross"></div>
+    </div>
+
+    <script type="importmap">
+        { "imports": { "three": "https://unpkg.com/three@0.163.0/build/three.module.js" } }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // --- CORE ENGINE ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x90caf9);
+        scene.fog = new THREE.FogExp2(0x90caf9, 0.000015);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        document.body.appendChild(renderer.domElement);
+
+        const sun = new THREE.DirectionalLight(0xffffff, 3.5);
+        sun.position.set(20000, 50000, 20000);
+        scene.add(sun);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+
+        // --- ADVANCED TERRAIN ---
+        const ocean = new THREE.Mesh(
+            new THREE.PlaneGeometry(1000000, 1000000),
+            new THREE.MeshStandardMaterial({ color: 0x004d7a, roughness: 0.1, metalness: 0.7 })
+        );
+        ocean.rotation.x = -Math.PI / 2;
+        scene.add(ocean);
+
+        function createIsland(x, z) {
+            const group = new THREE.Group();
+            const rad = 3000 + Math.random() * 8000;
+            const h = 600 + Math.random() * 4500;
+            
+            const mount = new THREE.Mesh(
+                new THREE.ConeGeometry(rad, h, 16),
+                new THREE.MeshStandardMaterial({ color: 0x1b4332 })
+            );
+            mount.position.y = h/2 - 20;
+            
+            const reef = new THREE.Mesh(
+                new THREE.CylinderGeometry(rad * 1.3, rad * 1.6, 20, 24),
+                new THREE.MeshStandardMaterial({ color: 0x00f2ff, transparent: true, opacity: 0.4 })
+            );
+            reef.position.y = -5;
+            
+            group.add(mount, reef);
+            group.position.set(x, 0, z);
+            scene.add(group);
+        }
+
+        for(let i=0; i<70; i++) {
+            createIsland((Math.random()-0.5)*300000, (Math.random()-0.5)*300000);
+        }
+
+        // --- DETAILED AIRPORT (AAA STYLE) ---
+        const airport = new THREE.Group();
+        const rw = new THREE.Mesh(new THREE.BoxGeometry(600, 10, 18000), new THREE.MeshStandardMaterial({color: 0x1a1a1a}));
+        const marks = new THREE.Mesh(new THREE.BoxGeometry(20, 11, 18000), new THREE.MeshStandardMaterial({color: 0xffffff}));
+        airport.add(rw, marks);
+
+        // Terminal & Hangars
+        const terminal = new THREE.Mesh(new THREE.BoxGeometry(1200, 100, 500), new THREE.MeshStandardMaterial({color: 0xaaaaaa}));
+        terminal.position.set(1000, 50, 0);
+        airport.add(terminal);
+
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(40, 60, 450), new THREE.MeshStandardMaterial({color: 0x222222}));
+        tower.position.set(1000, 225, 600);
+        airport.add(tower);
+
+        airport.position.set(0, 5, 10000);
+        scene.add(airport);
+
+        // --- JET ENGINE ---
+        const jet = new THREE.Group();
+        const metal = new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 1, roughness: 0.1 });
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(1.6, 15, 4, 16), metal);
+        body.rotation.x = Math.PI / 2;
+        jet.add(body);
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(22, 0.2, 8), metal);
+        jet.add(wing);
+
+        scene.add(jet);
+        jet.position.set(0, 30, 18000);
+
+        // --- FLIGHT LOGIC ---
+        let vel = 0, targetVel = 0;
+        let pV = 0, rV = 0;
+        let fpv = false;
+        const keys = {};
+
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if(e.code === 'KeyX') fpv = !fpv;
+        });
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        function animate() {
+            const dt = 0.016;
+
+            // Throttle & Momentum
+            targetVel = keys['Space'] ? 3500 : (vel > 100 ? 900 : 0);
+            vel = THREE.MathUtils.lerp(vel, targetVel, 0.015);
+
+            // Controls
+            if (keys['KeyW']) pV = THREE.MathUtils.lerp(pV, -1.6, 0.08);
+            else if (keys['KeyS']) pV = THREE.MathUtils.lerp(pV, 1.6, 0.08);
+            else pV *= 0.95;
+
+            if (keys['KeyA']) rV = THREE.MathUtils.lerp(rV, 4.2, 0.08);
+            else if (keys['KeyD']) rV = THREE.MathUtils.lerp(rV, -4.2, 0.08);
+            else rV *= 0.94;
+
+            // Apply Rotations
+            jet.rotateX(pV * dt);
+            jet.rotateZ(rV * dt);
+            jet.rotateY(-rV * 0.4 * dt); // Bank physics
+
+            const dir = new THREE.Vector3(0,0,1).applyQuaternion(jet.quaternion);
+            jet.position.addScaledVector(dir, (vel/3.6) * dt);
+
+            if(jet.position.y < 25) jet.position.y = 25;
+
+            // Camera Engine
+            if(fpv) {
+                camera.position.copy(jet.position.clone().add(new THREE.Vector3(0, 1.5, 6).applyQuaternion(jet.quaternion)));
+                camera.lookAt(jet.position.clone().add(new THREE.Vector3(0, 0, 50).applyQuaternion(jet.quaternion)));
+                camera.fov = 85;
+            } else {
+                const off = new THREE.Vector3(0, 12, -45).applyQuaternion(jet.quaternion);
+                camera.position.lerp(jet.position.clone().add(off), 0.15);
+                camera.lookAt(jet.position);
+                camera.fov = 70 + (vel / 400);
+            }
+            camera.updateProjectionMatrix();
+            
+            // HUD
+            document.getElementById('spd').innerText = Math.floor(vel / 1.852);
+            document.getElementById('alt').innerText = Math.floor(jet.position.y * 3.28);
+
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

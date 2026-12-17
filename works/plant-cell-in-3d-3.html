@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plant cell in 3D</title>
+<style>
+:root{--bg:#eef4ec;--bg2:#d9e8d6;--fg:#17261b;--mut:#4d6652;--pan:#ffffffd9;--bd:#b9cfb7;--acc:#2f7d46;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b130e;--bg2:#17301f;--fg:#e3efe2;--mut:#93b09a;--pan:#13201799;--bd:#2c4634;--acc:#6fcf8b}}
+:root[data-theme="dark"]{--bg:#0b130e;--bg2:#17301f;--fg:#e3efe2;--mut:#93b09a;--pan:#13201799;--bd:#2c4634;--acc:#6fcf8b}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:Georgia,"Iowan Old Style",serif;display:flex;flex-direction:column;overflow:hidden}
+header{padding:14px 18px 4px}
+h1{font-size:1.35rem;font-weight:600;margin:0;letter-spacing:.01em}
+header p{margin:2px 0 0;color:var(--mut);font-size:.9rem}
+#c{flex:1;min-height:0;position:relative;background:radial-gradient(ellipse at 50% 45%,var(--bg2),var(--bg) 70%);touch-action:none;cursor:grab}
+#c canvas{display:block;width:100%;height:100%}
+#info{position:absolute;left:12px;right:12px;bottom:10px;background:var(--pan);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;font-size:.9rem;backdrop-filter:blur(6px);pointer-events:none}
+#ctl{padding:10px 14px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--bd)}
+.chip{font:inherit;font-size:.85rem;color:var(--fg);background:transparent;border:1px solid var(--bd);border-radius:999px;padding:5px 11px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip[aria-pressed="false"]{opacity:.45}
+.chip:focus-visible,#play:focus-visible,#cut:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#play{font:inherit;font-size:.85rem;color:var(--bg);background:var(--acc);border:0;border-radius:8px;padding:6px 12px;cursor:pointer}
+label{font-size:.85rem;color:var(--mut);display:inline-flex;gap:8px;align-items:center}
+#cut{accent-color:var(--acc);width:120px}
+</style></head><body>
+<header><h1>Plant cell in 3D</h1><p>Drag to turn it, scroll to zoom, tap a part to learn what it does.</p></header>
+<div id="c"><div id="info">Tap any organelle to identify it.</div></div>
+<div id="ctl">
+<button id="play">Pause</button>
+<label>Slice <input id="cut" type="range" min="0" max="100" value="0" aria-label="Slice through the cell"></label>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T3=THREE,wrap=document.getElementById('c');
+const R=new T3.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.localClippingEnabled=true;wrap.prepend(R.domElement);
+const S=new T3.Scene(),cam=new T3.PerspectiveCamera(40,1,.1,100);
+S.add(new T3.HemisphereLight(0xffffff,0x3a5a40,.95));
+const dl=new T3.DirectionalLight(0xffffff,.9);dl.position.set(4,6,6);S.add(dl);
+const pl=new T3.PointLight(0x9dffb4,.7,25);pl.position.set(-4,-2,4);S.add(pl);
+const clip=new T3.Plane(new T3.Vector3(0,0,-1),3);
+const M=(c,o={})=>{const a=o.a??1;return new T3.MeshPhysicalMaterial({color:c,roughness:o.r??.4,clearcoat:o.cc??.6,clearcoatRoughness:.3,transparent:a<1,opacity:a,side:o.ds?T3.DoubleSide:T3.FrontSide,depthWrite:a>=1,clippingPlanes:[clip]})};
+const SP=new T3.SphereGeometry(1,28,18);
+const pivot=new T3.Group();S.add(pivot);
+const G={};
+const info={wall:'Cell wall: a rigid cellulose layer that gives the cell its boxy shape and protects it.',
+vac:'Central vacuole: a large fluid-filled sac that keeps the cell firm through water pressure.',
+nuc:'Nucleus: holds the DNA. The dark core is the nucleolus, where ribosomes are assembled.',
+er:'Endoplasmic reticulum: folded membranes that build and transport proteins and lipids.',
+chl:'Chloroplasts: where photosynthesis happens. The dark green stacks are grana made of thylakoids.',
+mit:'Mitochondria: release usable energy from sugars. The inner folds are called cristae.',
+gol:'Golgi apparatus: stacked sacs that modify, sort and package proteins for delivery.'};
+function grp(k){const g=new T3.Group();g.userData.k=k;G[k]=g;pivot.add(g);return g}
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+/* cell wall + cytoplasm */
+function rbox(w,h,d,r,n){const g=new T3.BoxGeometry(w,h,d,n,n,n),p=g.attributes.position,v=new T3.Vector3(),c=new T3.Vector3(),a=w/2-r,b=h/2-r,e=d/2-r;
+for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);c.set(Math.max(-a,Math.min(a,v.x)),Math.max(-b,Math.min(b,v.y)),Math.max(-e,Math.min(e,v.z)));v.sub(c).normalize().multiplyScalar(r).add(c);p.setXYZ(i,v.x,v.y,v.z)}
+g.computeVertexNormals();return g}
+const wall=grp('wall');
+[[3.3,4.1,2.3,.38,0x3f9a3c,.34,.55],[3.1,3.9,2.1,.34,0x8fd36a,.22,.4],[2.95,3.75,1.95,.32,0xc8ec9a,.14,.3]].forEach(([w,h,d,r,c,a,ro],i)=>{
+const m=new T3.Mesh(rbox(w,h,d,r,14),M(c,{a,r:ro,ds:true}));m.renderOrder=10+i;wall.add(m)});
+
+/* organic helpers */
+function wob(geo,k){const p=geo.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),n=1+.07*Math.sin(x*3+y*2)+.05*Math.sin(y*4-z*3)+.04*Math.cos(z*5+x*2);p.setXYZ(i,x*n,y*n,z*n)}geo.computeVertexNormals();return geo}
+const items=[];
+function drift(o,home,amp){o.position.copy(home);items.push({o,h:home.clone(),a:amp,ph:rnd(0,6.28),s:rnd(.25,.5),r:o.userData.spin||0})}
+
+/* vacuole */
+const vac=grp('vac');
+const vm=new T3.Mesh(wob(new T3.SphereGeometry(1,64,44),1),M(0x7cc4f2,{a:.5,r:.15,cc:1,ds:true}));vm.scale.set(.85,1.35,.6);vm.position.set(-.1,-.2,0);vac.add(vm);
+const vi=new T3.Mesh(wob(new T3.SphereGeometry(.97,40,28),1),M(0xbfe6fb,{a:.28,r:.1,ds:true}));vi.scale.copy(vm.scale);vi.position.copy(vm.position);vac.add(vi);
+
+/* nucleus + ER */
+const nuc=grp('nuc'),nc=new T3.Group();nc.position.set(.8,1.15,.1);nuc.add(nc);
+const env=new T3.Mesh(SP,M(0xb36bd6,{a:.5,r:.3,ds:true}));env.scale.setScalar(.5);nc.add(env);
+const chr=new T3.Mesh(SP,M(0xd9a8ee,{a:.5,r:.5}));chr.scale.setScalar(.4);nc.add(chr);
+const nl=new T3.Mesh(SP,M(0x4b1f78,{r:.3}));nl.scale.setScalar(.17);nl.position.set(.06,.02,.05);nc.add(nl);
+const pm=M(0x6b2f95,{cc:0});
+for(let i=0;i<70;i++){const y=1-2*(i+.5)/70,rr=Math.sqrt(1-y*y),t=i*2.399,m=new T3.Mesh(SP,pm);m.scale.setScalar(.022);m.position.set(Math.cos(t)*rr,y,Math.sin(t)*rr).multiplyScalar(.5);nc.add(m)}
+const er=grp('er'),em=M(0x2a4fb8,{r:.35,a:.9});
+for(let k=0;k<16;k++){const pts=[],a0=rnd(0,6.28),b0=rnd(.4,2.7),r0=rnd(.6,.85);
+for(let j=0;j<9;j++){const a=a0+j*.5+rnd(-.2,.2),b=Math.max(.2,Math.min(2.9,b0+rnd(-.35,.35))),r=r0+rnd(0,.14);
+pts.push(new T3.Vector3(r*Math.sin(b)*Math.cos(a),r*Math.cos(b),r*Math.sin(b)*Math.sin(a)))}
+er.add(new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(pts),48,.024,6),em))}
+er.position.copy(nc.position);
+
+/* chloroplasts */
+const chl=grp('chl'),gm=M(0x1b5e20,{cc:.2});
+function chloro(){const g=new T3.Group();
+const o=new T3.Mesh(SP,M(0x4caf50,{a:.6,r:.3,ds:true}));o.scale.set(.3,.17,.17);g.add(o);
+const s=new T3.Mesh(SP,M(0x9ccc65,{a:.45,r:.5}));s.scale.set(.27,.14,.14);g.add(s);
+for(let k=-1;k<=1;k++)for(let q=0;q<2;q++){const x=k*.13+rnd(-.02,.02),z=(q?.045:-.05);
+for(let j=0;j<5;j++){const d=new T3.Mesh(new T3.CylinderGeometry(.04,.04,.011,12),gm);d.position.set(x,-.04+j*.02,z);g.add(d)}}
+return g}
+[[-1.2,1.1,.45],[-1.25,.1,-.45],[-1.15,-.9,.4],[-.4,-1.6,-.3],[1.1,.1,.5],[.2,1.6,-.35],[1.2,-.3,-.5],[-.7,1.6,-.3]].forEach(h=>{
+const c=chloro();c.rotation.set(rnd(-.4,.4),rnd(0,3),rnd(-.8,.8));c.scale.setScalar(rnd(.95,1.2));c.userData.spin=rnd(-.15,.15);chl.add(c);drift(c,new T3.Vector3(...h),.09)});
+
+/* mitochondria */
+const mit=grp('mit'),cr=M(0x7a1e12,{cc:0});
+function mito(){const g=new T3.Group();
+const o=new T3.Mesh(SP,M(0xe5553c,{a:.65,r:.3,ds:true}));o.scale.set(.23,.1,.1);g.add(o);
+const i=new T3.Mesh(SP,M(0xf2a07a,{a:.5}));i.scale.set(.2,.08,.08);g.add(i);
+for(let k=0;k<5;k++){const d=new T3.Mesh(new T3.CylinderGeometry(.065,.065,.01,12),cr);d.rotation.z=Math.PI/2;d.position.x=-.13+k*.065;d.scale.set(1,1,k%2?.6:.9);g.add(d)}
+return g}
+[[1.35,-.8,-.1],[-.2,1.5,.5],[.7,-1.6,.1],[-1.3,-.5,.3],[1.25,.4,-.45],[-1.3,1.55,.2]].forEach(h=>{
+const m=mito();m.rotation.set(rnd(-.5,.5),rnd(0,3),rnd(-1,1));m.userData.spin=rnd(-.2,.2);mit.add(m);drift(m,new T3.Vector3(...h),.07)});
+
+/* Golgi */
+const gol=grp('gol'),golg=new T3.Group();golg.position.set(1,-.9,.25);golg.rotation.z=.5;gol.add(golg);
+const go=M(0xf0a030,{r:.35});
+for(let k=0;k<5;k++){const m=new T3.Mesh(SP,go);m.scale.set(.34-.02*Math.abs(k-2),.035,.2);m.position.set(0,k*.085-.17,-.015*(k-2)*(k-2));golg.add(m)}
+for(let k=0;k<7;k++){const m=new T3.Mesh(SP,M(0xffc766,{a:.8,r:.3}));m.scale.setScalar(rnd(.03,.05));m.position.set(rnd(-.4,.4),rnd(-.25,.25),rnd(-.2,.2));golg.add(m)}
+
+/* cytoplasm granules (ribosomes and vesicles) */
+{const n=420,p=new Float32Array(n*3);for(let i=0;i<n;i++){p[i*3]=rnd(-1.45,1.45);p[i*3+1]=rnd(-1.85,1.85);p[i*3+2]=rnd(-.9,.9)}
+const g=new T3.BufferGeometry();g.setAttribute('position',new T3.BufferAttribute(p,3));
+const pts=new T3.Points(g,new T3.PointsMaterial({color:0xe2d36a,size:.035,transparent:true,opacity:.75,clippingPlanes:[clip]}));pts.userData.k='wall';wall.add(pts);items.push({pts})}
+
+/* controls */
+let rx=.18,ry=-.5,vy=.004,drag=false,lx=0,ly=0,sx=0,sy=0,zoom=1,play=true,auto=true,T=0;
+const cv=R.domElement;
+cv.addEventListener('pointerdown',e=>{drag=true;lx=sx=e.clientX;ly=sy=e.clientY;cv.setPointerCapture(e.pointerId);wrap.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!drag)return;ry+=(e.clientX-lx)*.008;rx=Math.max(-1.3,Math.min(1.3,rx+(e.clientY-ly)*.008));lx=e.clientX;ly=e.clientY});
+cv.addEventListener('pointerup',e=>{drag=false;wrap.style.cursor='grab';if(Math.hypot(e.clientX-sx,e.clientY-sy)<5)pick(e)});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.45,Math.min(1.8,zoom*(1+e.deltaY*.001)))},{passive:false});
+const ray=new T3.Raycaster(),mv=new T3.Vector2(),box=document.getElementById('info');
+function pick(e){const r=cv.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,cam);
+const hits=ray.intersectObjects(pivot.children.filter(g=>g.visible),true).filter(h=>h.object.isMesh);let k=null;
+for(const h of hits){let o=h.object;while(o&&!o.userData.k)o=o.parent;if(o&&o.userData.k!=='wall'){k=o.userData.k;break}}
+if(!k&&hits.length)k='wall';if(k)box.textContent=info[k]}
+
+/* layer chips */
+const ctl=document.getElementById('ctl'),pb=document.getElementById('play');
+[['wall','Cell wall','#5fb74a'],['vac','Vacuole','#7cc4f2'],['nuc','Nucleus','#b36bd6'],['er','ER','#2a4fb8'],['chl','Chloroplasts','#4caf50'],['mit','Mitochondria','#e5553c'],['gol','Golgi','#f0a030']].forEach(([k,n,c])=>{
+const b=document.createElement('button');b.className='chip';b.setAttribute('aria-pressed','true');b.innerHTML='<i style="background:'+c+'"></i>'+n;
+b.onclick=()=>{const v=!G[k].visible;G[k].visible=v;if(k==='nuc')G.er.visible=v&&G.er.visible;b.setAttribute('aria-pressed',v)};ctl.insertBefore(b,pb)});
+pb.onclick=()=>{play=!play;pb.textContent=play?'Pause':'Play'};
+document.getElementById('cut').oninput=e=>{clip.constant=3-e.target.value*.042};
+
+function size(){const w=wrap.clientWidth,h=wrap.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(wrap);size();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;if(reduce){play=false;pb.textContent='Play'}
+let last=performance.now();
+function tick(now){requestAnimationFrame(tick);const dt=Math.min(.05,(now-last)/1000);last=now;
+if(play){T+=dt;if(!drag)ry+=vy}
+for(const it of items){if(it.pts){it.pts.rotation.y=T*.03;continue}
+const t=T*it.s+it.ph;it.o.position.set(it.h.x+Math.sin(t)*it.a,it.h.y+Math.cos(t*1.3)*it.a,it.h.z+Math.sin(t*.7)*it.a);it.o.rotation.y+=it.r*dt*(play?1:0)}
+nc.position.y=1.15+Math.sin(T*.4)*.02;er.position.copy(nc.position);
+pivot.rotation.set(rx,ry,0);
+const a=cam.aspect,d=8.6*Math.max(1,.8/a)*zoom;cam.position.set(0,0,d);cam.lookAt(0,0,0);
+R.render(S,cam)}
+requestAnimationFrame(tick);
+</script></body></html>

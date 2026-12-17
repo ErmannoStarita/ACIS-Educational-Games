@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>EARTH DAY · RESCUE HELICOPTER · EASY TARGETING</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', 'Orbitron', monospace; background-color: #000; }
+        /* HUD - Top Left Resources */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 60px;
+            border-left: 6px solid #4aff9e;
+            font-family: monospace;
+            font-weight: bold;
+            z-index: 1000;
+            display: flex;
+            gap: 25px;
+            pointer-events: none;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+        .hud-item { display: flex; align-items: center; gap: 12px; font-size: 1.2rem; }
+        .resource-bar-bg {
+            width: 200px;
+            height: 20px;
+            background: #1e2a1e;
+            border-radius: 30px;
+            overflow: hidden;
+            border: 1px solid #7effb0;
+        }
+        #resourceFill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #3ec9ff, #7effb0);
+            transition: width 0.1s ease;
+        }
+        /* Tool Selector */
+        #toolSelector {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #0a1a0ae0;
+            backdrop-filter: blur(8px);
+            padding: 10px 20px;
+            border-radius: 60px;
+            display: flex;
+            gap: 15px;
+            z-index: 1000;
+            border: 1px solid #ffb347;
+            pointer-events: none;
+            font-weight: bold;
+        }
+        .tool-icon {
+            padding: 6px 20px;
+            border-radius: 40px;
+            background: #1e3a1e;
+            border: 2px solid #6a6a6a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            transition: 0.1s;
+        }
+        .tool-icon.active {
+            border-color: #ffb347;
+            background: #2d6a2d;
+            box-shadow: 0 0 15px #ffb347;
+            transform: scale(1.02);
+        }
+        /* Status */
+        #status {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #142014e8;
+            backdrop-filter: blur(5px);
+            padding: 10px 30px;
+            border-radius: 50px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #ffea80;
+            border: 2px solid #ffc107;
+            z-index: 1000;
+            font-family: monospace;
+            letter-spacing: 2px;
+        }
+        /* Control Panel */
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: #0a1f0ae6;
+            backdrop-filter: blur(8px);
+            padding: 12px 20px;
+            border-radius: 24px;
+            font-size: 0.8rem;
+            color: #ddd;
+            border: 1px solid #ffb84d;
+            z-index: 1000;
+            line-height: 1.6;
+            pointer-events: none;
+            font-family: monospace;
+        }
+        kbd {
+            background: #2a2a2a;
+            border-radius: 6px;
+            padding: 2px 8px;
+            color: #ffd966;
+            font-weight: bold;
+            margin: 0 2px;
+        }
+        /* Smart Targeting Overlay */
+        #target-panel {
+            position: absolute;
+            bottom: 30%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(12px);
+            padding: 10px 28px;
+            border-radius: 60px;
+            z-index: 2000;
+            display: flex;
+            gap: 28px;
+            pointer-events: none;
+            border: 1px solid rgba(255,200,100,0.8);
+            font-weight: bold;
+            white-space: nowrap;
+            font-family: monospace;
+        }
+        #target-name { font-size: 1.3rem; letter-spacing: 1px; }
+        #target-distance { font-size: 1.2rem; color: #ffaa66; }
+        .compass-ring {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 280px;
+            height: 40px;
+            background: rgba(0,0,0,0.7);
+            border-radius: 40px;
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            pointer-events: none;
+            border: 1px solid #ffb84d;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: monospace;
+            font-weight: bold;
+            color: #ffd966;
+            gap: 20px;
+        }
+        .direction-marker {
+            width: 12px;
+            height: 12px;
+            background: #ffaa33;
+            border-radius: 2px;
+            box-shadow: 0 0 8px #ffaa33;
+        }
+        #restartBtn {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ffb347;
+            border: none;
+            font-weight: 900;
+            font-size: 1.5rem;
+            padding: 12px 40px;
+            border-radius: 60px;
+            cursor: pointer;
+            z-index: 2000;
+            border-bottom: 6px solid #b36200;
+            transition: 0.05s linear;
+            font-family: monospace;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        #restartBtn.hidden { display: none; }
+        #restartBtn:active { transform: translateX(-50%) translateY(4px); border-bottom-width: 2px; }
+        #altitude-indicator {
+            position: absolute;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #000000aa;
+            padding: 5px 18px;
+            border-radius: 30px;
+            color: #8effb0;
+            font-weight: bold;
+            font-size: 1rem;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+        .target-beam {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70px;
+            height: 70px;
+            border: 3px solid #ffcc44;
+            border-radius: 50%;
+            box-sizing: border-box;
+            box-shadow: 0 0 20px #ffaa33;
+            pointer-events: none;
+            z-index: 1500;
+            transition: 0.05s;
+        }
+        .tooltip-help {
+            position: absolute;
+            top: 110px;
+            left: 20px;
+            background: #00000099;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            color: #ccc;
+            z-index: 1000;
+            font-family: monospace;
+        }
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 24px;
+            height: 24px;
+            transform: translate(-50%, -50%);
+            border: 2px solid white;
+            border-radius: 50%;
+            z-index: 1500;
+            pointer-events: none;
+            box-shadow: 0 0 8px cyan;
+        }
+        .status-badge {
+            position: absolute;
+            top: 100px;
+            right: 20px;
+            background: #000000aa;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: #ffaa66;
+        }
+    </style>
+</head>
+<body>
+    <div id="hud">
+        <div class="hud-item"><span id="toolEmoji">💧</span> <span id="resourceName">WATER</span></div>
+        <div class="hud-item"><div class="resource-bar-bg"><div id="resourceFill"></div></div></div>
+        <div class="hud-item" id="resourcePercent">100%</div>
+    </div>
+    <div id="toolSelector">
+        <div class="tool-icon active" id="tool1">💧 WATER (FIRE)</div>
+        <div class="tool-icon" id="tool2">🧹 VACUUM (TRASH)</div>
+        <div class="tool-icon" id="tool3">⚗️ NEUTRALIZER (SPILL)</div>
+        <div class="tool-icon" id="tool4">🌱 SEEDS (DEFOREST)</div>
+    </div>
+    <div id="status">🌍 <span id="disastersLeft">0</span></div>
+    <div id="controls">
+        <div><kbd>WASD</kbd> fly · <kbd>Q/E</kbd> ↓/↑</div>
+        <div><kbd>1 2 3 4</kbd> switch tool · <kbd>SPACE</kbd> refill at lakes</div>
+        <div><kbd>LEFT CLICK</kbd> use tool · <kbd>R</kbd> restart</div>
+    </div>
+    <div id="altitude-indicator">🚁 ALT: <span id="altValue">150</span>m</div>
+    
+    <!-- Enhanced targeting UI -->
+    <div id="target-panel">
+        <span id="target-name">🎯 No target</span>
+        <span id="target-distance">📍 -- m</span>
+    </div>
+    <div class="compass-ring" id="compassRing">
+        <span>🧭</span> <span id="compassDirection">AHEAD</span> <div class="direction-marker"></div>
+    </div>
+    <div id="crosshair"></div>
+    <div class="target-beam" id="targetBeam"></div>
+    <div class="tooltip-help">💡 <strong>EASY MODE:</strong> Golden crosshair = correct tool needed. Fly close & click!</div>
+    <div class="status-badge">✅ Hold LEFT CLICK to repair</div>
+    <button id="restartBtn">🚁 START MISSION</button>
+
+    <!-- Three.js imports -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- SETUP ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a4d6b);
+        scene.fog = new THREE.FogExp2(0x1a4d6b, 0.0007);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2500);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+        
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // Controls with lock & immediate start fix
+        const controls = new PointerLockControls(camera, document.body);
+        let gameActive = false;
+        
+        // Helper to start game properly
+        function startGameSession() {
+            if (!gameActive) {
+                gameActive = true;
+                controls.lock();
+            }
+        }
+        
+        renderer.domElement.addEventListener('click', () => {
+            if (document.getElementById('restartBtn').classList.contains('hidden') === false) {
+                // If start button visible, clicking canvas starts the game
+                if (!gameActive) {
+                    restartGame(); // fully reset and start
+                }
+            } else {
+                if (!gameActive) gameActive = true;
+                controls.lock();
+            }
+        });
+        
+        // Key states
+        const keyState = { w: false, a: false, s: false, d: false, q: false, e: false };
+        window.addEventListener('keydown', (e) => {
+            const code = e.code;
+            if (['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','Space','KeyR','Digit1','Digit2','Digit3','Digit4'].includes(code)) e.preventDefault();
+            if (code === 'KeyW') keyState.w = true;
+            if (code === 'KeyA') keyState.a = true;
+            if (code === 'KeyS') keyState.s = true;
+            if (code === 'KeyD') keyState.d = true;
+            if (code === 'KeyQ') keyState.q = true;
+            if (code === 'KeyE') keyState.e = true;
+            if (code === 'Space') { e.preventDefault(); attemptRefill(); }
+            if (code === 'KeyR') restartGame();
+            if (code === 'Digit1') setTool(0);
+            if (code === 'Digit2') setTool(1);
+            if (code === 'Digit3') setTool(2);
+            if (code === 'Digit4') setTool(3);
+        });
+        window.addEventListener('keyup', (e) => {
+            const code = e.code;
+            if (code === 'KeyW') keyState.w = false;
+            if (code === 'KeyA') keyState.a = false;
+            if (code === 'KeyS') keyState.s = false;
+            if (code === 'KeyD') keyState.d = false;
+            if (code === 'KeyQ') keyState.q = false;
+            if (code === 'KeyE') keyState.e = false;
+        });
+
+        // Lighting
+        const sun = new THREE.DirectionalLight(0xffeedd, 1.2);
+        sun.position.set(300, 500, 200);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 1024;
+        sun.shadow.mapSize.height = 1024;
+        scene.add(sun);
+        scene.add(new THREE.AmbientLight(0x446688));
+        
+        // Ground
+        const ground = new THREE.Mesh(
+            new THREE.CircleGeometry(2000, 32),
+            new THREE.MeshStandardMaterial({ color: 0x4c8c5a, roughness: 0.9 })
+        );
+        ground.rotation.x = -Math.PI/2;
+        ground.position.y = -0.8;
+        ground.receiveShadow = true;
+        scene.add(ground);
+        
+        // Simple trees decoration
+        for (let i = 0; i < 180; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const rad = 180 + Math.random() * 750;
+            const x = Math.cos(angle) * rad;
+            const z = Math.sin(angle) * rad;
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.8, 4), new THREE.MeshStandardMaterial({ color: 0x8B5A2B }));
+            trunk.position.set(x, 1.2, z);
+            trunk.castShadow = true;
+            const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.5, 5, 5), new THREE.MeshStandardMaterial({ color: 0x5cad45 }));
+            leaves.position.set(x, 4.2, z);
+            leaves.castShadow = true;
+            scene.add(trunk);
+            scene.add(leaves);
+        }
+        
+        // Water zones (refill)
+        const waterZones = [];
+        function addLake(x, z, size, name) {
+            const waterDisc = new THREE.Mesh(
+                new THREE.CircleGeometry(size, 16),
+                new THREE.MeshStandardMaterial({ color: 0x3399ff, emissive: 0x004466, transparent: true, opacity: 0.75 })
+            );
+            waterDisc.rotation.x = -Math.PI/2;
+            waterDisc.position.set(x, 0.15, z);
+            waterDisc.receiveShadow = true;
+            scene.add(waterDisc);
+            waterZones.push({ x, z, radius: size });
+            const div = document.createElement('div');
+            div.textContent = `💧 ${name}`;
+            div.style.color = '#aaffff';
+            div.style.fontSize = '15px';
+            div.style.fontWeight = 'bold';
+            div.style.textShadow = '1px 1px 0px black';
+            const label = new CSS2DObject(div);
+            label.position.set(x, 12, z);
+            scene.add(label);
+        }
+        addLake(350, 280, 90, 'Blue Lake');
+        addLake(-320, -240, 80, 'Crystal Pond');
+        addLake(520, -380, 110, 'Reservoir');
+        addLake(-480, 460, 95, 'Mountain Lake');
+        addLake(100, -550, 70, 'Forest Basin');
+        addLake(-600, -150, 85, 'West Pond');
+
+        // HELICOPTER
+        const heliGroup = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 3.5, 8), new THREE.MeshStandardMaterial({ color: 0x2c7a4e }));
+        body.rotation.x = Math.PI/2;
+        body.position.y = 1.8;
+        body.castShadow = true;
+        heliGroup.add(body);
+        const cockpit = new THREE.Mesh(new THREE.SphereGeometry(1.8, 16, 8), new THREE.MeshStandardMaterial({ color: 0x88ccff }));
+        cockpit.position.set(0, 2.6, 2);
+        cockpit.scale.set(1, 0.7, 0.8);
+        heliGroup.add(cockpit);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 4.5), new THREE.MeshStandardMaterial({ color: 0x2c7a4e }));
+        tail.position.set(0, 2, -2.8);
+        heliGroup.add(tail);
+        const rotorGroup = new THREE.Group();
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.2, 0.8), new THREE.MeshStandardMaterial({ color: 0xccccdd }));
+        rotorGroup.add(blade);
+        const blade2 = blade.clone();
+        blade2.rotation.z = Math.PI/2;
+        rotorGroup.add(blade2);
+        rotorGroup.position.y = 4.2;
+        heliGroup.add(rotorGroup);
+        const tailRotor = new THREE.Group();
+        const tBlade = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.2, 0.4), new THREE.MeshStandardMaterial({ color: 0xaaaacc }));
+        tailRotor.add(tBlade);
+        tailRotor.position.set(0, 2.2, -4.2);
+        heliGroup.add(tailRotor);
+        const toolGlow = new THREE.Mesh(new THREE.SphereGeometry(0.9), new THREE.MeshStandardMaterial({ color: 0x3399ff, emissive: 0x2266aa }));
+        toolGlow.position.y = 1.4;
+        heliGroup.add(toolGlow);
+        
+        scene.add(heliGroup);
+        heliGroup.position.set(0, 90, 0);
+        
+        // --- DISASTER SYSTEM ---
+        const disasters = [];
+        const typeNames = ['🔥 FIRE', '🗑️ TRASH', '⚫ OIL SPILL', '🌲 DEFOREST'];
+        const typeColors = ['#ff8844', '#ffaa66', '#aa88ff', '#66ff88'];
+        
+        function createDisasterVisual(x, z, type) {
+            const group = new THREE.Group();
+            if (type === 0) { 
+                const fireCore = new THREE.Mesh(new THREE.ConeGeometry(3.2, 6, 8), new THREE.MeshStandardMaterial({ color: 0xff5500, emissive: 0xff3300 }));
+                fireCore.position.y = 2.5;
+                group.add(fireCore);
+                const smoke = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.2, 4), new THREE.MeshStandardMaterial({ color: 0x664444, transparent: true, opacity: 0.5 }));
+                smoke.position.y = 6;
+                group.add(smoke);
+            } else if (type === 1) { 
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.2, 1.5), new THREE.MeshStandardMaterial({ color: 0x8b5a2b }));
+                base.position.y = 0.8;
+                group.add(base);
+                for (let i=0;i<6;i++) {
+                    const trash = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0xaa8866 }));
+                    trash.position.set((Math.random()-0.5)*3.2, 1.6 + Math.random()*1.2, (Math.random()-0.5)*3.2);
+                    group.add(trash);
+                }
+            } else if (type === 2) { 
+                const spillPlane = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 0.4), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.2, emissive: 0x111111 }));
+                spillPlane.position.y = 0.3;
+                group.add(spillPlane);
+                for (let i=0;i<3;i++) {
+                    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.1, 1.8), new THREE.MeshStandardMaterial({ color: 0xcc5533 }));
+                    barrel.position.set(Math.sin(i*2.1)*3, 1.2, Math.cos(i*2.1)*3);
+                    group.add(barrel);
+                }
+            } else { 
+                const dirt = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 0.5), new THREE.MeshStandardMaterial({ color: 0x8b5a2b }));
+                dirt.position.y = 0.3;
+                group.add(dirt);
+                for (let i=0;i<5;i++) {
+                    const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 1.5), new THREE.MeshStandardMaterial({ color: 0x6b3e1a }));
+                    stump.position.set((Math.random()-0.5)*4, 0.8, (Math.random()-0.5)*4);
+                    group.add(stump);
+                }
+            }
+            group.position.set(x, 1, z);
+            group.castShadow = true;
+            scene.add(group);
+            // CSS2D Label
+            const div = document.createElement('div');
+            div.textContent = `${typeNames[type]} ⚠️`;
+            div.style.backgroundColor = '#000000bb';
+            div.style.color = typeColors[type];
+            div.style.padding = '4px 14px';
+            div.style.borderRadius = '40px';
+            div.style.fontSize = '16px';
+            div.style.fontWeight = 'bold';
+            div.style.border = `2px solid ${typeColors[type]}`;
+            div.style.backdropFilter = 'blur(4px)';
+            div.style.whiteSpace = 'nowrap';
+            const labelObj = new CSS2DObject(div);
+            labelObj.position.set(x, 13, z);
+            scene.add(labelObj);
+            return { group, label: labelObj };
+        }
+        
+        function populateDisasters(count = 48) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 140 + Math.random() * 680;
+                let x = Math.cos(angle) * dist;
+                let z = Math.sin(angle) * dist;
+                let valid = true;
+                for (let w of waterZones) {
+                    if (Math.hypot(x - w.x, z - w.z) < w.radius + 30) { valid = false; break; }
+                }
+                if (!valid) continue;
+                const type = Math.floor(Math.random() * 4);
+                const visual = createDisasterVisual(x, z, type);
+                disasters.push({
+                    mesh: visual.group,
+                    label: visual.label,
+                    active: true,
+                    health: 1.0,
+                    type: type,
+                    pos: new THREE.Vector3(x, 1, z)
+                });
+            }
+            updateDisastersLeft();
+        }
+        
+        function updateDisastersLeft() {
+            const activeCount = disasters.filter(d => d.active).length;
+            document.getElementById('disastersLeft').innerText = activeCount;
+            if (activeCount === 0) {
+                document.getElementById('target-name').innerHTML = "🏆 MISSION COMPLETE! 🏆";
+                document.getElementById('target-distance').innerHTML = "⭐ EARTH SAVED ⭐";
+            }
+        }
+        
+        // --- TOOL SYSTEM ---
+        let currentTool = 0;
+        const toolNames = ['WATER', 'VACUUM', 'NEUTRALIZER', 'SEEDS'];
+        const toolEmojis = ['💧', '🧹', '⚗️', '🌱'];
+        const toolColors = ['#3ec9ff', '#ffaa4a', '#c85aff', '#7eff7e'];
+        let resources = [100, 100, 100, 100];
+        const maxResources = [100, 100, 100, 100];
+        
+        function setTool(idx) {
+            currentTool = idx;
+            document.querySelectorAll('.tool-icon').forEach((el, i) => {
+                if (i === idx) el.classList.add('active');
+                else el.classList.remove('active');
+            });
+            document.getElementById('toolEmoji').innerText = toolEmojis[idx];
+            document.getElementById('resourceName').innerText = toolNames[idx];
+            document.getElementById('resourceFill').style.background = `linear-gradient(90deg, ${toolColors[idx]}, ${toolColors[idx]}dd)`;
+            updateResourceUI();
+            if (toolGlow) toolGlow.material.color.setHex(parseInt(toolColors[idx].replace('#', '0xff')));
+        }
+        function updateResourceUI() {
+            const percent = resources[currentTool];
+            document.getElementById('resourceFill').style.width = percent + '%';
+            document.getElementById('resourcePercent').innerText = Math.floor(percent) + '%';
+        }
+        function useResource(amount) {
+            if (resources[currentTool] >= amount) {
+                resources[currentTool] = Math.max(0, resources[currentTool] - amount);
+                updateResourceUI();
+                return true;
+            }
+            return false;
+        }
+        
+        function attemptRefill() {
+            let refilled = false;
+            for (let lake of waterZones) {
+                if (Math.hypot(heliGroup.position.x - lake.x, heliGroup.position.z - lake.z) < lake.radius + 45 && heliGroup.position.y < 50) {
+                    resources = resources.map((r, i) => Math.min(maxResources[i], r + 30));
+                    refilled = true;
+                    for (let i=0;i<12;i++) {
+                        const splash = new THREE.Mesh(new THREE.SphereGeometry(0.7), new THREE.MeshStandardMaterial({ color: 0x44ccff }));
+                        splash.position.set(lake.x + (Math.random()-0.5)*30, 2, lake.z + (Math.random()-0.5)*30);
+                        scene.add(splash);
+                        setTimeout(() => scene.remove(splash), 200);
+                    }
+                }
+            }
+            if (refilled) updateResourceUI();
+        }
+        
+        // Targeting Raycaster
+        const raycaster = new THREE.Raycaster();
+        let isUsingTool = false;
+        let currentTargetDisaster = null;
+        
+        function getTargetedDisaster() {
+            if (!controls.isLocked) return null;
+            const direction = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+            raycaster.set(camera.position, direction);
+            let closest = null;
+            let minDist = Infinity;
+            for (let d of disasters) {
+                if (!d.active) continue;
+                const sphere = new THREE.Sphere(d.mesh.position, 26);
+                const hit = raycaster.ray.intersectSphere(sphere);
+                if (hit && hit < minDist) {
+                    minDist = hit;
+                    closest = d;
+                }
+            }
+            return closest;
+        }
+        
+        document.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            if (!controls.isLocked) return;
+            const target = getTargetedDisaster();
+            if (target && target.active) {
+                if (target.type === currentTool && resources[currentTool] >= 2) {
+                    isUsingTool = true;
+                    currentTargetDisaster = target;
+                } else if (target.type !== currentTool) {
+                    document.getElementById('target-name').innerHTML = `❌ NEED ${toolNames[target.type]}! Press ${target.type+1}`;
+                    setTimeout(() => { if(!currentTargetDisaster) updateTargetUI(null); }, 1300);
+                } else {
+                    document.getElementById('target-name').innerHTML = `⚠️ REFILL NEEDED! Fly to lake + SPACE`;
+                    setTimeout(() => { if(!currentTargetDisaster) updateTargetUI(null); }, 1200);
+                }
+            }
+        });
+        document.addEventListener('mouseup', () => { isUsingTool = false; currentTargetDisaster = null; });
+        
+        function updateTargetUI(disaster) {
+            const beam = document.getElementById('targetBeam');
+            if (disaster && disaster.active) {
+                const dist = Math.hypot(heliGroup.position.x - disaster.pos.x, heliGroup.position.z - disaster.pos.z, heliGroup.position.y - disaster.pos.y);
+                document.getElementById('target-name').innerHTML = `${typeNames[disaster.type]}  🛠️ Use: ${toolNames[disaster.type]}`;
+                document.getElementById('target-distance').innerHTML = `📏 ${Math.floor(dist)}m`;
+                const dx = disaster.pos.x - heliGroup.position.x;
+                const dz = disaster.pos.z - heliGroup.position.z;
+                let angleToTarget = Math.atan2(dx, dz) * 180 / Math.PI;
+                let heliAngle = heliGroup.rotation.y * 180 / Math.PI;
+                let relativeAngle = angleToTarget - heliAngle;
+                if (relativeAngle > 180) relativeAngle -= 360;
+                if (relativeAngle < -180) relativeAngle += 360;
+                let dirText = "AHEAD";
+                if (Math.abs(relativeAngle) > 35) dirText = relativeAngle > 0 ? "RIGHT →" : "← LEFT";
+                document.getElementById('compassDirection').innerText = dirText;
+                beam.style.borderColor = (disaster.type === currentTool) ? "#ffdd88" : "#ff8866";
+                beam.style.boxShadow = "0 0 25px #ffaa55";
+            } else {
+                document.getElementById('target-name').innerHTML = "🎯 Scan for disasters";
+                document.getElementById('target-distance').innerHTML = "📍 -- m";
+                document.getElementById('compassDirection').innerText = "---";
+                beam.style.borderColor = "#ffcc44";
+                beam.style.boxShadow = "0 0 15px gold";
+            }
+        }
+        
+        // Movement physics
+        let velocityVec = new THREE.Vector3(0,0,0);
+        let targetVel = new THREE.Vector3(0,0,0);
+        const MOVE_SPEED = 1.4;
+        const MAX_SPEED = 2.3;
+        let particles = [];
+        
+        function restartGame() {
+            gameActive = true;
+            disasters.forEach(d => {
+                d.active = true;
+                d.health = 1.0;
+                d.mesh.visible = true;
+                d.mesh.scale.set(1,1,1);
+                if (d.label) d.label.element.style.opacity = "1";
+            });
+            resources = [100,100,100,100];
+            heliGroup.position.set(0, 90, 0);
+            velocityVec.set(0,0,0);
+            isUsingTool = false;
+            currentTargetDisaster = null;
+            setTool(0);
+            updateDisastersLeft();
+            updateResourceUI();
+            controls.unlock();
+            document.getElementById('restartBtn').classList.add('hidden');
+        }
+        
+        document.getElementById('restartBtn').addEventListener('click', () => {
+            restartGame();
+        });
+        
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const targeted = getTargetedDisaster();
+            updateTargetUI(targeted);
+            
+            // Tool usage
+            if (isUsingTool && currentTargetDisaster && currentTargetDisaster.active && currentTargetDisaster.type === currentTool) {
+                if (useResource(0.7)) {
+                    currentTargetDisaster.health -= 0.025;
+                    for (let i=0;i<2;i++) {
+                        const pColor = toolColors[currentTool];
+                        const part = new THREE.Mesh(new THREE.SphereGeometry(0.45), new THREE.MeshStandardMaterial({ color: pColor, emissive: pColor }));
+                        part.position.copy(heliGroup.position);
+                        part.position.y -= 1.5;
+                        scene.add(part);
+                        particles.push({ mesh: part, life: 20 });
+                    }
+                    if (currentTargetDisaster.health <= 0) {
+                        currentTargetDisaster.active = false;
+                        currentTargetDisaster.mesh.visible = false;
+                        if(currentTargetDisaster.label) currentTargetDisaster.label.element.style.opacity = "0";
+                        isUsingTool = false;
+                        currentTargetDisaster = null;
+                        updateDisastersLeft();
+                    } else {
+                        const s = 0.75 + 0.25 * currentTargetDisaster.health;
+                        currentTargetDisaster.mesh.scale.set(s, s, s);
+                    }
+                } else {
+                    isUsingTool = false;
+                }
+            }
+            
+            // Flight controls
+            if (controls.isLocked && !isUsingTool) {
+                const forward = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+                const right = new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
+                forward.y = 0; right.y = 0;
+                forward.normalize(); right.normalize();
+                targetVel.set(0,0,0);
+                if (keyState.w) targetVel.add(forward);
+                if (keyState.s) targetVel.sub(forward);
+                if (keyState.d) targetVel.add(right);
+                if (keyState.a) targetVel.sub(right);
+                if (targetVel.length() > 0.1) targetVel.normalize().multiplyScalar(MOVE_SPEED);
+                velocityVec.lerp(targetVel, 0.12);
+                if (velocityVec.length() > MAX_SPEED) velocityVec.multiplyScalar(MAX_SPEED / velocityVec.length());
+                heliGroup.position.x += velocityVec.x;
+                heliGroup.position.z += velocityVec.z;
+                if (keyState.q) heliGroup.position.y -= 0.9;
+                if (keyState.e) heliGroup.position.y += 0.9;
+                heliGroup.position.y = Math.min(480, Math.max(18, heliGroup.position.y));
+                if (targetVel.length() > 0.2) {
+                    let targetRot = Math.atan2(velocityVec.x, velocityVec.z);
+                    let diff = targetRot - heliGroup.rotation.y;
+                    while(diff > Math.PI) diff -= Math.PI*2;
+                    while(diff < -Math.PI) diff += Math.PI*2;
+                    heliGroup.rotation.y += diff * 0.09;
+                }
+            }
+            
+            if (isUsingTool && currentTargetDisaster) {
+                const targetPos = currentTargetDisaster.mesh.position.clone();
+                targetPos.y += 14;
+                heliGroup.position.lerp(targetPos, 0.04);
+                velocityVec.set(0,0,0);
+            }
+            
+            rotorGroup.rotation.y += 0.48;
+            tailRotor.rotation.x += 0.6;
+            for (let i=particles.length-1; i>=0; i--) {
+                particles[i].life--;
+                particles[i].mesh.position.y -= 0.3;
+                if (particles[i].life <= 0 || particles[i].mesh.position.y < 0.3) {
+                    scene.remove(particles[i].mesh);
+                    particles.splice(i,1);
+                }
+            }
+            
+            if (controls.isLocked) {
+                const camOffset = new THREE.Vector3(0, 5.2, -14).applyQuaternion(heliGroup.quaternion);
+                const targetCam = heliGroup.position.clone().add(camOffset);
+                camera.position.lerp(targetCam, 0.08);
+                camera.lookAt(heliGroup.position.clone().add(new THREE.Vector3(0,2,0)));
+            } else {
+                camera.position.set(heliGroup.position.x + 180, heliGroup.position.y + 55, heliGroup.position.z + 180);
+                camera.lookAt(heliGroup.position);
+            }
+            document.getElementById('altValue').innerText = Math.floor(heliGroup.position.y);
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        
+        populateDisasters(50);
+        setTool(0);
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        // initial setup: show start button but ready
+        restartGame(); // first reset with button visible? we want hidden start? Actually let's make button visible initially but game not started until click.
+        // Override: ensure start button visible at first load, and click starts fresh.
+        gameActive = false;
+        controls.unlock();
+        document.getElementById('restartBtn').classList.remove('hidden');
+        // we redefine restart to set game active
+        const originalRestart = restartGame;
+        window.restartGame = originalRestart;
+        restartGame = function() {
+            originalRestart();
+            gameActive = true;
+            document.getElementById('restartBtn').classList.add('hidden');
+            controls.lock();
+        };
+        document.getElementById('restartBtn').onclick = () => {
+            originalRestart();
+            gameActive = true;
+            document.getElementById('restartBtn').classList.add('hidden');
+            controls.lock();
+        };
+        // Also fix canvas click to start if needed
+        renderer.domElement.onclick = () => {
+            if (!controls.isLocked && document.getElementById('restartBtn').classList.contains('hidden')) {
+                controls.lock();
+                gameActive = true;
+            } else if (document.getElementById('restartBtn').classList.contains('hidden') === false) {
+                originalRestart();
+                document.getElementById('restartBtn').classList.add('hidden');
+                controls.lock();
+                gameActive = true;
+            }
+        };
+    </script>
+</body>
+</html>

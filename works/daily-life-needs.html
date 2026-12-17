@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>daily life needs</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            height: 100vh;
+            box-sizing: border-box;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #87CEEB 0%, #e0f6ff 80%, #7cfc00 100%);
+            border: 6px solid #fff;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        h1 { margin-top: 0; margin-bottom: 5px; text-shadow: 2px 2px 4px rgba(0,0,0,0.4); }
+        #instructions { margin-bottom: 20px; text-align: center; font-size: 1.1em; }
+        .highlight { color: #FFDC00; font-weight: bold; }
+        .danger { color: #FF4136; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h1>Fruit Harvester</h1>
+    <div id="instructions">
+        Use <strong>Left/Right Arrows</strong> to move.<br>
+        Catch fruit (+10), grab Stars <span class="highlight">(+50)</span>, avoid Bombs <span class="danger">(-1 Life)</span>!
+    </div>
+    <canvas id="gameCanvas" width="600" height="500"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // Game State
+        let score = 0;
+        let lives = 3;
+        let level = 1;
+        let gameActive = true;
+        let frames = 0;
+        let baseSpeedMultiplier = 1;
+
+        // Arrays for Game Objects
+        const items = [];
+        const particles = [];
+        const fruitEmojis = ['🍗', '🍒', '🍉', '🍑', '🧃', '🍺'];
+
+        // Basket Object
+        const basket = {
+            x: canvas.width / 2 - 50,
+            y: canvas.height - 50,
+            width: 100,
+            height: 35,
+            speed: 8,
+            dx: 0
+        };
+
+        // Input Handling
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowLeft") basket.dx = -basket.speed;
+            if (e.key === "ArrowRight") basket.dx = basket.speed;
+        });
+        document.addEventListener("keyup", (e) => {
+            if (e.key === "ArrowLeft" || e.key === "ArrowRight") basket.dx = 0;
+        });
+
+        // Spawn Items 
+        function spawnItem() {
+            const size = 24; 
+            const x = Math.random() * (canvas.width - size * 2) + size;
+            
+            // SPEED ADJUSTMENT: Base speed is significantly reduced (0.8 to 2.0)
+            let speed = (0.8 + Math.random() * 1.2) * baseSpeedMultiplier; 
+            
+            const roll = Math.random();
+            let type = 'fruit';
+            let emoji = fruitEmojis[Math.floor(Math.random() * fruitEmojis.length)];
+
+            if (roll < 0.15) {
+                type = 'bomb';
+                emoji = '🚔';
+                speed *= 1.2;
+            } else if (roll > 0.90) {
+                type = 'star';
+                emoji = '🎤 ';
+                speed *= 1.4; 
+            }
+
+            items.push({ x, y: -30, size, speed, emoji, type });
+        }
+
+        // Particle System
+        function createParticles(x, y, color) {
+            for (let i = 0; i < 8; i++) {
+                particles.push({
+                    x: x, y: y,
+                    radius: Math.random() * 4 + 2,
+                    color: color,
+                    dx: (Math.random() - 0.5) * 6,
+                    dy: (Math.random() - 0.5) * 6,
+                    life: 20
+                });
+            }
+        }
+
+        function updateAndDrawParticles() {
+            for (let i = 0; i < particles.length; i++) {
+                let p = particles[i];
+                p.x += p.dx;
+                p.y += p.dy;
+                p.life--;
+
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life / 20; 
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                    i--;
+                }
+            }
+        }
+
+        // Draw Game Elements
+        function drawBasket() {
+            let gradient = ctx.createLinearGradient(basket.x, basket.y, basket.x, basket.y + basket.height);
+            gradient.addColorStop(0, "#D2B48C"); 
+            gradient.addColorStop(1, "#8B4513"); 
+
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.roundRect(basket.x, basket.y, basket.width, basket.height, 10);
+            ctx.fill();
+            
+            ctx.strokeStyle = "#5C2E0B";
+            ctx.lineWidth = 3;
+            ctx.strokeRect(basket.x + 2, basket.y + 2, basket.width - 4, basket.height - 4);
+        }
+
+        function drawItems() {
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            items.forEach((item) => {
+                ctx.font = `${item.size * 1.5}px Arial`;
+                ctx.fillText(item.emoji, item.x, item.y);
+            });
+        }
+
+        function drawStats() {
+            ctx.fillStyle = "#333";
+            ctx.font = "bold 20px 'Segoe UI'";
+            ctx.textAlign = "left";
+            ctx.fillText(`Score: ${score}`, 20, 30);
+            
+            ctx.textAlign = "center";
+            ctx.fillText(`Level: ${level}`, canvas.width / 2, 30);
+            
+            ctx.textAlign = "right";
+            let lifeString = "❤️".repeat(Math.max(0, lives));
+            ctx.fillText(lifeString, canvas.width - 20, 30);
+        }
+
+        // Main Update Logic
+        function update() {
+            if (!gameActive) return;
+
+            // Update Level (very gentle progression)
+            level = Math.floor(score / 150) + 1;
+            baseSpeedMultiplier = 1 + (level * 0.05);
+
+            // Move Basket
+            basket.x += basket.dx;
+            if (basket.x < 0) basket.x = 0;
+            if (basket.x + basket.width > canvas.width) basket.x = canvas.width - basket.width;
+
+            // Move and Check Items
+            for (let i = 0; i < items.length; i++) {
+                items[i].y += items[i].speed;
+
+                if (
+                    items[i].y + items[i].size > basket.y &&
+                    items[i].y < basket.y + basket.height &&
+                    items[i].x > basket.x - 10 &&
+                    items[i].x < basket.x + basket.width + 10
+                ) {
+                    if (items[i].type === 'bomb') {
+                        lives--;
+                        createParticles(items[i].x, items[i].y, '#333');
+                        if (lives <= 0) gameActive = false;
+                    } else if (items[i].type === 'star') {
+                        score += 50;
+                        createParticles(items[i].x, items[i].y, '#FFDC00');
+                    } else {
+                        score += 10;
+                        createParticles(items[i].x, items[i].y, '#FF4136');
+                    }
+                    
+                    items.splice(i, 1);
+                    i--;
+                    continue;
+                }
+
+                if (items[i].y > canvas.height + 20) {
+                    if (items[i].type === 'fruit') {
+                        lives--; 
+                        if (lives <= 0) gameActive = false;
+                    }
+                    items.splice(i, 1);
+                    i--;
+                }
+            }
+
+            // SPAWN RATE ADJUSTMENT: Starts at 120 frames (~2 seconds between drops) and slowly gets faster
+            let spawnRate = Math.max(40, 120 - (level * 5));
+            if (frames % spawnRate === 0) spawnItem();
+
+            frames++;
+        }
+
+        function drawGameOver() {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "white";
+            ctx.textAlign = "center";
+            ctx.font = "bold 48px 'Segoe UI'";
+            ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 30);
+            ctx.font = "24px 'Segoe UI'";
+            ctx.fillStyle = "#FFDC00";
+            ctx.fillText(`Final Score: ${score}`, canvas.width / 2, canvas.height / 2 + 15);
+            ctx.font = "18px 'Segoe UI'";
+            ctx.fillStyle = "#ccc";
+            ctx.fillText("Press F5 or Refresh the page to try again", canvas.width / 2, canvas.height / 2 + 60);
+        }
+
+        // Game Loop
+        function loop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if (gameActive) {
+                drawBasket();
+                drawItems();
+                updateAndDrawParticles();
+                drawStats();
+                update();
+                requestAnimationFrame(loop);
+            } else {
+                updateAndDrawParticles(); 
+                drawGameOver();
+            }
+        }
+
+        loop();
+    </script>
+</body>
+</html>

@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Palestine Flight Simulator</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1a1a1a;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Heads Up Display (HUD) */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #00ff00;
+            font-family: monospace;
+            font-size: 16px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #00ff00;
+            pointer-events: none;
+        }
+
+        #controls-info {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        #landmark-toast {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #fff;
+            background: rgba(0, 122, 61, 0.85); /* Palestinian green */
+            border-left: 5px solid #ce1126; /* Palestinian red */
+            padding: 15px 25px;
+            border-radius: 4px;
+            font-size: 18px;
+            font-weight: bold;
+            display: none;
+            animate: fadeIn 0.5s;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+    
+    <div id="hud">
+        <div>AIRSPEED: <span id="hud-speed">0</span> knots</div>
+        <div>ALTITUDE: <span id="hud-alt">0</span> feet</div>
+        <div>HEADING: <span id="hud-heading">0</span>°</div>
+    </div>
+
+    <div id="landmark-toast">Approaching: <span id="landmark-name"></span></div>
+
+    <div id="controls-info">
+        <strong>Controls:</strong> Mouse Move = Pitch/Roll &nbsp;|&nbsp; Click & Hold = Accelerate &nbsp;|&nbsp; Release = Slow Down
+    </div>
+
+<script>
+    // --- Game Variables ---
+    let scene, camera, renderer;
+    let airplane;
+    let terrain;
+    
+    // Flight Physics State
+    let speed = 0.5;
+    const maxSpeed = 2.0;
+    const minSpeed = 0.2;
+    let targetPitch = 0;
+    let targetRoll = 0;
+    
+    // Mouse tracking
+    let mouseX = 0, mouseY = 0;
+
+    // Landmarks array to simulate flying over specific locations
+    const landmarks = [
+        { name: "Jerusalem (Al-Quds)", x: 0, z: 0 },
+        { name: "Gaza", x: -150, z: 100 },
+        { name: "Jericho", x: 80, z: -20 },
+        { name: "Haifa", x: -30, z: -200 },
+        { name: "The Dead Sea", x: 50, z: 80 }
+    ];
+
+    // --- Initialization ---
+    function init() {
+        const container = document.getElementById('canvas-container');
+
+        // 1. Create Scene & Fog
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb); // Sky blue
+        scene.fog = new THREE.FogExp2(0x87ceeb, 0.0025);
+
+        // 2. Setup Camera
+        camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
+
+        // 3. Setup Renderer
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        container.appendChild(renderer.domElement);
+
+        // 4. Add Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const sunLight = new THREE.DirectionalLight(0xfffaed, 0.8);
+        sunLight.position.set(500, 1000, 500);
+        scene.add(sunLight);
+
+        // 5. Build Environment
+        createTerrain();
+        createLandmarkMarkers();
+
+        // 6. Build Simple Airplane
+        createAirplane();
+
+        // 7. Event Listeners
+        window.addEventListener('resize', onWindowResize, false);
+        window.addEventListener('mousemove', onMouseMove, false);
+        
+        // Speed up when pressing mouse click
+        window.addEventListener('mousedown', () => { speed = Math.min(speed + 0.5, maxSpeed); });
+        window.addEventListener('mouseup', () => { speed = Math.max(speed - 0.3, minSpeed); });
+
+        // Start Animation Loop
+        animate();
+    }
+
+    // --- Create 3D Assets ---
+    function createTerrain() {
+        // Generates a grid layout representing the landscape
+        const terrainGeo = new THREE.PlaneGeometry(2000, 2000, 64, 64);
+        terrainGeo.rotateX(-Math.PI / 2); // Make it horizontal
+
+        // Simple procedural hill generation
+        const position = terrainGeo.attributes.position;
+        for (let i = 0; i < position.count; i++) {
+            const x = position.getX(i);
+            const z = position.getZ(i);
+            // Create some hills/valleys using sine waves
+            const y = Math.sin(x * 0.01) * Math.cos(z * 0.01) * 30 + Math.sin(x * 0.005) * 20;
+            position.setY(i, y - 20); // Keep overall floor low
+        }
+        terrainGeo.computeVertexNormals();
+
+        const terrainMat = new THREE.MeshStandardMaterial({
+            color: 0xd2b48c, // Sand/desert tones
+            roughness: 0.9,
+            metalness: 0.1,
+            flatShading: true
+        });
+
+        terrain = new THREE.Mesh(terrainGeo, terrainMat);
+        scene.add(terrain);
+    }
+
+    function createAirplane() {
+        // A simple abstract glider-style jet made out of basic shapes
+        airplane = new THREE.Group();
+
+        // Fuselage (Body)
+        const bodyGeo = new THREE.ConeGeometry(2, 10, 8);
+        bodyGeo.rotateX(Math.PI / 2);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        airplane.add(body);
+
+        // Wings
+        const wingGeo = new THREE.BoxGeometry(16, 0.2, 3);
+        const wingMat = new THREE.MeshStandardMaterial({ color: 0xce1126 }); // Accent red
+        const wings = new THREE.Mesh(wingGeo, wingMat);
+        wings.position.set(0, 0, 1);
+        airplane.add(wings);
+
+        // Tail fin
+        const tailGeo = new THREE.BoxGeometry(0.2, 3, 2);
+        const tailMat = new THREE.MeshStandardMaterial({ color: 0x007a3d }); // Accent green
+        const tail = new THREE.Mesh(tailGeo, tailMat);
+        tail.position.set(0, 1.5, -4);
+        airplane.add(tail);
+
+        // Initial setup position
+        airplane.position.set(0, 100, 300); 
+        scene.add(airplane);
+    }
+
+    function createLandmarkMarkers() {
+        // Places simple decorative rings on the map to label landmarks
+        landmarks.forEach(loc => {
+            const markerGeo = new THREE.RingGeometry(15, 18, 32);
+            markerGeo.rotateX(-Math.PI / 2);
+            const markerMat = new THREE.MeshBasicMaterial({ color: 0xffff00, side: THREE.DoubleSide, wireframe: true });
+            const marker = new THREE.Mesh(markerGeo, markerMat);
+            marker.position.set(loc.x, -10, loc.z);
+            scene.add(marker);
+        });
+    }
+
+    // --- Input Interactions ---
+    function onMouseMove(event) {
+        // Normalize mouse coordinates (-1 to +1)
+        mouseX = (event.clientX / window.innerWidth) * 2 - 1;
+        mouseY = -(event.clientY / window.innerHeight) * 2 - 1;
+
+        // Translate mouse positions to intended flight rotations
+        targetRoll = -mouseX * 0.6;   // Tilt left/right
+        targetPitch = mouseY * 0.4;   // Nose up/down
+    }
+
+    function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // --- Physics & Game Loop ---
+    function checkLandmarkProximity() {
+        let nearestLandmark = null;
+        let minDist = 60; // Activation distance trigger
+
+        landmarks.forEach(loc => {
+            const dist = airplane.position.distanceTo(new THREE.Vector3(loc.x, airplane.position.y, loc.z));
+            if (dist < minDist) {
+                minDist = dist;
+                nearestLandmark = loc.name;
+            }
+        });
+
+        const toast = document.getElementById('landmark-toast');
+        if (nearestLandmark) {
+            document.getElementById('landmark-name').innerText = nearestLandmark;
+            toast.style.display = 'block';
+        } else {
+            toast.style.display = 'none';
+        }
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+
+        if (!airplane) return;
+
+        // Smooth flight orientation handling (Interpolation)
+        airplane.rotation.z += (targetRoll - airplane.rotation.z) * 0.1;
+        airplane.rotation.x += (targetPitch - airplane.rotation.x) * 0.1;
+        
+        // Turn plane based on current banking angle (Roll)
+        airplane.rotation.y -= airplane.rotation.z * 0.02;
+
+        // Translate movement along heading vector forward
+        const forwardVector = new THREE.Vector3(0, 0, -1).applyQuaternion(airplane.quaternion);
+        airplane.position.addScaledVector(forwardVector, speed);
+
+        // Ground collision barrier
+        if (airplane.position.y < 5) {
+            airplane.position.y = 5;
+        }
+
+        // Camera Tracking System (Chasing behind the plane smoothly)
+        const offset = new THREE.Vector3(0, 6, 25).applyQuaternion(airplane.quaternion);
+        camera.position.copy(airplane.position).add(offset);
+        camera.lookAt(airplane.position.clone().add(forwardVector.multiplyScalar(10)));
+
+        // Proximity detection
+        checkLandmarkProximity();
+
+        // Update Instrument Displays (HUD)
+        document.getElementById('hud-speed').innerText = Math.round(speed * 120);
+        document.getElementById('hud-alt').innerText = Math.round(airplane.position.y * 30);
+        
+        let heading = Math.round(airplane.rotation.y * (180 / Math.PI)) % 360;
+        if (heading < 0) heading += 360;
+        document.getElementById('hud-heading').innerText = heading;
+
+        renderer.render(scene, camera);
+    }
+
+    // Fire application start
+    window.onload = init;
+
+</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plant Cell in 3D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
+<style>
+:root{--bg:#e6eee8;--stage:#d5e3da;--panel:#f6faf6;--ink:#17261d;--muted:#51655a;--line:#b9cabe;--focus:#0b6b8a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101c16;--stage:#0b130f;--panel:#18291f;--ink:#e5eee6;--muted:#9db3a5;--line:#2e4638;--focus:#7fd1ea}}
+:root[data-theme="dark"]{--bg:#101c16;--stage:#0b130f;--panel:#18291f;--ink:#e5eee6;--muted:#9db3a5;--line:#2e4638;--focus:#7fd1ea}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+main{max-width:1200px;margin:0 auto;padding:26px 18px 40px}
+h1{font-size:clamp(2rem,5vw,3.2rem);font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0 0 8px}
+.sub{color:var(--muted);margin:0 0 20px;max-width:62ch}
+.grid{display:grid;gap:18px;grid-template-columns:1fr}
+@media(min-width:900px){.grid{grid-template-columns:1.5fr 1fr;align-items:start}}
+.stage{position:relative;background:var(--stage);border:1px solid var(--line);border-radius:18px;overflow:hidden;height:min(62vh,560px);min-height:360px}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.tools{position:absolute;right:10px;bottom:10px;display:flex;gap:8px}
+.tools button,.list button{font:inherit;font-size:.88rem;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+.tools button[aria-pressed="true"]{border-color:var(--focus);box-shadow:inset 0 0 0 1px var(--focus)}
+.tip{position:absolute;left:12px;bottom:12px;color:var(--muted);font-size:.8rem;pointer-events:none}
+.side{display:flex;flex-direction:column;gap:14px}
+.list{display:flex;flex-wrap:wrap;gap:8px}
+.list button{display:flex;align-items:center;gap:7px;padding:6px 12px 6px 8px}
+.list button[aria-pressed="true"]{border-color:var(--focus);box-shadow:inset 0 0 0 1px var(--focus);font-weight:600}
+button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.sw{width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px 22px;min-height:230px}
+.card h2{margin:0 0 2px;font-size:1.55rem}
+.size{color:var(--muted);font-size:.9rem;margin:0 0 12px}
+.card p{margin:0 0 12px;max-width:62ch}
+.card dl{margin:0;display:grid;gap:8px}
+.card dt{font-weight:600;font-size:.85rem;color:var(--muted)}
+.card dd{margin:0}
+</style>
+</head>
+<body>
+<main>
+<h1>A plant cell in 3D</h1>
+<p class="sub">Drag to rotate, scroll or pinch to zoom. Select any structure in the model or from the list to isolate it and read how it works.</p>
+<div class="grid">
+<div class="stage" id="stage">
+<canvas id="c" aria-label="3D model of a plant cell"></canvas>
+<div class="tip">Drag to orbit</div>
+<div class="tools"><button id="spin" aria-pressed="true">Auto-rotate</button><button id="reset">Reset view</button></div>
+</div>
+<div class="side">
+<div class="list" id="list" role="group" aria-label="Structures"></div>
+<div class="card" id="card" aria-live="polite"></div>
+</div>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+var D={
+wall:{n:"Cell wall",c:"#8fa33a",s:"0.1 to 10 µm thick",r:"A rigid outer layer that sets the cell’s shape and holds back high internal water pressure.",d:[["Made of","Cellulose microfibrils in a matrix of hemicellulose and pectin, plus lignin in secondary walls."],["Why it matters","Turgor pressure of roughly 0.5 to 1 MPa pushes against it, keeping soft plant tissue upright."]]},
+plasmodesmata:{n:"Plasmodesmata",c:"#3fb7c9",s:"About 50 nm across",r:"Channels through the wall that join the cytoplasm of neighboring cells.",d:[["Inside","Plasma membrane lines each channel, with a strand of ER called the desmotubule through the middle."],["Function","Pass small molecules, signaling proteins and some RNAs. Callose deposits can narrow them."]]},
+nucleus:{n:"Nucleus",c:"#c79ad4",s:"5 to 10 µm",r:"Stores the DNA and controls which genes are read.",d:[["Envelope","Two membranes with nuclear pores that regulate RNA and protein traffic."],["Nucleolus","The dark core where ribosomal RNA is made and ribosome subunits begin assembly."]]},
+er:{n:"Endoplasmic reticulum",c:"#d9779f",s:"Network of tubes and sheets",r:"A membrane network joined to the nuclear envelope that makes and folds proteins and builds lipids.",d:[["Rough ER","Dotted with ribosomes. Makes proteins for secretion, membranes and the vacuole."],["Smooth ER","Builds lipids and stores calcium."]]},
+ribosomes:{n:"Ribosomes",c:"#b9a4d6",s:"About 25 nm",r:"Molecular machines that read messenger RNA and build proteins.",d:[["Where","Free in the cytoplasm, on rough ER, and inside chloroplasts and mitochondria."],["Detail","Cytoplasmic ribosomes are 80S. Organelle ribosomes are 70S, a trace of bacterial ancestry."]]},
+golgi:{n:"Golgi apparatus",c:"#f0bf48",s:"Stacks 1 to 2 µm wide",r:"Sorts, modifies and ships molecules from the ER.",d:[["Plant-specific job","Builds the hemicellulose and pectin that go into the wall."],["Structure","Many separate stacks scatter through the cytoplasm instead of forming one ribbon."]]},
+chloroplast:{n:"Chloroplasts",c:"#3d9a49",s:"4 to 6 µm long",r:"Convert light, water and CO₂ into sugar and oxygen.",d:[["Thylakoids","Stacked into grana, where the light reactions make ATP and NADPH."],["Stroma","The fluid where the Calvin cycle turns CO₂ into sugar."],["Origin","They keep their own circular DNA, a sign of a cyanobacterial ancestor."]]},
+mito:{n:"Mitochondria",c:"#e8855a",s:"1 to 3 µm long",r:"Burn sugars with oxygen to make ATP, even in cells that photosynthesize.",d:[["Inner membrane","Folded into cristae, where the electron transport chain drives ATP synthase."],["In plants","Also join chloroplasts and peroxisomes in photorespiration."]]},
+vacuole:{n:"Central vacuole",c:"#6fb4cf",s:"Up to 90% of cell volume",r:"A large water-filled compartment that supplies turgor and stores ions, sugars and pigments.",d:[["Membrane","The tonoplast pumps protons in, holding the sap near pH 5.5 and driving uptake of other solutes."],["Also holds","Anthocyanin pigments, defensive compounds and digestive enzymes."]]},
+perox:{n:"Peroxisome",c:"#8c8ad8",s:"0.5 to 1 µm",r:"Detoxifies hydrogen peroxide and handles fat and photorespiration chemistry.",d:[["Enzyme","Catalase splits hydrogen peroxide into water and oxygen."],["In seeds","Glyoxysomes convert stored fat to sugar to fuel germination."]]}
+};
+var parts={},pickable=[],cur=null;
+var cv=document.getElementById("c"),stage=document.getElementById("stage");
+var R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+var S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(42,1,.1,100);
+var home=new THREE.Vector3(1,3,13);cam.position.copy(home);
+var ctl=new THREE.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.autoRotate=true;ctl.autoRotateSpeed=.8;ctl.minDistance=5;ctl.maxDistance=22;
+S.add(new THREE.AmbientLight(0xffffff,.75));
+var L=new THREE.DirectionalLight(0xffffff,.9);L.position.set(6,10,8);S.add(L);
+var L2=new THREE.PointLight(0xaaddff,.5);L2.position.set(-8,-4,6);S.add(L2);
+function mk(id,geo,color,op,pos,scl){
+ var m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:color,transparent:true,opacity:op,roughness:.5,metalness:.05,depthWrite:op>.85}));
+ m.userData={id:id,op:op};if(pos)m.position.set(pos[0],pos[1],pos[2]);if(scl)m.scale.set(scl[0],scl[1],scl[2]);
+ (parts[id]=parts[id]||[]).push(m);pickable.push(m);return m}
+var SG=new THREE.SphereGeometry(1,32,24);
+// wall
+var wg=new THREE.BoxGeometry(10,6,6);
+var wall=mk("wall",wg,D.wall.c,.14,null,null);wall.material.side=THREE.DoubleSide;S.add(wall);
+S.add(new THREE.LineSegments(new THREE.EdgesGeometry(wg),new THREE.LineBasicMaterial({color:0x8fa33a})));
+// vacuole
+S.add(mk("vacuole",SG,D.vacuole.c,.42,[1,0,0],[2.6,1.8,1.8]));
+// nucleus
+var NC=[-3,.8,.5];
+S.add(mk("nucleus",SG,D.nucleus.c,.55,NC,[.9,.9,.9]));
+S.add(mk("nucleus",SG,"#4a2c58",1,[NC[0]+.15,NC[1]-.1,NC[2]+.1],[.3,.3,.3]));
+// ER around nucleus
+[0,2.1,4.2].forEach(function(o){
+ var pts=[];for(var i=0;i<=60;i++){var t=i/60,a=t*Math.PI*3+o,r=1.2+.15*Math.sin(t*20);
+  pts.push(new THREE.Vector3(NC[0]+Math.cos(a)*r,NC[1]+(t-.5)*2.2,NC[2]+Math.sin(a)*r))}
+ S.add(mk("er",new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),140,.055,6),D.er.c,1))});
+// chloroplasts
+[[.5,2.3,1.6],[2.5,-2.3,-1.4],[-.6,-2.3,1.9],[4,2.2,-1.5],[-4,-2,-1.8]].forEach(function(p,i){
+ var g=new THREE.Group();g.position.set(p[0],p[1],p[2]);g.rotation.set(i*.7,i*1.3,i*.4);S.add(g);
+ var b=mk("chloroplast",SG,D.chloroplast.c,.7,null,[.6,.32,.32]);g.add(b);
+ [-.2,.2].forEach(function(x){for(var k=0;k<3;k++){var d=mk("chloroplast",new THREE.CylinderGeometry(.11,.11,.035,14),"#1f6b2b",1,[x,(k-1)*.06,0]);g.add(d)}})});
+// mitochondria
+[[-2.5,-2,.5],[4.2,0,2],[0,2.4,-2],[-4,2,-1.5]].forEach(function(p,i){
+ var m=mk("mito",SG,D.mito.c,.95,p,[.42,.2,.2]);m.rotation.set(i,i*1.7,i*.6);S.add(m)});
+// golgi
+for(var k=0;k<4;k++)S.add(mk("golgi",SG,D.golgi.c,1,[-3,-.8+k*.2,-1.8],[.65-k*.04,.07,.42]));
+// peroxisome
+S.add(mk("perox",SG,D.perox.c,1,[1,2.5,2.2],[.22,.22,.22]));
+// plasmodesmata
+[[-5,.5,-1],[5,-.8,1.2]].forEach(function(p){var c=mk("plasmodesmata",new THREE.CylinderGeometry(.13,.13,.5,14),D.plasmodesmata.c,1,p);c.rotation.z=Math.PI/2;S.add(c)});
+// ribosomes
+var rg=new THREE.SphereGeometry(.05,8,6),n=0,seed=7;
+function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+while(n<130){var x=rnd()*9.4-4.7,y=rnd()*5.4-2.7,z=rnd()*5.4-2.7;
+ var v=Math.pow((x-1)/2.7,2)+Math.pow(y/1.9,2)+Math.pow(z/1.9,2);
+ if(v<1||Math.hypot(x-NC[0],y-NC[1],z-NC[2])<1)continue;
+ S.add(mk("ribosomes",rg,D.ribosomes.c,1,[x,y,z]));n++}
+// selection
+var list=document.getElementById("list"),card=document.getElementById("card");
+function sel(id){
+ var d=D[id];if(!d)return;cur=id;
+ Object.keys(parts).forEach(function(k){parts[k].forEach(function(m){
+  var on=k===id;m.material.opacity=on?m.userData.op:m.userData.op*.15;
+  m.material.depthWrite=on&&m.userData.op>.85;
+  m.material.emissive.set(on?m.material.color:0x000000);m.material.emissiveIntensity=on?.35:0})});
+ list.querySelectorAll("button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.id===id)});
+ var h="<h2>"+d.n+'</h2><p class="size">'+d.s+"</p><p>"+d.r+"</p><dl>";
+ d.d.forEach(function(x){h+="<div><dt>"+x[0]+"</dt><dd>"+x[1]+"</dd></div>"});
+ card.innerHTML=h+"</dl>";
+ try{history.replaceState(null,"","#"+id)}catch(e){}}
+Object.keys(D).forEach(function(id){
+ var b=document.createElement("button");b.dataset.id=id;b.setAttribute("aria-pressed","false");
+ b.innerHTML='<span class="sw" style="background:'+D[id].c+'"></span>'+D[id].n;
+ b.onclick=function(){sel(id)};list.appendChild(b)});
+// picking
+var ray=new THREE.Raycaster(),mv=new THREE.Vector2(),down=null;
+function pick(e){var r=cv.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+ ray.setFromCamera(mv,cam);var h=ray.intersectObjects(pickable,false);
+ for(var i=0;i<h.length;i++){var id=h[i].object.userData.id;if(id==="wall")continue;if(cur&&id!==cur&&h[i].object.material.opacity<.1)continue;return id}
+ return h.length?"wall":null}
+cv.addEventListener("pointerdown",function(e){down=[e.clientX,e.clientY]});
+cv.addEventListener("pointerup",function(e){if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5){var id=pick(e);if(id)sel(id)}down=null});
+cv.addEventListener("pointermove",function(e){if(!down)cv.style.cursor=pick(e)?"pointer":"grab"});
+// tools
+var spin=document.getElementById("spin");
+spin.onclick=function(){ctl.autoRotate=!ctl.autoRotate;spin.setAttribute("aria-pressed",ctl.autoRotate)};
+document.getElementById("reset").onclick=function(){cam.position.copy(home);ctl.target.set(0,0,0)};
+cv.addEventListener("pointerdown",function(){ctl.autoRotate=false;spin.setAttribute("aria-pressed","false")});
+function size(){var w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(stage);size();
+(function loop(){requestAnimationFrame(loop);ctl.update();R.render(S,cam)})();
+var h=(location.hash||"").slice(1);sel(D[h]?h:"chloroplast");
+</script>
+</body>
+</html>

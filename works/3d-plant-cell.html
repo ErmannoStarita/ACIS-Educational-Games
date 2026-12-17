@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3D plant cell</title>
+<style>
+:root{--bg1:#e9f5ec;--bg2:#bcd9c5;--ink:#17301f;--pill:rgba(255,255,255,.85);--btn:#17301f;--btnink:#f2fbf4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#1a2e20;--bg2:#08100b;--ink:#dff3e4;--pill:rgba(10,20,14,.8);--btn:#dff3e4;--btnink:#0f1c13}}
+:root[data-theme="dark"]{--bg1:#1a2e20;--bg2:#08100b;--ink:#dff3e4;--pill:rgba(10,20,14,.8);--btn:#dff3e4;--btnink:#0f1c13}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(circle at 50% 40%,var(--bg1),var(--bg2));color:var(--ink);font-family:"Fraunces",Georgia,serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap;will-change:transform}
+.lb i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--pill);flex:none;margin-left:-4px}
+.lb span{background:var(--pill);padding:3px 9px;border-radius:999px;border-left:3px solid var(--c)}
+.bar{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom,0px));display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 16px}
+.hint{width:100%;text-align:center;font-size:14px;opacity:.75}
+button{font:inherit;font-size:15px;background:var(--btn);color:var(--btnink);border:0;border-radius:999px;padding:9px 18px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+</style></head><body>
+<canvas id="c" aria-label="Interactive 3D plant cell with labelled parts. Drag to rotate, scroll or pinch to zoom."></canvas>
+<div id="labels"></div>
+<div class="bar"><div class="hint">Drag to spin. Scroll or pinch to zoom.</div>
+<button id="lab">Hide labels</button><button id="spin">Pause spin</button><button id="reset">Reset view</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(40,1,0.1,100);
+const HOME=()=>camera.position.set(0.5,0.8,8.5);HOME();
+const controls=new THREE.OrbitControls(camera,canvas);
+controls.enableDamping=true;controls.minDistance=2.5;controls.maxDistance=16;controls.autoRotate=true;controls.autoRotateSpeed=1.4;
+let userSpin=true,timer;
+controls.addEventListener('start',()=>{controls.autoRotate=false;clearTimeout(timer)});
+controls.addEventListener('end',()=>{timer=setTimeout(()=>{controls.autoRotate=userSpin},2500)});
+spin.onclick=()=>{userSpin=!userSpin;controls.autoRotate=userSpin;spin.textContent=userSpin?'Pause spin':'Resume spin'};
+reset.onclick=()=>{HOME();controls.target.set(0,0,0);controls.update()};
+let showLabels=true;
+lab.onclick=()=>{showLabels=!showLabels;labels.style.display=showLabels?'block':'none';lab.textContent=showLabels?'Hide labels':'Show labels'};
+function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.outputEncoding=THREE.sRGBEncoding;
+scene.add(new THREE.HemisphereLight(0xeaffee,0x1a3a28,0.9));
+const dl=new THREE.DirectionalLight(0xfff3dc,1.1);dl.position.set(4,6,5);scene.add(dl);
+const rim=new THREE.DirectionalLight(0x7fd0ff,0.7);rim.position.set(-5,-2,-4);scene.add(rim);
+const pl=new THREE.PointLight(0xffffff,0.5);pl.position.set(-4,-3,5);scene.add(pl);
+
+// procedural bump texture
+const bc=document.createElement('canvas');bc.width=bc.height=256;const bx=bc.getContext('2d');bx.fillStyle='#808080';bx.fillRect(0,0,256,256);
+for(let i=0;i<1400;i++){const g=100+Math.random()*80|0;bx.fillStyle=`rgba(${g},${g},${g},.35)`;bx.beginPath();bx.arc(Math.random()*256,Math.random()*256,2+Math.random()*9,0,7);bx.fill()}
+const bump=new THREE.CanvasTexture(bc);bump.wrapS=bump.wrapT=THREE.RepeatWrapping;
+const rd=()=>new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize();
+const nz=(x,y,z)=>Math.sin(x*1.7+y*2.3)*Math.sin(y*1.9+z*2.1)*Math.sin(z*1.3+x*2.9);
+function organic(g,amp,f){const p=g.attributes.position,v=new THREE.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=nz(v.x*f,v.y*f,v.z*f)+.5*nz(v.x*f*2.3,v.y*f*2.3,v.z*f*2.3);v.addScaledVector(v.clone().normalize(),amp*n);p.setXYZ(i,v.x,v.y,v.z)}g.computeVertexNormals();return g}
+const P=(c,o={})=>new THREE.MeshPhysicalMaterial(Object.assign({color:c,roughness:.4,clearcoat:.6,clearcoatRoughness:.3},o));
+const cell=new THREE.Group();scene.add(cell);
+const D=2.6,R=2.4;
+const shape=new THREE.Shape();
+for(let i=0;i<7;i++){const a=Math.PI/2+i*2*Math.PI/7,x=Math.cos(a)*R,y=Math.sin(a)*R;i?shape.lineTo(x,y):shape.moveTo(x,y)}
+shape.closePath();
+const wg=new THREE.ExtrudeGeometry(shape,{depth:D,bevelEnabled:true,bevelSize:0.14,bevelThickness:0.14,bevelSegments:5});
+wg.translate(0,0,-D/2);
+const wall=new THREE.Mesh(wg,P(0x4cc46a,{transparent:true,opacity:0.26,side:THREE.DoubleSide,depthWrite:false,bumpMap:bump,bumpScale:.8,clearcoat:1,roughness:.25}));
+cell.add(wall);
+cell.add(new THREE.LineSegments(new THREE.EdgesGeometry(wg,30),new THREE.LineBasicMaterial({color:0x6be08a,transparent:true,opacity:.7})));
+const pm=new THREE.Mesh(wg,P(0xc8ffd4,{transparent:true,opacity:0.1,side:THREE.DoubleSide,depthWrite:false}));pm.scale.set(.9,.9,.92);cell.add(pm);
+
+const add=(m,x,y,z)=>{m.position.set(x,y,z);cell.add(m);return m};
+const ell=(g,sx,sy,sz,m)=>{const o=new THREE.Mesh(g,m);o.scale.set(sx,sy,sz);return o};
+const SG=(a=32,b=24)=>new THREE.SphereGeometry(1,a,b);
+// vacuole
+const vac=add(ell(organic(SG(64,48),.05,1.4),.85,1.45,.8,P(0x8fa2dc,{transparent:true,opacity:.55,clearcoat:1,roughness:.15})),-0.8,-0.1,0);
+// nucleus: envelope, chromatin, nucleolus, pores
+const nuc=add(new THREE.Group(),1.1,0.4,0.1);
+nuc.add(new THREE.Mesh(organic(SG(48,36),.015,3),P(0x9a52e8,{transparent:true,opacity:.4,clearcoat:1})).translateZ(0));
+nuc.children[0].scale.setScalar(.62);
+const chrom=new THREE.Mesh(organic(SG(40,30),.03,4),P(0x6a1fc4,{bumpMap:bump,bumpScale:2}));chrom.scale.setScalar(.54);nuc.add(chrom);
+const nucleolus=new THREE.Mesh(organic(SG(28,20),.05,5),P(0x2c1850));nucleolus.scale.setScalar(.2);nucleolus.position.set(.08,.05,.12);nuc.add(nucleolus);
+{const n=90,pa=new Float32Array(n*3);for(let i=0;i<n;i++){const v=rd().multiplyScalar(.625);pa.set([v.x,v.y,v.z],i*3)}
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pa,3));nuc.add(new THREE.Points(g,new THREE.PointsMaterial({color:0x1d0f3a,size:.05})))}
+// rough ER wrapped around nucleus, with ribosomes
+const ers=[];
+[[0,0,0,.95,.8,.9],[1,.6,0,1.05,.85,.8],[.4,1.2,1,.85,1.0,.9]].forEach(([rx,ry,rz,ax,ay,az],k)=>{
+  const pts=[];for(let i=0;i<48;i++){const t=i/48*Math.PI*2,w=1+.14*Math.sin(t*5+k*2)+.07*Math.sin(t*9+k);pts.push(new THREE.Vector3(Math.cos(t)*ax*w,Math.sin(t)*ay*w,Math.sin(t*3+k)*.18*az))}
+  const cv=new THREE.CatmullRomCurve3(pts,true),tube=new THREE.Mesh(new THREE.TubeGeometry(cv,160,.04,8,true),P(0x4fb8cc,{transparent:true,opacity:.85}));
+  const rg=new THREE.Group();rg.add(tube);
+  const rp=cv.getPoints(220).map(p=>p.add(rd().multiplyScalar(.05)));
+  rg.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(rp),new THREE.PointsMaterial({color:0x1b2a55,size:.035})));
+  rg.rotation.set(rx,ry,rz);rg.position.copy(nuc.position);cell.add(rg);ers.push(rg)});
+// Golgi stack + vesicles
+const golgi=add(new THREE.Group(),0.45,-1.2,0.6);
+for(let i=0;i<5;i++){const d=ell(SG(28,16),.5-.04*Math.abs(i-2),.045,.3,P(0xf2c14e,{clearcoat:.8}));d.position.y=(i-2)*.12;d.rotation.z=.12*(i-2);golgi.add(d)}
+[[.6,.15,.1],[.55,-.3,-.1],[-.6,.1,.1],[-.55,-.25,0]].forEach(([x,y,z])=>{const v=ell(SG(14,10),.07,.07,.07,P(0xf7d77a));v.position.set(x,y,z);golgi.add(v)});
+golgi.rotation.set(.3,0,.3);
+// mitochondria with cristae
+function mito(x,y,z,rz,ry){const g=new THREE.Group();
+  g.add(ell(SG(32,22),.56,.25,.25,P(0xf09a1a,{transparent:true,opacity:.5,clearcoat:1})));
+  g.add(ell(SG(24,16),.5,.19,.19,P(0xd9791a,{transparent:true,opacity:.35})));
+  for(let i=0;i<7;i++){const c=ell(SG(12,10),.022,.15,.17,P(0xa8530f));c.position.set(-.36+i*.12,(i%2?.04:-.04),0);c.scale.y=.1+.07*(i%2);g.add(c)}
+  g.position.set(x,y,z);g.rotation.set(0,ry,rz);cell.add(g);return g}
+const m1=mito(-1.3,1.3,.5,.6,.4),m2=mito(1.4,-.9,-.5,.9,-.5),m3=mito(-.2,1.7,-.6,-.2,.3);
+// chloroplasts with grana
+const chl=[];
+function chloro(x,y,z,ry){const g=new THREE.Group();
+  g.add(ell(organic(SG(32,22),.012,5),.44,.2,.3,P(0x2fa84a,{transparent:true,opacity:.6,clearcoat:1})));
+  [-.2,0,.2].forEach((gx,j)=>{for(let k=0;k<5;k++){const d=ell(SG(14,8),.085,.016,.085,P(0x0f5e25));d.position.set(gx,(k-2)*.03,(j%2?.05:-.05));g.add(d)}});
+  g.position.set(x,y,z);g.rotation.set(.3,ry,.2);cell.add(g);chl.push(g);return g}
+chloro(1.5,1.4,-.5,.4);chloro(-1.5,-1.1,.4,1.1);chloro(.2,-1.75,-.5,.2);chloro(1.65,.2,-.9,.8);
+const ves=add(ell(SG(20,14),.16,.16,.16,P(0xffffff,{transparent:true,opacity:.8,clearcoat:1})),-1.7,.55,-.6);
+// streaming cytoplasm particles
+const N=320,pp=new Float32Array(N*3);for(let i=0;i<N;i++){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*1.9;pp.set([Math.cos(a)*r,Math.sin(a)*r,(Math.random()-.5)*2.1],i*3)}
+const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
+const dust=new THREE.Points(pg,new THREE.PointsMaterial({color:0xe8ffe0,size:.025,transparent:true,opacity:.55,depthWrite:false}));cell.add(dust);
+
+// labels
+const defs=[
+ ['Cell wall',()=>new THREE.Vector3(R*Math.cos(Math.PI/2+2*Math.PI/7),R*Math.sin(Math.PI/2+2*Math.PI/7),D/2),'#44b55e'],
+ ['Nucleus',()=>nuc.position.clone().add(new THREE.Vector3(.4,.4,.3)),'#7a28d6'],
+ ['Nucleolus',()=>nuc.position.clone().add(nucleolus.position).add(new THREE.Vector3(0,0,.2)),'#6b4fb0'],
+ ['Rough ER with ribosomes',()=>nuc.position.clone().add(new THREE.Vector3(-.2,-.95,.3)),'#4fb8cc'],
+ ['Large central vacuole',()=>vac.position.clone().add(new THREE.Vector3(-.3,-.9,.6)),'#8fa2dc'],
+ ['Mitochondrion',()=>m1.position.clone(),'#f09a1a'],
+ ['Mitochondrion',()=>m2.position.clone(),'#f09a1a'],
+ ['Chloroplast',()=>chl[0].position.clone(),'#2fa84a'],
+ ['Chloroplast',()=>chl[1].position.clone(),'#2fa84a'],
+ ['Golgi apparatus',()=>golgi.position.clone().add(new THREE.Vector3(0,-.3,.2)),'#f2c14e'],
+ ['Vesicle',()=>ves.position.clone(),'#bdbdbd'],
+ ['Cytoplasm',()=>new THREE.Vector3(-0.1,2.0,0.5),'#8fd9a0']
+].map(([t,f,c])=>{const e=document.createElement('div');e.className='lb';e.style.setProperty('--c',c);e.innerHTML='<i></i><span>'+t+'</span>';labels.appendChild(e);return{e,f}});
+
+const clock=new THREE.Clock(),v=new THREE.Vector3();
+(function loop(){
+  const t=clock.getElapsedTime();
+  cell.position.y=Math.sin(t*1.1)*0.1;
+  chrom.rotation.y=t*.3;vac.scale.y=1.45+Math.sin(t*1.5)*.03;dust.rotation.z=t*.03;dust.rotation.y=Math.sin(t*.2)*.15;ers.forEach((e,i)=>e.rotation.z+=.0008*(i+1));golgi.rotation.y=t*.15;
+  [m1,m2,m3].forEach((m,i)=>m.position.x+=Math.sin(t*.8+i)*.0008);
+  chl.forEach((c,i)=>c.rotation.y+=.004);
+  controls.update();renderer.render(scene,camera);
+  if(showLabels)defs.forEach(({e,f})=>{
+    v.copy(f()).add(cell.position).project(camera);
+    e.style.transform=`translate(${(v.x*.5+.5)*innerWidth}px,${(-v.y*.5+.5)*innerHeight}px) translateY(-50%)`;
+    e.style.display=v.z<1?'flex':'none';
+  });
+  requestAnimationFrame(loop);
+})();
+</script></body></html>

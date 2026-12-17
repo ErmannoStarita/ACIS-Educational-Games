@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Atom Explorer</title>
+<style>
+:root{color-scheme:dark;--cyan:#65eaff;--muted:#9eb3d1}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050916;color:#eff8ff;font-family:Inter,system-ui,Segoe UI,sans-serif}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block}
+.topbar{position:fixed;z-index:2;top:24px;left:28px;right:28px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.brand{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--cyan);font-weight:800}
+h1{font-size:clamp(25px,4vw,43px);line-height:1.05;margin:9px 0 8px;letter-spacing:-.04em}
+.subtitle{color:var(--muted);font-size:13px;max-width:380px;line-height:1.5}
+.status{border:1px solid #24465d;background:#09162bd9;border-radius:999px;padding:9px 13px;color:#bfefff;font-size:11px;letter-spacing:.1em}
+.panel{position:fixed;z-index:3;left:24px;bottom:24px;width:min(340px,calc(100vw - 48px));border:1px solid #213a56;background:linear-gradient(145deg,#0c1930f2,#080f20ee);border-radius:18px;padding:18px;box-shadow:0 18px 60px #0008;backdrop-filter:blur(14px)}
+.panel-title{display:flex;align-items:center;justify-content:space-between;font-size:12px;text-transform:uppercase;letter-spacing:.16em;color:#a9c7e7;margin-bottom:16px}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#5bffc1;box-shadow:0 0 12px #5bffc1;display:inline-block;margin-right:7px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:16px}
+.stat{border:1px solid #1c304a;background:#0a1427;padding:11px 12px;border-radius:12px}
+.stat small{display:block;color:#7f9ab9;font-size:10px;text-transform:uppercase;letter-spacing:.13em;margin-bottom:5px}
+.stat strong{font-size:19px;font-weight:650}.stat strong span{font-size:11px;color:#94abc8;font-weight:500}
+.controls{display:flex;gap:8px;margin-bottom:17px}
+button{cursor:pointer;color:#eaf8ff;border:1px solid #2b4b69;border-radius:10px;background:#112440;padding:10px 12px;font-weight:650;font-size:12px}
+button:hover{background:#183657;border-color:#5ce8ff}button.primary{background:linear-gradient(135deg,#147fbd,#3558c9);border-color:#4dcbff;flex:1}
+.slider-row{display:flex;justify-content:space-between;color:#a8bfd9;font-size:12px;margin:12px 0 8px}
+input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:13px;border-top:1px solid #20334b;margin-top:16px;padding-top:14px;color:#9eb2cd;font-size:11px}
+.key{display:flex;align-items:center;gap:6px}.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.hint{position:fixed;right:26px;bottom:26px;color:#8ea7c8;font-size:11px;line-height:1.7;text-align:right;pointer-events:none}
+.hint b{color:#d4e8ff;font-weight:600}
+@media(max-width:600px){.topbar{top:17px;left:18px;right:18px}.subtitle{max-width:240px;font-size:11px}.status{display:none}.panel{left:14px;bottom:14px;width:calc(100vw - 28px);padding:14px}.stats{gap:7px;margin-bottom:12px}.stat{padding:8px 10px}.stat strong{font-size:16px}.controls{margin-bottom:12px}.hint{display:none}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="topbar">
+  <div><div class="brand">Quantum lab / 001</div><h1>Atom Explorer<span style="color:var(--cyan)">.</span></h1><div class="subtitle">A tiny universe in motion. Explore the structure of an atom in 3D.</div></div>
+  <div class="status"><span class="live-dot"></span>SIMULATION ACTIVE</div>
+</div>
+<section class="panel">
+  <div class="panel-title"><span>Atom parameters</span><span style="color:#5ce8ff">● LIVE</span></div>
+  <div class="stats">
+    <div class="stat"><small>Protons</small><strong>6 <span>positive</span></strong></div>
+    <div class="stat"><small>Neutrons</small><strong>6 <span>neutral</span></strong></div>
+    <div class="stat"><small>Electrons</small><strong id="electronCount">6 <span>negative</span></strong></div>
+    <div class="stat"><small>Element</small><strong>Carbon</strong></div>
+  </div>
+  <div class="controls"><button class="primary" id="playBtn">Ⅱ &nbsp; Pause motion</button><button id="resetBtn">↺ Reset view</button></div>
+  <div class="slider-row"><label for="speed">Electron speed</label><span id="speedValue">1.0×</span></div>
+  <input id="speed" type="range" min="0" max="2.5" value="1" step="0.1">
+  <div class="slider-row"><label for="electrons">Electrons shown</label><span id="electronValue">6</span></div>
+  <input id="electrons" type="range" min="1" max="12" value="6" step="1">
+  <div class="legend"><span class="key"><i class="dot" style="background:#ff657c;box-shadow:0 0 9px #ff657c"></i>Proton</span><span class="key"><i class="dot" style="background:#7f9bbd;box-shadow:0 0 9px #7f9bbd"></i>Neutron</span><span class="key"><i class="dot" style="background:#5ce8ff;box-shadow:0 0 9px #5ce8ff"></i>Electron</span></div>
+</section>
+<div class="hint"><b>DRAG</b> rotate view &nbsp;·&nbsp; <b>SCROLL</b> zoom<br>Simplified Bohr-style model</div>
+<script>
+(() => {
+const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+let W=innerWidth,H=innerHeight,dpr=1, running=true,speed=1,count=6,time=0,dragging=false,lastX=0,lastY=0,rotY=-.35,rotX=.22,zoom=1;
+const stars=Array.from({length:260},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.5+.25,a:Math.random()*.6+.15}));
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+function project(x,y,z){let cy=Math.cos(rotY),sy=Math.sin(rotY),cx=Math.cos(rotX),sx=Math.sin(rotX);let x1=x*cy-z*sy,z1=x*sy+z*cy,y1=y*cx-z1*sx,z2=y*sx+z1*cx;let scale=Math.min(W,H)*.105*zoom;let perspective=900/(900+z2*16);return {x:W*.56+x1*scale*perspective,y:H*.48+y1*scale*perspective,z:z2,r:perspective}}
+function line(a,b,color,width=1){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
+function glowDot(p,r,color,halo=2){ctx.save();ctx.globalCompositeOperation='lighter';let g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r*halo);g.addColorStop(0,color);g.addColorStop(.25,color.replace(/[\d.]+\)$/,'0.35)'));g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,r*halo,0,Math.PI*2);ctx.fill();ctx.globalCompositeOperation='source-over';ctx.fillStyle=color;ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill();ctx.restore()}
+function orbitPoint(a,r,tilt,tilt2){let x=Math.cos(a)*r,y=Math.sin(a)*r*.82,z=0;let c=Math.cos(tilt),s=Math.sin(tilt);let yy=y*c-z*s,zz=y*s+z*c;let c2=Math.cos(tilt2),s2=Math.sin(tilt2);return {x:x*c2-zz*s2,y:yy,z:x*s2+zz*c2}}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  let bg=ctx.createRadialGradient(W*.55,H*.45,5,W*.55,H*.45,Math.max(W,H)*.75);bg.addColorStop(0,'#0a1830');bg.addColorStop(.55,'#070d1e');bg.addColorStop(1,'#030610');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  for(const s of stars){ctx.globalAlpha=s.a*(.75+.25*Math.sin(time*1.4+s.x*20));ctx.fillStyle='#9fcaff';ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
+  // Soft nucleus aura
+  let center=project(0,0,0),gr=ctx.createRadialGradient(center.x,center.y,1,center.x,center.y,Math.min(W,H)*.22);gr.addColorStop(0,'rgba(43,126,255,.16)');gr.addColorStop(1,'rgba(43,126,255,0)');ctx.fillStyle=gr;ctx.fillRect(center.x-Math.min(W,H)*.22,center.y-Math.min(W,H)*.22,Math.min(W,H)*.44,Math.min(W,H)*.44);
+  // Three tilted elliptical orbit rings
+  const configs=[{r:2.8,t:.15,u:.15},{r:3.9,t:1.05,u:.75},{r:4.45,t:-.75,u:-.55}];
+  configs.forEach((o,idx)=>{ctx.beginPath();for(let j=0;j<=240;j++){let p=project(...Object.values(orbitPoint(j/240*Math.PI*2,o.r,o.t,o.u)));if(j===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}ctx.closePath();ctx.strokeStyle=idx===0?'rgba(82,220,255,.42)':'rgba(66,151,231,.3)';ctx.lineWidth=1.25;ctx.stroke()});
+  // Nucleus particles, arranged as a compact 3D cluster
+  const nuc=[];for(let i=0;i<12;i++){let yy=1-(i/11)*2,rr=Math.sqrt(1-yy*yy),a=i*2.399;let rad=.47+(i%3)*.09;nuc.push({p:project(Math.cos(a)*rr*rad,yy*rad,Math.sin(a)*rr*rad),type:i<6?'p':'n'})}
+  nuc.sort((a,b)=>a.p.z-b.p.z).forEach(n=>{let r=Math.min(W,H)*.0125*n.p.r;glowDot(n.p,r,n.type==='p'?'rgba(255,83,111,1)':'rgba(151,179,211,1)',2.5)});
+  // Electrons are animated along different 3D orbital planes
+  const els=[];
+  for(let i=0;i<count;i++){let shell=i<2?0:(i<8?1:2),o=configs[shell],phase=time*(shell===0?1.25:shell===1?.83:.66)+i*2.399;let p3=orbitPoint(phase,o.r,o.t,o.u);els.push({p:project(p3.x,p3.y,p3.z),z:p3.z})}
+  els.sort((a,b)=>a.z-b.z).forEach(e=>{let r=Math.max(3.5,Math.min(W,H)*.008*e.p.r);glowDot(e.p,r,'rgba(91,237,255,1)',3.6);});
+  // central label and subtle axis marker
+  ctx.font='11px system-ui';ctx.fillStyle='rgba(157,194,231,.8)';ctx.fillText('NUCLEUS',center.x+20,center.y-20);
+  ctx.strokeStyle='rgba(101,234,255,.24)';ctx.setLineDash([3,6]);ctx.beginPath();ctx.moveTo(center.x-10,center.y);ctx.lineTo(center.x+10,center.y);ctx.stroke();ctx.setLineDash([]);
+}
+let last=performance.now();
+function frame(now){let dt=Math.min((now-last)/1000,.05);last=now;if(running)time+=dt*speed;draw();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+document.getElementById('playBtn').onclick=e=>{running=!running;e.currentTarget.innerHTML=running?'Ⅱ &nbsp; Pause motion':'▶ &nbsp; Resume motion'};
+document.getElementById('resetBtn').onclick=()=>{rotY=-.35;rotX=.22;zoom=1};
+document.getElementById('speed').oninput=e=>{speed=+e.target.value;document.getElementById('speedValue').textContent=speed.toFixed(1)+'×'};
+document.getElementById('electrons').oninput=e=>{count=+e.target.value;document.getElementById('electronValue').textContent=count;document.getElementById('electronCount').innerHTML=count+' <span>negative</span>'};
+canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!dragging)return;rotY+=(e.clientX-lastX)*.008;rotX+=(e.clientY-lastY)*.008;rotX=Math.max(-1.4,Math.min(1.4,rotX));lastX=e.clientX;lastY=e.clientY});
+canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom*=e.deltaY>0?.92:1.08;zoom=Math.max(.55,Math.min(1.8,zoom))},{passive:false});
+})();
+</script>
+</body>
+</html>

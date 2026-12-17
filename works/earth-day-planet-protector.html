@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Earth Day: Planet Protector</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a2f44, #1b4d3e);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Arial', sans-serif;
+            padding: 20px;
+        }
+
+        .game-container {
+            text-align: center;
+            position: relative;
+            max-width: 900px;
+            width: 100%;
+        }
+
+        canvas {
+            border: 4px solid #4caf50;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(76, 175, 80, 0.5);
+            background: linear-gradient(180deg, #87CEEB 0%, #87CEEB 70%, #90EE90 70%, #90EE90 100%);
+            cursor: crosshair;
+            width: 100%;
+            max-width: 800px;
+            height: auto;
+        }
+
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 25px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            margin-bottom: 15px;
+            color: white;
+            flex-wrap: wrap;
+            gap: 15px;
+            backdrop-filter: blur(5px);
+        }
+
+        .score, .lives, .level {
+            font-size: 22px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .score { color: #ffd700; }
+        .lives { color: #ff6b6b; }
+        .level { color: #4caf50; }
+
+        .instructions-panel {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            color: white;
+            text-align: left;
+            border: 1px solid #4caf50;
+            backdrop-filter: blur(5px);
+        }
+
+        .instructions-panel h3 {
+            color: #4caf50;
+            margin-bottom: 15px;
+            text-align: center;
+            font-size: 24px;
+        }
+
+        .instruction-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+
+        .instruction-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            transition: transform 0.2s;
+        }
+
+        .instruction-item:hover {
+            transform: translateX(5px);
+        }
+
+        .good-item { border-left: 4px solid #4caf50; }
+        .bad-item { border-left: 4px solid #ff6b6b; }
+        .control-item { border-left: 4px solid #ffd700; }
+
+        .item-emoji { font-size: 28px; }
+        .item-text { font-size: 14px; line-height: 1.4; }
+
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            color: white;
+            padding: 35px;
+            border-radius: 15px;
+            display: none;
+            z-index: 10;
+            min-width: 320px;
+            border: 2px solid #4caf50;
+            box-shadow: 0 0 30px rgba(76, 175, 80, 0.3);
+        }
+
+        .game-over h2 {
+            color: #ff6b6b;
+            margin-bottom: 20px;
+            font-size: 32px;
+        }
+
+        .game-over p {
+            margin: 12px 0;
+            font-size: 20px;
+        }
+
+        .game-over button {
+            background: #4caf50;
+            color: white;
+            border: none;
+            padding: 15px 45px;
+            font-size: 22px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 25px;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .game-over button:hover {
+            background: #45a049;
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(76, 175, 80, 0.5);
+        }
+
+        .earth-day-badge {
+            position: absolute;
+            top: -12px;
+            right: -12px;
+            background: #4caf50;
+            color: white;
+            padding: 8px 18px;
+            border-radius: 30px;
+            font-size: 14px;
+            font-weight: bold;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.3);
+            animation: pulse 2s infinite;
+            z-index: 5;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .objective {
+            background: rgba(76, 175, 80, 0.2);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-size: 16px;
+            border: 1px dashed #4caf50;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="earth-day-badge">🌍 EARTH DAY 2024</div>
+        
+        <div class="game-header">
+            <div class="score">🌍 SCORE: <span id="score">0</span></div>
+            <div class="level">🌿 LEVEL: <span id="level">1</span></div>
+            <div class="lives">❤️ LIVES: <span id="lives">3</span></div>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+        <!-- HOW TO PLAY SECTION -->
+        <div class="instructions-panel">
+            <h3>🌱 HOW TO SAVE THE PLANET 🌱</h3>
+            
+            <div class="objective">
+                🎯 OBJECTIVE: Catch green items to heal the Earth! Avoid red items that cause pollution!
+            </div>
+            
+            <div class="instruction-grid">
+                <!-- Controls -->
+                <div class="instruction-item control-item">
+                    <span class="item-emoji">🖱️</span>
+                    <span class="item-text"><strong>CONTROLS:</strong> Move your mouse or finger to slide the basket left/right</span>
+                </div>
+                
+                <!-- Good Items -->
+                <div class="instruction-item good-item">
+                    <span class="item-emoji">🌱🌿🌳</span>
+                    <span class="item-text"><strong>GOOD ITEMS (+10-20 pts):</strong> Seedlings, plants, trees, flowers, water, bees, butterflies, sun</span>
+                </div>
+                
+                <!-- Bad Items -->
+                <div class="instruction-item bad-item">
+                    <span class="item-emoji">🏭🚗🛢️</span>
+                    <span class="item-text"><strong>BAD ITEMS (-1 life):</strong> Factories, cars, oil, plastic, cigarettes, batteries</span>
+                </div>
+                
+                <!-- Level Progression -->
+                <div class="instruction-item control-item">
+                    <span class="item-emoji">📈</span>
+                    <span class="item-text"><strong>LEVEL UP:</strong> Every 100 points = Level up! Items fall faster and more frequently</span>
+                </div>
+                
+                <!-- Scoring -->
+                <div class="instruction-item good-item">
+                    <span class="item-emoji">⭐</span>
+                    <span class="item-text"><strong>SCORING:</strong> Seedling (10), Plant (15), Tree (20), Flower (5), Water (10), Bee (15), Butterfly (15), Sun (5)</span>
+                </div>
+                
+                <!-- Game Over -->
+                <div class="instruction-item bad-item">
+                    <span class="item-emoji">💀</span>
+                    <span class="item-text"><strong>GAME OVER:</strong> You lose when you run out of lives (3 lives total)</span>
+                </div>
+            </div>
+            
+            <p style="text-align: center; margin-top: 15px; color: #ffd700; font-size: 14px;">
+                ⏱️ Items fall faster as you level up! Stay focused and save the planet!
+            </p>
+        </div>
+
+        <div class="game-over" id="gameOver">
+            <h2>🌍 GAME OVER 🌍</h2>
+            <p>Your Earth Day Score: <span id="finalScore">0</span></p>
+            <p>🌱 Trees Saved: <span id="treesSaved">0</span></p>
+            <p>🚫 Pollution Avoided: <span id="pollutionAvoided">0</span></p>
+            <p>📊 Level Reached: <span id="finalLevel">1</span></p>
+            <button onclick="resetGame()">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Game variables
+        let score = 0;
+        let lives = 3;
+        let level = 1;
+        let gameRunning = true;
+        let treesSaved = 0;
+        let pollutionAvoided = 0;
+
+        // Player (basket) variables
+        const basketWidth = 100;
+        const basketHeight = 40;
+        let basketX = canvas.width / 2 - basketWidth / 2;
+        const basketY = canvas.height - 60;
+
+        // Items arrays
+        let goodItems = [];
+        let badItems = [];
+
+        // Item types
+        const goodItemTypes = [
+            { emoji: '🌱', points: 10, color: '#4caf50', name: 'Seedling' },
+            { emoji: '🌿', points: 15, color: '#2e7d32', name: 'Plant' },
+            { emoji: '🌳', points: 20, color: '#1b5e20', name: 'Tree' },
+            { emoji: '🌸', points: 5, color: '#f06292', name: 'Flower' },
+            { emoji: '💧', points: 10, color: '#2196f3', name: 'Water' },
+            { emoji: '🐝', points: 15, color: '#ffb74d', name: 'Bee' },
+            { emoji: '🦋', points: 15, color: '#ce93d8', name: 'Butterfly' },
+            { emoji: '☀️', points: 5, color: '#ffd700', name: 'Sun' }
+        ];
+
+        const badItemTypes = [
+            { emoji: '🏭', damage: 1, color: '#795548', name: 'Factory' },
+            { emoji: '🚗', damage: 1, color: '#616161', name: 'Car' },
+            { emoji: '🛢️', damage: 1, color: '#3e2723', name: 'Oil' },
+            { emoji: '🥤', damage: 1, color: '#b71c1c', name: 'Plastic' },
+            { emoji: '🚬', damage: 1, color: '#757575', name: 'Cigarette' },
+            { emoji: '🔋', damage: 1, color: '#ff9800', name: 'Battery' }
+        ];
+
+        // Mouse/touch tracking
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            basketX = mouseX - basketWidth / 2;
+            
+            // Keep basket within canvas
+            if (basketX < 0) basketX = 0;
+            if (basketX > canvas.width - basketWidth) basketX = canvas.width - basketWidth;
+        });
+
+        // Touch support
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const touchX = (e.touches[0].clientX - rect.left) * scaleX;
+            basketX = touchX - basketWidth / 2;
+            
+            if (basketX < 0) basketX = 0;
+            if (basketX > canvas.width - basketWidth) basketX = canvas.width - basketWidth;
+        });
+
+        // Item generation
+        function generateItems() {
+            if (!gameRunning) return;
+
+            // Generate good items (more frequent at higher levels)
+            if (Math.random() < 0.02 + (level * 0.005)) {
+                const type = goodItemTypes[Math.floor(Math.random() * goodItemTypes.length)];
+                goodItems.push({
+                    x: Math.random() * (canvas.width - 40) + 20,
+                    y: 0,
+                    type: type,
+                    speed: 1.5 + level * 0.3
+                });
+            }
+
+            // Generate bad items
+            if (Math.random() < 0.01 + (level * 0.003)) {
+                const type = badItemTypes[Math.floor(Math.random() * badItemTypes.length)];
+                badItems.push({
+                    x: Math.random() * (canvas.width - 40) + 20,
+                    y: 0,
+                    type: type,
+                    speed: 1.8 + level * 0.3
+                });
+            }
+        }
+
+        // Draw basket (catcher)
+        function drawBasket() {
+            // Draw basket
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(basketX, basketY, basketWidth, basketHeight);
+            
+            // Draw basket pattern
+            ctx.fillStyle = '#A0522D';
+            for (let i = 0; i < 3; i++) {
+                ctx.fillRect(basketX + 10 + i * 30, basketY + 5, 15, 5);
+            }
+            
+            // Draw basket rim
+            ctx.strokeStyle = '#D2691E';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(basketX - 5, basketY);
+            ctx.lineTo(basketX + basketWidth + 5, basketY);
+            ctx.stroke();
+        }
+
+        // Draw items
+        function drawItems() {
+            // Draw good items
+            goodItems.forEach(item => {
+                ctx.font = '30px Arial';
+                ctx.fillText(item.type.emoji, item.x - 15, item.y - 15);
+            });
+
+            // Draw bad items
+            badItems.forEach(item => {
+                ctx.font = '30px Arial';
+                ctx.fillText(item.type.emoji, item.x - 15, item.y - 15);
+            });
+        }
+
+        // Update items
+        function updateItems() {
+            // Update good items
+            for (let i = goodItems.length - 1; i >= 0; i--) {
+                const item = goodItems[i];
+                item.y += item.speed;
+
+                // Check collision with basket
+                if (item.y + 20 > basketY && 
+                    item.x > basketX && 
+                    item.x < basketX + basketWidth) {
+                    // Caught good item
+                    score += item.type.points;
+                    treesSaved++;
+                    goodItems.splice(i, 1);
+                    
+                    // Check for level up
+                    if (score >= level * 100) {
+                        level++;
+                        document.getElementById('level').textContent = level;
+                    }
+                }
+                // Remove if off screen
+                else if (item.y > canvas.height) {
+                    goodItems.splice(i, 1);
+                }
+            }
+
+            // Update bad items
+            for (let i = badItems.length - 1; i >= 0; i--) {
+                const item = badItems[i];
+                item.y += item.speed;
+
+                // Check collision with basket
+                if (item.y + 20 > basketY && 
+                    item.x > basketX && 
+                    item.x < basketX + basketWidth) {
+                    // Caught bad item
+                    lives--;
+                    pollutionAvoided++;
+                    badItems.splice(i, 1);
+                    
+                    // Check game over
+                    if (lives <= 0) {
+                        gameOver();
+                    }
+                }
+                // Remove if off screen
+                else if (item.y > canvas.height) {
+                    badItems.splice(i, 1);
+                }
+            }
+
+            // Update displays
+            document.getElementById('score').textContent = score;
+            document.getElementById('lives').textContent = lives;
+            document.getElementById('level').textContent = level;
+        }
+
+        // Game over function
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('gameOver').style.display = 'block';
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('treesSaved').textContent = treesSaved;
+            document.getElementById('pollutionAvoided').textContent = pollutionAvoided;
+            document.getElementById('finalLevel').textContent = level;
+        }
+
+        // Reset game
+        function resetGame() {
+            score = 0;
+            lives = 3;
+            level = 1;
+            treesSaved = 0;
+            pollutionAvoided = 0;
+            goodItems = [];
+            badItems = [];
+            basketX = canvas.width / 2 - basketWidth / 2;
+            gameRunning = true;
+            
+            document.getElementById('score').textContent = score;
+            document.getElementById('lives').textContent = lives;
+            document.getElementById('level').textContent = level;
+            document.getElementById('gameOver').style.display = 'none';
+            
+            gameLoop();
+        }
+
+        // Draw game
+        function draw() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw sky gradient
+            const skyGradient = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.7);
+            skyGradient.addColorStop(0, '#87CEEB');
+            skyGradient.addColorStop(1, '#B0E0E6');
+            ctx.fillStyle = skyGradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height * 0.7);
+
+            // Draw ground
+            ctx.fillStyle = '#90EE90';
+            ctx.fillRect(0, canvas.height * 0.7, canvas.width, canvas.height * 0.3);
+
+            // Draw sun
+            ctx.beginPath();
+            ctx.arc(100, 80, 40, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffd700';
+            ctx.fill();
+
+            // Draw clouds
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.beginPath();
+            ctx.arc(600, 50, 30, 0, Math.PI * 2);
+            ctx.arc(630, 70, 35, 0, Math.PI * 2);
+            ctx.arc(570, 70, 35, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw items
+            drawItems();
+
+            // Draw basket
+            drawBasket();
+
+            // Draw instructions text on canvas
+            ctx.font = '12px Arial';
+            ctx.fillStyle = 'white';
+            ctx.shadowColor = 'black';
+            ctx.shadowBlur = 4;
+            ctx.fillText('Catch green items, avoid red!', 10, 30);
+            ctx.shadowBlur = 0;
+        }
+
+        // Game loop
+        function gameLoop() {
+            if (!gameRunning) return;
+            
+            generateItems();
+            updateItems();
+            draw();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start game
+        gameLoop();
+    </script>
+</body>
+</html>

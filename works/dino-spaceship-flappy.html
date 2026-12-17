@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Dino → Spaceship Flappy</title>
+<style>
+    body, html {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        font-family: Arial, sans-serif;
+    }
+    canvas { display: block; }
+    #overlay {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        background: rgba(255,255,255,0.85);
+        padding: 15px;
+        border-radius: 10px;
+        border: 2px solid #3498db;
+    }
+    .hint {
+        position: absolute;
+        bottom: 30px;
+        width: 100%;
+        text-align: center;
+        font-size: 18px;
+    }
+</style>
+</head>
+<body>
+
+<div id="overlay">
+    <div><b>Score:</b> <span id="score">0</span></div>
+</div>
+
+<div class="hint">
+    SPACE = Jump / Flap | F = Spaceship Mode
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener("resize", resize);
+resize();
+
+// ================= GLOBAL =================
+let score = 0;
+let mode = "dino";
+
+let groundY = canvas.height * 0.75;
+
+// Dino
+let dinoY = groundY - 60;
+let dinoV = 0;
+let cactusX = canvas.width;
+
+// Flappy
+let shipY = canvas.height / 2;
+let shipV = 0;
+let pipes = [];
+
+const GRAVITY = 0.5;
+const JUMP = -12;
+const SPEED = 4;
+
+// ================= MAIN LOOP =================
+function draw() {
+
+    // Sky gradient
+    let gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    gradient.addColorStop(0, "#87CEEB");
+    gradient.addColorStop(1, "#E0F7FF");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (mode === "dino") {
+        drawDinoMode();
+    } else {
+        drawFlappyMode();
+    }
+
+    requestAnimationFrame(draw);
+}
+
+// ================= DINO MODE =================
+function drawDinoMode() {
+
+    ctx.fillStyle = "#d2b48c";
+    ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+
+    cactusX -= SPEED;
+
+    if (cactusX < -50) {
+        cactusX = canvas.width;
+        score++;
+        updateScore();
+    }
+
+    dinoV += GRAVITY;
+    dinoY += dinoV;
+
+    if (dinoY > groundY - 60) {
+        dinoY = groundY - 60;
+        dinoV = 0;
+    }
+
+    if (cactusX > 60 && cactusX < 110 && dinoY > groundY - 100) {
+        score = 0;
+        updateScore();
+    }
+
+    ctx.fillStyle = "#3498db";
+    ctx.fillRect(60, dinoY, 50, 60);
+
+    ctx.fillStyle = "#e74c3c";
+    ctx.fillRect(cactusX, groundY - 50, 40, 50);
+}
+
+// ================= FLAPPY MODE =================
+function drawFlappyMode() {
+
+    shipV += GRAVITY;
+    shipY += shipV;
+
+    // Die if out of screen
+    if (shipY < 0 || shipY > canvas.height) {
+        returnToDino();
+        return;
+    }
+
+    // Spawn pipes
+    if (pipes.length === 0 || pipes[pipes.length - 1].x < canvas.width - 300) {
+        let gap = 200;
+        let topHeight = Math.random() * (canvas.height - gap - 100) + 50;
+
+        pipes.push({
+            x: canvas.width,
+            top: topHeight,
+            bottom: topHeight + gap,
+            passed: false
+        });
+    }
+
+    for (let i = 0; i < pipes.length; i++) {
+
+        pipes[i].x -= SPEED;
+
+        ctx.fillStyle = "#2ecc71";
+        ctx.fillRect(pipes[i].x, 0, 60, pipes[i].top);
+        ctx.fillRect(pipes[i].x, pipes[i].bottom, 60, canvas.height);
+
+        // Collision with pipe
+        if (
+            100 + 30 > pipes[i].x &&
+            100 < pipes[i].x + 60 &&
+            (shipY < pipes[i].top || shipY + 30 > pipes[i].bottom)
+        ) {
+            returnToDino();
+            return;
+        }
+
+        // Score
+        if (!pipes[i].passed && pipes[i].x + 60 < 100) {
+            pipes[i].passed = true;
+            score++;
+            updateScore();
+        }
+    }
+
+    pipes = pipes.filter(p => p.x > -60);
+
+    ctx.fillStyle = "#9b59b6";
+    ctx.beginPath();
+    ctx.moveTo(100, shipY);
+    ctx.lineTo(130, shipY + 15);
+    ctx.lineTo(100, shipY + 30);
+    ctx.closePath();
+    ctx.fill();
+}
+
+// ================= RETURN FUNCTION =================
+function returnToDino() {
+    mode = "dino";
+    score = 0;
+    updateScore();
+
+    pipes = [];
+    shipY = canvas.height / 2;
+    shipV = 0;
+
+    dinoY = groundY - 60;
+    dinoV = 0;
+}
+
+// ================= INPUT =================
+window.addEventListener("keydown", (e) => {
+
+    if (e.code === "Space") {
+
+        if (mode === "dino") {
+            if (dinoY >= groundY - 60) {
+                dinoV = JUMP;
+            }
+        }
+
+        if (mode === "flappy") {
+            shipV = JUMP;
+        }
+    }
+
+    if (e.code === "KeyF") {
+        mode = "flappy";
+        score = 0;
+        pipes = [];
+        shipY = canvas.height / 2;
+        shipV = 0;
+        updateScore();
+    }
+});
+
+function updateScore() {
+    document.getElementById("score").innerText = score;
+}
+
+draw();
+</script>
+
+</body>
+</html>

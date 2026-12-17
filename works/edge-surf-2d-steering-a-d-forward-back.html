@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edge Surf — 2D steering (A/D forward-back)</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0a1a2a;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: system-ui, 'Segoe UI', monospace;
+    }
+    .game-container {
+      background: #0b2b3f;
+      padding: 1rem;
+      border-radius: 2.5rem;
+      box-shadow: 0 20px 30px rgba(0, 0, 0, 0.7), inset 0 0 10px #3fa9b0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      max-width: 900px;
+      height: auto;
+      border-radius: 1.8rem;
+      box-shadow: 0 0 0 3px #2e6b7c, 0 15px 25px black;
+      background: #1b4f6b;
+      cursor: pointer;
+    }
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.8rem 1.5rem 0.2rem;
+      color: #c2f0ff;
+      text-shadow: 0 2px 3px #0a1e2b;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+    .score {
+      font-size: 1.6rem;
+      background: #0c2e40;
+      padding: 0.2rem 1.2rem;
+      border-radius: 40px;
+      box-shadow: inset 0 2px 5px #1f5b73, 0 5px 0 #06151f;
+    }
+    .restart-btn {
+      background: #1d5b72;
+      border: none;
+      color: #e4fcff;
+      font-weight: bold;
+      font-size: 1rem;
+      padding: 0.5rem 1.5rem;
+      border-radius: 2rem;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #08212e, 0 8px 12px black;
+      transition: 0.06s linear;
+      font-family: inherit;
+      letter-spacing: 1px;
+    }
+    .restart-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #08212e, 0 8px 12px black;
+    }
+    .hint {
+      color: #7ab8cf;
+      font-size: 0.85rem;
+      text-align: center;
+      margin-top: 0.4rem;
+      padding-bottom: 0.5rem;
+    }
+    .hint span {
+      display: inline-block;
+      background: #0b2e3e;
+      padding: 0.2rem 0.7rem;
+      border-radius: 20px;
+      margin: 0 0.2rem;
+    }
+  </style>
+</head>
+<body>
+<div>
+  <div class="game-container">
+    <div class="hud">
+      <span>🏄 SURF</span>
+      <span class="score" id="scoreDisplay">0</span>
+      <button class="restart-btn" id="restartButton">↻ WIPE</button>
+    </div>
+    <canvas id="gameCanvas" width="900" height="500"></canvas>
+    <div class="hint">
+      <span>↑ ↓</span> vertical · <span>A / D</span> forward / back
+    </div>
+  </div>
+</div>
+<script>
+  (function() {
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreSpan = document.getElementById('scoreDisplay');
+
+    const W = 900, H = 500;
+
+    // ---- game state ----
+    let gameActive = true;
+    let score = 0;
+    let frame = 0;
+
+    // ---- surfer — full 2D movement ----
+    const surfer = {
+      x: 180,
+      baseX: 180,
+      y: H / 2,
+      width: 40,
+      height: 48,
+      // vertical physics
+      vy: 0,
+      // horizontal physics (new!)
+      vx: 0,
+      // physics tuning
+      accelY: 0.45,
+      accelX: 0.35,
+      maxSpeedY: 8.5,
+      maxSpeedX: 5.0,
+      frictionY: 0.85,
+      frictionX: 0.84,
+      // horizontal bounds
+      minX: 80,
+      maxX: 380,
+      // animation state
+      lean: 0,
+      boardTilt: 0,
+      armSwing: 0,
+      legPhase: 0,
+      squash: 1.0,
+      speedLineAlpha: 0,
+      wakeIntensity: 0,
+      headBob: 0,
+      // track combined speed for visuals
+      totalSpeed: 0,
+    };
+
+    // ---- controls ----
+    let upPressed = false;
+    let downPressed = false;
+    let leftPressed = false;   // A → move back (decrease x)
+    let rightPressed = false;  // D → move forward (increase x)
+
+    // ---- obstacles ----
+    let obstacles = [];
+
+    // ---- particles ----
+    let splashes = [];
+    let wakeParticles = [];
+
+    // ---- wave / background ----
+    let waveOffset = 0;
+    const waveSpeed = 0.02;
+    let bgScroll = 0;
+
+    // ---- difficulty ----
+    const BASE_OBSTACLE_SPEED = 4.5;
+    let obstacleSpeed = BASE_OBSTACLE_SPEED;
+    let spawnCounter = 0;
+
+    // ---- reset ----
+    function resetGame() {
+      gameActive = true;
+      score = 0;
+      frame = 0;
+      obstacles = [];
+      splashes = [];
+      wakeParticles = [];
+      surfer.x = surfer.baseX;
+      surfer.y = H / 2;
+      surfer.vy = 0;
+      surfer.vx = 0;
+      surfer.lean = 0;
+      surfer.boardTilt = 0;
+      surfer.squash = 1.0;
+      surfer.speedLineAlpha = 0;
+      surfer.wakeIntensity = 0;
+      surfer.headBob = 0;
+      surfer.totalSpeed = 0;
+      obstacleSpeed = BASE_OBSTACLE_SPEED;
+      spawnCounter = 0;
+      upPressed = false;
+      downPressed = false;
+      leftPressed = false;
+      rightPressed = false;
+      bgScroll = 0;
+      updateScoreDisplay();
+    }
+
+    function updateScoreDisplay() {
+      scoreSpan.textContent = Math.floor(score);
+    }
+
+    // ---- input ----
+    function handleKeyDown(e) {
+      const k = e.key;
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','W','s','S','a','A','d','D'].includes(k)) {
+        e.preventDefault();
+      }
+      if (k === 'ArrowUp' || k === 'w' || k === 'W') upPressed = true;
+      if (k === 'ArrowDown' || k === 's' || k === 'S') downPressed = true;
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A') leftPressed = true;   // back
+      if (k === 'ArrowRight' || k === 'd' || k === 'D') rightPressed = true; // forward
+    }
+    function handleKeyUp(e) {
+      const k = e.key;
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','W','s','S','a','A','d','D'].includes(k)) {
+        e.preventDefault();
+      }
+      if (k === 'ArrowUp' || k === 'w' || k === 'W') upPressed = false;
+      if (k === 'ArrowDown' || k === 's' || k === 'S') downPressed = false;
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A') leftPressed = false;
+      if (k === 'ArrowRight' || k === 'd' || k === 'D') rightPressed = false;
+    }
+    document.getElementById('restartButton').addEventListener('click', resetGame);
+
+    // ---- spawn obstacle ----
+    function spawnObstacle() {
+      const w = 26 + Math.floor(Math.random() * 22);
+      const h = 22 + Math.floor(Math.random() * 22);
+      const margin = 50;
+      obstacles.push({
+        x: W,
+        y: margin + Math.random() * (H - margin * 2 - h),
+        w, h,
+      });
+    }
+
+    // ---- update ----
+    function update() {
+      if (!gameActive) return;
+
+      // difficulty
+      obstacleSpeed = BASE_OBSTACLE_SPEED + Math.min(7, frame / 360);
+      score += 0.09;
+      updateScoreDisplay();
+
+      // ============================================================
+      // 1. VERTICAL PHYSICS (↑/↓ or W/S)
+      // ============================================================
+      let targetAccelY = 0;
+      if (upPressed && !downPressed) targetAccelY = -surfer.accelY * 1.25;
+      else if (downPressed && !upPressed) targetAccelY = surfer.accelY * 1.25;
+
+      surfer.vy += targetAccelY;
+      surfer.vy = Math.max(-surfer.maxSpeedY, Math.min(surfer.maxSpeedY, surfer.vy));
+
+      if (!upPressed && !downPressed) {
+        surfer.vy *= surfer.frictionY;
+        if (Math.abs(surfer.vy) < 0.06) surfer.vy = 0;
+      } else {
+        surfer.vy *= 0.998;
+      }
+      surfer.y += surfer.vy;
+
+      // vertical bounds
+      const topB = 38, botB = H - 38;
+      if (surfer.y < topB) { surfer.y = topB; surfer.vy = Math.max(0, surfer.vy * -0.25); }
+      if (surfer.y > botB) { surfer.y = botB; surfer.vy = Math.min(0, surfer.vy * -0.25); }
+
+      // ============================================================
+      // 2. HORIZONTAL PHYSICS (A/D or ←/→)  → forward / back
+      // ============================================================
+      let targetAccelX = 0;
+      if (rightPressed && !leftPressed) targetAccelX = surfer.accelX * 1.2;   // forward (right)
+      else if (leftPressed && !rightPressed) targetAccelX = -surfer.accelX * 1.2; // back (left)
+
+      surfer.vx += targetAccelX;
+      surfer.vx = Math.max(-surfer.maxSpeedX, Math.min(surfer.maxSpeedX, surfer.vx));
+
+      if (!rightPressed && !leftPressed) {
+        surfer.vx *= surfer.frictionX;
+        if (Math.abs(surfer.vx) < 0.05) surfer.vx = 0;
+      } else {
+        surfer.vx *= 0.998;
+      }
+      surfer.x += surfer.vx;
+
+      // horizontal bounds (keep on screen)
+      if (surfer.x < surfer.minX) { surfer.x = surfer.minX; surfer.vx = Math.max(0, surfer.vx * -0.3); }
+      if (surfer.x > surfer.maxX) { surfer.x = surfer.maxX; surfer.vx = Math.min(0, surfer.vx * -0.3); }
+
+      // ============================================================
+      // 3. SPEED‑REACTIVE VISUALS
+      // ============================================================
+      const speedY = Math.abs(surfer.vy) / surfer.maxSpeedY;
+      const speedX = Math.abs(surfer.vx) / surfer.maxSpeedX;
+      // combined "intensity" of motion for effects
+      surfer.totalSpeed = Math.min(1, Math.sqrt(speedY * speedY + speedX * speedX));
+
+      // lean: vertical velocity tilts body, horizontal adds forward lean
+      const targetLean = surfer.vy * 0.045 + (surfer.vx > 0 ? 0.15 : surfer.vx < 0 ? -0.1 : 0);
+      surfer.lean += (targetLean - surfer.lean) * 0.18;
+      surfer.boardTilt = surfer.lean * 1.1 + Math.sin(frame * 0.15) * 0.02;
+
+      // arm swing based on motion
+      const targetArmSwing = (surfer.vy < -1 ? -0.5 : surfer.vy > 1 ? 0.5 : 0)
+                            + (surfer.vx > 1 ? 0.3 : surfer.vx < -1 ? -0.3 : 0)
+                            + Math.sin(frame * 0.4) * 0.1;
+      surfer.armSwing += (targetArmSwing - surfer.armSwing) * 0.15;
+
+      // squash & stretch (vertical + horizontal)
+      const targetSquash = 1.0 - Math.abs(surfer.vy) * 0.022 - Math.abs(surfer.vx) * 0.015;
+      surfer.squash += (targetSquash - surfer.squash) * 0.2;
+      surfer.squash = Math.max(0.8, Math.min(1.15, surfer.squash));
+
+      // head bob
+      surfer.headBob = Math.sin(frame * 0.3) * 2 + surfer.vy * 0.6;
+
+      // leg phase
+      surfer.legPhase += (Math.abs(surfer.vy) + Math.abs(surfer.vx)) * 0.08;
+
+      // speed lines & wake
+      surfer.speedLineAlpha += (surfer.totalSpeed * 0.7 - surfer.speedLineAlpha) * 0.08;
+      surfer.wakeIntensity += (surfer.totalSpeed - surfer.wakeIntensity) * 0.1;
+
+      // background scroll (synced with speed)
+      bgScroll += obstacleSpeed * 0.5;
+
+      // ============================================================
+      // 4. PARTICLES (wake & splash)
+      // ============================================================
+      if (surfer.wakeIntensity > 0.15 && Math.random() < 0.6) {
+        wakeParticles.push({
+          x: surfer.x - 38 + Math.random() * 10,
+          y: surfer.y + 20 + (Math.random() - 0.5) * 16,
+          vx: -2.5 - Math.random() * 4 * surfer.totalSpeed,
+          vy: -0.5 + Math.random() * 1.5,
+          life: 0.7 + Math.random() * 0.5,
+          size: 2 + Math.random() * 6 * surfer.totalSpeed,
+          alpha: 0.5 + Math.random() * 0.4,
+        });
+      }
+
+      if (surfer.totalSpeed > 0.35 && Math.random() < 0.35) {
+        splashes.push({
+          x: surfer.x - 20 + Math.random() * 30,
+          y: surfer.y + 18 + Math.random() * 12,
+          vx: -1.5 - Math.random() * 3,
+          vy: -1 + Math.random() * 2,
+          life: 0.6 + Math.random() * 0.5,
+          size: 3 + Math.random() * 5,
+        });
+      }
+
+      // ============================================================
+      // 5. OBSTACLES
+      // ============================================================
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.x -= obstacleSpeed;
+        if (obs.x + obs.w < 0) { obstacles.splice(i, 1); continue; }
+
+        // collision (slightly smaller hitbox)
+        const sl = surfer.x - surfer.width/2 + 8;
+        const sr = surfer.x + surfer.width/2 - 8;
+        const st = surfer.y - surfer.height/2 + 10;
+        const sb = surfer.y + surfer.height/2 - 10;
+        if (sr > obs.x && sl < obs.x + obs.w && sb > obs.y && st < obs.y + obs.h) {
+          gameActive = false;
+          for (let s = 0; s < 18; s++) {
+            splashes.push({
+              x: surfer.x, y: surfer.y,
+              vx: (Math.random() - 0.5) * 14,
+              vy: (Math.random() - 0.5) * 14 - 3,
+              life: 1.0 + Math.random() * 0.6,
+              size: 5 + Math.random() * 10,
+            });
+          }
+          break;
+        }
+      }
+
+      // spawn
+      if (gameActive) {
+        spawnCounter++;
+        if (spawnCounter >= Math.max(16, 36 - Math.floor(frame / 360))) {
+          spawnObstacle();
+          spawnCounter = 0;
+          if (frame > 250 && Math.random() < 0.25) spawnObstacle();
+        }
+      }
+
+      // ============================================================
+      // 6. UPDATE PARTICLES
+      // ============================================================
+      for (let i = splashes.length - 1; i >= 0; i--) {
+        const p = splashes[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.2; p.life -= 0.022;
+        if (p.life <= 0 || p.y > H + 40) splashes.splice(i, 1);
+      }
+      for (let i = wakeParticles.length - 1; i >= 0; i--) {
+        const w = wakeParticles[i];
+        w.x += w.vx; w.y += w.vy; w.vy += 0.08; w.life -= 0.018;
+        if (w.life <= 0 || w.x < -20) wakeParticles.splice(i, 1);
+      }
+
+      waveOffset = (waveOffset + waveSpeed) % (Math.PI * 2);
+      frame++;
+    }
+
+    // ============================================================
+    // DRAW
+    // ============================================================
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      // ---- water background ----
+      const waterGrad = ctx.createLinearGradient(0, 0, 0, H);
+      waterGrad.addColorStop(0, '#176b8c');
+      waterGrad.addColorStop(0.4, '#1f88a8');
+      waterGrad.addColorStop(0.8, '#0d4b63');
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // scrolling lines
+      ctx.save();
+      ctx.strokeStyle = '#a8e6ff';
+      ctx.lineWidth = 2.5;
+      ctx.globalAlpha = 0.18;
+      const scrollOffset = (bgScroll % 200);
+      for (let i = 0; i < 8; i++) {
+        const baseY = 40 + i * 60 + Math.sin(waveOffset + i * 1.7) * 12;
+        ctx.beginPath();
+        for (let x = -scrollOffset; x <= W; x += 18) {
+          const y = baseY + Math.sin(x * 0.022 + waveOffset * 2.8 + i) * 14;
+          if (x === -scrollOffset) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // foam bands
+      ctx.fillStyle = '#c2f0ff';
+      ctx.globalAlpha = 0.14;
+      ctx.fillRect(0, 0, W, 30);
+      ctx.fillRect(0, H - 30, W, 30);
+      ctx.globalAlpha = 1.0;
+
+      // ---- obstacles ----
+      obstacles.forEach(obs => {
+        const rockGrad = ctx.createRadialGradient(obs.x + 8, obs.y + 6, 4, obs.x + obs.w/2, obs.y + obs.h/2, obs.w);
+        rockGrad.addColorStop(0, '#6b5e4b');
+        rockGrad.addColorStop(0.7, '#3f3a2e');
+        rockGrad.addColorStop(1, '#25221b');
+        ctx.shadowColor = '#00000077';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetX = 3;
+        ctx.shadowOffsetY = 4;
+        ctx.beginPath();
+        ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+        ctx.fillStyle = rockGrad;
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+        ctx.strokeStyle = '#2e2a20';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(obs.x + 6, obs.y + 8);
+        ctx.lineTo(obs.x + obs.w - 10, obs.y + obs.h - 8);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(obs.x + obs.w - 14, obs.y + 6);
+        ctx.lineTo(obs.x + 10, obs.y + obs.h - 12);
+        ctx.stroke();
+        ctx.fillStyle = '#5f7844';
+        ctx.globalAlpha = 0.3;
+        ctx.beginPath();
+        ctx.arc(obs.x + obs.w/2, obs.y + obs.h/2, obs.w/3, 0, Math.PI*2);
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+      });
+
+      // ---- wake particles ----
+      wakeParticles.forEach(w => {
+        ctx.globalAlpha = w.alpha * w.life * 0.9;
+        ctx.fillStyle = '#b3e9ff';
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = '#8fd6ff';
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, w.size * w.life * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1.0;
+      ctx.shadowBlur = 0;
+
+      // ---- SURFER ----
+      const sx = surfer.x;
+      const sy = surfer.y;
+
+      // speed lines around surfer when fast
+      if (surfer.speedLineAlpha > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = surfer.speedLineAlpha * 0.6;
+        ctx.strokeStyle = '#c2f0ff';
+        ctx.lineWidth = 2;
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = '#4fc3ff';
+        for (let i = 0; i < 6; i++) {
+          const angle = (i / 6) * Math.PI * 2 + frame * 0.05;
+          const len = 20 + surfer.totalSpeed * 40;
+          const startX = sx + Math.cos(angle) * 32;
+          const startY = sy + Math.sin(angle) * 28;
+          const endX = sx + Math.cos(angle) * (32 + len);
+          const endY = sy + Math.sin(angle) * (28 + len);
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // --- SURFBOARD ---
+      ctx.save();
+      ctx.translate(sx, sy + 12);
+      ctx.rotate(surfer.boardTilt);
+      ctx.scale(1 + (1 - surfer.squash) * 0.3, surfer.squash);
+
+      const boardGrad = ctx.createLinearGradient(-32, -10, 32, 10);
+      boardGrad.addColorStop(0, '#b55f2a');
+      boardGrad.addColorStop(0.5, '#e09a4a');
+      boardGrad.addColorStop(1, '#9e4e1a');
+      ctx.shadowColor = '#00000088';
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 34, 11, 0, 0, Math.PI * 2);
+      ctx.fillStyle = boardGrad;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#f7d99e';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.ellipse(0, -2, 26, 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff50';
+      ctx.beginPath();
+      ctx.ellipse(-8, -4, 12, 2.5, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // --- SURFER BODY ---
+      ctx.save();
+      ctx.translate(sx, sy - 4);
+      ctx.rotate(surfer.lean * 0.95);
+      ctx.scale(1 + (1 - surfer.squash) * 0.15, surfer.squash);
+
+      // legs
+      const legSwing = Math.sin(surfer.legPhase) * 4;
+      ctx.shadowBlur = 14;
+      ctx.shadowColor = '#00000066';
+      ctx.fillStyle = '#1d3b50';
+      ctx.beginPath();
+      ctx.ellipse(-11, 18 + legSwing * 0.6, 8, 16, 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(11, 18 - legSwing * 0.6, 8, 16, -0.12, 0, Math.PI * 2);
+      ctx.fill();
+
+      // torso
+      ctx.fillStyle = '#1e4a66';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.ellipse(0, -2, 16, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // chest highlight
+      ctx.fillStyle = '#2e6b8c';
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath();
+      ctx.ellipse(-2, -5, 10, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1.0;
+
+      // head + bob
+      const headY = -26 + surfer.headBob;
+      ctx.fillStyle = '#f7d9aa';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(0, headY, 12, 0, Math.PI * 2);
+      ctx.fill();
+      // beanie
+      ctx.fillStyle = '#2a2a2a';
+      ctx.beginPath();
+      ctx.arc(0, headY - 3, 11, 0, Math.PI * 2);
+      ctx.fill();
+      // eyes
+      const eyeShift = surfer.lean * 3;
+      ctx.fillStyle = '#1b1b1b';
+      ctx.beginPath();
+      ctx.arc(-4 + eyeShift, headY - 2, 2.2, 0, Math.PI * 2);
+      ctx.arc(4 + eyeShift, headY - 2, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      // smile
+      ctx.strokeStyle = '#a0583a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0 + eyeShift, headY + 4, 3.5, 0.1, Math.PI - 0.1);
+      ctx.stroke();
+
+      // arms
+      const armS = surfer.armSwing;
+      ctx.strokeStyle = '#1e4a66';
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(-13, -12);
+      ctx.lineTo(-28, -18 + armS * 14);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(13, -12);
+      ctx.lineTo(28, -18 - armS * 14);
+      ctx.stroke();
+
+      ctx.restore();
+
+      // ---- splashes ----
+      splashes.forEach(p => {
+        ctx.globalAlpha = p.life * 0.85;
+        ctx.fillStyle = '#b3e9ff';
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = '#8fd6ff';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * p.life * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1.0;
+      ctx.shadowBlur = 0;
+
+      // ---- game over ----
+      if (!gameActive) {
+        ctx.fillStyle = '#03131ec0';
+        ctx.fillRect(0, 0, W, H);
+        ctx.font = 'bold 52px "Segoe UI", system-ui, sans-serif';
+        ctx.fillStyle = '#d7f4ff';
+        ctx.shadowColor = '#00b7ff';
+        ctx.shadowBlur = 30;
+        ctx.textAlign = 'center';
+        ctx.fillText('WIPEOUT', W/2, H/2 - 30);
+        ctx.font = '28px system-ui, sans-serif';
+        ctx.fillStyle = '#aad4e8';
+        ctx.fillText('press ↻ WIPE to restart', W/2, H/2 + 50);
+        ctx.shadowBlur = 0;
+        ctx.textAlign = 'left';
+      }
+
+      // vignette
+      const vignette = ctx.createRadialGradient(W/2, H/2, 300, W/2, H/2, 700);
+      vignette.addColorStop(0, 'transparent');
+      vignette.addColorStop(1, '#05131e80');
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // helper
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+      if (w < 2 * r) r = w / 2;
+      if (h < 2 * r) r = h / 2;
+      this.moveTo(x + r, y);
+      this.lineTo(x + w - r, y);
+      this.quadraticCurveTo(x + w, y, x + w, y + r);
+      this.lineTo(x + w, y + h - r);
+      this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      this.lineTo(x + r, y + h);
+      this.quadraticCurveTo(x, y + h, x, y + h - r);
+      this.lineTo(x, y + r);
+      this.quadraticCurveTo(x, y, x + r, y);
+      return this;
+    };
+
+    // ---- loop ----
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('blur', () => {
+      upPressed = false;
+      downPressed = false;
+      leftPressed = false;
+      rightPressed = false;
+    });
+
+    resetGame();
+    gameLoop();
+  })();
+</script>
+</body>
+</html>

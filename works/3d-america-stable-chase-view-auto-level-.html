@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>3D America - Stable Chase View | Auto-Level Flight</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Arial', sans-serif; }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.8);
+            color: #ffdd99;
+            padding: 14px 22px;
+            border-radius: 12px;
+            backdrop-filter: blur(6px);
+            pointer-events: none;
+            z-index: 10;
+            font-family: monospace;
+            font-weight: bold;
+            border-left: 6px solid #ff6600;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            color: #ccc;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: monospace;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .status {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: #000000aa;
+            color: #0f0;
+            font-size: 12px;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-family: monospace;
+            pointer-events: none;
+            z-index: 10;
+        }
+        @media (max-width: 600px) {
+            #info { font-size: 10px; top: 10px; left: 10px; padding: 8px 12px; }
+            #controls { font-size: 9px; }
+            .status { font-size: 9px; }
+        }
+    </style>
+</head>
+<body>
+<div id="info">
+    ✈️ <strong>3D AMERICA SIMULATOR | AUTO-LEVEL + FULL CHASE VIEW</strong><br>
+    🎮 W/S = Throttle &nbsp;|&nbsp; A/D = Yaw &nbsp;|&nbsp; Q/E = Pitch<br>
+    🧭 Release controls → aircraft returns to straight & level flight
+</div>
+<div id="controls">
+    🏁 Runway aligned with aircraft direction | Hundreds of buildings & trees
+</div>
+<div class="status">
+    📷 CAMERA: WIDE CHASE (full aircraft visible) | Auto-level active
+</div>
+
+<script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js"
+        }
+    }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// --- setup scene, renderer, camera ---
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a2a4a);
+scene.fog = new THREE.FogExp2(0x0a2a4a, 0.00012);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.5, 8000);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+// --- LIGHTS ---
+const ambient = new THREE.AmbientLight(0x6c7eae, 0.85);
+scene.add(ambient);
+const hemi = new THREE.HemisphereLight(0x8bb0ff, 0x5f7040, 0.7);
+scene.add(hemi);
+const sunLight = new THREE.DirectionalLight(0xfff5cf, 1.5);
+sunLight.position.set(300, 600, 400);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 1024;
+sunLight.shadow.mapSize.height = 1024;
+sunLight.shadow.camera.near = 0.5;
+sunLight.shadow.camera.far = 2000;
+sunLight.shadow.camera.left = -500;
+sunLight.shadow.camera.right = 500;
+sunLight.shadow.camera.top = 500;
+sunLight.shadow.camera.bottom = -500;
+scene.add(sunLight);
+const fillLight = new THREE.PointLight(0x88aaff, 0.55);
+fillLight.position.set(0, 80, 0);
+scene.add(fillLight);
+const rimLight = new THREE.PointLight(0xffaa77, 0.65);
+rimLight.position.set(-60, 70, -120);
+scene.add(rimLight);
+
+// --- GROUND ---
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x6d9e4a, roughness: 0.85, metalness: 0.05 });
+const groundPlane = new THREE.Mesh(new THREE.PlaneGeometry(10000, 10000), groundMat);
+groundPlane.rotation.x = -Math.PI / 2;
+groundPlane.position.y = -0.8;
+groundPlane.receiveShadow = true;
+scene.add(groundPlane);
+
+// --- RUNWAY (now aligned with X axis, because aircraft faces +X) ---
+// Runway: long strip along X axis (width along Z, length along X)
+const runwayMat = new THREE.MeshStandardMaterial({ color: 0x2c2e3a, roughness: 0.7 });
+const runway = new THREE.Mesh(new THREE.PlaneGeometry(5500, 340), runwayMat); // length X, width Z
+runway.rotation.x = -Math.PI / 2;
+runway.position.set(0, -0.7, 0);
+runway.receiveShadow = true;
+scene.add(runway);
+
+// Runway center dashes (now along X axis)
+const dashMat = new THREE.MeshStandardMaterial({ color: 0xfff0aa });
+for (let x = -2600; x <= 2600; x += 90) {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(45, 0.2, 7), dashMat);
+    dash.position.set(x, -0.55, 0);
+    dash.castShadow = false;
+    scene.add(dash);
+}
+// Runway edge lights (along X axis)
+const edgeMat = new THREE.MeshStandardMaterial({ color: 0xffaa66, emissive: 0x442200 });
+for (let x = -2600; x <= 2600; x += 150) {
+    const left = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 8), edgeMat);
+    left.position.set(x, -0.45, -175);
+    scene.add(left);
+    const right = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 8), edgeMat);
+    right.position.set(x, -0.45, 175);
+    scene.add(right);
+}
+
+// --- AMERICAN LANDSCAPE: DENSE BUILDINGS & CLUSTERS ---
+const buildingColors = [0x9aa0b5, 0xb8c0d0, 0x7d8aa2, 0xbfa77a, 0x8b5a2b, 0xcd9575, 0x6b8e23, 0xaf6e4b, 0x6c7c9e];
+function addBuildingCluster(baseX, baseZ, count, heightRange, fixedColor = null) {
+    for (let i = 0; i < count; i++) {
+        const w = 12 + Math.random() * 28;
+        const d = 12 + Math.random() * 28;
+        const h = heightRange[0] + Math.random() * (heightRange[1] - heightRange[0]);
+        const color = fixedColor || buildingColors[Math.floor(Math.random() * buildingColors.length)];
+        const material = new THREE.MeshStandardMaterial({ color: color, roughness: 0.4, metalness: 0.5 });
+        const building = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+        const offX = (Math.random() - 0.5) * 240;
+        const offZ = (Math.random() - 0.5) * 240;
+        building.position.set(baseX + offX, h / 2, baseZ + offZ);
+        building.castShadow = true;
+        building.receiveShadow = true;
+        scene.add(building);
+        // roof
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0x884422 });
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 1.5, d * 0.9), roofMat);
+        roof.position.set(baseX + offX, h + 0.8, baseZ + offZ);
+        roof.castShadow = true;
+        scene.add(roof);
+    }
+}
+
+// Expanded city clusters (more buildings)
+addBuildingCluster(-900, -950, 70, [18, 90], 0x9ab0c0);
+addBuildingCluster(-1000, 400, 60, [14, 75], 0xacb8ca);
+addBuildingCluster(-850, 1450, 55, [20, 100], 0x958c7a);
+addBuildingCluster(880, -880, 65, [18, 95], 0xaa9f8c);
+addBuildingCluster(950, 550, 68, [22, 115], 0xa7b5c9);
+addBuildingCluster(800, 1550, 55, [16, 85], 0xbcae8b);
+addBuildingCluster(-1200, 0, 45, [25, 80], 0x8faa9c);
+addBuildingCluster(1200, 0, 48, [25, 85], 0x7f8c9d);
+addBuildingCluster(0, 1200, 50, [30, 110], 0x9d8e7a);
+addBuildingCluster(0, -1300, 52, [28, 105], 0xad9e8b);
+
+// Distant skyscrapers (tall buildings)
+for (let i = 0; i < 140; i++) {
+    const h = 45 + Math.random() * 160;
+    const w = 14 + Math.random() * 32;
+    const d = 14 + Math.random() * 32;
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x9daccf, metalness: 0.7, roughness: 0.2 });
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), towerMat);
+    let xPos = (Math.random() - 0.5) * 2800;
+    let zPos = (Math.random() * 3800) + 1600;
+    if (Math.random() > 0.5) zPos = -(Math.random() * 3600) - 1000;
+    tower.position.set(xPos, h / 2, zPos);
+    tower.castShadow = true;
+    scene.add(tower);
+    const glowMat = new THREE.MeshStandardMaterial({ color: 0xffcc88, emissive: 0x442200 });
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(w * 0.8, 2.8, d * 0.8), glowMat);
+    glow.position.set(xPos, h - 4, zPos);
+    scene.add(glow);
+}
+
+// Additional industrial buildings / warehouses
+function addWarehouse(x, z) {
+    const w = 35 + Math.random() * 40;
+    const d = 35 + Math.random() * 40;
+    const h = 12 + Math.random() * 15;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x8a7a6a, roughness: 0.7 });
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    b.position.set(x, h/2, z);
+    b.castShadow = true;
+    scene.add(b);
+}
+for (let i = 0; i < 80; i++) {
+    let x = (Math.random() - 0.5) * 3200;
+    let z = (Math.random() - 0.5) * 3200;
+    if (Math.abs(x) < 400 && Math.abs(z) < 400) continue;
+    addWarehouse(x, z);
+}
+
+// --- Trees ---
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8B5A2B });
+const foliageMat = new THREE.MeshStandardMaterial({ color: 0x5fad41 });
+function addTree(x, z) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.2, 5, 6), trunkMat);
+    trunk.position.set(x, 2.2, z);
+    trunk.castShadow = true;
+    const f1 = new THREE.Mesh(new THREE.ConeGeometry(3.6, 5.5, 8), foliageMat);
+    f1.position.set(x, 5.5, z);
+    const f2 = new THREE.Mesh(new THREE.ConeGeometry(2.8, 4.5, 8), foliageMat);
+    f2.position.set(x, 9.2, z);
+    f1.castShadow = true;
+    f2.castShadow = true;
+    scene.add(trunk, f1, f2);
+}
+for (let i = 0; i < 850; i++) {
+    let x = (Math.random() - 0.5) * 4400;
+    let z = (Math.random() - 0.5) * 6200;
+    if (Math.abs(x) < 280 && Math.abs(z) < 280) continue;
+    if (Math.abs(x) > 1500 && Math.abs(x) < 1900 && Math.abs(z) < 1800) continue;
+    addTree(x, z);
+}
+
+// --- AIRCRAFT (detailed, same model but kept) ---
+const aircraftGroup = new THREE.Group();
+scene.add(aircraftGroup);
+
+// Fuselage
+const fuselageGeo = new THREE.CylinderGeometry(7.2, 7.2, 96, 32);
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe0e5ec, metalness: 0.85, roughness: 0.3, emissive: 0x111111 });
+const fuselage = new THREE.Mesh(fuselageGeo, bodyMat);
+fuselage.rotation.z = Math.PI / 2;
+fuselage.castShadow = true;
+aircraftGroup.add(fuselage);
+
+// Nose cone
+const noseCone = new THREE.Mesh(new THREE.ConeGeometry(7.6, 26, 32), new THREE.MeshStandardMaterial({ color: 0xff7744, metalness: 0.7 }));
+noseCone.rotation.z = -Math.PI / 2;
+noseCone.position.x = 52;
+noseCone.castShadow = true;
+aircraftGroup.add(noseCone);
+
+// Main wing
+const mainWing = new THREE.Mesh(new THREE.BoxGeometry(22, 1.6, 140), new THREE.MeshStandardMaterial({ color: 0xcbd2e0, metalness: 0.75 }));
+mainWing.position.set(0, 0.5, 0);
+mainWing.castShadow = true;
+aircraftGroup.add(mainWing);
+
+// Wingtips
+const tipMatRed = new THREE.MeshStandardMaterial({ color: 0xdd5533 });
+const leftTip = new THREE.Mesh(new THREE.BoxGeometry(2.8, 6.5, 3.5), tipMatRed);
+leftTip.position.set(0, 2.6, -72);
+const rightTip = new THREE.Mesh(new THREE.BoxGeometry(2.8, 6.5, 3.5), tipMatRed);
+rightTip.position.set(0, 2.6, 72);
+aircraftGroup.add(leftTip, rightTip);
+
+// Horizontal stabilizer
+const tailHor = new THREE.Mesh(new THREE.BoxGeometry(16, 1.4, 52), new THREE.MeshStandardMaterial({ color: 0xb8c2d0, metalness: 0.7 }));
+tailHor.position.set(-46, 1.2, 0);
+tailHor.castShadow = true;
+aircraftGroup.add(tailHor);
+
+// Vertical fin
+const fin = new THREE.Mesh(new THREE.ConeGeometry(6.5, 29, 18), new THREE.MeshStandardMaterial({ color: 0xdd6644 }));
+fin.position.set(-50, 14, 0);
+fin.castShadow = true;
+aircraftGroup.add(fin);
+
+// Engines
+const engineMatDark = new THREE.MeshStandardMaterial({ color: 0x3a3f4a, metalness: 0.9 });
+function addEngine(xOff, zOff) {
+    const engineBody = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 6.0, 26, 24), engineMatDark);
+    engineBody.rotation.z = Math.PI / 2;
+    engineBody.position.set(xOff, -4.5, zOff);
+    engineBody.castShadow = true;
+    const fan = new THREE.Mesh(new THREE.CylinderGeometry(5.0, 5.0, 2.5, 18), new THREE.MeshStandardMaterial({ color: 0xaaaaff, metalness: 0.95 }));
+    fan.position.set(xOff + 14, -4.5, zOff);
+    fan.rotation.z = Math.PI / 2;
+    aircraftGroup.add(engineBody, fan);
+}
+addEngine(-12, -46);
+addEngine(-12, 46);
+
+// Rear nozzles
+const nozzleMat = new THREE.MeshStandardMaterial({ color: 0xcc8844 });
+const leftNozzle = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.8, 8, 12), nozzleMat);
+leftNozzle.position.set(-30, -4.2, -44);
+leftNozzle.rotation.z = Math.PI / 2;
+const rightNozzle = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.8, 8, 12), nozzleMat);
+rightNozzle.position.set(-30, -4.2, 44);
+rightNozzle.rotation.z = Math.PI / 2;
+aircraftGroup.add(leftNozzle, rightNozzle);
+
+// Cockpit glass
+const cockpit = new THREE.Mesh(new THREE.SphereGeometry(5.6, 32, 32), new THREE.MeshStandardMaterial({ color: 0x3388ff, emissive: 0x002244, metalness: 0.9, roughness: 0.2, transparent: true, opacity: 0.7 }));
+cockpit.position.set(46, 4.2, 0);
+cockpit.scale.set(1.5, 0.85, 1.2);
+aircraftGroup.add(cockpit);
+
+// Landing gear
+const gearMatMetal = new THREE.MeshStandardMaterial({ color: 0xaa8866 });
+const gearL = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.7, 3.5, 6), gearMatMetal);
+gearL.position.set(-6, -7.8, -22);
+const gearR = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.7, 3.5, 6), gearMatMetal);
+gearR.position.set(-6, -7.8, 22);
+aircraftGroup.add(gearL, gearR);
+
+// Particle effect
+const particleCount = 220;
+const particleGeo = new THREE.BufferGeometry();
+const particlePositions = new Float32Array(particleCount * 3);
+for (let i = 0; i < particleCount; i++) {
+    particlePositions[i*3] = (Math.random() - 0.5) * 22;
+    particlePositions[i*3+1] = (Math.random() - 0.5) * 16 - 5;
+    particlePositions[i*3+2] = (Math.random() - 0.5) * 50 - 65;
+}
+particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+const particleMatGlow = new THREE.PointsMaterial({ color: 0xffaa55, size: 0.75, transparent: true, opacity: 0.8 });
+const particles = new THREE.Points(particleGeo, particleMatGlow);
+aircraftGroup.add(particles);
+
+// Initial position
+aircraftGroup.position.set(0, 70, 250);
+aircraftGroup.rotation.order = 'YXZ';
+
+// --- CONTROLS + AUTO-LEVEL ---
+const keyState = {
+    throttleUp: false, throttleDown: false,
+    yawLeft: false, yawRight: false,
+    pitchUp: false, pitchDown: false
+};
+let throttle = 0.0;
+const MAX_THROTTLE = 6.5;
+const YAW_SPEED = 0.022;
+const PITCH_SPEED = 0.018;
+const DRAG = 0.995;
+// Auto-level constants: when no input, restore to 0
+const AUTO_YAW_SPEED = 0.008;
+const AUTO_PITCH_SPEED = 0.008;
+
+window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'w') keyState.throttleUp = true;
+    if (k === 's') keyState.throttleDown = true;
+    if (k === 'a') keyState.yawLeft = true;
+    if (k === 'd') keyState.yawRight = true;
+    if (k === 'q') keyState.pitchUp = true;
+    if (k === 'e') keyState.pitchDown = true;
+    if (k === 'arrowup') { keyState.throttleUp = true; e.preventDefault(); }
+    if (k === 'arrowdown') { keyState.throttleDown = true; e.preventDefault(); }
+    if (k === 'arrowleft') { keyState.yawLeft = true; e.preventDefault(); }
+    if (k === 'arrowright') { keyState.yawRight = true; e.preventDefault(); }
+});
+window.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'w') keyState.throttleUp = false;
+    if (k === 's') keyState.throttleDown = false;
+    if (k === 'a') keyState.yawLeft = false;
+    if (k === 'd') keyState.yawRight = false;
+    if (k === 'q') keyState.pitchUp = false;
+    if (k === 'e') keyState.pitchDown = false;
+    if (k === 'arrowup') keyState.throttleUp = false;
+    if (k === 'arrowdown') keyState.throttleDown = false;
+    if (k === 'arrowleft') keyState.yawLeft = false;
+    if (k === 'arrowright') keyState.yawRight = false;
+});
+
+// --- CAMERA: FULL CHASE VIEW (shows entire aircraft) ---
+const cameraLocalOffset = new THREE.Vector3(-135, 32, 0);
+const lookAtLocalOffset = new THREE.Vector3(10, 2, 0);
+
+function updateChaseCamera() {
+    const worldCameraPos = aircraftGroup.localToWorld(cameraLocalOffset.clone());
+    const worldLookAt = aircraftGroup.localToWorld(lookAtLocalOffset.clone());
+    camera.position.copy(worldCameraPos);
+    camera.lookAt(worldLookAt);
+}
+
+// Boundaries
+const worldLimit = 4800;
+const minAlt = 18;
+const maxAlt = 500;
+
+// --- ANIMATION LOOP with auto-level ---
+let lastTime = performance.now();
+function animate() {
+    const now = performance.now();
+    let dt = Math.min(0.033, (now - lastTime) / 1000);
+    lastTime = now;
+    
+    // Throttle
+    if (keyState.throttleUp) throttle += 0.08;
+    if (keyState.throttleDown) throttle -= 0.08;
+    throttle = Math.min(MAX_THROTTLE, Math.max(0, throttle));
+    throttle *= DRAG;
+    
+    // Yaw control with auto-level when no input
+    let yawDelta = 0;
+    if (keyState.yawLeft) yawDelta = YAW_SPEED;
+    else if (keyState.yawRight) yawDelta = -YAW_SPEED;
+    else {
+        // Auto-return yaw to 0
+        if (aircraftGroup.rotation.y > 0.01) yawDelta = -AUTO_YAW_SPEED;
+        else if (aircraftGroup.rotation.y < -0.01) yawDelta = AUTO_YAW_SPEED;
+        else if (Math.abs(aircraftGroup.rotation.y) < 0.005) aircraftGroup.rotation.y = 0;
+    }
+    aircraftGroup.rotation.y += yawDelta;
+    // Clamp yaw not needed, but we can keep it
+    if (Math.abs(aircraftGroup.rotation.y) > Math.PI * 2) aircraftGroup.rotation.y = 0;
+    
+    // Pitch control with auto-level
+    let pitchDelta = 0;
+    if (keyState.pitchUp) pitchDelta = PITCH_SPEED;
+    else if (keyState.pitchDown) pitchDelta = -PITCH_SPEED;
+    else {
+        // Auto-return pitch to 0 (level flight)
+        if (aircraftGroup.rotation.x > 0.02) pitchDelta = -AUTO_PITCH_SPEED;
+        else if (aircraftGroup.rotation.x < -0.02) pitchDelta = AUTO_PITCH_SPEED;
+        else if (Math.abs(aircraftGroup.rotation.x) < 0.005) aircraftGroup.rotation.x = 0;
+    }
+    let newPitch = aircraftGroup.rotation.x + pitchDelta;
+    newPitch = Math.min(0.85, Math.max(-0.65, newPitch));
+    aircraftGroup.rotation.x = newPitch;
+    
+    // Forward movement based on orientation
+    const forwardDir = new THREE.Vector3(1, 0, 0).applyQuaternion(aircraftGroup.quaternion);
+    const moveSpeed = throttle * 4.8;
+    aircraftGroup.position.x += forwardDir.x * moveSpeed;
+    aircraftGroup.position.z += forwardDir.z * moveSpeed;
+    aircraftGroup.position.y += forwardDir.y * moveSpeed * 0.8;
+    
+    // Boundaries
+    aircraftGroup.position.x = Math.max(-worldLimit, Math.min(worldLimit, aircraftGroup.position.x));
+    aircraftGroup.position.z = Math.max(-worldLimit, Math.min(worldLimit, aircraftGroup.position.z));
+    aircraftGroup.position.y = Math.max(minAlt, Math.min(maxAlt, aircraftGroup.position.y));
+    
+    // Keep wings level (no roll)
+    aircraftGroup.rotation.z = 0;
+    
+    // Exhaust particles based on throttle
+    particles.visible = throttle > 0.2;
+    if (particles.visible) {
+        const intensity = Math.min(1, throttle / MAX_THROTTLE);
+        particleMatGlow.color.setHex(0xff8844);
+        particleMatGlow.size = 0.75 + intensity * 0.6;
+    }
+    rimLight.intensity = 0.55 + (throttle / MAX_THROTTLE) * 0.7;
+    
+    // Update chase camera
+    updateChaseCamera();
+    
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+}
+
+// --- Clouds for atmosphere ---
+const cloudMatSimple = new THREE.MeshStandardMaterial({ color: 0xeef4ff, transparent: true, opacity: 0.65 });
+for (let i = 0; i < 200; i++) {
+    const cloudGroup = new THREE.Group();
+    const sz = 20 + Math.random() * 60;
+    const p1 = new THREE.Mesh(new THREE.SphereGeometry(sz * 0.45, 6, 6), cloudMatSimple);
+    const p2 = new THREE.Mesh(new THREE.SphereGeometry(sz * 0.38, 6, 6), cloudMatSimple);
+    p2.position.set(sz * 0.45, sz * 0.2, sz * 0.25);
+    const p3 = new THREE.Mesh(new THREE.SphereGeometry(sz * 0.4, 6, 6), cloudMatSimple);
+    p3.position.set(-sz * 0.4, sz * 0.1, -sz * 0.2);
+    cloudGroup.add(p1, p2, p3);
+    cloudGroup.position.set((Math.random() - 0.5) * 6000, 180 + Math.random() * 320, (Math.random() - 0.5) * 6500);
+    scene.add(cloudGroup);
+}
+
+// Start animation
+animate();
+
+// Handle window resize
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+console.log('Final version: auto-level stabilization, runway aligned with X axis, dense buildings.');
+</script>
+</body>
+</html>

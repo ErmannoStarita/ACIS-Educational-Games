@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Louis’s Animal Cell</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;700&family=Nunito:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#1b1140;--bg2:#05030f;--ink:#f4efff;--card:rgba(20,12,48,.82);--edge:rgba(255,255,255,.18);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,var(--bg1),var(--bg2));color:var(--ink);font-family:'Nunito',system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+h1{position:fixed;left:20px;top:calc(14px + env(safe-area-inset-top,0px));margin:0;font:700 clamp(20px,4vw,32px)/1.1 'Fraunces',Georgia,serif;pointer-events:none}
+#hint{position:fixed;left:20px;top:calc(52px + env(safe-area-inset-top,0px));font-size:14px;opacity:.75;pointer-events:none;max-width:70vw}
+#tip{position:fixed;pointer-events:none;max-width:260px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--edge);backdrop-filter:blur(8px);opacity:0;transition:opacity .15s;font-size:14px;line-height:1.4;z-index:5}
+#tip b{display:block;font:700 18px 'Fraunces',Georgia,serif;margin-bottom:4px}
+#legend{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:0;right:0;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:0 12px}
+#legend span{padding:5px 11px;border-radius:99px;font-size:13px;border:1px solid var(--edge);background:var(--card);cursor:pointer;display:flex;gap:6px;align-items:center}
+#legend i{width:10px;height:10px;border-radius:50%;display:block}
+@media(prefers-color-scheme:light){:root{--ink:#f4efff}}
+</style>
+</head>
+<body>
+<h1>Animal cell</h1>
+<div id="hint">Hover over a part to learn about it. Drag to spin, scroll to zoom.</div>
+<div id="tip"></div>
+<div id="legend"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const INFO={
+membrane:{n:'Cell membrane',c:'#7fd8ff',d:'A thin, flexible wall of fats and proteins. It guards the cell and decides what gets in and out.'},
+nucleus:{n:'Nucleus',c:'#a56bff',d:'The control centre. It stores the DNA, the instructions for building and running the whole cell.'},
+mito:{n:'Mitochondria',c:'#ff7a45',d:'The power plants. They turn food into ATP, the energy the cell uses for everything it does.'},
+lyso:{n:'Lysosome',c:'#8cff7a',d:'The recycling bin. Full of enzymes that break down waste, worn-out parts and invaders.'},
+er:{n:'Endoplasmic reticulum',c:'#ff6fb5',d:'A folded network of tubes. The rough kind, dotted with ribosomes, builds proteins and sends them onward.'},
+ribo:{n:'Ribosome',c:'#ffd23f',d:'Tiny protein factories. They read instructions and join amino acids into proteins.'},
+golgi:{n:'Golgi apparatus',c:'#35e0c2',d:'The post office. It sorts, packs and labels proteins, then ships them in small bubbles.'}};
+window.onerror=(m,s,l)=>{const d=document.createElement('pre');d.style.cssText='position:fixed;left:12px;right:12px;top:90px;color:#ffb4b4;background:#300;padding:10px;font-size:12px;white-space:pre-wrap;z-index:9';d.textContent='Error: '+m+' (line '+l+')';document.body.appendChild(d);};
+const tip=document.getElementById('tip'),leg=document.getElementById('legend');
+const T={value:0};
+const VS=`varying vec3 vN,vV,vP;void main(){vP=position;vec4 m=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-m.xyz);gl_Position=projectionMatrix*m;}`;
+const FS=`uniform vec3 c1,c2,rim;uniform float t,h,sc,alpha,spec;varying vec3 vN,vV,vP;
+float hs(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float nz(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);float r=0.;
+for(int a=0;a<2;a++)for(int b=0;b<2;b++)for(int c=0;c<2;c++){r+=mix(1.,0.,0.)*hs(i+vec3(a,b,c))*(a==0?1.-f.x:f.x)*(b==0?1.-f.y:f.y)*(c==0?1.-f.z:f.z);}return r;}
+void main(){vec3 N=normalize(vN),V=normalize(vV);
+float n=nz(vP*sc+t*.15)*.6+nz(vP*sc*2.3-t*.1)*.4;
+N=normalize(N+(vec3(nz(vP*sc*3.+1.),nz(vP*sc*3.+7.),nz(vP*sc*3.+13.))-.5)*.35);
+float f=pow(1.-abs(dot(N,V)),2.4);
+float d=max(dot(N,normalize(vec3(.5,.8,.6))),0.)*.7+.3;
+vec3 col=mix(c1,c2,n)*d+rim*f*1.3+pow(max(dot(reflect(-normalize(vec3(.5,.8,.6)),N),V),0.),24.)*spec;
+col+=(rim*.35+.1)*h;
+gl_FragColor=vec4(col,clamp(alpha+f*(1.-alpha)*.8,0.,1.));}`;
+function mat(c1,c2,rim,o={}){const u={c1:{value:new THREE.Color(c1)},c2:{value:new THREE.Color(c2)},rim:{value:new THREE.Color(rim)},t:T,h:{value:0},sc:{value:o.sc||2},alpha:{value:o.alpha??1},spec:{value:o.spec??.5}};
+return new THREE.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:FS,transparent:(o.alpha??1)<1,depthWrite:(o.alpha??1)>=1,side:o.side||THREE.FrontSide});}
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(R.domElement);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,100);cam.position.z=11.5;
+const cell=new THREE.Group();S.add(cell);
+const parts={},pick=[];
+function add(key,mesh,pos,float=true){mesh.userData={key,base:pos.clone(),ph:Math.random()*6.28,float};mesh.position.copy(pos);(parts[key]=parts[key]||[]).push(mesh);
+if(key!=='membrane')pick.push(mesh);cell.add(mesh);return mesh;}
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+function rdir(){const u=Math.random()*2-1,a=Math.random()*6.2832,s=Math.sqrt(1-u*u);return V3(s*Math.cos(a),u,s*Math.sin(a));}
+// membrane
+const mem=add('membrane',new THREE.Mesh(new THREE.SphereGeometry(4.3,64,48),mat('#2b6fff','#64e3ff','#9defff',{alpha:.1,sc:1.5,spec:1})),V3(0,0,0),false);
+// nucleus + nucleolus
+add('nucleus',new THREE.Mesh(new THREE.SphereGeometry(1.2,48,36),mat('#5a2bd1','#c58bff','#e6c9ff',{alpha:.82,sc:2.5})),V3(0,0,0),false);
+add('nucleus',new THREE.Mesh(new THREE.SphereGeometry(.45,32,24),mat('#2c0a6e','#7a3fe0','#b98bff',{sc:4})),V3(.2,.1,.1),false);
+// mitochondria with cristae
+function mito(p,rz,ry){const g=new THREE.Group();
+const o=new THREE.Mesh(new THREE.SphereGeometry(1,40,28),mat('#e8441a','#ffa25c','#ffd0a0',{alpha:.78,sc:3}));o.scale.set(1,.5,.5);
+const pts=[];for(let i=0;i<=24;i++)pts.push(V3(-.72+i*.06,(i%2?.2:-.2)*(1-Math.abs(i-12)/18),0));
+const cr=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),80,.05,8),mat('#8f1f08','#ff7a45','#ffb080',{sc:5}));
+const m=new THREE.Group();m.add(o,cr);m.rotation.set(0,ry,rz);m.scale.setScalar(1.15);
+// merge into pick targets
+o.userData={key:'mito'};cr.userData={key:'mito'};(parts.mito=parts.mito||[]).push(o,cr);pick.push(o,cr);
+g.add(m);g.userData={base:p.clone(),ph:Math.random()*6,float:true,grp:true};g.position.copy(p);cell.add(g);floaters.push(g);}
+const floaters=[];
+mito(V3(1.9,2.2,.4),.4,.3);mito(V3(-1.6,-2.3,.8),-.5,-.4);
+// lysosomes
+[[-2.6,1.0,.6,.4],[-2.9,-.4,-.4,.35],[1.3,-.2,2.7,.3],[-.6,2.9,-1.6,.3]].forEach(([x,y,z,r])=>add('lyso',new THREE.Mesh(new THREE.SphereGeometry(r,32,24),mat('#2fae35','#d8ff6a','#eaffb0',{alpha:.85,sc:3})),V3(x,y,z)));
+// ER tubes with ribosomes
+const rm=()=>mat('#e0a000','#fff07a','#fff3b0',{sc:5});
+function er(rad,yo,a0,a1,wob,ph){const pts=[];for(let i=0;i<=60;i++){const a=a0+(a1-a0)*i/60;pts.push(V3(Math.cos(a)*(rad+Math.sin(i*.5+ph)*wob),yo+Math.sin(i*.35+ph)*.35,Math.sin(a)*(rad+Math.sin(i*.5+ph)*wob)));}
+const c=new THREE.CatmullRomCurve3(pts);
+add('er',new THREE.Mesh(new THREE.TubeGeometry(c,160,.1,10),mat('#c21f78','#ff9ad0','#ffc9e6',{sc:3})),V3(0,0,0),false);
+for(let i=0;i<22;i++){const p=c.getPoint(i/21);p.y+=.1;add('ribo',new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),rm()),p,false);}}
+er(1.75,-.35,.4,2.6,.1,0);er(2.05,-.5,.5,2.7,.12,2);er(2.35,-.2,.3,2.4,.1,4);
+// free ribosomes
+for(let i=0;i<22;i++){const v=rdir().multiplyScalar(1.6+Math.random()*2.1);if(v.distanceTo(V3(0,0,0))<1.5)continue;add('ribo',new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),rm()),v);}
+// golgi
+const gg=new THREE.Group();for(let i=0;i<6;i++){const k=1-i*.08;
+const m=new THREE.Mesh(new THREE.CylinderGeometry(1.05*k,1.05*k,.09,40,1,true,0,2.3),mat('#0d9c86','#7dfff0','#b8fff6',{sc:3,side:THREE.DoubleSide}));
+m.position.y=i*.27-.7;m.userData={key:'golgi'};gg.add(m);parts.golgi=parts.golgi||[];parts.golgi.push(m);pick.push(m);
+const e=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),mat('#0d9c86','#7dfff0','#b8fff6'));e.position.set(Math.cos(i)*1.1,i*.27-.7,Math.sin(2.4+i*.3)*1.1);e.userData={key:'golgi'};gg.add(e);parts.golgi.push(e);pick.push(e);}
+gg.rotation.set(.3,2.2,.5);gg.userData={base:V3(2.3,-1.4,.5),ph:1,float:true,grp:true};gg.position.copy(gg.userData.base);cell.add(gg);floaters.push(gg);
+// stars
+const sp=[];for(let i=0;i<500;i++)sp.push(...rdir().multiplyScalar(18+Math.random()*12).toArray());
+const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
+S.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xcfc4ff,size:.08,transparent:true,opacity:.7})));
+// legend
+Object.entries(INFO).forEach(([k,v])=>{const s=document.createElement('span');s.innerHTML=`<i style="background:${v.c}"></i>${v.n}`;
+s.onpointerenter=()=>{hover=k;showTip(k,innerWidth/2,innerHeight/2-120)};s.onpointerleave=()=>{hover=null;tip.style.opacity=0};leg.appendChild(s);});
+// interaction
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let hover=null,drag=false,lx=0,ly=0,vy=.0035,vx=0,zoom=11.5,moved=0;
+function showTip(k,x,y){const v=INFO[k];tip.innerHTML=`<b style="color:${v.c}">${v.n}</b>${v.d}`;tip.style.opacity=1;
+const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(Math.max(8,x+18),innerWidth-w-8)+'px';tip.style.top=Math.min(Math.max(8,y+18),innerHeight-h-8)+'px';}
+function probe(e){mp.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mp,cam);
+let h=ray.intersectObjects(pick,false)[0];if(!h){h=ray.intersectObject(mem)[0];}
+hover=h?h.object.userData.key:null;if(hover)showTip(hover,e.clientX,e.clientY);else tip.style.opacity=0;}
+const cv=R.domElement;
+cv.addEventListener('pointermove',e=>{if(drag){vy=(e.clientX-lx)*.0008;cell.rotation.y+=(e.clientX-lx)*.008;cell.rotation.x=Math.max(-1.2,Math.min(1.2,cell.rotation.x+(e.clientY-ly)*.008));lx=e.clientX;ly=e.clientY;moved++;}
+probe(e);});
+cv.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId);probe(e);});
+cv.addEventListener('pointerup',()=>drag=false);
+cv.addEventListener('pointerleave',()=>{hover=null;tip.style.opacity=0});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(6,Math.min(18,zoom+e.deltaY*.01));},{passive:false});
+function resize(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?65:45;cam.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clock=new THREE.Clock();
+(function loop(){requestAnimationFrame(loop);const dt=clock.getDelta();T.value+=dt;const t=T.value;
+if(!drag&&!calm){cell.rotation.y+=hover?.0006:.0035;}
+cam.position.z+=(zoom-cam.position.z)*.08;
+cell.children.forEach(o=>{const u=o.userData;if(u&&u.float&&u.base&&!calm){o.position.set(u.base.x+Math.sin(t*.6+u.ph)*.12,u.base.y+Math.cos(t*.5+u.ph)*.12,u.base.z+Math.sin(t*.4+u.ph*2)*.1);}});
+const pulse=1+Math.sin(t*1.6)*.015;mem.scale.setScalar(pulse);
+(parts.nucleus||[]).forEach(m=>m.scale.setScalar(1+Math.sin(t*1.2)*.02));
+Object.keys(parts).forEach(k=>parts[k].forEach(m=>{const hv=m.material.uniforms.h;hv.value+=((hover===k?1:0)-hv.value)*.15;
+if(k!=='membrane'&&m.userData.key===k){const s=1+hv.value*.08;if(!m.userData.s0){m.userData.s0=m.scale.clone();}m.scale.copy(m.userData.s0).multiplyScalar(s*(k==='nucleus'?(1+Math.sin(t*1.2)*.02)/s:1));}}));
+R.render(S,cam);})();
+</script>
+</body>
+</html>

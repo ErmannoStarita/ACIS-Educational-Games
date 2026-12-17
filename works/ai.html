@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>AI 完整版台球游戏</title>
+    <style>
+        body {
+            background-color: #2c3e50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        canvas {
+            background-color: #27ae60; /* 经典台球桌绿 */
+            border: 20px solid #8e44ad; /* 木质边框替代色 */
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            cursor: crosshair;
+        }
+        #ui {
+            width: 800px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+            font-size: 18px;
+        }
+        #controls {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        #power-bar-container {
+            width: 200px;
+            height: 15px;
+            background-color: #555;
+            border-radius: 8px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+        #power-bar {
+            width: 0%;
+            height: 100%;
+            background-color: #e74c3c;
+            transition: width 0.1s;
+        }
+        #score-board {
+            font-size: 24px;
+            font-weight: bold;
+            color: #f1c40f;
+        }
+    </style>
+</head>
+<body>
+
+    <h1 style="margin-bottom: 10px;">完整版 2D 台球</h1>
+    <canvas id="poolTable" width="800" height="400"></canvas>
+    
+    <div id="ui">
+        <div id="controls">
+            <span>操作：鼠标瞄准 -> 按住左键蓄力 -> 松开击球</span>
+            <div id="power-bar-container">
+                <div id="power-bar"></div>
+            </div>
+        </div>
+        <div id="score-board">得分: <span id="score">0</span> / 15</div>
+    </div>
+
+<script>
+    const canvas = document.getElementById('poolTable');
+    const ctx = canvas.getContext('2d');
+    const powerBar = document.getElementById('power-bar');
+    const scoreEl = document.getElementById('score');
+
+    // 游戏全局变量
+    let isCharging = false;
+    let power = 0;
+    const maxPower = 25;
+    let mouseX = 0, mouseY = 0;
+    let score = 0;
+    let balls = [];
+
+    // 台球桌上的6个球洞坐标 (半径25)
+    const holeRadius = 25;
+    const holes = [
+        { x: 0, y: 0 }, { x: 400, y: -5 }, { x: 800, y: 0 },
+        { x: 0, y: 400 }, { x: 400, y: 405 }, { x: 800, y: 400 }
+    ];
+
+    // 定义球的类
+    class Ball {
+        constructor(x, y, radius, color, isCue = false) {
+            this.x = x;
+            this.y = y;
+            this.radius = radius;
+            this.color = color;
+            this.isCue = isCue;
+            this.vx = 0;
+            this.vy = 0;
+            this.mass = 1; // 假设所有球质量相同
+            this.friction = 0.985; // 摩擦力
+            this.active = true; // 是否还在桌面上
+        }
+
+        draw() {
+            if (!this.active) return;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = this.color;
+            ctx.fill();
+            // 画个高光让球看起来立体一点
+            ctx.beginPath();
+            ctx.arc(this.x - 3, this.y - 3, this.radius * 0.3, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,0.4)';
+            ctx.fill();
+            ctx.closePath();
+        }
+
+        update() {
+            if (!this.active) return;
+            
+            // 移动
+            this.x += this.vx;
+            this.y += this.vy;
+
+            // 摩擦力减速
+            this.vx *= this.friction;
+            this.vy *= this.friction;
+
+            // 速度极小时完全停止
+            if (Math.abs(this.vx) < 0.03) this.vx = 0;
+            if (Math.abs(this.vy) < 0.03) this.vy = 0;
+
+            // 边缘反弹检测
+            if (this.x + this.radius > canvas.width) {
+                this.x = canvas.width - this.radius;
+                this.vx *= -1;
+            } else if (this.x - this.radius < 0) {
+                this.x = this.radius;
+                this.vx *= -1;
+            }
+            if (this.y + this.radius > canvas.height) {
+                this.y = canvas.height - this.radius;
+                this.vy *= -1;
+            } else if (this.y - this.radius < 0) {
+                this.y = this.radius;
+                this.vy *= -1;
+            }
+        }
+    }
+
+    // 初始化游戏桌面的球
+    function initGame() {
+        balls = [];
+        score = 0;
+        scoreEl.innerText = score;
+        
+        // 1. 创建母球 (白球)，放在左侧开球线
+        const cueBall = new Ball(200, 200, 10, '#ffffff', true);
+        balls.push(cueBall);
+
+        // 2. 创建15个目标球 (排成三角形)
+        const colors = ['#f1c40f', '#3498db', '#e74c3c', '#9b59b6', '#e67e22', '#1abc9c', '#c0392b', '#000000', '#f39c12', '#2980b9', '#8e44ad', '#d35400', '#16a085', '#27ae60', '#bdc3c7'];
+        let startX = 550;
+        let startY = 200;
+        let ballRadius = 10;
+        let colorIndex = 0;
+
+        for (let row = 0; row < 5; row++) {
+            for (let col = 0; col <= row; col++) {
+                let x = startX + row * (ballRadius * 2 * 0.866); // 0.866 是 sqrt(3)/2
+                let y = startY - (row * ballRadius) + (col * ballRadius * 2);
+                balls.push(new Ball(x, y, ballRadius, colors[colorIndex % colors.length]));
+                colorIndex++;
+            }
+        }
+    }
+
+    // 绘制球洞
+    function drawHoles() {
+        ctx.fillStyle = '#111';
+        holes.forEach(hole => {
+            ctx.beginPath();
+            ctx.arc(hole.x, hole.y, holeRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.closePath();
+        });
+    }
+
+    // 核心物理：处理球与球之间的碰撞
+    function resolveCollisions() {
+        for (let i = 0; i < balls.length; i++) {
+            for (let j = i + 1; j < balls.length; j++) {
+                let b1 = balls[i];
+                let b2 = balls[j];
+                if (!b1.active || !b2.active) continue;
+
+                let dx = b2.x - b1.x;
+                let dy = b2.y - b1.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+
+                // 如果两个球发生重叠 (发生碰撞)
+                if (distance < b1.radius + b2.radius) {
+                    // 1. 修正位置，防止球粘连
+                    let overlap = (b1.radius + b2.radius) - distance;
+                    let nx = dx / distance;
+                    let ny = dy / distance;
+                    b1.x -= nx * overlap / 2;
+                    b1.y -= ny * overlap / 2;
+                    b2.x += nx * overlap / 2;
+                    b2.y += ny * overlap / 2;
+
+                    // 2. 动量守恒计算弹性碰撞后的速度
+                    let kx = (b1.vx - b2.vx);
+                    let ky = (b1.vy - b2.vy);
+                    let p = 2 * (nx * kx + ny * ky) / (b1.mass + b2.mass);
+
+                    b1.vx -= p * b2.mass * nx;
+                    b1.vy -= p * b2.mass * ny;
+                    b2.vx += p * b1.mass * nx;
+                    b2.vy += p * b1.mass * ny;
+                }
+            }
+        }
+    }
+
+    // 检查是否有球进洞
+    function checkPockets() {
+        balls.forEach(ball => {
+            if (!ball.active) return;
+            holes.forEach(hole => {
+                let dx = ball.x - hole.x;
+                let dy = ball.y - hole.y;
+                let dist = Math.sqrt(dx * dx + dy * dy);
+                
+                // 进球判定
+                if (dist < holeRadius) {
+                    if (ball.isCue) {
+                        // 母球进洞：罚杆，重置母球位置
+                        ball.vx = 0;
+                        ball.vy = 0;
+                        ball.x = 200;
+                        ball.y = 200;
+                        alert("⚠️ 母球落袋！重新摆放母球。");
+                    } else {
+                        // 目标球进洞：得分并隐藏
+                        ball.active = false;
+                        score++;
+                        scoreEl.innerText = score;
+                        if(score === 15) {
+                            setTimeout(() => alert("🎉 恭喜你，清台了！"), 100);
+                        }
+                    }
+                }
+            });
+        });
+    }
+
+    // 检查所有球是否都停下了
+    function allBallsStopped() {
+        return balls.every(b => !b.active || (b.vx === 0 && b.vy === 0));
+    }
+
+    // 绘制瞄准线
+    function drawCueLine() {
+        let cueBall = balls.find(b => b.isCue);
+        if (allBallsStopped() && cueBall && cueBall.active) {
+            ctx.beginPath();
+            ctx.moveTo(cueBall.x, cueBall.y);
+            ctx.lineTo(mouseX, mouseY);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.closePath();
+        }
+    }
+
+    // 鼠标交互事件
+    canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        mouseX = e.clientX - rect.left;
+        mouseY = e.clientY - rect.top;
+    });
+
+    canvas.addEventListener('mousedown', () => {
+        if (allBallsStopped()) {
+            isCharging = true;
+            power = 0;
+        }
+    });
+
+    canvas.addEventListener('mouseup', () => {
+        if (isCharging) {
+            isCharging = false;
+            let cueBall = balls.find(b => b.isCue);
+            
+            // 发射母球
+            const dx = mouseX - cueBall.x;
+            const dy = mouseY - cueBall.y;
+            const angle = Math.atan2(dy, dx);
+
+            cueBall.vx = -Math.cos(angle) * power;
+            cueBall.vy = -Math.sin(angle) * power;
+
+            power = 0;
+            powerBar.style.width = '0%';
+        }
+    });
+
+    // 主循环
+    function gameLoop() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 绘制底层元素
+        drawHoles();
+
+        // 蓄力条更新
+        if (isCharging) {
+            power += 0.4;
+            if (power > maxPower) power = maxPower;
+            powerBar.style.width = (power / maxPower) * 100 + '%';
+        }
+
+        // 物理引擎结算
+        resolveCollisions();
+        checkPockets();
+
+        // 更新和绘制所有球
+        balls.forEach(ball => {
+            ball.update();
+            ball.draw();
+        });
+
+        // 绘制瞄准线
+        drawCueLine();
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    // 启动游戏
+    initGame();
+    gameLoop();
+
+</script>
+</body>
+</html>

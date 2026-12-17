@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3D atom viewer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&display=swap">
+<style>
+:root{--ink:#070b18;--panel:rgba(14,20,40,.78);--text:#e6ecff;--muted:#8f9bc4;--proton:#ff4f8b;--neutron:#7f9bff;--electron:#5ef2ff;--line:#2a3560;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--text);font-family:"Sora",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+#wrap{position:relative;flex:1;min-height:0}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#info{position:absolute;left:16px;top:12px;pointer-events:none}
+#sym{font-size:56px;font-weight:600;line-height:1;margin:0}
+#nm{margin:4px 0 0;font-size:18px}
+#facts{margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.5}
+#legend{position:absolute;right:16px;top:14px;font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+#ctrl{background:var(--panel);border-top:1px solid var(--line);padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px}
+#els{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+#els button{flex:0 0 auto;min-width:40px;height:36px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+#els button[aria-pressed=true]{background:var(--electron);color:var(--ink);border-color:var(--electron)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--electron);outline-offset:2px}
+#opts{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13px;color:var(--muted)}
+#opts label{display:flex;align-items:center;gap:6px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" aria-label="Interactive 3D model of an atom. Drag to rotate, scroll to zoom."></canvas>
+  <div id="info"><p id="sym"></p><p id="nm"></p><p id="facts"></p></div>
+  <div id="legend">
+    <span><i style="background:var(--proton)"></i>Proton</span>
+    <span><i style="background:var(--neutron)"></i>Neutron</span>
+    <span><i style="background:var(--electron)"></i>Electron</span>
+  </div>
+</div>
+<div id="ctrl">
+  <div id="els" role="group" aria-label="Choose an element"></div>
+  <div id="opts">
+    <label>Speed <input id="spd" type="range" min="0" max="3" step="0.1" value="1"></label>
+    <label><input id="rings" type="checkbox" checked> Orbits</label>
+    <label><input id="cloud" type="checkbox"> Electron cloud</label>
+    <label><input id="auto" type="checkbox" checked> Auto-rotate</label>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const E=[["H","Hydrogen",1,0],["He","Helium",2,2],["Li","Lithium",3,4],["Be","Beryllium",4,5],["B","Boron",5,6],["C","Carbon",6,6],["N","Nitrogen",7,7],["O","Oxygen",8,8],["F","Fluorine",9,10],["Ne","Neon",10,10],["Na","Sodium",11,12],["Mg","Magnesium",12,12],["Al","Aluminium",13,14],["Si","Silicon",14,14],["P","Phosphorus",15,16],["S","Sulfur",16,16],["Cl","Chlorine",17,18],["Ar","Argon",18,22]];
+const CAP=[2,8,8], RAD=[2.2,3.6,5.0];
+const wrap=document.getElementById('wrap'), cv=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(50,1,.1,100);
+scene.add(new THREE.AmbientLight(0xffffff,.55));
+const key=new THREE.DirectionalLight(0xffffff,.7); key.position.set(4,6,8); scene.add(key);
+const core=new THREE.PointLight(0xff8fb5,1.4,12); scene.add(core);
+const root=new THREE.Group(); scene.add(root);
+
+function glowTex(){const s=128,c=document.createElement('canvas');c.width=c.height=s;const g=c.getContext('2d');
+const r=g.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.3,'rgba(255,255,255,.35)');r.addColorStop(1,'rgba(255,255,255,0)');
+g.fillStyle=r;g.fillRect(0,0,s,s);return new THREE.CanvasTexture(c)}
+const GT=glowTex();
+function glow(color,size,op){const m=new THREE.SpriteMaterial({map:GT,color,blending:THREE.AdditiveBlending,transparent:true,opacity:op,depthWrite:false});const s=new THREE.Sprite(m);s.scale.set(size,size,1);return s}
+
+const gN=new THREE.SphereGeometry(.22,18,14), gE=new THREE.SphereGeometry(.13,16,12);
+const mP=new THREE.MeshStandardMaterial({color:0xff4f8b,emissive:0x7a1236,roughness:.4});
+const mN=new THREE.MeshStandardMaterial({color:0x7f9bff,emissive:0x1d2c70,roughness:.4});
+const mE=new THREE.MeshStandardMaterial({color:0x5ef2ff,emissive:0x2bb8d0,roughness:.2});
+
+let nucleons=[], electrons=[], ringObjs=[], cloudObjs=[], outer=2.2, idx=5;
+
+function build(i){
+  idx=i; const [sym,name,Z,N]=E[i];
+  while(root.children.length) root.remove(root.children[0]);
+  nucleons=[];electrons=[];ringObjs=[];cloudObjs=[];
+  const A=Z+N, R=A===1?0:.28*Math.cbrt(A)+.1;
+  let pLeft=Z,nLeft=N;
+  for(let k=0;k<A;k++){
+    const isP=(pLeft/(pLeft+nLeft))>=(k%2?.5:.45)&&pLeft>0||nLeft===0;
+    if(isP)pLeft--;else nLeft--;
+    const m=new THREE.Mesh(gN,isP?mP:mN);
+    const y=A===1?0:1-2*(k+.5)/A, r=Math.sqrt(1-y*y), th=k*2.399963;
+    const base=new THREE.Vector3(Math.cos(th)*r,y,Math.sin(th)*r).multiplyScalar(R);
+    m.userData.base=base; m.position.copy(base); root.add(m); nucleons.push(m);
+  }
+  const g1=glow(0xff6aa0,2.4+Math.cbrt(A)*1.2,.55); root.add(g1);
+  let left=Z, shells=[];
+  for(let s=0;s<3&&left>0;s++){const k=Math.min(CAP[s],left);shells.push(k);left-=k}
+  outer=Math.max(RAD[shells.length-1],R+1);
+  shells.forEach((k,s)=>{
+    const nr=Math.ceil(k/4), groups=[];
+    for(let j=0;j<nr;j++){
+      const g=new THREE.Group(); g.rotation.set(j*1.25+s*.7+.3, s*1.1+j*.9, 0); root.add(g);
+      const pts=[];for(let a=0;a<=128;a++){const t=a/128*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(t)*RAD[s],Math.sin(t)*RAD[s],0))}
+      const ring=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x4a5aa0,transparent:true,opacity:.55}));
+      g.add(ring); ringObjs.push(ring); groups.push({g,n:0});
+    }
+    for(let e=0;e<k;e++)groups[e%nr].n++;
+    groups.forEach((o,j)=>{
+      for(let e=0;e<o.n;e++){
+        const m=new THREE.Mesh(gE,mE); m.add(glow(0x5ef2ff,.9,.7)); o.g.add(m);
+        electrons.push({m,a:Math.PI*2*e/o.n+j*.6,r:RAD[s],w:1.6/Math.pow(RAD[s]/2.2,1.5)});
+      }
+    });
+    const pts=[],cnt=k*70;
+    for(let q=0;q<cnt;q++){
+      const rr=RAD[s]+(Math.random()+Math.random()+Math.random()-1.5)*.9;
+      const u=Math.random()*2-1,t=Math.random()*Math.PI*2,w=Math.sqrt(1-u*u);
+      pts.push(Math.cos(t)*w*rr,u*rr,Math.sin(t)*w*rr);
+    }
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+    const cl=new THREE.Points(geo,new THREE.PointsMaterial({color:0x5ef2ff,size:.06,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false}));
+    cl.visible=$cloud.checked; root.add(cl); cloudObjs.push(cl);
+  });
+  ringObjs.forEach(r=>r.visible=$rings.checked);
+  document.getElementById('sym').textContent=sym;
+  document.getElementById('nm').textContent=name;
+  document.getElementById('facts').innerHTML=Z+' protons · '+N+' neutrons · '+Z+' electrons<br>Shells: '+shells.join(' – ');
+  [...$els.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+  resize();
+}
+
+const $els=document.getElementById('els'),$spd=document.getElementById('spd'),$rings=document.getElementById('rings'),$cloud=document.getElementById('cloud'),$auto=document.getElementById('auto');
+E.forEach((e,i)=>{const b=document.createElement('button');b.textContent=e[0];b.title=e[1];b.setAttribute('aria-pressed','false');b.onclick=()=>build(i);$els.appendChild(b)});
+$rings.onchange=()=>ringObjs.forEach(r=>r.visible=$rings.checked);
+$cloud.onchange=()=>cloudObjs.forEach(c=>c.visible=$cloud.checked);
+
+let zoom=1,zoomT=1,aspect=1;
+function resize(){
+  const w=wrap.clientWidth,h=wrap.clientHeight; if(!w||!h)return;
+  renderer.setSize(w,h,false); aspect=w/h; camera.aspect=aspect; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(wrap);
+
+let drag=false,lx=0,ly=0,vy=0;
+cv.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointerup',()=>drag=false);
+cv.addEventListener('pointermove',e=>{if(!drag)return;root.rotation.y+=(e.clientX-lx)*.008;root.rotation.x=Math.max(-1.4,Math.min(1.4,root.rotation.x+(e.clientY-ly)*.008));lx=e.clientX;ly=e.clientY});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomT=Math.max(.45,Math.min(1.8,zoomT*(1+e.deltaY*.001)))},{passive:false});
+root.rotation.x=.35;
+
+const clock=new THREE.Clock(), reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function frame(){
+  requestAnimationFrame(frame);
+  const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime, sp=+$spd.value*(reduce?.3:1);
+  if($auto.checked&&!drag)root.rotation.y+=dt*.25*sp;
+  nucleons.forEach((m,i)=>{const b=m.userData.base;m.position.set(b.x+Math.sin(t*3+i)*.035,b.y+Math.sin(t*3.3+i*1.7)*.035,b.z+Math.sin(t*2.7+i*.9)*.035)});
+  electrons.forEach(o=>{o.a+=o.w*sp*dt;o.m.position.set(Math.cos(o.a)*o.r,Math.sin(o.a)*o.r,0)});
+  zoom+=(zoomT-zoom)*.12;
+  const d=(outer+.6)*3.0*zoom*(aspect<1?1/Math.max(aspect,.55):1);
+  camera.position.set(0,0,d); camera.lookAt(0,0,0);
+  renderer.render(scene,camera);
+}
+build(5); frame();
+</script>
+</body>
+</html>

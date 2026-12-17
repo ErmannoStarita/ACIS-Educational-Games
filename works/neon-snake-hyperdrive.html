@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Snake: Hyperdrive</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+
+        body {
+            background-color: #030303;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Orbitron', sans-serif;
+            overflow: hidden;
+        }
+
+        #gameContainer {
+            position: relative;
+            box-shadow: 0 0 60px rgba(0, 255, 204, 0.1);
+            border: 2px solid #222;
+            background: #000;
+            width: 400px;
+            height: 400px;
+        }
+
+        canvas { display: block; width: 100%; height: 100%; }
+
+        /* UI Overlays */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            transition: opacity 0.3s;
+        }
+
+        .hidden { opacity: 0; pointer-events: none !important; }
+
+        h1 { margin: 0 0 10px 0; text-shadow: 0 0 15px #00ffcc; letter-spacing: 5px; }
+        .score-board { display: flex; gap: 40px; margin-bottom: 10px; color: #888; }
+        .val { color: #fff; font-weight: bold; }
+
+        button {
+            background: rgba(0, 255, 204, 0.1);
+            color: #00ffcc;
+            border: 2px solid #00ffcc;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-family: 'Orbitron', sans-serif;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: 0.2s;
+            z-index: 110;
+        }
+
+        button:hover {
+            background: #00ffcc;
+            color: #000;
+            box-shadow: 0 0 30px #00ffcc;
+        }
+
+        #countdown {
+            font-size: 5rem;
+            color: #00ffcc;
+            text-shadow: 0 0 20px #00ffcc;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>HYPERDRIVE</h1>
+    
+    <div class="score-board">
+        <div>SCORE <span id="score" class="val">0</span></div>
+        <div>BEST <span id="best" class="val">0</span></div>
+    </div>
+
+    <div id="gameContainer">
+        <canvas id="c" width="400" height="400"></canvas>
+        
+        <div id="ui" class="overlay">
+            <h2 id="msg" style="color:#ff0055; text-shadow:0 0 10px #ff0055;">READY?</h2>
+            <div id="countdown"></div>
+            <button id="startBtn">START SYSTEM</button>
+        </div>
+    </div>
+
+    <p style="color:#444; font-size: 0.7rem; margin-top: 20px; letter-spacing: 2px;">WASD / ARROWS TO NAVIGATE</p>
+
+<script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const startBtn = document.getElementById('startBtn');
+    const ui = document.getElementById('ui');
+    const msg = document.getElementById('msg');
+    const countdownEl = document.getElementById('countdown');
+
+    // Configuration
+    const GRID = 20;
+    const TILE = canvas.width / GRID;
+    const COLORS = { 
+        bg: '#050505', 
+        snake: '#00ffcc', 
+        head: '#fff', 
+        food: '#ff0055',
+        grid: '#111' 
+    };
+
+    let state = {
+        snake: [],
+        food: {x: 15, y: 10},
+        vel: {x: 1, y: 0},
+        queue: [],
+        score: 0,
+        best: localStorage.getItem('s_best') || 0,
+        running: false,
+        paused: false,
+        tickRate: 100,
+        lastTime: 0,
+        acc: 0,
+        shake: 0,
+        gridOffset: {x: 0, y: 0}
+    };
+
+    document.getElementById('best').innerText = state.best;
+
+    function spawnFood() {
+        state.food = {
+            x: Math.floor(Math.random() * TILE),
+            y: Math.floor(Math.random() * TILE)
+        };
+        // Don't spawn food on snake
+        if (state.snake.some(p => p.x === state.food.x && p.y === state.food.y)) spawnFood();
+    }
+
+    function init() {
+        state.snake = [
+            {x: 10, y: 10, px: 10, py: 10},
+            {x: 9, y: 10, px: 9, py: 10},
+            {x: 8, y: 10, px: 8, py: 10}
+        ];
+        state.vel = {x: 1, y: 0};
+        state.queue = [];
+        state.score = 0;
+        state.tickRate = 100;
+        state.running = true;
+        state.acc = 0;
+        state.shake = 0;
+        document.getElementById('score').innerText = 0;
+        spawnFood();
+        
+        // Start Countdown
+        startBtn.style.display = 'none';
+        msg.style.display = 'none';
+        countdownEl.style.display = 'block';
+        
+        let count = 3;
+        countdownEl.innerText = count;
+        let timer = setInterval(() => {
+            count--;
+            if (count > 0) {
+                countdownEl.innerText = count;
+            } else {
+                clearInterval(timer);
+                ui.classList.add('hidden');
+                state.lastTime = performance.now();
+                requestAnimationFrame(loop);
+            }
+        }, 600);
+    }
+
+    function loop(t) {
+        if (!state.running) return;
+
+        let dt = t - state.lastTime;
+        state.lastTime = t;
+        if (dt > 100) dt = 100; // Lag safety
+
+        state.acc += dt;
+        while (state.acc >= state.tickRate) {
+            update();
+            state.acc -= state.tickRate;
+        }
+
+        draw(state.acc / state.tickRate);
+        requestAnimationFrame(loop);
+    }
+
+    function update() {
+        // Input buffer
+        if (state.queue.length > 0) {
+            const n = state.queue.shift();
+            if (n.x !== -state.vel.x && n.y !== -state.vel.y) state.vel = n;
+        }
+
+        const head = { x: state.snake[0].x + state.vel.x, y: state.snake[0].y + state.vel.y };
+
+        // Death check
+        if (head.x < 0 || head.x >= TILE || head.y < 0 || head.y >= TILE || 
+            state.snake.some(p => p.x === head.x && p.y === head.y)) {
+            gameOver();
+            return;
+        }
+
+        // Move logic
+        const newHead = { ...head, px: state.snake[0].x, py: state.snake[0].y };
+        state.snake.unshift(newHead);
+
+        if (head.x === state.food.x && head.y === state.food.y) {
+            state.score += 10;
+            state.shake = 8; // Trigger shake
+            document.getElementById('score').innerText = state.score;
+            if (state.tickRate > 50) state.tickRate -= 2;
+            spawnFood();
+        } else {
+            state.snake.pop();
+        }
+
+        // Shift previous positions for LERP
+        for (let i = 1; i < state.snake.length; i++) {
+            state.snake[i].px = state.snake[i].x;
+            state.snake[i].py = state.snake[i].y;
+            // Trick: Grid logic update happened, so the "current" position of body i 
+            // is where the part (i-1) used to be.
+            const prevInChain = state.snake[i-1];
+            state.snake[i].x = prevInChain.px;
+            state.snake[i].y = prevInChain.py;
+        }
+
+        // Update background offset
+        state.gridOffset.x = (state.gridOffset.x - state.vel.x * 2) % GRID;
+        state.gridOffset.y = (state.gridOffset.y - state.vel.y * 2) % GRID;
+    }
+
+    function draw(alpha) {
+        ctx.save();
+        
+        // Screen Shake
+        if (state.shake > 0) {
+            ctx.translate((Math.random()-0.5)*state.shake, (Math.random()-0.5)*state.shake);
+            state.shake *= 0.9;
+        }
+
+        // Background
+        ctx.fillStyle = COLORS.bg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Moving Grid
+        ctx.strokeStyle = COLORS.grid;
+        ctx.lineWidth = 1;
+        for(let i = -GRID; i < canvas.width + GRID; i += GRID) {
+            ctx.beginPath();
+            ctx.moveTo(i + state.gridOffset.x, 0); ctx.lineTo(i + state.gridOffset.x, canvas.height);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(0, i + state.gridOffset.y); ctx.lineTo(canvas.width, i + state.gridOffset.y);
+            ctx.stroke();
+        }
+
+        // Food
+        const fx = state.food.x * GRID + GRID/2;
+        const fy = state.food.y * GRID + GRID/2;
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = COLORS.food;
+        ctx.fillStyle = COLORS.food;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 6 + Math.sin(Date.now()/100)*2, 0, Math.PI*2);
+        ctx.fill();
+
+        // Snake
+        state.snake.forEach((p, i) => {
+            const lx = p.px + (p.x - p.px) * alpha;
+            const ly = p.py + (p.y - p.py) * alpha;
+            
+            ctx.shadowBlur = i === 0 ? 20 : 10;
+            ctx.shadowColor = COLORS.snake;
+            ctx.fillStyle = i === 0 ? COLORS.head : COLORS.snake;
+            
+            // Draw rounded body
+            const size = i === 0 ? GRID - 2 : GRID - 6;
+            const offset = (GRID - size) / 2;
+            
+            // Rounded rectangle helper
+            drawRoundRect(lx * GRID + offset, ly * GRID + offset, size, size, 4);
+        });
+
+        ctx.restore();
+    }
+
+    function drawRoundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r);
+        ctx.arcTo(x+w, y+h, x, y+h, r); ctx.arcTo(x, y+h, x, y, r);
+        ctx.arcTo(x, y, x+w, y, r); ctx.fill();
+    }
+
+    function gameOver() {
+        state.running = false;
+        state.shake = 20;
+        if (state.score > state.best) {
+            state.best = state.score;
+            localStorage.setItem('s_best', state.best);
+            document.getElementById('best').innerText = state.best;
+        }
+        msg.innerText = "SYSTEM CRASH";
+        msg.style.display = 'block';
+        startBtn.innerText = "REBOOT";
+        startBtn.style.display = 'block';
+        countdownEl.style.display = 'none';
+        ui.classList.remove('hidden');
+    }
+
+    // Input
+    window.addEventListener('keydown', e => {
+        const keys = {
+            ArrowUp: {x:0, y:-1}, w: {x:0, y:-1},
+            ArrowDown: {x:0, y:1}, s: {x:0, y:1},
+            ArrowLeft: {x:-1, y:0}, a: {x:-1, y:0},
+            ArrowRight: {x:1, y:0}, d: {x:1, y:0}
+        };
+        if (keys[e.key]) {
+            e.preventDefault();
+            const last = state.queue.length > 0 ? state.queue[state.queue.length-1] : state.vel;
+            if (keys[e.key].x !== -last.x && keys[e.key].y !== -last.y) {
+                if (state.queue.length < 3) state.queue.push(keys[e.key]);
+            }
+        }
+    });
+
+    startBtn.addEventListener('click', () => {
+        init();
+        window.focus();
+    });
+</script>
+</body>
+</html>

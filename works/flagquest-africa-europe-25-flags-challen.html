@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>FlagQuest: Africa & Europe - 25 Flags Challenge</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0f212e 0%, #07131c 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .game-container {
+            max-width: 800px;
+            width: 100%;
+            background: rgba(18, 30, 36, 0.85);
+            backdrop-filter: blur(8px);
+            border-radius: 56px;
+            padding: 20px 24px 32px;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 215, 150, 0.25);
+            border: 1px solid rgba(255, 200, 110, 0.4);
+            transition: all 0.2s;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            background: #0a121ccc;
+            padding: 10px 20px;
+            border-radius: 60px;
+            margin-bottom: 25px;
+        }
+
+        .stat-box {
+            background: #00000066;
+            padding: 5px 18px;
+            border-radius: 40px;
+            font-weight: bold;
+            color: #ffdf8c;
+            font-size: 1.1rem;
+        }
+
+        .stat-box span {
+            color: white;
+            margin-right: 6px;
+        }
+
+        .difficulty-selector {
+            background: #1f313d;
+            padding: 4px 12px;
+            border-radius: 50px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .difficulty-btn {
+            background: #2a414e;
+            border: none;
+            font-weight: bold;
+            padding: 5px 18px;
+            border-radius: 40px;
+            cursor: pointer;
+            color: #eef4ff;
+            transition: 0.1s;
+            font-size: 0.85rem;
+        }
+
+        .difficulty-btn.active {
+            background: #f5b642;
+            color: #1e2a2f;
+            box-shadow: 0 0 10px #ffcf7a;
+        }
+
+        .flag-card {
+            background: #15222e;
+            border-radius: 48px;
+            padding: 25px 15px;
+            margin: 15px 0 20px;
+            text-align: center;
+            box-shadow: inset 0 1px 3px #ffffff18, 0 10px 20px rgba(0,0,0,0.4);
+        }
+
+        .flag-image {
+            background: #fef7e0;
+            border-radius: 36px;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 200px;
+        }
+
+        #flagImg {
+            max-width: 280px;
+            width: 100%;
+            height: auto;
+            max-height: 170px;
+            object-fit: contain;
+            border-radius: 18px;
+            background: white;
+            padding: 6px;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.3);
+        }
+
+        .question-counter {
+            font-size: 1.1rem;
+            margin-top: 14px;
+            color: #cae3fc;
+            font-weight: 600;
+        }
+
+        .timer-area {
+            margin: 10px 0 18px;
+        }
+        .timer-bar-bg {
+            background: #2a3c33;
+            border-radius: 30px;
+            height: 12px;
+            overflow: hidden;
+        }
+        .timer-fill {
+            width: 100%;
+            background: #f5b042;
+            height: 12px;
+            border-radius: 30px;
+            transition: width 0.08s linear;
+        }
+        .timer-text {
+            font-size: 0.8rem;
+            text-align: right;
+            color: #bbb;
+            margin-top: 5px;
+        }
+
+        .choices-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 14px;
+            margin: 25px 0 20px;
+        }
+
+        .choice-btn {
+            background: #2c4050;
+            border: none;
+            padding: 13px 5px;
+            border-radius: 60px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #f0f3f8;
+            cursor: pointer;
+            transition: 0.08s linear;
+            box-shadow: 0 4px 0 #0f1a1f;
+            font-family: inherit;
+        }
+
+        .choice-btn:hover:not(:disabled) {
+            background: #3f6173;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #0f1a1f;
+        }
+
+        .choice-btn:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #0f1a1f;
+        }
+
+        .choice-correct-highlight {
+            background: #2e8b6c;
+            box-shadow: 0 0 8px #88e0b0;
+            border: 1px solid #c6ffd6;
+        }
+
+        .choice-wrong-highlight {
+            background: #b13e3e;
+            text-decoration: line-through;
+            opacity: 0.9;
+        }
+
+        .next-area {
+            text-align: center;
+            margin-top: 8px;
+        }
+        #nextBtn {
+            background: #e0a82b;
+            border: none;
+            font-size: 1.2rem;
+            font-weight: bold;
+            padding: 10px 35px;
+            border-radius: 60px;
+            color: #202c33;
+            cursor: pointer;
+            transition: 0.08s;
+            box-shadow: 0 5px 0 #886a20;
+        }
+        #nextBtn:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #886a20;
+        }
+        .reset-button {
+            background: #3e6177;
+            margin-top: 14px;
+            padding: 7px 22px;
+            font-size: 0.9rem;
+            border-radius: 40px;
+            border: none;
+            color: white;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+        .reset-button:hover {
+            background: #54809b;
+        }
+        .game-end-panel {
+            background: #07161fdd;
+            border-radius: 48px;
+            padding: 24px 20px;
+            margin: 10px 0;
+            text-align: center;
+            backdrop-filter: blur(12px);
+            border: 1px solid gold;
+        }
+        .end-title {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #ffd966;
+            margin-bottom: 12px;
+        }
+        .end-score {
+            font-size: 1.8rem;
+            background: #00000066;
+            display: inline-block;
+            padding: 8px 28px;
+            border-radius: 60px;
+            margin: 12px 0;
+        }
+        .end-message {
+            font-size: 1.2rem;
+            margin: 20px 0;
+        }
+        footer {
+            font-size: 0.7rem;
+            text-align: center;
+            color: #7c95aa;
+            margin-top: 22px;
+        }
+        @media (max-width: 550px) {
+            .game-container { padding: 16px; }
+            .choice-btn { font-size: 0.8rem; padding: 10px; }
+            .end-title { font-size: 1.5rem; }
+        }
+        .disabled-choice-btn {
+            opacity: 0.8;
+            cursor: default;
+        }
+    </style>
+</head>
+<body>
+<div class="game-container" id="gameContainer">
+    <div class="stats">
+        <div class="stat-box"><span>🏆 SCORE:</span> <span id="scoreValue">0</span></div>
+        <div class="stat-box"><span>📌 Q.</span> <span id="currentQNum">1</span>/<span id="totalQ">25</span></div>
+        <div class="difficulty-selector">
+            <button class="difficulty-btn" data-diff="easy">🌿 Easy</button>
+            <button class="difficulty-btn active" data-diff="medium">⚡ Medium</button>
+            <button class="difficulty-btn" data-diff="hard">🔥 Hard</button>
+        </div>
+    </div>
+
+    <div id="gamePlayArea">
+        <div class="flag-card">
+            <div class="flag-image">
+                <img id="flagImg" src="https://flagcdn.com/w320/fr.png" alt="Flag">
+            </div>
+            <div class="question-counter">🌍 Which country does this flag belong to?</div>
+        </div>
+
+        <div class="timer-area">
+            <div class="timer-bar-bg"><div class="timer-fill" id="timerFill"></div></div>
+            <div class="timer-text">⏱️ <span id="timerSec">0</span> seconds left</div>
+        </div>
+
+        <div class="choices-grid" id="choicesContainer"></div>
+
+        <div class="next-area">
+            <button id="nextBtn">➡️ NEXT FLAG</button>
+            <div><button id="resetGameBtn" class="reset-button">🔄 RESTART GAME</button></div>
+        </div>
+    </div>
+    
+    <div id="endGameArea" style="display: none;"></div>
+    <footer>🌍 African & European Flags | 25 Exciting Rounds</footer>
+</div>
+
+<script>
+    // --------------------------------------------------------------
+    // 25 UNIQUE FLAGS (mix of Africa & Europe)
+    // Perfect balanced set: 13 African + 12 European OR approx
+    // exactly 25 items, each with flag code and country name
+    // --------------------------------------------------------------
+    const FLAGS_SET = [
+        // Africa (13)
+        { code: "za", name: "South Africa", region: "africa" },
+        { code: "ng", name: "Nigeria", region: "africa" },
+        { code: "eg", name: "Egypt", region: "africa" },
+        { code: "ke", name: "Kenya", region: "africa" },
+        { code: "ma", name: "Morocco", region: "africa" },
+        { code: "gh", name: "Ghana", region: "africa" },
+        { code: "tz", name: "Tanzania", region: "africa" },
+        { code: "dz", name: "Algeria", region: "africa" },
+        { code: "ug", name: "Uganda", region: "africa" },
+        { code: "cm", name: "Cameroon", region: "africa" },
+        { code: "sn", name: "Senegal", region: "africa" },
+        { code: "rw", name: "Rwanda", region: "africa" },
+        { code: "zm", name: "Zambia", region: "africa" },
+        // Europe (12)
+        { code: "fr", name: "France", region: "europe" },
+        { code: "de", name: "Germany", region: "europe" },
+        { code: "it", name: "Italy", region: "europe" },
+        { code: "es", name: "Spain", region: "europe" },
+        { code: "gb", name: "United Kingdom", region: "europe" },
+        { code: "pt", name: "Portugal", region: "europe" },
+        { code: "nl", name: "Netherlands", region: "europe" },
+        { code: "se", name: "Sweden", region: "europe" },
+        { code: "no", name: "Norway", region: "europe" },
+        { code: "dk", name: "Denmark", region: "europe" },
+        { code: "ch", name: "Switzerland", region: "europe" },
+        { code: "gr", name: "Greece", region: "europe" }
+    ]; // exactly 25 items
+    
+    const TOTAL_QUESTIONS = 25;
+    
+    // Game state
+    let activeQuestions = [];       // shuffled array of 25 flags
+    let currentIdx = 0;
+    let totalScore = 0;
+    let questionAnswered = false;
+    let timerIntervalId = null;
+    let remainingSeconds = 0;
+    let currentDifficulty = "medium";   // easy, medium, hard
+    let lockInterface = false;
+    
+    // DOM elements
+    const gamePlayDiv = document.getElementById("gamePlayArea");
+    const endAreaDiv = document.getElementById("endGameArea");
+    const flagImage = document.getElementById("flagImg");
+    const choicesGrid = document.getElementById("choicesContainer");
+    const scoreSpan = document.getElementById("scoreValue");
+    const currentQSpan = document.getElementById("currentQNum");
+    const totalQSpan = document.getElementById("totalQ");
+    const timerFillBar = document.getElementById("timerFill");
+    const timerSecDisplay = document.getElementById("timerSec");
+    const nextButton = document.getElementById("nextBtn");
+    const resetButton = document.getElementById("resetGameBtn");
+    const diffButtons = document.querySelectorAll(".difficulty-btn");
+    
+    totalQSpan.innerText = TOTAL_QUESTIONS;
+    
+    // helper: shuffle array
+    function shuffleArray(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+    
+    // Initialize questions: shuffle the original set to ensure random order each game
+    function initGameQuestions() {
+        activeQuestions = shuffleArray([...FLAGS_SET]);
+        // safety: ensure exactly 25 items
+        if (activeQuestions.length > TOTAL_QUESTIONS) activeQuestions = activeQuestions.slice(0, TOTAL_QUESTIONS);
+        while(activeQuestions.length < TOTAL_QUESTIONS) activeQuestions.push({ code: "fr", name: "France", region: "europe" });
+    }
+    
+    // difficulty time settings
+    function getTimeLimit() {
+        if (currentDifficulty === "easy") return 16;
+        if (currentDifficulty === "medium") return 11;
+        return 7; // hard
+    }
+    
+    // stop timer
+    function haltTimer() {
+        if (timerIntervalId) {
+            clearInterval(timerIntervalId);
+            timerIntervalId = null;
+        }
+    }
+    
+    // update timer UI
+    function refreshTimerUI() {
+        const maxTime = getTimeLimit();
+        let percent = (remainingSeconds / maxTime) * 100;
+        if (percent < 0) percent = 0;
+        timerFillBar.style.width = `${percent}%`;
+        timerSecDisplay.innerText = remainingSeconds;
+        if (remainingSeconds <= 3) timerFillBar.style.backgroundColor = "#e65757";
+        else timerFillBar.style.backgroundColor = "#f5b042";
+    }
+    
+    // start timer for current question
+    function launchTimer() {
+        haltTimer();
+        remainingSeconds = getTimeLimit();
+        refreshTimerUI();
+        timerIntervalId = setInterval(() => {
+            if (!questionAnswered && !lockInterface) {
+                if (remainingSeconds <= 1) {
+                    // time's up without answering => wrong
+                    haltTimer();
+                    if (!questionAnswered) {
+                        handleTimeOut();
+                    }
+                } else {
+                    remainingSeconds--;
+                    refreshTimerUI();
+                }
+            } else if (questionAnswered) {
+                // if question already answered, clear timer
+                haltTimer();
+            }
+        }, 1000);
+    }
+    
+    // handle timeout (no answer given)
+    function handleTimeOut() {
+        if (questionAnswered) return;
+        const currentFlagData = activeQuestions[currentIdx];
+        questionAnswered = true;
+        lockInterface = true;
+        haltTimer();
+        // disable all answer buttons & highlight correct answer
+        const allButtons = document.querySelectorAll(".choice-btn");
+        allButtons.forEach(btn => {
+            btn.disabled = true;
+            const btnCountry = btn.getAttribute("data-country");
+            if (btnCountry === currentFlagData.name) {
+                btn.classList.add("choice-correct-highlight");
+            }
+        });
+        // enable next button
+        nextButton.disabled = false;
+    }
+    
+    // generate 4 options (1 correct + 3 random distractors from global flag names)
+    function generateOptions(correctName) {
+        // get all possible country names from FLAGS_SET
+        const allCountryNames = FLAGS_SET.map(f => f.name);
+        // filter out correct name
+        let candidates = allCountryNames.filter(n => n !== correctName);
+        // shuffle candidates
+        let shuffledCandidates = shuffleArray([...candidates]);
+        let wrongOptions = shuffledCandidates.slice(0, 3);
+        let options = [correctName, ...wrongOptions];
+        return shuffleArray(options);
+    }
+    
+    // render current question UI
+    async function renderCurrentQuestion() {
+        if (currentIdx >= activeQuestions.length) {
+            finishGameSession();
+            return;
+        }
+        // reset flags
+        questionAnswered = false;
+        lockInterface = false;
+        const qData = activeQuestions[currentIdx];
+        const flagCode = qData.code.toLowerCase();
+        const flagUrl = `https://flagcdn.com/w320/${flagCode}.png`;
+        flagImage.src = flagUrl;
+        flagImage.alt = `Flag of ${qData.name}`;
+        
+        // generate answer choices
+        const choiceList = generateOptions(qData.name);
+        choicesGrid.innerHTML = "";
+        choiceList.forEach(country => {
+            const btn = document.createElement("button");
+            btn.innerText = country;
+            btn.classList.add("choice-btn");
+            btn.setAttribute("data-country", country);
+            btn.addEventListener("click", (e) => {
+                if (questionAnswered || lockInterface) return;
+                processAnswer(country, btn);
+            });
+            choicesGrid.appendChild(btn);
+        });
+        
+        // update progress & score display
+        scoreSpan.innerText = totalScore;
+        currentQSpan.innerText = currentIdx + 1;
+        
+        // start fresh timer
+        launchTimer();
+        nextButton.disabled = true;   // must answer or timeout first
+    }
+    
+    // calculate points based on difficulty and remaining time
+    function calculatePoints(isCorrect) {
+        if (!isCorrect) return 0;
+        let base = 10;
+        let bonusFactor = 1.0;
+        if (currentDifficulty === "easy") bonusFactor = 0.7;
+        else if (currentDifficulty === "medium") bonusFactor = 1.2;
+        else bonusFactor = 1.8; // hard rewards quick answers
+        let timeBonus = Math.floor(remainingSeconds * bonusFactor);
+        if (timeBonus < 0) timeBonus = 0;
+        return base + timeBonus;
+    }
+    
+    function processAnswer(selectedCountry, clickedBtn) {
+        if (questionAnswered) return;
+        const currentFlag = activeQuestions[currentIdx];
+        const isAnswerCorrect = (selectedCountry === currentFlag.name);
+        
+        questionAnswered = true;
+        lockInterface = true;
+        haltTimer();
+        
+        // disable all choice buttons
+        const allBtns = document.querySelectorAll(".choice-btn");
+        allBtns.forEach(btn => {
+            btn.disabled = true;
+            const btnCountry = btn.getAttribute("data-country");
+            if (btnCountry === currentFlag.name) {
+                btn.classList.add("choice-correct-highlight");
+            }
+            if (btn === clickedBtn && !isAnswerCorrect) {
+                btn.classList.add("choice-wrong-highlight");
+            }
+        });
+        
+        if (isAnswerCorrect) {
+            const earnedPoints = calculatePoints(true);
+            totalScore += earnedPoints;
+            scoreSpan.innerText = totalScore;
+            // optional small visual feedback (no extra toast needed)
+        } 
+        // else no penalty, just lose potential points
+        
+        // enable next button to proceed
+        nextButton.disabled = false;
+    }
+    
+    // load next question or finish
+    function advanceToNext() {
+        if (!questionAnswered && !lockInterface) {
+            // if timer still running but no answer yet, prevent next (should be disabled)
+            return;
+        }
+        if (currentIdx + 1 <= activeQuestions.length) {
+            currentIdx++;
+            if (currentIdx < activeQuestions.length) {
+                renderCurrentQuestion();
+            } else {
+                finishGameSession();
+            }
+        } else {
+            finishGameSession();
+        }
+    }
+    
+    // Show end game screen with full summary & hide gameplay area
+    function finishGameSession() {
+        haltTimer();
+        // hide the game play area, show end game panel
+        gamePlayDiv.style.display = "none";
+        endAreaDiv.style.display = "block";
+        
+        // calculate max possible points approx for rating
+        let maxPossible = 0;
+        for(let i = 0; i < TOTAL_QUESTIONS; i++) {
+            if(currentDifficulty === "easy") maxPossible += 10 + Math.floor(16 * 0.7);
+            else if(currentDifficulty === "medium") maxPossible += 10 + Math.floor(11 * 1.2);
+            else maxPossible += 10 + Math.floor(7 * 1.8);
+        }
+        let percentage = Math.floor((totalScore / maxPossible) * 100);
+        let starRating = "";
+        if (percentage >= 85) starRating = "🏅 LEGENDARY FLAG MASTER! 🏅";
+        else if (percentage >= 65) starRating = "🌟 GREAT FLAG SCHOLAR! 🌟";
+        else if (percentage >= 45) starRating = "👍 GOOD JOB, KEEP LEARNING! 👍";
+        else starRating = "📚 FLAG RECRUIT – TRY AGAIN! 📚";
+        
+        const endHtml = `
+            <div class="game-end-panel">
+                <div class="end-title">🏁 GAME COMPLETED 🏁</div>
+                <div class="end-score">⭐ FINAL SCORE: ${totalScore} ⭐</div>
+                <div style="font-size:1rem; margin: 8px;">out of ~${maxPossible} max points</div>
+                <div class="end-message">${starRating}</div>
+                <div style="margin: 20px 0 10px;">You challenged ${TOTAL_QUESTIONS} flags from Africa & Europe</div>
+                <button id="playAgainFromEndBtn" style="background:#f5b642; border:none; font-size:1.2rem; padding:10px 35px; border-radius:40px; font-weight:bold; margin-top:10px; cursor:pointer;">🔁 PLAY AGAIN</button>
+            </div>
+        `;
+        endAreaDiv.innerHTML = endHtml;
+        
+        const playAgainBtn = document.getElementById("playAgainFromEndBtn");
+        if (playAgainBtn) {
+            playAgainBtn.addEventListener("click", () => {
+                fullGameReset();
+            });
+        }
+    }
+    
+    // Full reset: shuffle questions, reset scores & re-render gameplay area
+    function fullGameReset() {
+        haltTimer();
+        // reset state variables
+        totalScore = 0;
+        currentIdx = 0;
+        questionAnswered = false;
+        lockInterface = false;
+        scoreSpan.innerText = "0";
+        
+        // reinitialize questions shuffled
+        initGameQuestions();
+        
+        // show game area, hide end panel
+        gamePlayDiv.style.display = "block";
+        endAreaDiv.style.display = "none";
+        endAreaDiv.innerHTML = "";
+        
+        // re-render first question
+        renderCurrentQuestion();
+    }
+    
+    // change difficulty and reset ongoing game if active (but we reset for fair competition)
+    function setGameDifficulty(level) {
+        currentDifficulty = level;
+        diffButtons.forEach(btn => {
+            if (btn.getAttribute("data-diff") === level) btn.classList.add("active");
+            else btn.classList.remove("active");
+        });
+        // If game is in progress but not finished, reset the game to apply new difficulty fairly
+        // This prevents cheating mid-run by changing timer.
+        if (gamePlayDiv.style.display !== "none" && currentIdx > 0 && currentIdx < activeQuestions.length) {
+            // reset game with new difficulty to keep integrity
+            fullGameReset();
+        } else if (gamePlayDiv.style.display !== "none" && currentIdx === 0) {
+            // fresh start, just restart timer if needed
+            if (!questionAnswered && timerIntervalId) {
+                haltTimer();
+                launchTimer();
+            }
+        } else if (endAreaDiv.style.display === "block") {
+            // if game finished, nothing automatic
+        } else {
+            // maybe initial
+            if (gamePlayDiv.style.display !== "none") renderCurrentQuestion();
+        }
+    }
+    
+    // event binding
+    nextButton.addEventListener("click", () => {
+        if (nextButton.disabled) return;
+        advanceToNext();
+    });
+    
+    resetButton.addEventListener("click", () => {
+        fullGameReset();
+    });
+    
+    diffButtons.forEach(btn => {
+        btn.addEventListener("click", (e) => {
+            const diff = btn.getAttribute("data-diff");
+            setGameDifficulty(diff);
+        });
+    });
+    
+    // initialize the game
+    initGameQuestions();
+    setGameDifficulty("medium");   // default medium active
+    renderCurrentQuestion();
+</script>
+</body>
+</html>

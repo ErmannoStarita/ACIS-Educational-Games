@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Neon Pong Battle</title>
+    <style>
+        body { 
+            background-color: #1a1a1a; 
+            color: #eee; 
+            text-align: center; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 0; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+        h1 { margin-bottom: 0; text-transform: uppercase; letter-spacing: 2px; text-shadow: 0 0 10px #33f; }
+        
+        canvas { 
+            background: radial-gradient(circle, #222, #000); 
+            border: 4px solid #33f; 
+            border-radius: 10px; 
+            box-shadow: 0 0 20px #33f; 
+            display: block; 
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>NEON PONG BATTLE</h1>
+    <canvas id="pongCanvas" width="600" height="400"></canvas>
+
+<script>
+    const canvas = document.getElementById("pongCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const paddleWidth = 10, paddleHeight = 80;
+    let leftPaddleY = (canvas.height - paddleHeight) / 2;
+    let rightPaddleY = (canvas.height - paddleHeight) / 2;
+    let ball = { x: 300, y: 200, size: 10, dx: 4, dy: 4 }; 
+    let keys = {};
+    
+    let leftScore = 0;
+    let rightScore = 0;
+    let particles = [];
+    
+    // Colors
+    const PLAYER_LEFT_COLOR = "#0ff";  
+    const PLAYER_RIGHT_COLOR = "#f0f"; 
+    const BALL_COLOR = "#ff0";         
+    const GLOW_COLOR = "#33f";         
+    const GLOW_WIDTH = 20;              
+
+    // Particle Object Constructor
+    function Particle(x, y, dx, dy, color, size, decay) {
+        this.x = x;
+        this.y = y;
+        this.dx = dx;
+        this.dy = dy;
+        this.color = color;
+        this.size = size;
+        this.alpha = 1;
+        this.decay = decay;
+    }
+
+    function createBurst(x, y, color, count = 20, speed = 6, size = 3) {
+        for (let i = 0; i < count; i++) {
+            let angle = Math.random() * Math.PI * 2; 
+            let currentSpeed = Math.random() * speed + speed / 2;
+            let dx = Math.cos(angle) * currentSpeed;
+            let dy = Math.sin(angle) * currentSpeed;
+            let decay = Math.random() * 0.03 + 0.02; // Slightly faster decay to save performance
+            particles.push(new Particle(x, y, dx, dy, color, size, decay));
+        }
+    }
+
+    function updateParticles() {
+        for (let i = particles.length - 1; i >= 0; i--) {
+            let p = particles[i];
+            p.x += p.dx;
+            p.y += p.dy;
+            p.alpha -= p.decay; 
+            if (p.alpha <= 0) {
+                particles.splice(i, 1); 
+            }
+        }
+    }
+
+    function drawParticles(ctx) {
+        particles.forEach(p => {
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = p.alpha; 
+            ctx.shadowBlur = 5; 
+            ctx.shadowColor = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+        ctx.shadowBlur = 0;
+    }
+
+    window.addEventListener("keydown", e => keys[e.code] = true);
+    window.addEventListener("keyup", e => keys[e.code] = false);
+
+    function update() {
+        if (keys["KeyW"] && leftPaddleY > 0) leftPaddleY -= 7; 
+        if (keys["KeyS"] && leftPaddleY < canvas.height - paddleHeight) leftPaddleY += 7;
+        if (keys["ArrowUp"] && rightPaddleY > 0) rightPaddleY -= 7;
+        if (keys["ArrowDown"] && rightPaddleY < canvas.height - paddleHeight) rightPaddleY += 7;
+
+        ball.x += ball.dx;
+        ball.y += ball.dy;
+
+        // Wall collisions
+        if (ball.y <= 0 || ball.y + ball.size >= canvas.height) {
+            ball.dy *= -1;
+            createBurst(ball.x, ball.y, BALL_COLOR, 10, 3, 2);
+        }
+
+        // Left Paddle Collision (FIXED: Added ball.dx < 0 check so it doesn't get stuck)
+        if (ball.x <= paddleWidth && ball.y > leftPaddleY && ball.y < leftPaddleY + paddleHeight) {
+            if (ball.dx < 0) {
+                ball.dx *= -1;
+                ball.dx *= 1.05; // Gentle speed up
+                ball.dy *= 1.05;
+                createBurst(paddleWidth, ball.y, PLAYER_LEFT_COLOR, 25, 6, 3);
+            }
+        }
+        
+        // Right Paddle Collision (FIXED: Added ball.dx > 0 check so it doesn't get stuck)
+        if (ball.x + ball.size >= canvas.width - paddleWidth && ball.y > rightPaddleY && ball.y < rightPaddleY + paddleHeight) {
+            if (ball.dx > 0) {
+                ball.dx *= -1;
+                ball.dx *= 1.05;
+                ball.dy *= 1.05;
+                createBurst(canvas.width - paddleWidth, ball.y, PLAYER_RIGHT_COLOR, 25, 6, 3);
+            }
+        }
+
+        // Scoring logic
+        if (ball.x < 0) {
+            rightScore++; 
+            createBurst(10, ball.y, PLAYER_LEFT_COLOR, 60, 12, 5);
+            resetBall(4); // Reset moving towards right player
+        } else if (ball.x > canvas.width) {
+            leftScore++;  
+            createBurst(canvas.width - 10, ball.y, PLAYER_RIGHT_COLOR, 60, 12, 5);
+            resetBall(-4); // Reset moving towards left player
+        }
+
+        updateParticles();
+    }
+
+    function resetBall(directionX) {
+        ball.x = canvas.width / 2;
+        ball.y = canvas.height / 2;
+        ball.dx = directionX; 
+        ball.dy = (Math.random() < 0.5 ? -4 : 4); 
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Apply Neon Glow style
+        ctx.shadowBlur = GLOW_WIDTH;
+        ctx.shadowColor = GLOW_COLOR;
+
+        // Center line
+        ctx.strokeStyle = GLOW_COLOR;
+        ctx.setLineDash([10, 15]);
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2, 0);
+        ctx.lineTo(canvas.width / 2, canvas.height);
+        ctx.stroke();
+        ctx.setLineDash([]); // FIXED: Resets line dash layout so paddles draw solid!
+
+        // Left Paddle
+        ctx.fillStyle = PLAYER_LEFT_COLOR;
+        ctx.shadowColor = PLAYER_LEFT_COLOR;
+        ctx.fillRect(0, leftPaddleY, paddleWidth, paddleHeight);
+
+        // Right Paddle
+        ctx.fillStyle = PLAYER_RIGHT_COLOR;
+        ctx.shadowColor = PLAYER_RIGHT_COLOR;
+        ctx.fillRect(canvas.width - paddleWidth, rightPaddleY, paddleWidth, paddleHeight);
+
+        // Ball
+        ctx.fillStyle = BALL_COLOR;
+        ctx.shadowColor = BALL_COLOR;
+        ctx.fillRect(ball.x, ball.y, ball.size, ball.size);
+
+        // Scores
+        ctx.font = "bold 44px sans-serif";
+        ctx.textAlign = "center";
+
+        ctx.fillStyle = PLAYER_LEFT_COLOR;
+        ctx.shadowColor = PLAYER_LEFT_COLOR;
+        ctx.fillText(leftScore, canvas.width / 4, 50);
+
+        ctx.fillStyle = PLAYER_RIGHT_COLOR;
+        ctx.shadowColor = PLAYER_RIGHT_COLOR;
+        ctx.fillText(rightScore, 3 * canvas.width / 4, 50);
+
+        // Reset blur for particles
+        ctx.shadowBlur = 0;
+
+        // Particles
+        drawParticles(ctx);
+    }
+
+    function gameLoop() {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+</script>
+</body>
+</html>

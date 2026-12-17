@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <title>最简单 3D 球收集游戏 - 黑色界面</title>
+  <style>
+    body { margin:0; overflow:hidden; background:#000; font-family:Arial,sans-serif; color:#fff; }
+    #score { position:absolute; top:20px; left:50%; transform:translateX(-50%); font-size:40px; pointer-events:none; text-shadow:0 0 10px #000; }
+    #info { position:absolute; bottom:20px; left:50%; transform:translateX(-50%); font-size:18px; opacity:0.7; pointer-events:none; }
+  </style>
+</head>
+<body>
+  <div id="score">分数: 0</div>
+  <div id="info">WASD 或 方向键 控制球滚动 • 收集金色小球</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.min.js"></script>
+
+  <script>
+    // 场景
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000000);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // 光照（保持黑暗但可见）
+    scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(10, 20, 10);
+    scene.add(dirLight);
+
+    // 地面（大平面，黑灰色）
+    const groundGeo = new THREE.PlaneGeometry(200, 200);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    // 玩家球（白色大球）
+    const ballGeo = new THREE.SphereGeometry(1, 24, 24);
+    const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.3, roughness: 0.4 });
+    const ball = new THREE.Mesh(ballGeo, ballMat);
+    ball.position.y = 1;
+    scene.add(ball);
+
+    // 收集物（金色小球）
+    const collectibles = [];
+    let score = 0;
+    const scoreDisplay = document.getElementById('score');
+
+    function createCollectible() {
+      const geo = new THREE.SphereGeometry(0.8, 16, 16);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xffdd00, emissive: 0x664400, emissiveIntensity: 0.6 });
+      const coin = new THREE.Mesh(geo, mat);
+      coin.position.set(
+        (Math.random() - 0.5) * 180,
+        0.8,
+        (Math.random() - 0.5) * 180
+      );
+      scene.add(coin);
+      collectibles.push(coin);
+    }
+
+    // 初始放 15 个
+    for (let i = 0; i < 15; i++) createCollectible();
+
+    // 控制
+    const keys = {};
+    window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+    const speed = 0.15;
+    const turnSpeed = 0.05;
+
+    let prevTime = performance.now();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const now = performance.now();
+      const delta = (now - prevTime) / 16; // 粗略帧时间归一
+      prevTime = now;
+
+      // 移动
+      if (keys['w'] || keys['arrowup']) ball.position.z -= speed * delta;
+      if (keys['s'] || keys['arrowdown']) ball.position.z += speed * delta;
+      if (keys['a'] || keys['arrowleft']) ball.position.x -= speed * delta;
+      if (keys['d'] || keys['arrowright']) ball.position.x += speed * delta;
+
+      // 简单滚动动画（视觉反馈）
+      ball.rotation.x = ball.position.z * 0.5;
+      ball.rotation.z = -ball.position.x * 0.5;
+
+      // 相机跟随（第三人称后上方视角）
+      camera.position.set(
+        ball.position.x,
+        ball.position.y + 8,
+        ball.position.z + 12
+      );
+      camera.lookAt(ball.position);
+
+      // 收集检测
+      for (let i = collectibles.length - 1; i >= 0; i--) {
+        const c = collectibles[i];
+        const dist = ball.position.distanceTo(c.position);
+        if (dist < 2.5) {
+          scene.remove(c);
+          collectibles.splice(i, 1);
+          score++;
+          scoreDisplay.textContent = `分数: ${score}`;
+          createCollectible(); // 补充新球
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // 窗口大小变化
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

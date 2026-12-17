@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>🐢 CORAL REEF CLEANUP · THIRD PERSON TURTLE</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; cursor: crosshair; }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 40, 20, 0.85);
+            color: #aaffaa;
+            padding: 12px 24px;
+            border-radius: 40px;
+            border-left: 4px solid #4caf50;
+            backdrop-filter: blur(5px);
+            pointer-events: none;
+            z-index: 10;
+            font-size: 22px;
+            font-weight: bold;
+            font-family: monospace;
+        }
+        #score {
+            color: #ffffaa;
+            font-size: 32px;
+            margin-left: 10px;
+            font-weight: bold;
+        }
+        #instructions {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 30, 20, 0.92);
+            color: #ccffcc;
+            padding: 12px 25px;
+            border-radius: 50px;
+            border: 1px solid #2ecc71;
+            backdrop-filter: blur(4px);
+            font-size: 15px;
+            z-index: 10;
+            white-space: nowrap;
+            font-family: monospace;
+            transition: opacity 0.3s;
+        }
+        #instructions kbd {
+            background: #2ecc71;
+            color: #0a2f1a;
+            padding: 3px 10px;
+            border-radius: 8px;
+            margin: 0 4px;
+            font-weight: bold;
+        }
+        #sub-warning {
+            position: absolute;
+            bottom: 100px;
+            right: 20px;
+            background: rgba(80, 20, 20, 0.9);
+            color: #ff8888;
+            padding: 8px 20px;
+            border-radius: 30px;
+            font-size: 16px;
+            border: 1px solid #ff6666;
+            backdrop-filter: blur(3px);
+            z-index: 10;
+            font-weight: bold;
+            pointer-events: none;
+            display: none;
+        }
+        #controls-hint {
+            position: absolute;
+            bottom: 100px;
+            left: 20px;
+            background: rgba(0,0,0,0.5);
+            color: #aaddff;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            pointer-events: none;
+            font-family: monospace;
+            backdrop-filter: blur(3px);
+        }
+        @media (max-width: 700px) {
+            #instructions { font-size: 10px; padding: 8px 12px; }
+            #info { font-size: 14px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        🐢 REEF CLEANUP: <span id="score">0</span>
+    </div>
+    <div id="instructions">
+        <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> · 🖱️ MOUSE TO LOOK · NET CATCHES WASTE
+    </div>
+    <div id="sub-warning">⚠️ SUBMARINE DETECTED ⚠️</div>
+    <div id="controls-hint">
+        🐠 CORAL REEF · 🐢 USE NET · 🦈 AVOID SUB
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- WORLD SETTINGS ---
+        const WORLD_RADIUS = 85;
+        
+        // --- Setup Scene, Camera, Renderers ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a6a9a);
+        scene.fog = new THREE.FogExp2(0x1a6a9a, 0.0018);
+
+        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 200);
+        camera.position.set(0, 6, 12);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+        
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        labelRenderer.domElement.style.zIndex = '10';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- MOUSE LOOK (Custom implementation) ---
+        let mouseX = 0, mouseY = 0;
+        let cameraAngleX = 0, cameraAngleY = 0.3; // Slight downward angle
+        const cameraDistance = 10;
+        const cameraHeight = 3.5;
+        
+        document.body.addEventListener('mousemove', (e) => {
+            if (document.pointerLockElement === renderer.domElement) {
+                mouseX = e.movementX * 0.002;
+                mouseY = e.movementY * 0.002;
+            }
+        });
+        
+        renderer.domElement.addEventListener('click', () => {
+            renderer.domElement.requestPointerLock();
+        });
+        
+        document.addEventListener('pointerlockchange', () => {
+            if (document.pointerLockElement === renderer.domElement) {
+                document.getElementById('instructions').style.opacity = '0.6';
+            } else {
+                document.getElementById('instructions').style.opacity = '1';
+            }
+        });
+
+        // --- LIGHTING (Reef Atmosphere) ---
+        const ambientLight = new THREE.AmbientLight(0x6a9aba, 0.65);
+        scene.add(ambientLight);
+        
+        const sunLight = new THREE.DirectionalLight(0xffeedd, 1.2);
+        sunLight.position.set(25, 35, 20);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 1;
+        sunLight.shadow.camera.far = 100;
+        sunLight.shadow.camera.left = -40;
+        sunLight.shadow.camera.right = 40;
+        sunLight.shadow.camera.top = 40;
+        sunLight.shadow.camera.bottom = -40;
+        scene.add(sunLight);
+        
+        const waterLight = new THREE.PointLight(0x88ccff, 0.8);
+        waterLight.position.set(10, 12, 15);
+        scene.add(waterLight);
+        
+        const reefGlow = new THREE.PointLight(0xff88aa, 0.4);
+        reefGlow.position.set(0, 2, 0);
+        scene.add(reefGlow);
+
+        // --- CORAL REEF GROUND ---
+        const sandGeometry = new THREE.CircleGeometry(WORLD_RADIUS, 64);
+        const sandMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0xd4b896, 
+            roughness: 0.85, 
+            metalness: 0.05,
+            emissive: new THREE.Color(0x886644),
+            emissiveIntensity: 0.1
+        });
+        const sand = new THREE.Mesh(sandGeometry, sandMaterial);
+        sand.rotation.x = -Math.PI / 2;
+        sand.position.y = -0.5;
+        sand.receiveShadow = true;
+        scene.add(sand);
+
+        // Coral formations
+        function createCoral(color, x, z, scale = 1) {
+            const group = new THREE.Group();
+            const coralMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.6, emissive: color, emissiveIntensity: 0.15 });
+            
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.8 * scale, 1.0 * scale, 1.2 * scale, 8), coralMat);
+            base.position.y = 0.6 * scale;
+            base.castShadow = true;
+            base.receiveShadow = true;
+            group.add(base);
+            
+            for (let i = 0; i < 5; i++) {
+                const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.25 * scale, 0.35 * scale, 0.9 * scale, 6), coralMat);
+                branch.position.y = 1.0 * scale;
+                branch.position.x = Math.sin(i * 1.2) * 0.7 * scale;
+                branch.position.z = Math.cos(i * 1.2) * 0.7 * scale;
+                branch.rotation.z = 0.3;
+                branch.rotation.x = 0.2;
+                branch.castShadow = true;
+                group.add(branch);
+            }
+            
+            group.position.set(x, -0.5, z);
+            return group;
+        }
+
+        function createBrainCoral(x, z, scale = 1) {
+            const group = new THREE.Group();
+            const coralMat = new THREE.MeshStandardMaterial({ color: 0xcc8855, roughness: 0.7 });
+            const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.0 * scale, 12, 10), coralMat);
+            sphere.scale.set(1.2, 0.6, 1.0);
+            sphere.position.y = 0.5 * scale;
+            sphere.castShadow = true;
+            sphere.receiveShadow = true;
+            group.add(sphere);
+            group.position.set(x, -0.5, z);
+            return group;
+        }
+
+        function createSeaAnemone(x, z, color = 0xff88aa) {
+            const group = new THREE.Group();
+            const anemoneMat = new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: 0.2 });
+            for (let i = 0; i < 12; i++) {
+                const tentacle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.8, 6), anemoneMat);
+                tentacle.position.y = 0.4;
+                tentacle.rotation.z = (i / 12) * Math.PI * 2;
+                tentacle.rotation.x = 0.4;
+                tentacle.position.x = Math.sin(i * 0.5) * 0.5;
+                tentacle.position.z = Math.cos(i * 0.5) * 0.5;
+                tentacle.castShadow = true;
+                group.add(tentacle);
+            }
+            group.position.set(x, -0.5, z);
+            return group;
+        }
+
+        // Scatter coral across reef
+        for (let i = 0; i < 120; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 8 + Math.random() * (WORLD_RADIUS - 15);
+            const x = Math.cos(angle) * radius;
+            const z = Math.sin(angle) * radius;
+            
+            const rand = Math.random();
+            if (rand < 0.4) {
+                scene.add(createCoral(0xcc6666, x, z, 0.8 + Math.random() * 0.7));
+            } else if (rand < 0.7) {
+                scene.add(createBrainCoral(x, z, 0.9 + Math.random() * 0.6));
+            } else {
+                scene.add(createSeaAnemone(x, z, [0xff88aa, 0xaaff88, 0xffaa88][Math.floor(Math.random()*3)]));
+            }
+        }
+
+        // Sea plants
+        for (let i = 0; i < 200; i++) {
+            const plantMat = new THREE.MeshStandardMaterial({ color: 0x5a9a3a });
+            const plant = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.8 + Math.random() * 1.2, 5), plantMat);
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 5 + Math.random() * (WORLD_RADIUS - 8);
+            plant.position.x = Math.cos(angle) * radius;
+            plant.position.z = Math.sin(angle) * radius;
+            plant.position.y = -0.1;
+            plant.castShadow = true;
+            plant.receiveShadow = true;
+            scene.add(plant);
+        }
+
+        // Water surface with caustics
+        const waterPlane = new THREE.Mesh(
+            new THREE.CircleGeometry(WORLD_RADIUS, 64),
+            new THREE.MeshStandardMaterial({ 
+                color: 0x6ac0e0, 
+                transparent: true, 
+                opacity: 0.35, 
+                metalness: 0.4, 
+                roughness: 0.15,
+                emissive: new THREE.Color(0x4488aa),
+                emissiveIntensity: 0.1
+            })
+        );
+        waterPlane.rotation.x = -Math.PI / 2;
+        waterPlane.position.y = 1.2;
+        scene.add(waterPlane);
+
+        // --- PLAYER TURTLE WITH NET ---
+        const turtle = new THREE.Group();
+        
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x6eae4f, roughness: 0.3 });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(1.0, 32), bodyMat);
+        body.scale.set(1.6, 0.75, 1.3);
+        body.position.y = 0.15;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        turtle.add(body);
+        
+        const shellMat = new THREE.MeshStandardMaterial({ color: 0x8cc830, roughness: 0.5, metalness: 0.1 });
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(1.2, 24), shellMat);
+        shell.scale.set(1.45, 0.35, 1.1);
+        shell.position.y = 0.55;
+        shell.position.z = 0.05;
+        shell.castShadow = true;
+        turtle.add(shell);
+        
+        const headMat = new THREE.MeshStandardMaterial({ color: 0x8ebe4e });
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.68, 24), headMat);
+        head.position.set(0, 0.3, 1.5);
+        head.scale.set(0.9, 0.8, 0.95);
+        head.castShadow = true;
+        turtle.add(head);
+        
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        const pupilMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16), eyeMat);
+        eyeL.position.set(-0.38, 0.52, 1.88);
+        turtle.add(eyeL);
+        const eyeR = eyeL.clone();
+        eyeR.position.set(0.38, 0.52, 1.88);
+        turtle.add(eyeR);
+        const pupilL = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12), pupilMat);
+        pupilL.position.set(-0.42, 0.48, 2.02);
+        turtle.add(pupilL);
+        const pupilR = pupilL.clone();
+        pupilR.position.set(0.34, 0.48, 2.02);
+        turtle.add(pupilR);
+
+        // Flippers
+        const flipperMat = new THREE.MeshStandardMaterial({ color: 0x6eae4f });
+        const positions = [[-1.1, 0.05, 1.0], [1.1, 0.05, 1.0], [-1.05, 0.05, -0.95], [1.05, 0.05, -0.95]];
+        positions.forEach(pos => {
+            const flipper = new THREE.Mesh(new THREE.SphereGeometry(0.65, 16), flipperMat);
+            flipper.scale.set(0.7, 0.25, 1.0);
+            flipper.position.set(pos[0], pos[1], pos[2]);
+            flipper.castShadow = true;
+            turtle.add(flipper);
+        });
+
+        // NET (attached to front)
+        const netGroup = new THREE.Group();
+        const handleMat = new THREE.MeshStandardMaterial({ color: 0xccbb99 });
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.8), handleMat);
+        handle.position.set(0.9, 0.25, 1.3);
+        handle.rotation.z = -0.25;
+        handle.rotation.x = 0.15;
+        handle.castShadow = true;
+        netGroup.add(handle);
+        
+        const ringMat = new THREE.MeshStandardMaterial({ color: 0xeeddcc, metalness: 0.3 });
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.06, 8, 24), ringMat);
+        ring.position.set(1.45, 0.05, 2.1);
+        ring.rotation.y = 0.3;
+        ring.rotation.x = 0.25;
+        ring.castShadow = true;
+        netGroup.add(ring);
+        
+        const netMeshMat = new THREE.MeshStandardMaterial({ color: 0xaaccdd, transparent: true, opacity: 0.3, side: THREE.DoubleSide });
+        const netCone = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.1, 8), netMeshMat);
+        netCone.position.set(1.55, -0.05, 2.4);
+        netCone.rotation.x = 0.2;
+        netCone.rotation.z = -0.1;
+        netGroup.add(netCone);
+        
+        turtle.add(netGroup);
+        turtle.position.set(0, 0.2, 0);
+        turtle.scale.set(0.85, 0.85, 0.85);
+        scene.add(turtle);
+
+        const netCollisionOffset = new THREE.Vector3(1.6, 0.1, 2.4);
+        
+        // --- FISH & EELS (SMOOTH, VARIED BEHAVIOR) ---
+        const fishes = [];
+        const eels = [];
+        
+        function createFish(color, size = 0.5) {
+            const group = new THREE.Group();
+            const fishMat = new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: 0.1 });
+            
+            const body = new THREE.Mesh(new THREE.ConeGeometry(size * 0.7, size * 1.3, 8), fishMat);
+            body.rotation.x = Math.PI / 2;
+            body.position.y = 0;
+            body.castShadow = true;
+            group.add(body);
+            
+            const tail = new THREE.Mesh(new THREE.ConeGeometry(size * 0.45, size * 0.7, 6), fishMat);
+            tail.position.z = -size * 0.8;
+            tail.rotation.x = Math.PI / 2;
+            tail.castShadow = true;
+            group.add(tail);
+            
+            const dorsal = new THREE.Mesh(new THREE.ConeGeometry(size * 0.3, size * 0.5, 4), fishMat);
+            dorsal.position.y = size * 0.4;
+            dorsal.position.z = 0;
+            dorsal.rotation.x = 0.3;
+            dorsal.castShadow = true;
+            group.add(dorsal);
+            
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6), new THREE.MeshStandardMaterial({ color: 0x000000 }));
+            eye.position.set(size * 0.25, size * 0.15, size * 0.4);
+            group.add(eye);
+            
+            return group;
+        }
+
+        function createEel(color = 0x7aaa5a) {
+            const group = new THREE.Group();
+            const eelMat = new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: 0.08 });
+            const segments = 6;
+            
+            for (let i = 0; i < segments; i++) {
+                const seg = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6), eelMat);
+                seg.position.z = i * 0.4;
+                seg.scale.set(0.85, 0.65, 0.75);
+                seg.castShadow = true;
+                group.add(seg);
+            }
+            
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 6), eelMat);
+            head.position.z = segments * 0.4;
+            head.castShadow = true;
+            group.add(head);
+            
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6), new THREE.MeshStandardMaterial({ color: 0xffdd44 }));
+            eye.position.set(0.15, 0.12, segments * 0.4 + 0.15);
+            group.add(eye);
+            
+            return group;
+        }
+
+        // Fish data with varied behaviors
+        const fishColors = [0xff9966, 0x66bbff, 0xffaa77, 0x88ee99, 0xffaacc, 0x99ddff, 0xffcc88];
+        
+        for (let i = 0; i < 35; i++) {
+            const fish = createFish(fishColors[Math.floor(Math.random() * fishColors.length)], 0.4 + Math.random() * 0.3);
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 12 + Math.random() * 60;
+            
+            fish.position.set(Math.cos(angle) * radius, 1.0 + Math.random() * 3.5, Math.sin(angle) * radius);
+            fish.rotation.y = angle + 1.57;
+            
+            // Varied movement patterns
+            fish.userData = {
+                speed: 0.008 + Math.random() * 0.02,
+                angle: angle,
+                radius: radius,
+                height: fish.position.y,
+                bobPhase: Math.random() * 10,
+                bobSpeed: 0.5 + Math.random() * 0.8,
+                turnSpeed: 0.002 + Math.random() * 0.005,
+                direction: Math.random() > 0.5 ? 1 : -1,
+                wanderPhase: Math.random() * 100,
+                school: Math.floor(Math.random() * 3)
+            };
+            
+            scene.add(fish);
+            fishes.push(fish);
+        }
+        
+        for (let i = 0; i < 16; i++) {
+            const eel = createEel(0x6a9a4a + Math.floor(Math.random() * 0x334433));
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 15 + Math.random() * 55;
+            
+            eel.position.set(Math.cos(angle) * radius, 0.6 + Math.random() * 1.8, Math.sin(angle) * radius);
+            eel.rotation.y = angle + 1.57;
+            
+            eel.userData = {
+                speed: 0.005 + Math.random() * 0.015,
+                angle: angle,
+                radius: radius,
+                height: eel.position.y,
+                wigglePhase: Math.random() * 10,
+                wiggleSpeed: 1.2 + Math.random() * 1.5,
+                direction: Math.random() > 0.5 ? 1 : -1
+            };
+            
+            scene.add(eel);
+            eels.push(eel);
+        }
+
+        // --- SUBMARINE (HUNTER) ---
+        const submarine = new THREE.Group();
+        const subMat = new THREE.MeshStandardMaterial({ color: 0x556677, metalness: 0.7, roughness: 0.35 });
+        
+        const subBody = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.1, 3.0, 12), subMat);
+        subBody.rotation.x = Math.PI / 2;
+        subBody.castShadow = true;
+        subBody.receiveShadow = true;
+        submarine.add(subBody);
+        
+        const subFront = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10), subMat);
+        subFront.position.z = 1.8;
+        subFront.scale.set(1.0, 0.85, 0.75);
+        subFront.castShadow = true;
+        submarine.add(subFront);
+        
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 1.0), new THREE.MeshStandardMaterial({ color: 0x667788 }));
+        tower.position.set(0, 0.7, 0.2);
+        tower.castShadow = true;
+        submarine.add(tower);
+        
+        const periscope = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.2), new THREE.MeshStandardMaterial({ color: 0x778899 }));
+        periscope.position.set(0.3, 1.2, 0.3);
+        periscope.castShadow = true;
+        submarine.add(periscope);
+        
+        const redLight = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8), new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0x550000 }));
+        redLight.position.set(0, 0.3, 2.1);
+        submarine.add(redLight);
+        
+        const propeller = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.7, 0.1), new THREE.MeshStandardMaterial({ color: 0xaa9966 }));
+        propeller.position.set(0, 0, -1.7);
+        propeller.castShadow = true;
+        submarine.add(propeller);
+        
+        submarine.position.set(35, 2.5, 30);
+        submarine.userData = { 
+            huntMode: true, 
+            speed: 0.06,
+            patrolAngle: Math.random() * Math.PI * 2,
+            patrolRadius: 40
+        };
+        scene.add(submarine);
+        
+        const subWarning = document.getElementById('sub-warning');
+
+        // --- POLLUTION ITEMS (WASTE) ---
+        function createRubberDucky() {
+            const group = new THREE.Group();
+            const duckMat = new THREE.MeshStandardMaterial({ color: 0xffdd66 });
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16), duckMat);
+            body.scale.set(0.9, 0.75, 0.7);
+            group.add(body);
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12), duckMat);
+            head.position.set(0, 0.55, 0.25);
+            group.add(head);
+            const beak = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.22, 6), new THREE.MeshStandardMaterial({ color: 0xffaa44 }));
+            beak.position.set(0, 0.65, 0.5);
+            group.add(beak);
+            return group;
+        }
+        
+        function createCan() {
+            const group = new THREE.Group();
+            group.add(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.7, 8), new THREE.MeshStandardMaterial({ color: 0xcc3333, metalness: 0.6 })));
+            return group;
+        }
+        
+        function createBottle() {
+            const group = new THREE.Group();
+            group.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.25, 0.9, 8), new THREE.MeshStandardMaterial({ color: 0x88aa66, transparent: true, opacity: 0.7 })));
+            return group;
+        }
+        
+        function createTire() {
+            const group = new THREE.Group();
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.9 });
+            group.add(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.15, 8, 16), tireMat));
+            return group;
+        }
+
+        const POLLUTION_LIBRARY = [
+            { creator: createRubberDucky, label: "🐤 DUCKY", color: "#ffcc88" },
+            { creator: createCan, label: "🥫 CAN", color: "#ff8866" },
+            { creator: createBottle, label: "🍾 BOTTLE", color: "#88ffaa" },
+            { creator: createTire, label: "⚫ TIRE", color: "#aaaaaa" }
+        ];
+        
+        function createLabel(text, color) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            div.style.color = color;
+            div.style.fontSize = '10px';
+            div.style.fontWeight = 'bold';
+            div.style.backgroundColor = 'rgba(0,20,10,0.8)';
+            div.style.padding = '3px 10px';
+            div.style.borderRadius = '15px';
+            div.style.border = `1.5px solid ${color}`;
+            div.style.backdropFilter = 'blur(4px)';
+            return new CSS2DObject(div);
+        }
+        
+        class PollutionItem {
+            constructor(model, labelText, labelColor) {
+                this.model = model;
+                this.label = createLabel(labelText, labelColor);
+                this.label.position.copy(model.position).add(new THREE.Vector3(0, 0.9, 0));
+                this.model.userData = { 
+                    bobSpeed: 0.4 + Math.random() * 0.8, 
+                    bobPhase: Math.random() * 10,
+                    initialY: model.position.y,
+                    rotSpeed: (Math.random() - 0.5) * 0.02
+                };
+                scene.add(this.model);
+                scene.add(this.label);
+            }
+            update() {
+                this.label.position.copy(this.model.position).add(new THREE.Vector3(0, 0.9, 0));
+            }
+            remove() {
+                scene.remove(this.model);
+                scene.remove(this.label);
+            }
+        }
+        
+        const pollutionItems = [];
+        function spawnPollution() {
+            const type = POLLUTION_LIBRARY[Math.floor(Math.random() * POLLUTION_LIBRARY.length)];
+            const model = type.creator();
+            const angle = Math.random() * Math.PI * 2;
+            const r = 12 + Math.random() * 60;
+            model.position.set(Math.cos(angle) * r, 0.7, Math.sin(angle) * r);
+            model.rotation.y = Math.random() * Math.PI * 2;
+            model.castShadow = true;
+            model.receiveShadow = true;
+            return new PollutionItem(model, type.label, type.color);
+        }
+        
+        for (let i = 0; i < 40; i++) pollutionItems.push(spawnPollution());
+
+        // --- GAME STATE ---
+        let score = 0;
+        const scoreElement = document.getElementById('score');
+        const keys = { w: false, s: false, a: false, d: false };
+        const moveSpeed = 0.22;
+        const netRange = 3.5;
+        
+        window.addEventListener('keydown', (e) => {
+            switch(e.code) {
+                case 'KeyW': keys.w = true; e.preventDefault(); break;
+                case 'KeyS': keys.s = true; e.preventDefault(); break;
+                case 'KeyA': keys.a = true; e.preventDefault(); break;
+                case 'KeyD': keys.d = true; e.preventDefault(); break;
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            switch(e.code) {
+                case 'KeyW': keys.w = false; e.preventDefault(); break;
+                case 'KeyS': keys.s = false; e.preventDefault(); break;
+                case 'KeyA': keys.a = false; e.preventDefault(); break;
+                case 'KeyD': keys.d = false; e.preventDefault(); break;
+            }
+        });
+        
+        // Particles for atmosphere
+        const particleGeo = new THREE.BufferGeometry();
+        const particleCount = 800;
+        const posArray = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount * 3; i += 3) {
+            const r = 20 + Math.random() * 70;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.random() * Math.PI * 2;
+            posArray[i] = Math.sin(theta) * Math.cos(phi) * r;
+            posArray[i+1] = Math.sin(theta) * Math.sin(phi) * r * 0.4 + 2;
+            posArray[i+2] = Math.cos(theta) * r;
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const particles = new THREE.Points(particleGeo, new THREE.PointsMaterial({ color: 0xaaccff, size: 0.08, transparent: true }));
+        scene.add(particles);
+        
+        let clock = new THREE.Clock();
+        
+        // --- ANIMATION LOOP ---
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const delta = clock.getDelta();
+            const time = performance.now() / 1000;
+            
+            // Update camera angles from mouse movement
+            if (document.pointerLockElement === renderer.domElement) {
+                cameraAngleX -= mouseY;
+                cameraAngleY -= mouseX;
+                
+                // Clamp vertical angle
+                cameraAngleX = Math.max(-0.5, Math.min(0.8, cameraAngleX));
+                
+                mouseX = 0;
+                mouseY = 0;
+            }
+            
+            // Player movement relative to camera direction
+            if (document.pointerLockElement === renderer.domElement) {
+                // Calculate movement direction based on camera angle
+                const forward = new THREE.Vector3(
+                    Math.sin(cameraAngleY),
+                    0,
+                    Math.cos(cameraAngleY)
+                ).normalize();
+                
+                const right = new THREE.Vector3(
+                    Math.cos(cameraAngleY),
+                    0,
+                    -Math.sin(cameraAngleY)
+                ).normalize();
+                
+                let moveDelta = new THREE.Vector3(0, 0, 0);
+                if (keys.w) moveDelta.add(forward);
+                if (keys.s) moveDelta.sub(forward);
+                if (keys.a) moveDelta.sub(right);
+                if (keys.d) moveDelta.add(right);
+                
+                if (moveDelta.length() > 0) {
+                    moveDelta.normalize().multiplyScalar(moveSpeed * delta * 60);
+                    turtle.position.x += moveDelta.x;
+                    turtle.position.z += moveDelta.z;
+                    
+                    // Rotate turtle to face movement direction
+                    const targetAngle = Math.atan2(moveDelta.x, moveDelta.z);
+                    turtle.rotation.y = targetAngle;
+                }
+                
+                // Keep turtle in bounds
+                const dist = Math.hypot(turtle.position.x, turtle.position.z);
+                if (dist > WORLD_RADIUS - 5) {
+                    turtle.position.x *= (WORLD_RADIUS - 5) / dist;
+                    turtle.position.z *= (WORLD_RADIUS - 5) / dist;
+                }
+                
+                // Position camera behind turtle (locked to body)
+                const cameraOffset = new THREE.Vector3(
+                    Math.sin(cameraAngleY) * Math.cos(cameraAngleX) * cameraDistance,
+                    Math.sin(cameraAngleX) * cameraDistance + cameraHeight,
+                    Math.cos(cameraAngleY) * Math.cos(cameraAngleX) * cameraDistance
+                );
+                
+                camera.position.copy(turtle.position).add(cameraOffset);
+                camera.lookAt(turtle.position.clone().add(new THREE.Vector3(0, 1.5, 0)));
+            }
+            
+            // Animate fish (smooth, varied)
+            fishes.forEach((fish, index) => {
+                const data = fish.userData;
+                
+                // Natural swimming patterns
+                data.angle += data.speed * data.direction * delta * 60;
+                
+                // Occasional direction changes
+                if (Math.sin(time * 0.3 + data.wanderPhase) > 0.95) {
+                    data.direction *= -1;
+                }
+                
+                // Slight radius variation
+                const radiusVar = data.radius + Math.sin(time * 0.5 + index) * 3;
+                
+                fish.position.x = Math.cos(data.angle) * radiusVar;
+                fish.position.z = Math.sin(data.angle) * radiusVar;
+                
+                // Smooth bobbing
+                fish.position.y = data.height + Math.sin(time * data.bobSpeed + data.bobPhase) * 0.3;
+                
+                // Smooth rotation
+                const targetRot = data.angle + 1.57 + (data.direction > 0 ? 0 : Math.PI);
+                fish.rotation.y += (targetRot - fish.rotation.y) * 0.05;
+                
+                // Gentle banking
+                fish.rotation.z = Math.sin(time * 1.5 + index) * 0.1;
+            });
+            
+            // Animate eels
+            eels.forEach((eel, index) => {
+                const data = eel.userData;
+                data.angle += data.speed * data.direction * delta * 60;
+                
+                if (Math.sin(time * 0.4 + index) > 0.97) {
+                    data.direction *= -1;
+                }
+                
+                eel.position.x = Math.cos(data.angle) * data.radius;
+                eel.position.z = Math.sin(data.angle) * data.radius;
+                eel.position.y = data.height + Math.sin(time * 0.8 + index) * 0.2;
+                
+                const targetRot = data.angle + 1.57 + (data.direction > 0 ? 0 : Math.PI);
+                eel.rotation.y += (targetRot - eel.rotation.y) * 0.03;
+                
+                // Eel wiggling animation
+                eel.children.forEach((seg, i) => {
+                    if (seg.geometry.type === 'SphereGeometry') {
+                        seg.position.x = Math.sin(time * data.wiggleSpeed + i * 0.8 + data.wigglePhase) * 0.15;
+                        seg.position.y = Math.cos(time * data.wiggleSpeed + i * 0.6) * 0.08;
+                    }
+                });
+            });
+            
+            // Submarine AI
+            const toTurtle = turtle.position.clone().sub(submarine.position);
+            const distToTurtle = toTurtle.length();
+            
+            if (distToTurtle < 30) {
+                subWarning.style.display = 'block';
+                subWarning.style.opacity = Math.min(1, 0.5 + Math.sin(time * 5) * 0.3);
+                
+                toTurtle.normalize();
+                submarine.position.x += toTurtle.x * 0.07 * delta * 60;
+                submarine.position.z += toTurtle.z * 0.07 * delta * 60;
+                
+                const targetSubRot = Math.atan2(toTurtle.x, toTurtle.z);
+                submarine.rotation.y += (targetSubRot - submarine.rotation.y) * 0.04;
+                
+                if (distToTurtle < 4) {
+                    score = Math.max(0, score - 2);
+                    scoreElement.textContent = score;
+                    turtle.position.set(0, 0.2, 0);
+                    submarine.position.set(30, 2.5, 30);
+                }
+            } else {
+                subWarning.style.display = 'none';
+                
+                // Patrol behavior
+                submarine.userData.patrolAngle += 0.005 * delta * 60;
+                const patrolX = Math.cos(submarine.userData.patrolAngle) * 45;
+                const patrolZ = Math.sin(submarine.userData.patrolAngle) * 45;
+                
+                submarine.position.x += (patrolX - submarine.position.x) * 0.01;
+                submarine.position.z += (patrolZ - submarine.position.z) * 0.01;
+                
+                const targetRot = Math.atan2(patrolX - submarine.position.x, patrolZ - submarine.position.z);
+                submarine.rotation.y += (targetRot - submarine.rotation.y) * 0.02;
+            }
+            
+            submarine.position.y = 2.5 + Math.sin(time * 0.8) * 0.3;
+            
+            // Animate pollution items
+            pollutionItems.forEach(item => {
+                const data = item.model.userData;
+                item.model.position.y = data.initialY + Math.sin(time * data.bobSpeed + data.bobPhase) * 0.15;
+                item.model.rotation.y += data.rotSpeed * delta * 60;
+                item.update();
+            });
+            
+            // Net collision detection
+            const netWorldPos = turtle.position.clone().add(netCollisionOffset.clone().applyQuaternion(turtle.quaternion));
+            
+            for (let i = pollutionItems.length - 1; i >= 0; i--) {
+                const item = pollutionItems[i];
+                if (netWorldPos.distanceTo(item.model.position) < netRange) {
+                    item.remove();
+                    pollutionItems.splice(i, 1);
+                    score += 5;
+                    scoreElement.textContent = score;
+                    
+                    // Respawn
+                    if (pollutionItems.length < 35) {
+                        pollutionItems.push(spawnPollution());
+                    }
+                    
+                    // Visual feedback
+                    const flash = new THREE.PointLight(0x88ff88, 1, 5);
+                    flash.position.copy(item.model.position);
+                    scene.add(flash);
+                    setTimeout(() => scene.remove(flash), 150);
+                }
+            }
+            
+            // Animate particles
+            particles.rotation.y += 0.001;
+            
+            // Water surface animation
+            waterPlane.position.y = 1.2 + Math.sin(time * 0.8) * 0.05;
+            
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        console.log('🐢 THIRD-PERSON TURTLE · CAMERA LOCKED TO BODY');
+    </script>
+</body>
+</html>

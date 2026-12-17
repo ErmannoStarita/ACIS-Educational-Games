@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Fruit Catcher</title>
+<style>
+body{
+    margin:0;
+    overflow:hidden;
+    font-family:sans-serif;
+    background:linear-gradient(#87CEEB,#e0f7ff);
+}
+
+#startScreen{
+    position:fixed;
+    width:100%;
+    height:100%;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    background:linear-gradient(#87CEEB,#e0f7ff);
+    z-index:10;
+}
+
+button{
+    padding:14px 36px;
+    margin:10px;
+    font-size:18px;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+}
+
+.easy{background:#4CAF50;color:white;}
+.normal{background:#FFC107;color:white;}
+.hard{background:#F44336;color:white;}
+
+#ui{
+    position:fixed;
+    top:10px;
+    left:20px;
+    font-size:18px;
+    display:none;
+}
+
+#langBtn{
+    position:fixed;
+    top:10px;
+    right:20px;
+    padding:6px 12px;
+    font-size:14px;
+    z-index:20;
+}
+
+canvas{display:block;}
+</style>
+</head>
+<body>
+
+<button id="langBtn" onclick="toggleLanguage()">中文</button>
+
+<div id="startScreen">
+    <h1 id="titleText">🍎 Fruit Catcher 🍓</h1>
+    <button class="easy" onclick="startGame('easy')" id="easyBtn">Easy</button>
+    <button class="normal" onclick="startGame('normal')" id="normalBtn">Normal</button>
+    <button class="hard" onclick="startGame('hard')" id="hardBtn">Hard (Double Mode)</button>
+</div>
+
+<div id="ui">
+    <span id="scoreLabel">Score</span>: <span id="score">0</span> |
+    <span id="highLabel">High Score</span>: <span id="highScore">0</span> |
+    <span id="speedLabel">Speed</span>: <span id="speed">0</span>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas=document.getElementById("gameCanvas");
+const ctx=canvas.getContext("2d");
+
+function resize(){
+    canvas.width=window.innerWidth;
+    canvas.height=window.innerHeight;
+}
+window.addEventListener("resize",resize);
+resize();
+
+/* =========================
+   Language System
+========================= */
+let currentLang="en";
+
+const textData={
+    en:{
+        title:"🍎 Fruit Catcher 🍓",
+        easy:"Easy",
+        normal:"Normal",
+        hard:"Hard (Double Mode)",
+        score:"Score",
+        high:"High Score",
+        speed:"Speed",
+        gameOver:"💥 GAME OVER",
+        returnMenu:"Press R to Return to Menu",
+        langBtn:"中文"
+    },
+    zh:{
+        title:"🍎 水果接接乐 🍓",
+        easy:"简单",
+        normal:"普通",
+        hard:"困难（翻倍模式）",
+        score:"分数",
+        high:"最高分",
+        speed:"速度",
+        gameOver:"💥 游戏结束",
+        returnMenu:"按 R 返回菜单",
+        langBtn:"EN"
+    }
+};
+
+function toggleLanguage(){
+    currentLang=currentLang==="en"?"zh":"en";
+    updateLanguage();
+}
+
+function updateLanguage(){
+    const t=textData[currentLang];
+    document.getElementById("titleText").innerText=t.title;
+    document.getElementById("easyBtn").innerText=t.easy;
+    document.getElementById("normalBtn").innerText=t.normal;
+    document.getElementById("hardBtn").innerText=t.hard;
+    document.getElementById("scoreLabel").innerText=t.score;
+    document.getElementById("highLabel").innerText=t.high;
+    document.getElementById("speedLabel").innerText=t.speed;
+    document.getElementById("langBtn").innerText=t.langBtn;
+}
+
+/* =========================
+   Game Core
+========================= */
+
+let score=0;
+let highScore=localStorage.getItem("fruitHighScore")||0;
+document.getElementById("highScore").innerText=highScore;
+
+let baseSpeed=2,maxSpeed=5,speedIncrease=0.0015;
+let basketX=0,basketWidth=120;
+let powerUpTimer=0;
+let gameOver=false;
+let keys={};
+
+let items=[];
+let itemCount=6;
+let maxItems=12;
+
+let hardMode=false;
+let lastDoubleTime=0;
+let maxHardItems=500;
+
+const fruits=['🍎','🍊','🍇','🍓'];
+
+function startGame(level){
+
+    hardMode=false;
+
+    if(level==="easy"){
+        baseSpeed=1.5;
+        maxSpeed=4;
+        speedIncrease=0.001;
+        maxItems=10;
+    }
+
+    if(level==="normal"){
+        baseSpeed=2;
+        maxSpeed=5;
+        speedIncrease=0.0015;
+        maxItems=12;
+    }
+
+    if(level==="hard"){
+        baseSpeed=3;
+        maxSpeed=8;
+        speedIncrease=0.003;
+        hardMode=true;
+        maxItems=10;
+        lastDoubleTime=Date.now();
+    }
+
+    score=0;
+    basketX=canvas.width/2;
+    basketWidth=120;
+    powerUpTimer=0;
+    gameOver=false;
+    itemCount=6;
+
+    items=[];
+    for(let i=0;i<itemCount;i++){
+        items.push(spawnItem());
+    }
+
+    document.getElementById("startScreen").style.display="none";
+    document.getElementById("ui").style.display="block";
+}
+
+function spawnItem(){
+
+    let type;
+
+    if(hardMode){
+        type=fruits[Math.floor(Math.random()*fruits.length)];
+    }else{
+        type=Math.random()<0.1?'💣':
+             (Math.random()<0.15?'🍄':
+              fruits[Math.floor(Math.random()*fruits.length)]);
+    }
+
+    return{
+        x:Math.random()*(canvas.width-60),
+        y:-Math.random()*800,
+        type:type,
+        speedMult:0.9+Math.random()*0.3
+    };
+}
+
+function update(){
+
+    requestAnimationFrame(update);
+
+    if(document.getElementById("startScreen").style.display!=="none") return;
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    if(gameOver){
+        ctx.fillStyle="rgba(0,0,0,0.6)";
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.fillStyle="white";
+        ctx.font="48px sans-serif";
+        ctx.fillText(textData[currentLang].gameOver,canvas.width/2-200,canvas.height/2);
+        ctx.font="22px sans-serif";
+        ctx.fillText(textData[currentLang].returnMenu,canvas.width/2-200,canvas.height/2+40);
+        return;
+    }
+
+    if(keys["ArrowLeft"]) basketX-=8;
+    if(keys["ArrowRight"]) basketX+=8;
+
+    basketX=Math.max(0,Math.min(canvas.width-basketWidth,basketX));
+
+    if(powerUpTimer>0){
+        powerUpTimer--;
+        basketWidth=260;
+    }else{
+        basketWidth=120;
+    }
+
+    ctx.font=basketWidth+"px serif";
+    ctx.fillText("🧺",basketX,canvas.height-20);
+
+    items.forEach(item=>{
+
+        item.y+=baseSpeed*item.speedMult;
+
+        ctx.font="50px serif";
+        ctx.fillText(item.type,item.x,item.y);
+
+        if(item.y>canvas.height-120 &&
+           item.x+30>basketX &&
+           item.x<basketX+basketWidth-30){
+
+            if(item.type==='💣'){
+                gameOver=true;
+                return;
+            }
+
+            if(item.type==='🍄'){
+                powerUpTimer=400;
+            }else{
+                score++;
+            }
+
+            if(score>highScore){
+                highScore=score;
+                localStorage.setItem("fruitHighScore",highScore);
+                document.getElementById("highScore").innerText=highScore;
+            }
+
+            resetItem(item);
+        }
+
+        if(item.y>canvas.height){
+            resetItem(item);
+        }
+    });
+
+    if(baseSpeed<maxSpeed){
+        baseSpeed+=speedIncrease;
+    }
+
+    if(score>0 && score%25===0 && itemCount<maxItems){
+        itemCount++;
+        items.push(spawnItem());
+    }
+
+    if(hardMode){
+        let now=Date.now();
+        if(now-lastDoubleTime>=1000 && items.length<maxHardItems){
+            let current=items.length;
+            for(let i=0;i<current;i++){
+                items.push(spawnItem());
+            }
+            lastDoubleTime=now;
+        }
+    }
+
+    document.getElementById("score").innerText=score;
+    document.getElementById("speed").innerText=baseSpeed.toFixed(1);
+}
+
+function resetItem(item){
+    Object.assign(item,spawnItem());
+}
+
+window.addEventListener("keydown",e=>{
+    keys[e.key]=true;
+    if(e.key==="r" && gameOver){
+        document.getElementById("startScreen").style.display="flex";
+        document.getElementById("ui").style.display="none";
+    }
+});
+
+window.addEventListener("keyup",e=>keys[e.key]=false);
+
+update();
+updateLanguage();
+</script>
+
+</body>
+</html>

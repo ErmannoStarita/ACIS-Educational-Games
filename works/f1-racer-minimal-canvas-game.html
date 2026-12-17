@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>⚡ F1 RACER — minimal canvas game</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(45deg, #0a0f1e, #101624);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Arial', sans-serif;
+            touch-action: manipulation;
+            padding: 12px;
+        }
+        .game-container {
+            background: #1b1f2f;
+            border-radius: 32px;
+            padding: 24px 20px 30px 20px;
+            box-shadow: 0 20px 30px rgba(0,0,0,0.7), inset 0 0 8px #3a4a8c;
+            border: 2px solid #3e4d7a;
+            max-width: 480px;
+            width: fit-content;
+            margin: auto;
+        }
+        h1 {
+            text-align: center;
+            margin: 0 0 12px 0;
+            font-size: 2.2rem;
+            font-weight: 700;
+            letter-spacing: 6px;
+            text-transform: uppercase;
+            background: linear-gradient(45deg, #f0c45a, #d32f2f, #f0c45a);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 8px #f44336;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            width: 100%;
+            height: auto;
+            max-width: 400px;
+            border-radius: 24px;
+            background: #2a3042;
+            box-shadow: 0 0 0 3px #2d3e5f, inset 0 0 0 3px #0b121e;
+            cursor: none;
+            touch-action: none;
+        }
+        .stats-panel {
+            display: flex;
+            justify-content: space-between;
+            background: #0f1422;
+            padding: 10px 18px;
+            margin: 18px 8px 12px 8px;
+            border-radius: 60px;
+            border: 2px solid #495e8b;
+            color: #ffecbb;
+            font-weight: bold;
+            font-size: 1.2rem;
+            text-shadow: 0 2px 3px black;
+            box-shadow: inset 0 3px 6px #00000055;
+        }
+        .stats-panel span {
+            background: #1e2940;
+            padding: 6px 22px;
+            border-radius: 40px;
+            border-left: 3px solid gold;
+            border-right: 3px solid #b71c1c;
+            color: #fae47e;
+            font-family: monospace;
+            font-size: 1.6rem;
+            line-height: 1;
+        }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 14px;
+            margin-top: 15px;
+            padding: 0 10px;
+        }
+        .btn {
+            background: #262f47;
+            border: none;
+            border-bottom: 4px solid #4d3d1a;
+            color: #fadf8a;
+            font-size: 2rem;
+            font-weight: bold;
+            width: 70px;
+            height: 70px;
+            border-radius: 50px;
+            box-shadow: 0 7px 0 #0d1424, 0 10px 16px black;
+            cursor: pointer;
+            transition: all 0.06s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+        }
+        .btn:active {
+            transform: translateY(6px);
+            border-bottom-width: 2px;
+            box-shadow: 0 2px 0 #0d1424;
+        }
+        .btn.restart {
+            background: #a12727;
+            color: #fde394;
+            width: 120px;
+            font-size: 1.4rem;
+            letter-spacing: 2px;
+            border-bottom-color: #4f0f0f;
+        }
+        .btn.restart:active {
+            transform: translateY(5px);
+        }
+        .footer-note {
+            text-align: center;
+            color: #6b7da3;
+            margin-top: 14px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        .footer-note kbd {
+            background: #1e253b;
+            padding: 4px 8px;
+            border-radius: 30px;
+            color: #ecc46b;
+            border: 1px solid #ad8b4c;
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <h1>F1 DASH</h1>
+    <!-- canvas will be 400x600 (logical) but responsive -->
+    <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+    <div class="stats-panel">
+        <span>🏁</span>
+        <span id="scoreDisplay">0</span>
+        <span>⚡</span>
+    </div>
+
+    <div class="controls">
+        <button class="btn" id="moveLeftBtn" aria-label="move left">←</button>
+        <button class="btn" id="moveRightBtn" aria-label="move right">→</button>
+        <button class="btn restart" id="restartBtn">↺ RESTART</button>
+    </div>
+    <div class="footer-note">
+        <kbd>← →</kbd> keys &nbsp;&nbsp;|&nbsp;&nbsp; tap buttons
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ------------------- CANVAS & CONTEXT ---------------------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreSpan = document.getElementById('scoreDisplay');
+
+        // ------------------- FIXED DIMENSIONS ---------------------
+        const LANE_LEFT = 18;          // visual left boundary (also collision limit)
+        const LANE_RIGHT = 382;         // canvas.width - 18 (since 400-18=382)
+        const CAR_WIDTH = 32;
+        const CAR_HEIGHT = 20;           // low profile F1 style
+        const OPPONENT_W = 30;
+        const OPPONENT_H = 18;
+
+        // player start pos
+        const PLAYER_FIXED_Y = 520;       // near bottom, but not too low (canvas height 600)
+
+        // ------------------- GAME STATE ---------------------------
+        let gameOver = false;
+        let score = 0;
+        let baseSpeed = 3.2;
+        let currentSpeed = baseSpeed;
+
+        // player
+        let player = {
+            x: (canvas.width - CAR_WIDTH) / 2,
+            y: PLAYER_FIXED_Y,
+            w: CAR_WIDTH,
+            h: CAR_HEIGHT
+        };
+
+        // opponents array
+        let opponents = [];
+
+        // spawn control
+        let spawnCounter = 0;
+        let spawnRate = 38;               // frames between spawns (will decrease with score)
+
+        // track animation offset
+        let trackOffset = 0;
+
+        // keyboard flags
+        let leftPressed = false;
+        let rightPressed = false;
+
+        // movement per frame (keyboard)
+        const KEY_STEP = 4.5;
+
+        // ------------------- HELPER FUNCTIONS ---------------------
+        function clamp(value, min, max) {
+            return Math.min(max, Math.max(min, value));
+        }
+
+        // update speed and spawnrate based on score (difficulty scaling)
+        function updateDifficulty() {
+            // speed increases with score, max 8.5
+            currentSpeed = Math.min(8.5, baseSpeed + Math.floor(score / 4) * 0.9);
+            // spawn more often (smaller spawnRate) with score, min 18 frames
+            spawnRate = Math.max(18, 42 - Math.floor(score / 2.5));
+        }
+
+        // reset entire game
+        function resetGame() {
+            gameOver = false;
+            score = 0;
+            currentSpeed = baseSpeed;
+            spawnRate = 38;
+            opponents = [];
+            player.x = (canvas.width - CAR_WIDTH) / 2;
+            player.y = PLAYER_FIXED_Y;
+            leftPressed = false;
+            rightPressed = false;
+            spawnCounter = 0;
+            trackOffset = 0;
+            updateDifficulty();
+            updateScoreDisplay();
+        }
+
+        // update score in HTML
+        function updateScoreDisplay() {
+            scoreSpan.textContent = score;
+        }
+
+        // move car with boundary (left/right hard limits)
+        function movePlayer(deltaX) {
+            let newX = player.x + deltaX;
+            // boundaries: left boundary = LANE_LEFT, right boundary = LANE_RIGHT - player.w
+            player.x = clamp(newX, LANE_LEFT, LANE_RIGHT - player.w);
+        }
+
+        // ------------------- SPAWN OPPONENT -----------------------
+        function spawnOpponent() {
+            let x = Math.random() * (LANE_RIGHT - OPPONENT_W - LANE_LEFT) + LANE_LEFT;
+            opponents.push({
+                x: x,
+                y: -OPPONENT_H - Math.random() * 10, // start above canvas
+                w: OPPONENT_W,
+                h: OPPONENT_H,
+                color: `hsl(${Math.floor(Math.random() * 40 + 180)}, 80%, 55%)` // blue/turquoise shades
+            });
+        }
+
+        // ------------------- UPDATE (if not gameOver) -------------
+        function updateGame() {
+            if (gameOver) return;
+
+            // 1. move player with keyboard
+            if (leftPressed) {
+                movePlayer(-KEY_STEP);
+            }
+            if (rightPressed) {
+                movePlayer(KEY_STEP);
+            }
+
+            // 2. move opponents downward (by current speed)
+            for (let opp of opponents) {
+                opp.y += currentSpeed;
+            }
+
+            // 3. check collisions (before removing off-screen to avoid missed collision)
+            for (let opp of opponents) {
+                if (rectCollide(player, opp)) {
+                    gameOver = true;
+                    break;
+                }
+            }
+
+            // 4. remove off-screen opponents and increase score (if game not over)
+            if (!gameOver) {
+                let beforeCount = opponents.length;
+                opponents = opponents.filter(opp => {
+                    if (opp.y > canvas.height) {
+                        // car passed safely
+                        score++;
+                        return false;
+                    }
+                    return true;
+                });
+                if (opponents.length !== beforeCount) {
+                    updateScoreDisplay();
+                    updateDifficulty();   // speed and spawn rate recalc
+                }
+            }
+
+            // 5. spawn new opponents (if game still on)
+            if (!gameOver) {
+                spawnCounter++;
+                if (spawnCounter >= spawnRate) {
+                    spawnOpponent();
+                    spawnCounter = 0;
+                    // sometimes double-spawn in higher difficulty (extra thrill)
+                    if (currentSpeed > 6.5 && Math.random() < 0.3) {
+                        spawnOpponent();  // occasional second car
+                    }
+                }
+            }
+
+            // track offset for moving lines
+            trackOffset = (trackOffset + currentSpeed * 0.6) % 40;
+        }
+
+        // AABB collision
+        function rectCollide(r1, r2) {
+            return !(r2.x >= r1.x + r1.w ||
+                r2.x + r2.w <= r1.x ||
+                r2.y >= r1.y + r1.h ||
+                r2.y + r2.h <= r1.y);
+        }
+
+        // ------------------- DRAWING ------------------------------
+        function drawTrack() {
+            // base asphalt
+            ctx.fillStyle = '#1e2638';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // darker racing line (center effect)
+            ctx.fillStyle = '#2c354b';
+            ctx.globalAlpha = 0.5;
+            ctx.fillRect(30, 0, canvas.width - 60, canvas.height);
+            ctx.globalAlpha = 1.0;
+
+            // side boundaries (white lines)
+            ctx.strokeStyle = '#e8eef5';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(LANE_LEFT - 2, 0);
+            ctx.lineTo(LANE_LEFT - 2, canvas.height);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(LANE_RIGHT + 2, 0);
+            ctx.lineTo(LANE_RIGHT + 2, canvas.height);
+            ctx.stroke();
+
+            // dashed center line (moving)
+            ctx.strokeStyle = '#f5f9ff';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([18, 24]);
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 0 - trackOffset);
+            ctx.lineTo(canvas.width / 2, canvas.height + 40 - trackOffset);
+            ctx.stroke();
+
+            // additional side kerbs (red/white stripes)
+            ctx.setLineDash([]);
+            ctx.lineWidth = 3;
+            for (let i = 0; i < canvas.height; i += 36) {
+                let yPos = (i + trackOffset * 0.5) % canvas.height;
+                // left kerb小块
+                ctx.fillStyle = (Math.floor((i + trackOffset) / 24) % 2 === 0) ? '#e02424' : '#f8f4e3';
+                ctx.fillRect(5, yPos, 8, 16);
+                // right kerb
+                ctx.fillStyle = (Math.floor((i + trackOffset) / 24) % 2 === 0) ? '#f8f4e3' : '#e02424';
+                ctx.fillRect(canvas.width - 13, yPos, 8, 16);
+            }
+        }
+
+        // draw F1 car (with wheels, winglets)
+        function drawCar(x, y, w, h, mainColor, isPlayer = false) {
+            // body (low profile)
+            ctx.fillStyle = mainColor;
+            ctx.shadowColor = '#b1d0ff';
+            ctx.shadowBlur = isPlayer ? 14 : 6;
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, 6);
+            ctx.fill();
+
+            // cockpit (driver)
+            ctx.fillStyle = '#101520';
+            ctx.shadowBlur = 4;
+            ctx.beginPath();
+            ctx.ellipse(x + w * 0.7, y + h * 0.4, w * 0.16, h * 0.25, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#adc0e0';
+            ctx.beginPath();
+            ctx.ellipse(x + w * 0.7, y + h * 0.38, w * 0.07, h * 0.12, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // rear wing (simplified)
+            ctx.fillStyle = '#353945';
+            ctx.fillRect(x + w - 4, y - 3, 4, 6);
+            ctx.fillRect(x, y - 3, 4, 6);
+
+            // wheels (four black circles)
+            ctx.fillStyle = '#1a1a1a';
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(x + 5, y + h - 3, 5, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x + w - 5, y + h - 3, 5, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x + 5, y + 3, 5, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x + w - 5, y + 3, 5, 0, 2 * Math.PI);
+            ctx.fill();
+
+            // rims
+            ctx.fillStyle = '#a0aabf';
+            ctx.shadowBlur = 4;
+            ctx.beginPath();
+            ctx.arc(x + 5, y + h - 3, 2.5, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x + w - 5, y + h - 3, 2.5, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x + 5, y + 3, 2.5, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x + w - 5, y + 3, 2.5, 0, 2 * Math.PI);
+            ctx.fill();
+
+            // driver number (only for player)
+            if (isPlayer) {
+                ctx.font = 'bold 12px "Courier New", monospace';
+                ctx.fillStyle = '#fadf4e';
+                ctx.shadowBlur = 12;
+                ctx.fillText('1', x + w / 2 - 6, y + h / 2 + 5);
+            }
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = 'transparent';
+        }
+
+        // helper canvas roundRect
+        CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+            if (w < 2 * r) r = w / 2;
+            if (h < 2 * r) r = h / 2;
+            this.moveTo(x + r, y);
+            this.lineTo(x + w - r, y);
+            this.quadraticCurveTo(x + w, y, x + w, y + r);
+            this.lineTo(x + w, y + h - r);
+            this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            this.lineTo(x + r, y + h);
+            this.quadraticCurveTo(x, y + h, x, y + h - r);
+            this.lineTo(x, y + r);
+            this.quadraticCurveTo(x, y, x + r, y);
+            this.closePath();
+            return this;
+        };
+
+        function drawGame() {
+            drawTrack();
+
+            // draw opponents
+            for (let opp of opponents) {
+                drawCar(opp.x, opp.y, opp.w, opp.h, opp.color || '#3f7dbd', false);
+            }
+
+            // draw player (always red)
+            drawCar(player.x, player.y, player.w, player.h, '#e02222', true);
+
+            // game over overlay
+            if (gameOver) {
+                ctx.fillStyle = '#000000aa';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.font = 'bold 38px "Segoe UI", "Arial Black", sans-serif';
+                ctx.fillStyle = '#fad766';
+                ctx.shadowColor = '#b00';
+                ctx.shadowBlur = 20;
+                ctx.fillText('CRASH', 55, 280);
+                ctx.font = 'bold 24px monospace';
+                ctx.fillStyle = '#fcf2cf';
+                ctx.fillText('TAP RESTART', 90, 380);
+                ctx.shadowBlur = 0;
+            }
+
+            // small HUD on canvas (speed)
+            ctx.font = 'bold 18px "Courier New", monospace';
+            ctx.fillStyle = '#eef9ff';
+            ctx.shadowBlur = 8;
+            ctx.fillText('SPEED: ' + Math.round(currentSpeed * 12) + ' km/h', 220, 45);
+            ctx.shadowBlur = 0;
+        }
+
+        // ------------------- GAME LOOP ----------------------------
+        function gameLoop() {
+            if (!gameOver) {
+                updateGame();
+            }
+            drawGame();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ------------------- EVENT LISTENERS ----------------------
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'Left' || e.key === 'ArrowRight' || e.key === 'Right') {
+                e.preventDefault();
+            }
+            if (e.key === 'ArrowLeft' || e.key === 'Left') {
+                leftPressed = true;
+            }
+            if (e.key === 'ArrowRight' || e.key === 'Right') {
+                rightPressed = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'Left') {
+                leftPressed = false;
+                e.preventDefault();
+            }
+            if (e.key === 'ArrowRight' || e.key === 'Right') {
+                rightPressed = false;
+                e.preventDefault();
+            }
+        });
+
+        // prevent page scrolling with arrow keys (again)
+        window.addEventListener('keydown', (e) => {
+            if (e.key.startsWith('Arrow')) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        // Buttons
+        document.getElementById('moveLeftBtn').addEventListener('click', () => {
+            if (!gameOver) {
+                movePlayer(-20);  // step move for buttons
+            }
+        });
+        document.getElementById('moveLeftBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (!gameOver) movePlayer(-20);
+        });
+
+        document.getElementById('moveRightBtn').addEventListener('click', () => {
+            if (!gameOver) {
+                movePlayer(20);
+            }
+        });
+        document.getElementById('moveRightBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (!gameOver) movePlayer(20);
+        });
+
+        document.getElementById('restartBtn').addEventListener('click', () => {
+            resetGame();
+        });
+        document.getElementById('restartBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            resetGame();
+        });
+
+        // disable context menu on canvas
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // initialize and start
+        resetGame();
+        gameLoop();
+
+        // extra safety: release keys if window loses focus
+        window.addEventListener('blur', () => {
+            leftPressed = false;
+            rightPressed = false;
+        });
+
+        // ensure touch devices don't zoom on double-tap buttons
+    })();
+</script>
+</body>
+</html>

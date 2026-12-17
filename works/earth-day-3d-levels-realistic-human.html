@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌍 Earth Day 3D – LEVELS + REALISTIC HUMAN</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 40, 0, 0.9);
+            color: #ccffcc;
+            padding: 15px 30px;
+            border-radius: 60px;
+            backdrop-filter: blur(10px);
+            border: 3px solid #4caf50;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+            z-index: 10;
+            font-size: 1.5rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 25px;
+            letter-spacing: 1px;
+        }
+        #score {
+            background: #2e7d32;
+            color: white;
+            padding: 8px 25px;
+            border-radius: 50px;
+            font-size: 2.2rem;
+            font-weight: 800;
+            box-shadow: inset 0 3px 8px rgba(0,0,0,0.4);
+        }
+        #level-badge {
+            background: #1e4a1e;
+            color: #b9f6ca;
+            padding: 8px 25px;
+            border-radius: 50px;
+            font-size: 1.8rem;
+            font-weight: 700;
+            border: 2px solid #81c784;
+        }
+        #controls {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 20, 10, 0.95);
+            color: #eee;
+            padding: 18px 40px;
+            border-radius: 70px;
+            font-size: 1.4rem;
+            backdrop-filter: blur(12px);
+            border: 3px solid #4caf50;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+            z-index: 10;
+            display: flex;
+            gap: 35px;
+            align-items: center;
+        }
+        .key {
+            background: #1e3a1e;
+            color: #ccffcc;
+            padding: 10px 30px;
+            border-radius: 50px;
+            font-weight: bold;
+            border: 3px solid #4caf50;
+            font-size: 1.5rem;
+            box-shadow: 0 4px 0 #0f2f0f;
+        }
+        #message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 70, 0, 0.98);
+            color: #ffffff;
+            padding: 50px 90px;
+            border-radius: 100px;
+            font-size: 3.5rem;
+            font-weight: 900;
+            border: 8px solid #4caf50;
+            box-shadow: 0 0 120px #4caf50;
+            backdrop-filter: blur(20px);
+            opacity: 0;
+            transition: opacity 0.7s ease;
+            pointer-events: none;
+            z-index: 30;
+            text-align: center;
+            white-space: nowrap;
+            text-shadow: 4px 4px 0 #1b4c1b;
+        }
+        #message.show {
+            opacity: 1;
+        }
+        #next-level {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 40, 0, 0.95);
+            color: white;
+            padding: 30px 60px;
+            border-radius: 80px;
+            font-size: 2.5rem;
+            border: 5px solid #ffaa00;
+            box-shadow: 0 0 80px #ffaa00;
+            z-index: 25;
+            display: none;
+            cursor: pointer;
+            white-space: nowrap;
+            font-weight: bold;
+            transition: transform 0.2s;
+        }
+        #next-level:hover {
+            transform: translate(-50%, -50%) scale(1.05);
+            background: #2e7d32;
+        }
+        #mini-map {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,20,0,0.8);
+            border: 3px solid #4caf50;
+            border-radius: 20px;
+            padding: 10px;
+            color: #ccffcc;
+            font-size: 1rem;
+            text-align: center;
+            z-index: 12;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <span>🌍 EARTH DAY</span>
+        <span id="level-badge">LEVEL 1</span>
+        <span id="score">0</span>
+        <span>/ <span id="total-bottles">5</span> BOTTLES</span>
+    </div>
+    <div id="mini-map">🗺️ LARGER MAP · 5 LEVELS</div>
+    <div id="controls">
+        <span class="key">W A S D</span>
+        <span style="color:#4caf50;">move</span>
+        <span style="width:3px; height:35px; background:#4caf50;"></span>
+        <span class="key">SPACE</span>
+        <span style="color:#4caf50;">collect</span>
+    </div>
+    <div id="message"></div>
+    <div id="next-level" onclick="nextLevel()">➡️ NEXT LEVEL ⬅️</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // --- GLOBAL VARIABLES ---
+        let scene, camera, renderer;
+        let playerGroup, earthGroup;
+        let bottleGroup = [];
+        let currentLevel = 1;
+        let score = 0;
+        let totalBottlesInLevel = 5;
+        const levelBottleCounts = [5, 7, 9, 12, 15]; // bottles per level
+        const levelMapSize = [18, 22, 26, 30, 35]; // map limit per level
+        
+        let mapBoundary = 18; // starts at level 1
+        let ambientLight, sunLight;
+        
+        // Movement
+        const keyState = { w: false, a: false, s: false, d: false, space: false };
+        const moveSpeed = 0.25;
+        
+        // UI elements
+        const scoreSpan = document.getElementById('score');
+        const levelSpan = document.getElementById('level-badge');
+        const totalSpan = document.getElementById('total-bottles');
+        const messageDiv = document.getElementById('message');
+        const nextLevelDiv = document.getElementById('next-level');
+
+        // --- INITIALIZATION ---
+        function initScene() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.Fog(0x87CEEB, 30, 80); // increased fog for larger map
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(10, 8, 15);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.body.appendChild(renderer.domElement);
+
+            // --- LIGHTING ---
+            ambientLight = new THREE.AmbientLight(0x404060, 0.9);
+            scene.add(ambientLight);
+
+            sunLight = new THREE.DirectionalLight(0xfff5d1, 1.8);
+            sunLight.position.set(15, 30, 10);
+            sunLight.castShadow = true;
+            sunLight.receiveShadow = true;
+            sunLight.shadow.mapSize.width = 4096;
+            sunLight.shadow.mapSize.height = 4096;
+            sunLight.shadow.camera.left = -40;
+            sunLight.shadow.camera.right = 40;
+            sunLight.shadow.camera.top = 40;
+            sunLight.shadow.camera.bottom = -40;
+            sunLight.shadow.camera.near = 5;
+            sunLight.shadow.camera.far = 60;
+            scene.add(sunLight);
+
+            const fillLight = new THREE.PointLight(0x4466cc, 0.8);
+            fillLight.position.set(-10, 10, 15);
+            scene.add(fillLight);
+
+            // --- GROUND (larger) ---
+            const groundGeometry = new THREE.CircleGeometry(60, 128);
+            const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x5a8c5a, roughness: 0.8 });
+            const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = 0;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Grid helper for scale
+            const gridHelper = new THREE.GridHelper(120, 40, 0x88ff88, 0x336633);
+            gridHelper.position.y = 0.01;
+            scene.add(gridHelper);
+
+            // --- EARTH (always present) ---
+            earthGroup = new THREE.Group();
+            const earthGeom = new THREE.SphereGeometry(2.5, 72, 72);
+            const textureLoader = new THREE.TextureLoader();
+            const earthTex = textureLoader.load('https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg');
+            const earthMat = new THREE.MeshStandardMaterial({ map: earthTex, roughness: 0.4 });
+            const earthMesh = new THREE.Mesh(earthGeom, earthMat);
+            earthMesh.castShadow = true;
+            earthMesh.receiveShadow = true;
+            earthMesh.position.y = 2.5;
+            earthGroup.add(earthMesh);
+            
+            // Position earth in center but slightly elevated
+            earthGroup.position.set(0, 0, 0);
+            scene.add(earthGroup);
+
+            // --- HUMAN PLAYER (detailed, realistic proportions) ---
+            createHumanPlayer();
+
+            // --- TREES around the expanded map ---
+            createForest();
+
+            // --- Start level 1 bottles ---
+            spawnBottlesForLevel(1);
+        }
+
+        function createHumanPlayer() {
+            playerGroup = new THREE.Group();
+
+            // Torso (realistic proportions)
+            const torsoGeom = new THREE.CylinderGeometry(0.45, 0.5, 1.4, 10);
+            const torsoMat = new THREE.MeshStandardMaterial({ color: 0x3a6ea5, roughness: 0.4, emissive: 0x112233 });
+            const torso = new THREE.Mesh(torsoGeom, torsoMat);
+            torso.position.y = 0.9;
+            torso.castShadow = true;
+            torso.receiveShadow = true;
+            playerGroup.add(torso);
+
+            // Pelvis/hips
+            const hipsGeom = new THREE.CylinderGeometry(0.5, 0.45, 0.4, 8);
+            const hipsMat = new THREE.MeshStandardMaterial({ color: 0x2d4a6e });
+            const hips = new THREE.Mesh(hipsGeom, hipsMat);
+            hips.position.y = 0.3;
+            hips.castShadow = true;
+            hips.receiveShadow = true;
+            playerGroup.add(hips);
+
+            // Head (realistic shape)
+            const headGeom = new THREE.SphereGeometry(0.35, 32);
+            const headMat = new THREE.MeshStandardMaterial({ color: 0xf0d0b0 });
+            const head = new THREE.Mesh(headGeom, headMat);
+            head.position.y = 1.75;
+            head.castShadow = true;
+            head.receiveShadow = true;
+            playerGroup.add(head);
+
+            // Hair
+            const hairGeom = new THREE.SphereGeometry(0.36, 16);
+            const hairMat = new THREE.MeshStandardMaterial({ color: 0x4a2c1a });
+            const hair = new THREE.Mesh(hairGeom, hairMat);
+            hair.position.y = 1.85;
+            hair.scale.set(1, 0.3, 1);
+            hair.castShadow = true;
+            playerGroup.add(hair);
+
+            // Eyes
+            const eyeGeom = new THREE.SphereGeometry(0.08, 8);
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+            const leftEye = new THREE.Mesh(eyeGeom, eyeMat);
+            leftEye.position.set(-0.12, 1.8, 0.3);
+            leftEye.castShadow = true;
+            playerGroup.add(leftEye);
+            
+            const rightEye = new THREE.Mesh(eyeGeom, eyeMat);
+            rightEye.position.set(0.12, 1.8, 0.3);
+            rightEye.castShadow = true;
+            playerGroup.add(rightEye);
+
+            // Nose
+            const noseGeom = new THREE.ConeGeometry(0.06, 0.1, 6);
+            const noseMat = new THREE.MeshStandardMaterial({ color: 0xd8944a });
+            const nose = new THREE.Mesh(noseGeom, noseMat);
+            nose.position.set(0, 1.7, 0.38);
+            nose.rotation.x = 0.2;
+            nose.castShadow = true;
+            playerGroup.add(nose);
+
+            // Arms
+            const armGeom = new THREE.CylinderGeometry(0.13, 0.13, 1.0, 6);
+            const armMat = new THREE.MeshStandardMaterial({ color: 0x3a6ea5 });
+            
+            const leftArm = new THREE.Mesh(armGeom, armMat);
+            leftArm.position.set(-0.6, 1.2, 0);
+            leftArm.rotation.z = 0.2;
+            leftArm.rotation.x = 0.1;
+            leftArm.castShadow = true;
+            playerGroup.add(leftArm);
+            
+            const rightArm = new THREE.Mesh(armGeom, armMat);
+            rightArm.position.set(0.6, 1.2, 0);
+            rightArm.rotation.z = -0.2;
+            rightArm.rotation.x = -0.1;
+            rightArm.castShadow = true;
+            playerGroup.add(rightArm);
+
+            // Hands
+            const handGeom = new THREE.SphereGeometry(0.15, 6);
+            const handMat = new THREE.MeshStandardMaterial({ color: 0xe0b080 });
+            
+            const leftHand = new THREE.Mesh(handGeom, handMat);
+            leftHand.position.set(-0.9, 0.8, 0.1);
+            leftHand.castShadow = true;
+            playerGroup.add(leftHand);
+            
+            const rightHand = new THREE.Mesh(handGeom, handMat);
+            rightHand.position.set(0.9, 0.8, -0.1);
+            rightHand.castShadow = true;
+            playerGroup.add(rightHand);
+
+            // Legs
+            const legGeom = new THREE.CylinderGeometry(0.2, 0.2, 1.0, 6);
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f });
+            
+            const leftLeg = new THREE.Mesh(legGeom, legMat);
+            leftLeg.position.set(-0.25, 0.1, 0);
+            leftLeg.castShadow = true;
+            leftLeg.receiveShadow = true;
+            playerGroup.add(leftLeg);
+            
+            const rightLeg = new THREE.Mesh(legGeom, legMat);
+            rightLeg.position.set(0.25, 0.1, 0);
+            rightLeg.castShadow = true;
+            rightLeg.receiveShadow = true;
+            playerGroup.add(rightLeg);
+
+            // Feet
+            const footGeom = new THREE.BoxGeometry(0.25, 0.15, 0.5);
+            const footMat = new THREE.MeshStandardMaterial({ color: 0x2c1e0e });
+            
+            const leftFoot = new THREE.Mesh(footGeom, footMat);
+            leftFoot.position.set(-0.25, -0.35, 0.15);
+            leftFoot.castShadow = true;
+            leftFoot.receiveShadow = true;
+            playerGroup.add(leftFoot);
+            
+            const rightFoot = new THREE.Mesh(footGeom, footMat);
+            rightFoot.position.set(0.25, -0.35, 0.15);
+            rightFoot.castShadow = true;
+            rightFoot.receiveShadow = true;
+            playerGroup.add(rightFoot);
+
+            // Earth Day sash
+            const sashGeom = new THREE.BoxGeometry(0.8, 0.2, 0.1);
+            const sashMat = new THREE.MeshStandardMaterial({ color: 0x4caf50, emissive: 0x112211 });
+            const sash = new THREE.Mesh(sashGeom, sashMat);
+            sash.position.set(0, 1.1, 0.45);
+            sash.castShadow = true;
+            playerGroup.add(sash);
+
+            playerGroup.position.set(3, 0, 3);
+            scene.add(playerGroup);
+        }
+
+        function createForest() {
+            // Create many trees for larger map
+            const treePositions = [];
+            for (let i = 0; i < 40; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 12 + Math.random() * 25;
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius;
+                treePositions.push([x, z]);
+            }
+            
+            treePositions.forEach(([x, z]) => {
+                const group = new THREE.Group();
+                const trunkGeom = new THREE.CylinderGeometry(0.5, 0.8, 2.5);
+                const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8B5A2B });
+                const trunk = new THREE.Mesh(trunkGeom, trunkMat);
+                trunk.position.y = 1.25;
+                trunk.castShadow = true;
+                trunk.receiveShadow = true;
+                group.add(trunk);
+                
+                const leafGeom = new THREE.ConeGeometry(1.2, 1.8, 8);
+                const leafMat = new THREE.MeshStandardMaterial({ color: 0x3c9e3c });
+                const leaf = new THREE.Mesh(leafGeom, leafMat);
+                leaf.position.y = 2.5;
+                leaf.castShadow = true;
+                leaf.receiveShadow = true;
+                group.add(leaf);
+                
+                group.position.set(x, 0, z);
+                scene.add(group);
+            });
+        }
+
+        function spawnBottlesForLevel(level) {
+            // Remove old bottles
+            bottleGroup.forEach(b => scene.remove(b));
+            bottleGroup = [];
+            
+            const count = levelBottleCounts[level-1];
+            totalBottlesInLevel = count;
+            totalSpan.textContent = count;
+            score = 0;
+            scoreSpan.textContent = score;
+            
+            // Generate random positions away from center (earth) and each other
+            const positions = [];
+            const minDistFromCenter = 5;
+            const mapLimit = levelMapSize[level-1];
+            
+            for (let i = 0; i < count; i++) {
+                let attempts = 0;
+                let valid = false;
+                let x, z;
+                
+                while (!valid && attempts < 1000) {
+                    x = (Math.random() - 0.5) * mapLimit * 1.8;
+                    z = (Math.random() - 0.5) * mapLimit * 1.8;
+                    
+                    // Keep away from center (earth)
+                    const distFromCenter = Math.sqrt(x*x + z*z);
+                    if (distFromCenter < minDistFromCenter) continue;
+                    
+                    // Keep away from other bottles
+                    valid = true;
+                    for (let p of positions) {
+                        const dx = p.x - x;
+                        const dz = p.z - z;
+                        if (Math.sqrt(dx*dx + dz*dz) < 2.5) {
+                            valid = false;
+                            break;
+                        }
+                    }
+                    attempts++;
+                }
+                positions.push({ x, z });
+            }
+            
+            // Create bottles
+            positions.forEach((pos, i) => {
+                const colors = [0x33aaff, 0x44ccff, 0x2266aa, 0x3399ff, 0x55ddff, 0x66aaff, 0x3388cc, 0x2277aa, 0x4488ee, 0x2a7fff];
+                const bottle = createWaterBottle(colors[i % colors.length], pos);
+                bottle.userData = { collected: false, floatOffset: i * 0.8 };
+                scene.add(bottle);
+                bottleGroup.push(bottle);
+            });
+            
+            // Update map boundary
+            mapBoundary = mapLimit;
+        }
+
+        function createWaterBottle(color, pos) {
+            const group = new THREE.Group();
+
+            // Body
+            const bodyGeom = new THREE.CylinderGeometry(0.45, 0.45, 1.4, 12);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: color, transparent: true, opacity: 0.5 });
+            const body = new THREE.Mesh(bodyGeom, bodyMat);
+            body.position.y = 0.7;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            group.add(body);
+
+            // Liquid
+            const liquidGeom = new THREE.CylinderGeometry(0.35, 0.35, 1.1, 8);
+            const liquidMat = new THREE.MeshStandardMaterial({ color: 0x44aaff, transparent: true, opacity: 0.7 });
+            const liquid = new THREE.Mesh(liquidGeom, liquidMat);
+            liquid.position.y = 0.75;
+            liquid.castShadow = true;
+            group.add(liquid);
+
+            // Cap
+            const capGeom = new THREE.CylinderGeometry(0.5, 0.5, 0.15, 8);
+            const capMat = new THREE.MeshStandardMaterial({ color: 0xff3333 });
+            const cap = new THREE.Mesh(capGeom, capMat);
+            cap.position.y = 1.45;
+            cap.castShadow = true;
+            group.add(cap);
+
+            // Label
+            const labelGeom = new THREE.CylinderGeometry(0.46, 0.46, 0.3, 8);
+            const labelMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const label = new THREE.Mesh(labelGeom, labelMat);
+            label.position.y = 0.8;
+            label.castShadow = true;
+            group.add(label);
+
+            group.position.set(pos.x, 0.3, pos.z);
+            return group;
+        }
+
+        // --- INPUT ---
+        window.addEventListener('keydown', (e) => {
+            switch(e.code) {
+                case 'KeyW': keyState.w = true; e.preventDefault(); break;
+                case 'KeyA': keyState.a = true; e.preventDefault(); break;
+                case 'KeyS': keyState.s = true; e.preventDefault(); break;
+                case 'KeyD': keyState.d = true; e.preventDefault(); break;
+                case 'Space': keyState.space = true; e.preventDefault(); collectBottles(); break;
+                default: break;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            switch(e.code) {
+                case 'KeyW': keyState.w = false; e.preventDefault(); break;
+                case 'KeyA': keyState.a = false; e.preventDefault(); break;
+                case 'KeyS': keyState.s = false; e.preventDefault(); break;
+                case 'KeyD': keyState.d = false; e.preventDefault(); break;
+                case 'Space': keyState.space = false; e.preventDefault(); break;
+                default: break;
+            }
+        });
+
+        // --- COLLECT ---
+        function collectBottles() {
+            const collectDist = 2.8;
+            let collected = false;
+            
+            bottleGroup.forEach(bottle => {
+                if (bottle.userData.collected) return;
+                
+                const dx = bottle.position.x - playerGroup.position.x;
+                const dz = bottle.position.z - playerGroup.position.z;
+                const dist = Math.sqrt(dx*dx + dz*dz);
+                
+                if (dist < collectDist) {
+                    bottle.userData.collected = true;
+                    scene.remove(bottle);
+                    score++;
+                    scoreSpan.textContent = score;
+                    collected = true;
+                    
+                    // Sparkles
+                    for (let i = 0; i < 10; i++) {
+                        const spark = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.1, 4),
+                            new THREE.MeshBasicMaterial({ color: 0xffaa44 })
+                        );
+                        spark.position.copy(bottle.position.clone().add(new THREE.Vector3(0, 0.8, 0)));
+                        scene.add(spark);
+                        setTimeout(() => scene.remove(spark), 200);
+                    }
+                }
+            });
+            
+            // Check level completion
+            if (score === totalBottlesInLevel) {
+                if (currentLevel < 5) {
+                    messageDiv.textContent = `🌍 LEVEL ${currentLevel} COMPLETE! 🌍`;
+                    messageDiv.classList.add('show');
+                    nextLevelDiv.style.display = 'block';
+                } else {
+                    messageDiv.textContent = '🎉 YOU SAVED EARTH! 🎉';
+                    messageDiv.classList.add('show');
+                }
+            }
+        }
+
+        // --- NEXT LEVEL (exposed globally) ---
+        window.nextLevel = function() {
+            if (currentLevel < 5) {
+                currentLevel++;
+                levelSpan.textContent = `LEVEL ${currentLevel}`;
+                spawnBottlesForLevel(currentLevel);
+                messageDiv.classList.remove('show');
+                nextLevelDiv.style.display = 'none';
+                
+                // Reset player position near center but not on earth
+                playerGroup.position.set(3, 0, 3);
+            }
+        };
+
+        // --- MOVEMENT ---
+        function updatePlayer() {
+            let dx = 0, dz = 0;
+            if (keyState.w) dz -= 1;
+            if (keyState.s) dz += 1;
+            if (keyState.a) dx -= 1;
+            if (keyState.d) dx += 1;
+            
+            if (dx !== 0 || dz !== 0) {
+                const len = Math.sqrt(dx*dx + dz*dz);
+                dx = (dx / len) * moveSpeed;
+                dz = (dz / len) * moveSpeed;
+                
+                let newX = playerGroup.position.x + dx;
+                let newZ = playerGroup.position.z + dz;
+                
+                // Keep within map bounds
+                const limit = mapBoundary;
+                newX = Math.max(-limit, Math.min(limit, newX));
+                newZ = Math.max(-limit, Math.min(limit, newZ));
+                
+                playerGroup.position.x = newX;
+                playerGroup.position.z = newZ;
+                
+                // Rotate to face direction
+                const angle = Math.atan2(dx, dz);
+                playerGroup.rotation.y = angle;
+            }
+        }
+
+        // --- CAMERA (third-person follow) ---
+        function updateCamera() {
+            const playerPos = playerGroup.position.clone();
+            // Camera behind and above
+            camera.position.x = playerPos.x;
+            camera.position.y = playerPos.y + 4;
+            camera.position.z = playerPos.z + 10;
+            camera.lookAt(playerPos.clone().add(new THREE.Vector3(0, 2, 0)));
+        }
+
+        // --- ANIMATION ---
+        function animateBottles(time) {
+            bottleGroup.forEach((bottle, i) => {
+                if (!bottle.userData.collected) {
+                    bottle.rotation.y += 0.01;
+                    bottle.position.y = 0.3 + Math.sin(time * 3 + i) * 0.15;
+                }
+            });
+        }
+
+        function animateEarth() {
+            if (earthGroup) earthGroup.rotation.y += 0.002;
+        }
+
+        // --- LOOP ---
+        function animate() {
+            const time = performance.now() / 1000;
+            
+            updatePlayer();
+            updateCamera();
+            animateBottles(time);
+            animateEarth();
+            
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+
+        // --- START ---
+        initScene();
+        animate();
+
+        // Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Welcome
+        setTimeout(() => {
+            messageDiv.textContent = '🌍 FIND ALL BOTTLES 🌍';
+            messageDiv.classList.add('show');
+            setTimeout(() => messageDiv.classList.remove('show'), 2500);
+        }, 500);
+    </script>
+</body>
+</html>

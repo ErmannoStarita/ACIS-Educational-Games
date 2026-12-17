@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Earth Day Recycling Game - Save the Planet!</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #87CEEB 0%, #98FB98 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 30px;
+            padding: 2rem;
+            box-shadow: 0 20px 60px rgba(0, 100, 0, 0.3);
+            max-width: 1000px;
+            width: 100%;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            color: #2E7D32;
+            margin-bottom: 0.5rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .earth-icon {
+            font-size: 3rem;
+            display: inline-block;
+            animation: spin 20s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .subtitle {
+            color: #1B5E20;
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+        }
+
+        .stats-container {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .stat-box {
+            background: white;
+            padding: 1rem 2rem;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            text-align: center;
+            flex: 1;
+            min-width: 150px;
+            border: 2px solid #4CAF50;
+        }
+
+        .stat-label {
+            font-size: 1rem;
+            color: #666;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #2E7D32;
+        }
+
+        .stat-value.warning {
+            color: #f44336;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            margin: 1rem 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50, #8BC34A);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .game-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .waste-item {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 2rem;
+            text-align: center;
+            border: 3px solid #FFB74D;
+            max-width: 400px;
+            width: 100%;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .waste-emoji {
+            font-size: 5rem;
+            margin-bottom: 1rem;
+            filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.2));
+        }
+
+        .waste-name {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 0.5rem;
+            text-transform: capitalize;
+        }
+
+        .waste-hint {
+            color: #666;
+            font-style: italic;
+        }
+
+        .bins-container {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+        }
+
+        .bin {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 150px;
+            border: 3px solid transparent;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .bin:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .bin.selected {
+            transform: scale(1.05);
+            border-color: #333;
+        }
+
+        .bin-emoji {
+            font-size: 3rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .bin-name {
+            font-weight: bold;
+            margin-bottom: 0.25rem;
+        }
+
+        .bin-points {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+
+        .recycle-bin {
+            border-color: #2196F3;
+            background: #E3F2FD;
+        }
+
+        .compost-bin {
+            border-color: #4CAF50;
+            background: #E8F5E9;
+        }
+
+        .trash-bin {
+            border-color: #FF5252;
+            background: #FFEBEE;
+        }
+
+        .message-area {
+            text-align: center;
+            margin: 2rem 0;
+            min-height: 60px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .success-message {
+            color: #4CAF50;
+            animation: fadeIn 0.5s;
+        }
+
+        .error-message {
+            color: #f44336;
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .button-container {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-top: 2rem;
+        }
+
+        .btn {
+            padding: 1rem 2rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #2196F3, #1976D2);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .fun-fact {
+            background: #E8F5E9;
+            padding: 1rem;
+            border-radius: 10px;
+            margin-top: 2rem;
+            text-align: center;
+            font-style: italic;
+            color: #2E7D32;
+            border-left: 4px solid #4CAF50;
+        }
+
+        .achievement {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #FFD700, #FFA500);
+            color: white;
+            padding: 1rem;
+            border-radius: 10px;
+            animation: slideIn 0.5s;
+            z-index: 1000;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 2rem;
+            color: #2E7D32;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <div class="earth-icon">🌍</div>
+            <h1>Earth Day Recycling Challenge</h1>
+            <div class="subtitle">Help clean up the park by sorting waste correctly!</div>
+        </div>
+
+        <div class="stats-container">
+            <div class="stat-box">
+                <div class="stat-label">Score</div>
+                <div class="stat-value" id="score">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Level</div>
+                <div class="stat-value" id="level">1</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Correct</div>
+                <div class="stat-value" id="correct">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Mistakes</div>
+                <div class="stat-value warning" id="mistakes">0</div>
+            </div>
+        </div>
+
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <div class="game-area">
+            <div class="waste-item" id="wasteItem">
+                <div class="waste-emoji" id="wasteEmoji">🥫</div>
+                <div class="waste-name" id="wasteName">Soda Can</div>
+                <div class="waste-hint" id="wasteHint">Made of aluminum</div>
+            </div>
+
+            <div class="bins-container" id="binsContainer">
+                <div class="bin recycle-bin" data-bin="recycle" id="recycleBin">
+                    <div class="bin-emoji">♻️</div>
+                    <div class="bin-name">Recycle</div>
+                    <div class="bin-points">+10 pts</div>
+                </div>
+                <div class="bin compost-bin" data-bin="compost" id="compostBin">
+                    <div class="bin-emoji">🌱</div>
+                    <div class="bin-name">Compost</div>
+                    <div class="bin-points">+10 pts</div>
+                </div>
+                <div class="bin trash-bin" data-bin="trash" id="trashBin">
+                    <div class="bin-emoji">🗑️</div>
+                    <div class="bin-name">Trash</div>
+                    <div class="bin-points">+10 pts</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="message-area" id="messageArea">
+            Click a bin to sort the item!
+        </div>
+
+        <div class="button-container">
+            <button class="btn btn-primary" id="nextItemBtn">Next Item</button>
+            <button class="btn btn-secondary" id="newGameBtn">New Game</button>
+            <button class="btn btn-secondary" id="factBtn">Show Fun Fact</button>
+        </div>
+
+        <div class="fun-fact" id="funFact">
+            🌍 Did you know? Recycling one aluminum can saves enough energy to power a TV for 3 hours!
+        </div>
+
+        <footer>🌱 Happy Earth Day! Every correct sort helps save the planet! 🌱</footer>
+    </div>
+
+    <script>
+        class EarthDayGame {
+            constructor() {
+                this.score = 0;
+                this.level = 1;
+                this.correctSorts = 0;
+                this.mistakes = 0;
+                this.currentItem = null;
+                this.itemsSorted = 0;
+                this.itemsPerLevel = 5;
+                this.achievements = [];
+                
+                // Waste items database
+                this.wasteItems = [
+                    // Recycle items
+                    { name: 'Soda Can', emoji: '🥫', bin: 'recycle', hint: 'Made of aluminum', fact: 'Recycling aluminum uses 95% less energy than making new cans!' },
+                    { name: 'Newspaper', emoji: '📰', bin: 'recycle', hint: 'Paper product', fact: 'Recycling 1 ton of paper saves 17 trees!' },
+                    { name: 'Plastic Bottle', emoji: '🧴', bin: 'recycle', hint: 'Check the number on the bottom', fact: 'Plastic bottles take 450 years to decompose in landfills!' },
+                    { name: 'Glass Jar', emoji: '🥫', bin: 'recycle', hint: 'Can be recycled infinitely', fact: 'Glass never wears out - it can be recycled forever!' },
+                    { name: 'Cardboard Box', emoji: '📦', bin: 'recycle', hint: 'Brown paper material', fact: 'Cardboard recycling saves 25% of the energy needed to make new cardboard!' },
+                    
+                    // Compost items
+                    { name: 'Banana Peel', emoji: '🍌', bin: 'compost', hint: 'Fruit waste', fact: 'Banana peels make excellent fertilizer for plants!' },
+                    { name: 'Apple Core', emoji: '🍎', bin: 'compost', hint: 'Fruit remains', fact: 'Food waste in landfills produces methane, a harmful greenhouse gas!' },
+                    { name: 'Coffee Grounds', emoji: '☕', bin: 'compost', hint: 'Morning brew leftovers', fact: 'Coffee grounds add nitrogen to compost and worms love them!' },
+                    { name: 'Eggshells', emoji: '🥚', bin: 'compost', hint: 'Breakfast leftovers', fact: 'Eggshells add calcium to soil and help prevent blossom end rot in tomatoes!' },
+                    { name: 'Grass Clippings', emoji: '🌿', bin: 'compost', hint: 'Fresh cut grass', fact: 'Grass clippings are "green" material rich in nitrogen for compost!' },
+                    
+                    // Trash items
+                    { name: 'Plastic Bag', emoji: '🛍️', bin: 'trash', hint: 'Not recyclable in curbside bins', fact: 'Over 1 million plastic bags are used every minute worldwide!' },
+                    { name: 'Styrofoam Cup', emoji: '🥤', bin: 'trash', hint: 'Expanded polystyrene', fact: 'Styrofoam takes over 500 years to decompose!' },
+                    { name: 'Broken Toy', emoji: '🧸', bin: 'trash', hint: 'Mixed materials', fact: 'Consider repairing before throwing away!' },
+                    { name: 'Diaper', emoji: '👶', bin: 'trash', hint: 'Hygiene product', fact: 'Disposable diapers take 500 years to decompose!' },
+                    { name: 'Chip Bag', emoji: '🥨', bin: 'trash', hint: 'Metallic plastic lining', fact: 'Those shiny chip bags are usually not recyclable due to mixed materials!' }
+                ];
+
+                this.funFacts = [
+                    "Recycling one glass bottle saves enough energy to light a 100-watt bulb for 4 hours!",
+                    "The average person creates over 4 pounds of trash per day!",
+                    "Recycling plastic saves twice as much energy as burning it!",
+                    "Paper can be recycled only 5-7 times before fibers become too short!",
+                    "Americans throw away enough plastic bottles each year to circle the Earth 4 times!",
+                    "Composting can reduce household waste by up to 30%!",
+                    "Recycling one ton of plastic saves 7.4 cubic yards of landfill space!",
+                    "The first Earth Day was celebrated on April 22, 1970!",
+                    "Over 1 billion people participate in Earth Day activities each year!",
+                    "Recycling creates 6 times more jobs than landfilling!"
+                ];
+
+                this.initialize();
+            }
+
+            initialize() {
+                this.loadItem();
+                this.updateUI();
+                this.setupEventListeners();
+            }
+
+            setupEventListeners() {
+                // Bin click events
+                document.querySelectorAll('.bin').forEach(bin => {
+                    bin.addEventListener('click', (e) => {
+                        const binType = bin.dataset.bin;
+                        this.sortItem(binType);
+                    });
+
+                    // Add hover effect
+                    bin.addEventListener('mouseenter', () => {
+                        if (this.currentItem) {
+                            bin.classList.add('selected');
+                        }
+                    });
+
+                    bin.addEventListener('mouseleave', () => {
+                        bin.classList.remove('selected');
+                    });
+                });
+
+                // Button events
+                document.getElementById('nextItemBtn').addEventListener('click', () => {
+                    this.loadItem();
+                });
+
+                document.getElementById('newGameBtn').addEventListener('click', () => {
+                    this.resetGame();
+                });
+
+                document.getElementById('factBtn').addEventListener('click', () => {
+                    this.showRandomFact();
+                });
+            }
+
+            loadItem() {
+                // Select random item from database
+                const randomIndex = Math.floor(Math.random() * this.wasteItems.length);
+                this.currentItem = { ...this.wasteItems[randomIndex] };
+                
+                // Update UI with new item
+                document.getElementById('wasteEmoji').textContent = this.currentItem.emoji;
+                document.getElementById('wasteName').textContent = this.currentItem.name;
+                document.getElementById('wasteHint').textContent = this.currentItem.hint;
+                
+                // Clear message
+                document.getElementById('messageArea').innerHTML = 'Click a bin to sort the item!';
+                document.getElementById('messageArea').className = 'message-area';
+            }
+
+            sortItem(binType) {
+                if (!this.currentItem) return;
+
+                const isCorrect = binType === this.currentItem.bin;
+                const messageArea = document.getElementById('messageArea');
+
+                if (isCorrect) {
+                    // Correct sort
+                    this.score += 10;
+                    this.correctSorts++;
+                    this.itemsSorted++;
+                    
+                    // Level up every 5 correct sorts
+                    if (this.correctSorts % this.itemsPerLevel === 0) {
+                        this.level++;
+                        this.showAchievement(`🎉 Level ${this.level} Unlocked!`);
+                    }
+
+                    // Check for achievements
+                    this.checkAchievements();
+
+                    messageArea.innerHTML = `✅ Correct! +10 points! ${this.currentItem.fact}`;
+                    messageArea.className = 'message-area success-message';
+                    
+                    // Play success sound (vibrate if mobile)
+                    if (navigator.vibrate) navigator.vibrate(50);
+                } else {
+                    // Wrong sort
+                    this.mistakes++;
+                    
+                    // Game over if too many mistakes
+                    if (this.mistakes >= 3) {
+                        this.gameOver();
+                        return;
+                    }
+
+                    const correctBin = this.currentItem.bin;
+                    messageArea.innerHTML = `❌ Oops! This goes in the ${correctBin} bin. -5 points!`;
+                    messageArea.className = 'message-area error-message';
+                    
+                    // Penalty for wrong sort
+                    this.score = Math.max(0, this.score - 5);
+                    
+                    // Vibrate for feedback
+                    if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+                }
+
+                // Update progress bar
+                this.updateProgress();
+                
+                // Update UI
+                this.updateUI();
+
+                // Auto-load next item after delay
+                setTimeout(() => {
+                    this.loadItem();
+                }, 3000);
+            }
+
+            checkAchievements() {
+                const achievements = [];
+                
+                if (this.correctSorts === 10) {
+                    achievements.push('🌟 Recycling Novice - 10 items sorted!');
+                }
+                if (this.correctSorts === 25) {
+                    achievements.push('🏆 Recycling Pro - 25 items sorted!');
+                }
+                if (this.mistakes === 0 && this.correctSorts >= 5) {
+                    achievements.push('💚 Perfect Streak - No mistakes!');
+                }
+                
+                achievements.forEach(achievement => {
+                    if (!this.achievements.includes(achievement)) {
+                        this.achievements.push(achievement);
+                        this.showAchievement(achievement);
+                    }
+                });
+            }
+
+            showAchievement(text) {
+                const achievement = document.createElement('div');
+                achievement.className = 'achievement';
+                achievement.textContent = text;
+                document.body.appendChild(achievement);
+                
+                setTimeout(() => {
+                    achievement.remove();
+                }, 3000);
+            }
+
+            gameOver() {
+                const messageArea = document.getElementById('messageArea');
+                messageArea.innerHTML = `🎮 Game Over! You made 3 mistakes. Final Score: ${this.score}`;
+                messageArea.className = 'message-area error-message';
+                
+                // Disable bins temporarily
+                document.querySelectorAll('.bin').forEach(bin => {
+                    bin.style.pointerEvents = 'none';
+                });
+                
+                // Show reset option
+                setTimeout(() => {
+                    if (confirm('Game Over! Would you like to play again?')) {
+                        this.resetGame();
+                    }
+                }, 2000);
+            }
+
+            updateProgress() {
+                const progress = (this.correctSorts % this.itemsPerLevel) / this.itemsPerLevel * 100;
+                document.getElementById('progressFill').style.width = `${progress}%`;
+            }
+
+            updateUI() {
+                document.getElementById('score').textContent = this.score;
+                document.getElementById('level').textContent = this.level;
+                document.getElementById('correct').textContent = this.correctSorts;
+                document.getElementById('mistakes').textContent = this.mistakes;
+            }
+
+            resetGame() {
+                this.score = 0;
+                this.level = 1;
+                this.correctSorts = 0;
+                this.mistakes = 0;
+                this.itemsSorted = 0;
+                this.achievements = [];
+                
+                // Re-enable bins
+                document.querySelectorAll('.bin').forEach(bin => {
+                    bin.style.pointerEvents = 'auto';
+                });
+                
+                this.updateUI();
+                this.updateProgress();
+                this.loadItem();
+                
+                document.getElementById('messageArea').innerHTML = 'New game started! Good luck! 🌍';
+                document.getElementById('messageArea').className = 'message-area success-message';
+                
+                this.showRandomFact();
+            }
+
+            showRandomFact() {
+                const randomIndex = Math.floor(Math.random() * this.funFacts.length);
+                document.getElementById('funFact').textContent = `🌍 Did you know? ${this.funFacts[randomIndex]}`;
+            }
+        }
+
+        // Initialize game when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            const game = new EarthDayGame();
+        });
+    </script>
+</body>
+</html>

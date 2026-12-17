@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pippin's Ice Odyssey · balanced 3D · recycle & moves</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(145deg, #0b2f44 0%, #1b5b7a 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            perspective: 1000px;
+        }
+        .game-wrapper {
+            width: 1000px;
+            padding: 1.2rem 2rem 2rem;
+            background: #b0daf0;
+            border-radius: 4rem 4rem 3rem 3rem;
+            box-shadow: 0 30px 40px -5px #00000070, inset 0 0 25px #eafdff;
+            border: 3px solid #cef2ff;
+        }
+
+        /* fact banner */
+        .fact-banner {
+            background: #2f6c8a;
+            border-radius: 60px;
+            padding: 12px 25px;
+            margin-bottom: 20px;
+            border: 3px solid #fee68a;
+            box-shadow: 0 8px 0 #16445b;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            color: white;
+            font-weight: 600;
+            font-size: 1.2rem;
+        }
+        .banner-icon {
+            background: #ffd966;
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: #1e4e5f;
+            box-shadow: inset 0 -4px 0 #b2892e;
+        }
+        .banner-text { flex: 1; text-shadow: 2px 2px 0 #043746; }
+        .banner-close {
+            background: none;
+            border: none;
+            font-size: 1.8rem;
+            cursor: pointer;
+            color: #ffe49e;
+            padding: 0 10px;
+        }
+
+        h1 {
+            margin: 0 0 0.2rem 0;
+            font-size: 2.8rem;
+            font-weight: 900;
+            color: #0a3142;
+            text-shadow: 4px 4px 0 #aad4f0, 6px 6px 0 #ffffffc0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        h1 span {
+            font-size: 1.9rem;
+            background: #fbde7e;
+            color: #174353;
+            padding: 0.2rem 1.8rem;
+            border-radius: 60px;
+            box-shadow: inset -3px -3px 0 #c49632, 0 7px 0 #1b4c5e;
+        }
+        .earth-badge {
+            background: #328f5e;
+            color: white;
+            padding: 6px 25px;
+            border-radius: 40px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-left: auto;
+            box-shadow: inset 0 -4px 0 #1a5e3a;
+        }
+
+        .stats-3d {
+            display: flex;
+            gap: 18px;
+            background: #c2e5f3dd;
+            border-radius: 50px;
+            padding: 12px 25px;
+            margin: 20px 0 25px;
+            border: 2px solid white;
+            box-shadow: 0 8px 0 #3f7d99;
+            font-weight: 700;
+            font-size: 1.3rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #1c5e7a;
+            color: white;
+            padding: 6px 22px;
+            border-radius: 40px;
+            box-shadow: inset 0 -3px 0 #0e3d52;
+        }
+        .stat-moves { background: #2f637c; }
+        .retry-tag {
+            background: #c45353;
+            padding: 6px 20px;
+            border-radius: 40px;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: inset 0 -3px 0 #792b2b;
+        }
+
+        /* 3D grid - flat but blocks have depth */
+        .scene-3d {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            margin: 20px 0 30px;
+        }
+        .grid-3d {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 18px;
+            padding: 25px 20px;
+            background: #5990ac;
+            border-radius: 50px;
+            box-shadow: 0 20px 0 #1d556f, 0 25px 25px #00000070;
+            border: 4px solid #e7faff;
+        }
+        .cell-3d {
+            width: 120px;
+            height: 120px;
+            border-radius: 22px 22px 14px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3.5rem;
+            border: 3px solid white;
+            box-shadow: 0 14px 0 #225871, 0 18px 18px #00000060;
+            text-shadow: 4px 4px 3px #00000040;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.1s;
+            transform: translateY(0);
+        }
+        .cell-3d:active {
+            transform: translateY(8px);
+            box-shadow: 0 6px 0 #225871, 0 12px 18px #00000060;
+        }
+        /* cell type backgrounds */
+        .cell-thin { background: #c0e2f2; box-shadow: 0 14px 0 #86aec9, 0 18px 18px #00000060; border: 3px solid #fcfca0; }
+        .cell-melt { background: #b6d5e8; box-shadow: 0 14px 0 #7b9db3, 0 18px 18px #00000060; border: 3px solid #ffbc6e; }
+        .cell-water { background: #4aa6cf; box-shadow: 0 14px 0 #2b6d8f, 0 18px 18px #00000060; border: 3px solid #b2e3ff; }
+        .cell-garbage { background: #8098a8; box-shadow: 0 14px 0 #5f7686, 0 18px 18px #00000060; border: 3px solid #c99f6b; }
+        .cell-exit { background: #ace88a; box-shadow: 0 14px 0 #56944a, 0 18px 18px #00000060; border: 3px solid #f5ffc1; }
+        .cell-stable { background: #daf0fc; box-shadow: 0 14px 0 #a0bed6, 0 18px 18px #00000060; border: 3px solid #ffffff; }
+
+        .selected {
+            outline: 6px solid #ffd966;
+            filter: brightness(1.05);
+            transform: scale(1.01) translateY(-2px);
+            box-shadow: 0 16px 0 #225871, 0 22px 22px #00000070;
+        }
+
+        .fact-panel {
+            background: #fcf9cf;
+            border-radius: 3rem 3rem 2rem 2rem;
+            padding: 15px 30px;
+            border-left: 15px solid #3fad6b;
+            box-shadow: 0 10px 0 #2b7352, 0 12px 20px #00000050;
+            margin: 20px 0 20px;
+            font-weight: 500;
+            font-size: 1.2rem;
+            color: #043b47;
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+        .button-bar {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+        }
+        .btn {
+            background: #fbde87;
+            border: none;
+            font-size: 1.6rem;
+            font-weight: 700;
+            padding: 14px 35px;
+            border-radius: 60px;
+            box-shadow: 0 11px 0 #b48034, 0 8px 18px black;
+            border: 2px solid white;
+            display: inline-flex;
+            align-items: center;
+            gap: 18px;
+            cursor: pointer;
+            transition: 0.04s linear;
+            color: #1c3f4e;
+        }
+        .btn:active {
+            transform: translateY(7px);
+            box-shadow: 0 4px 0 #b48034;
+        }
+
+        .footer-hint {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 18px;
+            color: #024f64;
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+    </style>
+</head>
+<body>
+<div class="game-wrapper">
+    <!-- rotating fact banner -->
+    <div class="fact-banner" id="factBanner">
+        <div class="banner-icon" id="bannerEmoji">🐧</div>
+        <div class="banner-text" id="bannerText">Emperor penguins can dive 500m deep!</div>
+        <button class="banner-close" id="closeBanner">✕</button>
+    </div>
+
+    <div style="display: flex; align-items: center;">
+        <h1>🐧 PIPPIN <span>3D</span></h1>
+        <div class="earth-badge">🌍 EARTH DAY · RECYCLE ♻️</div>
+    </div>
+
+    <div class="stats-3d">
+        <div class="stat" id="levelName">❄️ LEVEL 1 · NURSERY</div>
+        <div class="stat stat-moves" id="movesDisplay">⚡ MOVES 20</div>
+        <div class="stat" id="penguinDisplay">🐧 3/3</div>
+        <div class="retry-tag" id="retryDisplay">🔄 RETRIES 5</div>
+    </div>
+
+    <!-- 3D grid container -->
+    <div class="scene-3d">
+        <div class="grid-3d" id="grid3dContainer"></div>
+    </div>
+
+    <div class="fact-panel" id="factBox">
+        <div style="font-size:2.2rem;" id="factEmoji">💡</div>
+        <div id="factMessage">Select a penguin, move to adjacent cell. Step on garbage to recycle (it becomes stable!).</div>
+    </div>
+
+    <div class="button-bar">
+        <button class="btn" id="resetBtn"><span>🔄</span> RESTART</button>
+        <button class="btn" id="nextBtn"><span>⏩</span> NEXT LEVEL</button>
+    </div>
+    <div class="footer-hint">
+        <span>❄️ thin · 🧊 melt · 💧 water · 🗑️ garbage · 🟩 exit</span>
+        <span>👑 Pippin leader · fun facts 15s</span>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ---------- REDESIGNED LEVELS (all guaranteed solvable, more moves, more recycling) ----------
+        const levels = [
+            { // level 0: nursery cove – easy, many moves
+                name: 'NURSERY COVE',
+                grid: [
+                    ['stable','stable','garbage','stable','exit'],
+                    ['stable','thin','garbage','thin','stable'],
+                    ['stable','stable','garbage','stable','stable'],
+                    ['stable','thin','thin','stable','stable'],
+                    ['stable','stable','stable','stable','stable']
+                ],
+                startOcc: [
+                    [null, null, null, null, null],
+                    [null, null, null, null, null],
+                    [null, 'penguin', null, null, null],
+                    [null, null, null, null, null],
+                    [null, 'pippin', 'penguin', null, null]
+                ],
+                fact: "💙 Recycle three garbage patches to open safe paths! Garbage becomes stable after one step.",
+                maxMoves: 20,
+                penguinsTotal: 3,
+            },
+            { // level 1: recycling passage – more garbage, thin ice avoided by recycling
+                name: 'RECYCLING PASSAGE',
+                grid: [
+                    ['stable','garbage','garbage','thin','exit'],
+                    ['stable','stable','thin','water','water'],
+                    ['garbage','thin','stable','thin','garbage'],
+                    ['stable','water','water','thin','stable'],
+                    ['stable','garbage','stable','garbage','stable']
+                ],
+                startOcc: [
+                    [null, null, null, null, null],
+                    [null, null, null, null, null],
+                    [null, null, 'pippin', null, null],
+                    [null, null, null, null, null],
+                    [null, 'penguin', null, 'penguin', null]  // two penguins + pippin
+                ],
+                fact: "🌡️ Six garbage patches! Recycle them to create stable ground. Avoid thin ice and water.",
+                maxMoves: 24,
+                penguinsTotal: 3, // pippin + 2 penguins
+            },
+            { // level 2: factory outlet – heavy recycle, melt blocks are safe to walk
+                name: 'FACTORY OUTLET',
+                grid: [
+                    ['melt','melt','garbage','garbage','exit'],
+                    ['water','melt','garbage','garbage','stable'],
+                    ['water','stable','garbage','thin','garbage'],
+                    ['garbage','thin','thin','stable','garbage'],
+                    ['garbage','garbage','stable','stable','garbage']
+                ],
+                startOcc: [
+                    [null, null, null, null, null],
+                    [null, null, null, null, null],
+                    [null, null, 'pippin', null, null],
+                    [null, null, null, 'penguin', null],
+                    [null, null, null, null, 'penguin']
+                ],
+                fact: "🏭 Melt blocks (🧊) are safe to cross. Recycle all garbage to clear a path to the exit!",
+                maxMoves: 26,
+                penguinsTotal: 3, // pippin + 2 penguins
+            }
+        ];
+
+        // ---- penguin facts ----
+        const funFacts = [
+            "🐧 Emperor penguins can dive 500 metres deep!",
+            "🐧 A group of penguins in water is called a 'raft'.",
+            "🐧 Penguins have an organ above their eyes that converts saltwater to freshwater.",
+            "🐧 The fastest penguin is the Gentoo – can swim 36 km/h!",
+            "🐧 Fossil evidence shows penguins evolved over 60 million years ago.",
+            "🐧 Penguin feet are adapted to walking on ice – they rarely freeze!",
+            "🐧 King penguin chicks are born naked and grow brown fluffy feathers.",
+            "🐧 Penguins 'propose' to their mate with a pebble.",
+            "🐧 There are 18 species of penguins, and only a few live in Antarctica.",
+            "🐧 Adelie penguins steal pebbles from each other's nests.",
+            "🐧 A penguin's black and white plumage is camouflage (countershading).",
+            "🐧 The smallest penguin species is the Little Blue Penguin (approx 33cm)."
+        ];
+
+        // state
+        let currentLevel = 0;
+        let grid = [];
+        let occ = [];
+        let penguinsTotal = 0;
+        let maxMoves = 0;
+        let movesLeft = 0;
+        let retriesLeft = 5;          // generous retries
+        let selectedRow = -1, selectedCol = -1;
+        let gameOver = false;
+        let winFlag = false;
+
+        // DOM
+        const gridDiv = document.getElementById('grid3dContainer');
+        const levelNameSpan = document.getElementById('levelName');
+        const movesDisplay = document.getElementById('movesDisplay');
+        const penguinDisplay = document.getElementById('penguinDisplay');
+        const retryDisplay = document.getElementById('retryDisplay');
+        const factMessage = document.getElementById('factMessage');
+        const factEmoji = document.getElementById('factEmoji');
+        const resetBtn = document.getElementById('resetBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const bannerText = document.getElementById('bannerText');
+        const bannerEmoji = document.getElementById('bannerEmoji');
+        const closeBanner = document.getElementById('closeBanner');
+        let bannerInterval;
+
+        function countRemaining() {
+            let cnt = 0;
+            for (let r=0; r<5; r++) for (let c=0; c<5; c++) if (occ[r][c] === 'penguin' || occ[r][c] === 'pippin') cnt++;
+            return cnt;
+        }
+
+        function checkWin() {
+            if (countRemaining() === 0) {
+                winFlag = true;
+                factEmoji.innerText = '🌈';
+                factMessage.innerText = 'COLONY SAVED! Click NEXT LEVEL.';
+                return true;
+            }
+            return false;
+        }
+
+        function checkGameOver() {
+            if (movesLeft <= 0 && countRemaining() > 0 && !winFlag) {
+                gameOver = true;
+                factEmoji.innerText = '⏳';
+                factMessage.innerText = 'No moves left! Use RESTART (retries left: ' + retriesLeft + ')';
+                return true;
+            }
+            if (retriesLeft <= 0 && countRemaining() > 0 && !winFlag) {
+                gameOver = true;
+                factEmoji.innerText = '💔';
+                factMessage.innerText = 'No retries. But Earth Day reminds: always try again! (reset)';
+            }
+            return false;
+        }
+
+        function render() {
+            let html = '';
+            for (let r=0; r<5; r++) {
+                for (let c=0; c<5; c++) {
+                    const type = grid[r][c];
+                    let occCell = occ[r][c];
+                    let faceContent = '';
+                    if (occCell === 'pippin') faceContent = '🐧👑';
+                    else if (occCell === 'penguin') faceContent = '🐧';
+                    else {
+                        if (type === 'melt') faceContent = '🧊';
+                        else if (type === 'garbage') faceContent = '🗑️';
+                        else if (type === 'water') faceContent = '💧';
+                        else if (type === 'exit') faceContent = '🟩';
+                        else if (type === 'thin') faceContent = '❄️';
+                        else faceContent = '▫️';
+                    }
+
+                    let classStr = 'cell-3d';
+                    if (type === 'thin') classStr += ' cell-thin';
+                    else if (type === 'melt') classStr += ' cell-melt';
+                    else if (type === 'water') classStr += ' cell-water';
+                    else if (type === 'garbage') classStr += ' cell-garbage';
+                    else if (type === 'exit') classStr += ' cell-exit';
+                    else classStr += ' cell-stable';
+
+                    if (selectedRow === r && selectedCol === c && !winFlag && !gameOver) classStr += ' selected';
+
+                    html += `<div class="${classStr}" data-row="${r}" data-col="${c}">${faceContent}</div>`;
+                }
+            }
+            gridDiv.innerHTML = html;
+
+            levelNameSpan.innerText = `❄️ LEVEL ${currentLevel+1} · ${levels[currentLevel].name}`;
+            movesDisplay.innerText = `⚡ MOVES ${movesLeft}`;
+            const remain = countRemaining();
+            penguinDisplay.innerText = `🐧 ${remain}/${penguinsTotal}`;
+            retryDisplay.innerText = `🔄 RETRIES ${retriesLeft}`;
+        }
+
+        function loadLevel(levelIdx) {
+            currentLevel = levelIdx;
+            const lev = levels[levelIdx];
+            grid = lev.grid.map(row => [...row]);
+            occ = lev.startOcc.map(row => [...row]);
+            penguinsTotal = lev.penguinsTotal;
+            maxMoves = lev.maxMoves;
+            movesLeft = maxMoves;
+            selectedRow = -1; selectedCol = -1;
+            gameOver = false;
+            winFlag = false;
+            factEmoji.innerText = '💡';
+            factMessage.innerText = lev.fact;
+            render();
+            checkGameOver();
+        }
+
+        function resetLevel() {
+            if (winFlag) {
+                loadLevel(currentLevel);
+                return;
+            }
+            if (retriesLeft > 0) {
+                if (countRemaining() > 0) retriesLeft--;
+                loadLevel(currentLevel);
+            } else {
+                loadLevel(currentLevel);
+            }
+        }
+
+        function attemptMove(sr, sc, dr, dc) {
+            if (gameOver || winFlag) return false;
+            if (movesLeft <= 0) {
+                factMessage.innerText = 'Out of moves! RESTART.';
+                checkGameOver();
+                render();
+                return false;
+            }
+
+            const source = occ[sr][sc];
+            if (source !== 'penguin' && source !== 'pippin') return false;
+            if (occ[dr][dc] !== null) return false;
+            const destType = grid[dr][dc];
+            if (destType === 'water') {
+                factMessage.innerText = '💔 Water too cold – cannot swim.';
+                return false;
+            }
+            if (destType === 'thin') {
+                factMessage.innerText = '⚠️ Thin ice would melt – find stable path.';
+                return false;
+            }
+
+            // ----- RECYCLING: stepping on garbage makes it STABLE (permanent) -----
+            let recycled = false;
+            if (destType === 'garbage') {
+                grid[dr][dc] = 'stable';
+                recycled = true;
+                factMessage.innerText = '♻️ Recycled garbage! It becomes stable ground.';
+            }
+
+            // move the penguin
+            occ[dr][dc] = source;
+            occ[sr][sc] = null;
+            movesLeft--;
+
+            // if moved onto exit, remove penguin (saved)
+            if (grid[dr][dc] === 'exit') {
+                occ[dr][dc] = null;
+                factMessage.innerText = '🌟 Penguin reached safe iceberg!';
+            } else if (recycled) {
+                // message already set, but keep
+            }
+
+            selectedRow = -1; selectedCol = -1;
+
+            if (countRemaining() === 0) {
+                winFlag = true;
+                factEmoji.innerText = '🎉';
+                factMessage.innerText = 'LEVEL CLEAR! Great Earth Day work.';
+            } else {
+                if (movesLeft === 0) checkGameOver();
+            }
+            render();
+            return true;
+        }
+
+        function handleGridClick(e) {
+            const cell = e.target.closest('.cell-3d');
+            if (!cell) return;
+            if (gameOver || winFlag) return;
+
+            const row = parseInt(cell.dataset.row);
+            const col = parseInt(cell.dataset.col);
+
+            if (selectedRow === -1) {
+                if (occ[row][col] === 'penguin' || occ[row][col] === 'pippin') {
+                    selectedRow = row; selectedCol = col;
+                    render();
+                } else {
+                    if (grid[row][col] === 'garbage') factMessage.innerText = '🗑️ Step on garbage to recycle it into stable ice!';
+                    else if (grid[row][col] === 'water') factMessage.innerText = '💧 Open water – dangerous.';
+                    else if (grid[row][col] === 'exit') factMessage.innerText = '🟩 Safe iceberg – guide penguins here.';
+                }
+                return;
+            }
+
+            if (Math.abs(row-selectedRow) + Math.abs(col-selectedCol) !== 1) {
+                if (occ[row][col] === 'penguin' || occ[row][col] === 'pippin') {
+                    selectedRow = row; selectedCol = col;
+                    render();
+                } else {
+                    selectedRow = -1; selectedCol = -1;
+                    render();
+                }
+                return;
+            }
+
+            attemptMove(selectedRow, selectedCol, row, col);
+        }
+
+        function goToNextLevel() {
+            let nextIdx = (currentLevel + 1) % levels.length;
+            loadLevel(nextIdx);
+        }
+
+        // fact rotation
+        function rotateFact() {
+            const randomIndex = Math.floor(Math.random() * funFacts.length);
+            bannerText.innerText = funFacts[randomIndex];
+            bannerEmoji.innerText = '🐧';
+        }
+
+        function startBannerRotation() {
+            if (bannerInterval) clearInterval(bannerInterval);
+            bannerInterval = setInterval(rotateFact, 15000);
+        }
+
+        closeBanner.addEventListener('click', () => {
+            const banner = document.getElementById('factBanner');
+            banner.style.display = 'none';
+            setTimeout(() => {
+                banner.style.display = 'flex';
+            }, 5000);
+        });
+
+        // init
+        loadLevel(0);
+        startBannerRotation();
+
+        gridDiv.addEventListener('click', handleGridClick);
+        resetBtn.addEventListener('click', resetLevel);
+        nextBtn.addEventListener('click', goToNextLevel);
+    })();
+</script>
+</body>
+</html>

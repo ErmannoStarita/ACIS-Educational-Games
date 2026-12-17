@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌍 Earth Day – Recycle vs Landfill</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(145deg, #1b3b4f 0%, #2a5f7a 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            padding: 16px;
+        }
+        .game-container {
+            background: #2e5e3a;
+            background-image: radial-gradient(circle at 20% 30%, #3f7845, #1d4a28);
+            border-radius: 48px 48px 32px 32px;
+            box-shadow: 0 20px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 2px #6da56d;
+            padding: 24px 24px 32px 24px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #ece9d8;
+            padding: 12px 24px;
+            border-radius: 60px;
+            margin-bottom: 24px;
+            box-shadow: inset 0 -3px 0 #9b8e6b, 0 8px 0 #2d4a2a;
+            font-weight: bold;
+        }
+        .score-box {
+            background: #1f3b2c;
+            color: #f9f1b4;
+            padding: 8px 22px;
+            border-radius: 40px;
+            font-size: 1.8rem;
+            letter-spacing: 2px;
+            box-shadow: inset 0 2px 5px #99bb77, 0 5px 0 #0f2817;
+            font-family: 'Courier New', monospace;
+        }
+        .title {
+            font-size: 1.9rem;
+            color: #ffe88c;
+            text-shadow: 3px 3px 0 #5d3b1a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .title span {
+            font-size: 2.2rem;
+        }
+        .play-area {
+            position: relative;
+            width: 700px;
+            height: 400px;
+            background: #83b88a;
+            background-image: 
+                radial-gradient(circle at 30px 50px, #9ed19b, transparent 80px),
+                radial-gradient(circle at 600px 300px, #b1d96b, transparent 150px);
+            border-radius: 50px;
+            border: 6px solid #5c944c;
+            box-shadow: inset 0 -10px 20px #3f6b37, 0 18px 15px #1f3b1f;
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="30" height="36" viewBox="0 0 30 36"><polygon points="2,2 22,2 28,12 22,22 2,22 8,12" fill="%23fcdb7a" stroke="%233b2818" stroke-width="2"/><circle cx="8" cy="8" r="2.5" fill="%23c7493c"/><circle cx="18" cy="8" r="2.5" fill="%23c7493c"/><path d="M8 15 Q15 20,22 15" stroke="%23422b15" stroke-width="2.5" fill="none"/></svg>') 15 18, auto;
+            border-radius: 44px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: inherit;
+            border-radius: 44px;
+        }
+        .sorting-panel {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 20px 0 10px 0;
+        }
+        .bin-btn {
+            font-size: 2rem;
+            padding: 12px 35px;
+            border-radius: 50px;
+            border: 4px solid;
+            font-weight: bold;
+            background: white;
+            box-shadow: 0 8px 0 #7a5a3a, 0 10px 15px #1f3b1f;
+            cursor: pointer;
+            transition: 0.05s linear;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .bin-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #7a5a3a, 0 5px 12px #1f3b1f;
+        }
+        #recycleBin {
+            background: #c3e0f2;
+            border-color: #1f6da9;
+            color: #05472a;
+        }
+        #landfillBin {
+            background: #d2b48c;
+            border-color: #7a4c29;
+            color: #2d1506;
+        }
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 8px;
+            margin-top: 16px;
+        }
+        .stats {
+            background: #294d33d9;
+            color: #f1f5c9;
+            border-radius: 32px;
+            padding: 8px 25px;
+            font-size: 1.3rem;
+            backdrop-filter: blur(2px);
+            font-weight: 600;
+            border: 2px solid #b8d996;
+            display: flex;
+            gap: 30px;
+        }
+        .stats span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        button {
+            background: #feda6b;
+            border: none;
+            font-size: 1.5rem;
+            font-weight: bold;
+            padding: 12px 35px;
+            border-radius: 40px;
+            box-shadow: 0 8px 0 #a57c3c, 0 10px 15px #1f3b1f;
+            color: #2a5510;
+            cursor: pointer;
+            transition: 0.05s linear;
+            border: 2px solid #ffeeaa;
+            letter-spacing: 1px;
+        }
+        button:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #a57c3c, 0 5px 12px #1f3b1f;
+        }
+        footer {
+            text-align: center;
+            color: #d7e8b0;
+            margin-top: 18px;
+            font-size: 1rem;
+            text-shadow: 1px 1px 0 #1b3e1b;
+        }
+        .selected-indicator {
+            background: #ffe68f;
+            border-radius: 24px;
+            padding: 4px 18px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #1a4f2b;
+            border: 2px solid #bc9b4a;
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="header">
+        <div class="title">
+            <span>🌎</span> SORT IT!
+        </div>
+        <div class="score-box" id="scoreDisplay">0</div>
+    </div>
+
+    <div class="play-area">
+        <canvas id="gameCanvas" width="700" height="400"></canvas>
+    </div>
+
+    <!-- SORTING BUTTONS: recycle / landfill -->
+    <div class="sorting-panel">
+        <div class="bin-btn" id="recycleBin">♻️ RECYCLE <span style="font-size:1rem;">(blue)</span></div>
+        <div class="bin-btn" id="landfillBin">🗑️ TRASH <span style="font-size:1rem;">(brown)</span></div>
+    </div>
+
+    <div class="info-panel">
+        <div class="stats">
+            <span>♻️ <span id="recycleCount">0</span></span>
+            <span>🗑️ <span id="landfillCount">0</span></span>
+            <span>🏁 <span id="totalTarget">0/35</span></span>
+        </div>
+        <button id="resetBtn">🌱 new litter</button>
+    </div>
+    <footer>click trash → then click bin to sort! (35 pieces total)</footer>
+</div>
+
+<script>
+    (function() {
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreSpan = document.getElementById('scoreDisplay');
+        const recycleSpan = document.getElementById('recycleCount');
+        const landfillSpan = document.getElementById('landfillCount');
+        const totalTargetSpan = document.getElementById('totalTarget');
+
+        // dimensions
+        const CANVAS_W = 700;
+        const CANVAS_H = 400;
+
+        // ----- game settings -----
+        const MAX_TRASH = 35;             // total items
+        const TRASH_TYPES = 6;             // 3 recyclable, 3 landfill
+
+        // category mapping: 0,1,2 -> recyclable ; 3,4,5 -> landfill
+        function isRecyclable(type) {
+            return type < 3;  // types 0,1,2 = recyclable
+        }
+
+        // ----- game state -----
+        let trashItems = [];                // all trash objects
+        let scoreRecycle = 0;               // correctly recycled count
+        let scoreLandfill = 0;               // correctly landfilled count
+        let selectedItemId = null;           // id of trash currently selected (highlighted)
+
+        // ----- helper: random -----
+        function random(min, max) {
+            return Math.random() * (max - min) + min;
+        }
+
+        // ----- create one trash item with random type and position -----
+        function createTrashItem(id, attempt = 0) {
+            // 6 types: 0=bottle (recycle), 1=can (recycle), 2=paper (recycle), 3=banana (landfill), 4=cup (landfill), 5=bag (landfill)
+            const type = Math.floor(Math.random() * TRASH_TYPES); // 0..5
+            const angle = random(0, Math.PI * 2);
+            
+            let x = random(50, CANVAS_W - 70);
+            let y = random(40, CANVAS_H - 70);
+            
+            // tiny jitter to reduce perfect overlap (just for fun)
+            if (attempt > 5) {
+                x += (Math.random() - 0.5) * 40;
+                y += (Math.random() - 0.5) * 40;
+                x = Math.min(CANVAS_W - 50, Math.max(40, x));
+                y = Math.min(CANVAS_H - 60, Math.max(40, y));
+            }
+            
+            return {
+                id: id,
+                type: type,
+                category: isRecyclable(type) ? 'recycle' : 'landfill',  // 'recycle' or 'landfill'
+                x: x,
+                y: y,
+                angle: angle,
+                collected: false           // not yet picked up (but we don't use collected, we use "picked up" state? we'll use 'inHand' or selected concept)
+                // we don't remove on click, we select it and then bin
+            };
+        }
+
+        // ----- reset: fill the world with MAX_TRASH items -----
+        function resetGame() {
+            trashItems = [];
+            for (let i = 0; i < MAX_TRASH; i++) {
+                trashItems.push(createTrashItem(i, i));
+            }
+            scoreRecycle = 0;
+            scoreLandfill = 0;
+            selectedItemId = null;
+            updateCounters();
+        }
+
+        // ----- update UI counters -----
+        function updateCounters() {
+            recycleSpan.textContent = scoreRecycle;
+            landfillSpan.textContent = scoreLandfill;
+            const totalSorted = scoreRecycle + scoreLandfill;
+            scoreSpan.textContent = totalSorted;
+            totalTargetSpan.textContent = `${totalSorted}/${MAX_TRASH}`;
+        }
+
+        // ----- draw all trash, highlight selected one with glow -----
+        function drawScene() {
+            ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+            // --- background details ---
+            ctx.fillStyle = '#a2cf8b';
+            ctx.globalAlpha = 0.2;
+            for (let i = 0; i < 18; i++) {
+                ctx.beginPath();
+                ctx.arc(40 + i * 40, 300 + Math.sin(i) * 18, 35, 0, Math.PI * 2);
+                ctx.fillStyle = '#cef0b0';
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1.0;
+            ctx.fillStyle = '#f8d58c';
+            for (let f = 0; f < 12; f++) {
+                ctx.beginPath();
+                ctx.arc(120 + f * 55, 370, 5 + f % 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.fillStyle = '#e6b872';
+            for (let f = 0; f < 10; f++) {
+                ctx.beginPath();
+                ctx.arc(620 - f * 35, 140 + f*5, 6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // draw all trash that is NOT yet sorted (collected = false? we use sorted flag? no: we just keep them all until binned. Actually we remove from array when sorted)
+            // we'll remove items from array when sorted. So we draw all items in trashItems (they are still on ground)
+            trashItems.forEach(item => {
+                const x = item.x;
+                const y = item.y;
+                const angle = item.angle;
+
+                // if this item is currently selected, draw a bright outline
+                if (selectedItemId === item.id) {
+                    ctx.shadowColor = '#f9f3b0';
+                    ctx.shadowBlur = 28;
+                    ctx.shadowOffsetX = 0;
+                    ctx.shadowOffsetY = 0;
+                } else {
+                    ctx.shadowColor = '#2d3a1e';
+                    ctx.shadowBlur = 10;
+                    ctx.shadowOffsetY = 4;
+                }
+
+                // draw category indicator: small dot (recycle blue / landfill brown) to help player
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(angle * 0.2);
+
+                // draw item based on type (same detailed shapes)
+                switch (item.type) {
+                    case 0: // plastic bottle (recyclable)
+                        ctx.fillStyle = '#4085c0';
+                        ctx.beginPath();
+                        ctx.ellipse(0, -2, 11, 16, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#2b5f8a';
+                        ctx.beginPath();
+                        ctx.ellipse(-2, -16, 6, 8, 0.1, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#cf3f2b';
+                        ctx.beginPath();
+                        ctx.ellipse(2, -22, 5, 4, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        break;
+                    case 1: // can (recyclable)
+                        ctx.fillStyle = '#b5452b';
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, 15, 9, 0.1, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#d85f3e';
+                        ctx.beginPath();
+                        ctx.ellipse(-4, -2, 10, 7, 0.3, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#c0c0c0';
+                        ctx.beginPath();
+                        ctx.arc(6, -6, 3, 0, 2 * Math.PI);
+                        ctx.fill();
+                        break;
+                    case 2: // newspaper/magazine (recyclable paper)
+                        ctx.fillStyle = '#b0a17c';
+                        ctx.fillRect(-12, -10, 24, 16);
+                        ctx.fillStyle = '#3f3523';
+                        ctx.font = 'bold 10px "Segoe UI"';
+                        ctx.fillText('📰', -6, 0);
+                        // lines
+                        ctx.strokeStyle = '#5b4d34';
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.moveTo(-8, -2);
+                        ctx.lineTo(8, -2);
+                        ctx.stroke();
+                        break;
+                    case 3: // banana peel (landfill)
+                        ctx.fillStyle = '#f5e56b';
+                        ctx.beginPath();
+                        ctx.ellipse(4, 0, 16, 7, -0.2, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#cfb548';
+                        ctx.beginPath();
+                        ctx.ellipse(-6, -2, 14, 8, 0.4, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#8b6b3c';
+                        ctx.beginPath();
+                        ctx.arc(-10, 2, 3, 0, 2*Math.PI);
+                        ctx.fill();
+                        break;
+                    case 4: // dirty cup (landfill)
+                        ctx.fillStyle = '#b58a6f';
+                        ctx.beginPath();
+                        ctx.ellipse(0, -4, 12, 16, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#e3b38b';
+                        ctx.beginPath();
+                        ctx.ellipse(0, -13, 10, 5, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#6e4f3a';
+                        ctx.fillRect(-12, -8, 24, 6);
+                        ctx.strokeStyle = '#d63e3e';
+                        ctx.lineWidth = 4;
+                        ctx.beginPath();
+                        ctx.moveTo(8, -26);
+                        ctx.lineTo(16, -34);
+                        ctx.stroke();
+                        break;
+                    case 5: // chip bag (landfill)
+                        ctx.fillStyle = '#c9557a';
+                        ctx.fillRect(-12, -12, 26, 20);
+                        ctx.fillStyle = '#d81e5c';
+                        ctx.font = 'bold 14px "Segoe UI", sans-serif';
+                        ctx.fillText('🍟', -8, 4);
+                        ctx.strokeStyle = '#b22b50';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.moveTo(-5, -8);
+                        ctx.lineTo(3, -2);
+                        ctx.stroke();
+                        break;
+                }
+
+                ctx.restore();
+
+                // draw tiny category badge (blue dot for recycle, brown for landfill) near item
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
+                ctx.beginPath();
+                ctx.arc(x - 15, y - 18, 7, 0, 2 * Math.PI);
+                ctx.fillStyle = item.category === 'recycle' ? '#1f7ab3' : '#8b5a2b';
+                ctx.shadowColor = 'black';
+                ctx.shadowBlur = 8;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.font = 'bold 12px sans-serif';
+                ctx.fillStyle = 'white';
+                ctx.shadowColor = '#333';
+                ctx.shadowBlur = 4;
+                ctx.fillText(item.category === 'recycle' ? '♻️' : '🗑️', x - 21, y - 13);
+                ctx.shadowBlur = 0;
+            });
+
+            // reset shadow
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetY = 0;
+
+            // if all items sorted, show victory
+            if (trashItems.length === 0) {
+                ctx.globalAlpha = 0.95;
+                ctx.fillStyle = '#fef9d7';
+                ctx.font = 'bold 42px "Segoe UI", cursive, sans-serif';
+                ctx.shadowColor = '#0a3b2a';
+                ctx.shadowBlur = 20;
+                ctx.fillText('🌍 SORTED!', 160, 220);
+                ctx.shadowBlur = 0;
+                ctx.globalAlpha = 1.0;
+            } else if (selectedItemId !== null) {
+                // show hint
+                ctx.globalAlpha = 0.8;
+                ctx.fillStyle = '#faf0b0';
+                ctx.font = 'bold 20px sans-serif';
+                ctx.fillText('👉 now click correct bin', 230, 70);
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        // ----- handle click on canvas: select a trash item (if any) -----
+        function handleCanvasClick(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            const mouseY = (e.clientY - rect.top) * scaleY;
+
+            // find closest trash within 36px
+            let bestDist = 40; // threshold
+            let bestItem = null;
+            for (let item of trashItems) {
+                const dx = mouseX - item.x;
+                const dy = mouseY - item.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestItem = item;
+                }
+            }
+
+            if (bestItem) {
+                // select this item (toggle if same?)
+                if (selectedItemId === bestItem.id) {
+                    // deselect if clicking same (optional)
+                    selectedItemId = null;
+                } else {
+                    selectedItemId = bestItem.id;
+                }
+            } else {
+                // click on empty space deselects
+                selectedItemId = null;
+            }
+            drawScene();
+        }
+
+        // ----- handle bin click: recycle or landfill -----
+        function handleBinClick(binType) {
+            if (selectedItemId === null) {
+                alert('👆 First click on a piece of trash to select it!');
+                return;
+            }
+
+            // find the selected item in array
+            const index = trashItems.findIndex(item => item.id === selectedItemId);
+            if (index === -1) {
+                // already removed? weird
+                selectedItemId = null;
+                drawScene();
+                return;
+            }
+
+            const item = trashItems[index];
+            const correct = (binType === 'recycle' && item.category === 'recycle') ||
+                            (binType === 'landfill' && item.category === 'landfill');
+
+            if (correct) {
+                // increase appropriate score
+                if (item.category === 'recycle') scoreRecycle++;
+                else scoreLandfill++;
+
+                // remove item from array
+                trashItems.splice(index, 1);
+                selectedItemId = null;
+                updateCounters();
+                drawScene();
+            } else {
+                // wrong bin: feedback + deselect (or keep selected? we deselect and warn)
+                alert(`❌ Wrong bin! That belongs to ${item.category === 'recycle' ? 'RECYCLE' : 'LANDFILL'}. Try again.`);
+                selectedItemId = null; // deselect to force reselect (educational)
+                drawScene();
+            }
+        }
+
+        // ----- reset -----
+        function resetButtonHandler() {
+            resetGame();
+            drawScene();
+        }
+
+        // ----- initialise -----
+        resetGame();
+        drawScene();
+
+        // event listeners
+        canvas.addEventListener('click', handleCanvasClick);
+        document.getElementById('recycleBin').addEventListener('click', () => handleBinClick('recycle'));
+        document.getElementById('landfillBin').addEventListener('click', () => handleBinClick('landfill'));
+        document.getElementById('resetBtn').addEventListener('click', resetButtonHandler);
+
+        // redraw on resize just in case
+        window.addEventListener('resize', () => drawScene());
+    })();
+</script>
+</body>
+</html>

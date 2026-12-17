@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Glow Pong Arena - First to 30 Wins</title>
+
+<style>
+  body{
+    margin:0;
+    overflow:hidden;
+    background:#0a0a0a;
+    font-family:Arial, sans-serif;
+    text-align:center;
+    color:white;
+  }
+
+  canvas{
+    display:block;
+    margin:20px auto;
+    border:8px solid white;
+    border-radius:20px;
+    box-shadow:0 0 20px #00ff99, 0 0 50px #00ff99;
+  }
+</style>
+</head>
+
+<body>
+
+<h1>Glow Pong Arena</h1>
+<p>Player 1: W/S | Player 2: Arrow Keys</p>
+<p>First to 30 Wins</p>
+
+<canvas id="gameCanvas" width="1000" height="550"></canvas>
+
+<script>
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const paddleWidth = 18;
+const paddleHeight = 110;
+
+let player1Y = 220;
+let player2Y = 220;
+
+let paddleSpeed = 8;
+
+let ballX = canvas.width / 2;
+let ballY = canvas.height / 2;
+
+let ballRadius = 12;
+
+let ballSpeedX = 6;
+let ballSpeedY = 4;
+
+let player1Score = 0;
+let player2Score = 0;
+
+let gameOver = false;
+let winner = "";
+
+let keys = {};
+
+document.addEventListener("keydown", e => keys[e.key] = true);
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+/*
+=========================================
+WARNING BEFORE REFRESH / LEAVE
+=========================================
+*/
+window.addEventListener("beforeunload", function (e) {
+  if(!gameOver){
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+
+function movePlayers(){
+
+  if(keys["w"] && player1Y > 0) player1Y -= paddleSpeed;
+  if(keys["s"] && player1Y + paddleHeight < canvas.height) player1Y += paddleSpeed;
+
+  if(keys["ArrowUp"] && player2Y > 0) player2Y -= paddleSpeed;
+  if(keys["ArrowDown"] && player2Y + paddleHeight < canvas.height) player2Y += paddleSpeed;
+
+}
+
+function drawTable(){
+
+  ctx.fillStyle = "#006b3c";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  ctx.strokeStyle = "white";
+  ctx.lineWidth = 4;
+
+  ctx.beginPath();
+  ctx.moveTo(canvas.width/2,0);
+  ctx.lineTo(canvas.width/2,canvas.height);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(canvas.width/2,canvas.height/2,80,0,Math.PI*2);
+  ctx.stroke();
+
+  ctx.lineWidth = 8;
+  ctx.strokeRect(0,0,canvas.width,canvas.height);
+}
+
+function drawPaddle(x,y,color){
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 20;
+  ctx.fillRect(x,y,paddleWidth,paddleHeight);
+  ctx.shadowBlur = 0;
+}
+
+function drawBall(){
+  ctx.shadowColor = "white";
+  ctx.shadowBlur = 35;
+  ctx.fillStyle = "white";
+  ctx.beginPath();
+  ctx.arc(ballX,ballY,ballRadius,0,Math.PI*2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function drawScore(){
+  ctx.fillStyle="white";
+  ctx.font="40px Arial";
+  ctx.fillText(player1Score,canvas.width/4,60);
+  ctx.fillText(player2Score,canvas.width*3/4,60);
+}
+
+/*
+=========================================
+RESET BALL (SLOWER SPEED INCREASE)
+=========================================
+*/
+function resetBall(){
+
+  ballX = canvas.width/2;
+  ballY = canvas.height/2;
+
+  ballSpeedX = -ballSpeedX;
+
+  // VERY SMALL SPEED INCREASE
+  ballSpeedX *= 1.01;
+  ballSpeedY *= 1.01;
+
+}
+
+function checkWinner(){
+
+  if(player1Score >= 30){
+    gameOver = true;
+    winner = "PLAYER 1 WINS!";
+  }
+
+  if(player2Score >= 30){
+    gameOver = true;
+    winner = "PLAYER 2 WINS!";
+  }
+}
+
+function update(){
+
+  if(gameOver) return;
+
+  movePlayers();
+
+  ballX += ballSpeedX;
+  ballY += ballSpeedY;
+
+  if(ballY + ballRadius > canvas.height || ballY - ballRadius < 0){
+    ballSpeedY = -ballSpeedY;
+  }
+
+  let player1 = { x:0, y:player1Y, width:paddleWidth, height:paddleHeight };
+  let player2 = { x:canvas.width-paddleWidth, y:player2Y, width:paddleWidth, height:paddleHeight };
+
+  let currentPaddle = (ballX < canvas.width/2) ? player1 : player2;
+
+  if(
+    ballX - ballRadius < currentPaddle.x + currentPaddle.width &&
+    ballX + ballRadius > currentPaddle.x &&
+    ballY - ballRadius < currentPaddle.y + currentPaddle.height &&
+    ballY + ballRadius > currentPaddle.y
+  ){
+    let collidePoint = ballY - (currentPaddle.y + paddleHeight/2);
+    collidePoint = collidePoint / (paddleHeight/2);
+
+    ballSpeedY = collidePoint * 7;
+    ballSpeedX = -ballSpeedX;
+  }
+
+  if(ballX - ballRadius < 0){
+    player2Score++;
+    resetBall();
+  }
+
+  if(ballX + ballRadius > canvas.width){
+    player1Score++;
+    resetBall();
+  }
+
+  checkWinner();
+}
+
+function drawWinner(){
+
+  ctx.fillStyle="rgba(0,0,0,0.7)";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  ctx.fillStyle="white";
+  ctx.font="60px Arial";
+  ctx.fillText(winner,canvas.width/2-220,canvas.height/2);
+
+  ctx.font="30px Arial";
+  ctx.fillText("Game Over!",canvas.width/2-120,canvas.height/2+60);
+}
+
+function render(){
+
+  drawTable();
+  drawScore();
+  drawPaddle(0,player1Y,"#00ff99");
+  drawPaddle(canvas.width-paddleWidth,player2Y,"#ff4444");
+  drawBall();
+
+  if(gameOver){
+    drawWinner();
+  }
+}
+
+function gameLoop(){
+  update();
+  render();
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+
+</script>
+
+</body>
+</html>

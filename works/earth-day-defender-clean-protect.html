@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌍 Earth Day Defender | Clean & Protect</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(145deg, #0a2f1f 0%, #1a4f2a 100%);
+            font-family: 'Segoe UI', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        
+        #game-container {
+            width: 1100px;
+            max-width: 100%;
+            background: #2d5a3a;
+            border-radius: 32px;
+            padding: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+            border: 4px solid #8bc34a;
+        }
+        
+        #header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 16px 16px 16px;
+            color: white;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        
+        #title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        #title h1 {
+            font-size: 28px;
+            margin: 0;
+            text-shadow: 3px 3px 0 #1b5e20;
+            letter-spacing: 1px;
+        }
+        
+        #earth-badge {
+            background: #4caf50;
+            padding: 8px 16px;
+            border-radius: 40px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: bold;
+            border: 2px solid #ffd700;
+            box-shadow: 0 4px 0 #2e7d32;
+        }
+        
+        #stats {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .stat-card {
+            background: rgba(0,0,0,0.3);
+            padding: 8px 16px;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            backdrop-filter: blur(5px);
+            border: 1px solid #8bc34a;
+        }
+        
+        .stat-icon {
+            font-size: 24px;
+        }
+        
+        .stat-value {
+            font-weight: bold;
+            font-size: 20px;
+            color: #ffd700;
+        }
+        
+        #canvas-wrapper {
+            position: relative;
+            width: 100%;
+            background: #87CEEB;
+            border-radius: 24px;
+            overflow: hidden;
+            border: 4px solid #8bc34a;
+            box-shadow: inset 0 0 20px rgba(255,255,255,0.5);
+        }
+        
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            cursor: crosshair;
+            background: linear-gradient(180deg, #87CEEB 0%, #98D8E8 40%, #5F9F6F 100%);
+        }
+        
+        #eco-bar-container {
+            position: absolute;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            background: rgba(0,0,0,0.6);
+            padding: 10px 20px;
+            border-radius: 40px;
+            backdrop-filter: blur(5px);
+            border: 2px solid #4caf50;
+            z-index: 10;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        
+        .eco-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: white;
+            min-width: 140px;
+        }
+        
+        .eco-label {
+            font-size: 14px;
+            width: 70px;
+        }
+        
+        .eco-bar-bg {
+            flex: 1;
+            height: 12px;
+            background: #2a3a2a;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid #4caf50;
+        }
+        
+        .eco-bar-fill {
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        #forest-fill { background: #4caf50; }
+        #water-fill { background: #2196f3; }
+        #bio-fill { background: #ffc107; }
+        
+        #message-area {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(46, 125, 50, 0.95);
+            color: white;
+            padding: 12px 32px;
+            border-radius: 40px;
+            font-size: 18px;
+            font-weight: bold;
+            border: 2px solid #ffd700;
+            box-shadow: 0 4px 0 #1b5e20;
+            z-index: 20;
+            opacity: 0;
+            transition: opacity 0.3s;
+            white-space: nowrap;
+        }
+        
+        #controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 8px 0 8px;
+            color: white;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        
+        .key-hint {
+            display: flex;
+            gap: 16px;
+            background: rgba(0,0,0,0.3);
+            padding: 8px 16px;
+            border-radius: 30px;
+        }
+        
+        kbd {
+            background: #2d2d2d;
+            border-radius: 6px;
+            padding: 4px 10px;
+            color: #ffd700;
+            font-weight: bold;
+            border: 1px solid #8bc34a;
+            box-shadow: 0 2px 0 #000;
+        }
+        
+        #restart-btn {
+            background: #ffd700;
+            border: none;
+            color: #1b5e20;
+            font-weight: bold;
+            padding: 8px 24px;
+            border-radius: 30px;
+            font-size: 16px;
+            cursor: pointer;
+            border-bottom: 4px solid #b8860b;
+            transition: 0.1s;
+        }
+        
+        #restart-btn:active {
+            border-bottom-width: 1px;
+            transform: translateY(3px);
+        }
+        
+        #game-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            border-radius: 24px;
+        }
+        
+        #game-result {
+            background: #2d5a3a;
+            padding: 40px;
+            border-radius: 60px;
+            text-align: center;
+            color: white;
+            border: 4px solid #ffd700;
+            max-width: 90%;
+        }
+        
+        #result-title {
+            font-size: 36px;
+            margin-bottom: 16px;
+            font-weight: bold;
+        }
+        
+        #result-stats {
+            font-size: 20px;
+            margin: 20px 0;
+            line-height: 1.6;
+        }
+        
+        #result-stats span {
+            color: #ffd700;
+            font-weight: bold;
+        }
+        
+        #play-again {
+            background: #4caf50;
+            color: white;
+            border: none;
+            font-size: 20px;
+            font-weight: bold;
+            padding: 12px 40px;
+            border-radius: 40px;
+            cursor: pointer;
+            border-bottom: 4px solid #1b5e20;
+            transition: 0.1s;
+        }
+        
+        #play-again:active {
+            border-bottom-width: 1px;
+            transform: translateY(3px);
+        }
+        
+        @media (max-width: 700px) {
+            #eco-bar-container {
+                flex-direction: column;
+                gap: 6px;
+                padding: 10px;
+            }
+            .eco-item {
+                min-width: 120px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="header">
+            <div id="title">
+                <div style="font-size: 40px;">🌍</div>
+                <h1>EARTH DEFENDER</h1>
+            </div>
+            <div id="earth-badge">
+                <span>🌱</span> APRIL 22 · EARTH DAY
+            </div>
+            <div id="stats">
+                <div class="stat-card">
+                    <span class="stat-icon">🎯</span>
+                    <span class="stat-value" id="score-display">0/<span id="total-issues">60</span></span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-icon">⏱️</span>
+                    <span class="stat-value" id="timer-display">5:00</span>
+                </div>
+            </div>
+        </div>
+        
+        <div id="canvas-wrapper">
+            <canvas id="game-canvas" width="1000" height="600"></canvas>
+            
+            <div id="eco-bar-container">
+                <div class="eco-item">
+                    <span class="eco-label">🌲 FOREST</span>
+                    <div class="eco-bar-bg"><div id="forest-fill" class="eco-bar-fill"></div></div>
+                    <span id="forest-pct">0%</span>
+                </div>
+                <div class="eco-item">
+                    <span class="eco-label">💧 WATER</span>
+                    <div class="eco-bar-bg"><div id="water-fill" class="eco-bar-fill"></div></div>
+                    <span id="water-pct">0%</span>
+                </div>
+                <div class="eco-item">
+                    <span class="eco-label">🐝 WILDLIFE</span>
+                    <div class="eco-bar-bg"><div id="bio-fill" class="eco-bar-fill"></div></div>
+                    <span id="bio-pct">0%</span>
+                </div>
+            </div>
+            
+            <div id="message-area">🌱 Ecosystem restored!</div>
+            
+            <div id="game-overlay">
+                <div id="game-result">
+                    <div id="result-title">🎉 MISSION COMPLETE</div>
+                    <div id="result-stats"></div>
+                    <button id="play-again">PLAY AGAIN</button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="controls">
+            <div class="key-hint">
+                <kbd>←↑↓→</kbd> move
+                <kbd>SPACE</kbd> clean/repair
+                <kbd>SHIFT</kbd> speed
+            </div>
+            <button id="restart-btn">↻ RESTART</button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const canvas = document.getElementById('game-canvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Game state
+            let gameActive = true;
+            let score = 0;
+            const totalIssues = 60;
+            let timeLeft = 300; // 5 minutes in seconds
+            let timerInterval = null;
+            
+            // Player position
+            let player = {
+                x: 500,
+                y: 300,
+                radius: 20,
+                speed: 3,
+                boostMultiplier: 2
+            };
+            
+            // Environmental issues array
+            let issues = [];
+            
+            // Keyboard controls
+            const keys = {
+                ArrowLeft: false,
+                ArrowRight: false,
+                ArrowUp: false,
+                ArrowDown: false,
+                Shift: false,
+                Space: false
+            };
+            
+            // Stats
+            let forestHealth = 0;
+            let waterHealth = 0;
+            let wildlifeHealth = 0;
+            
+            // Message
+            let messageOpacity = 0;
+            let messageText = '';
+            let messageTimer = 0;
+            
+            // Initialize game
+            function init() {
+                gameActive = true;
+                score = 0;
+                timeLeft = 300;
+                player.x = 500;
+                player.y = 300;
+                
+                document.getElementById('score-display').textContent = `0/${totalIssues}`;
+                updateTimerDisplay();
+                
+                generateIssues();
+                updateEcoStats();
+                
+                document.getElementById('game-overlay').style.display = 'none';
+                
+                if (timerInterval) clearInterval(timerInterval);
+                timerInterval = setInterval(() => {
+                    if (!gameActive) return;
+                    
+                    timeLeft--;
+                    updateTimerDisplay();
+                    
+                    if (timeLeft <= 0) {
+                        timeLeft = 0;
+                        gameActive = false;
+                        showGameOver('⏰ TIME\'S UP', 'Better luck next time!');
+                    }
+                }, 1000);
+            }
+            
+            // Generate all environmental issues
+            function generateIssues() {
+                issues = [];
+                const types = ['deforestation', 'pollution', 'waste'];
+                
+                for (let i = 0; i < totalIssues; i++) {
+                    const type = types[Math.floor(Math.random() * types.length)];
+                    
+                    // Position with padding from edges and player start
+                    let x, y;
+                    do {
+                        x = 60 + Math.random() * (canvas.width - 120);
+                        y = 60 + Math.random() * (canvas.height - 120);
+                    } while (Math.hypot(x - player.x, y - player.y) < 100);
+                    
+                    issues.push({
+                        id: i,
+                        type: type,
+                        x: x,
+                        y: y,
+                        radius: 25,
+                        active: true,
+                        pulsePhase: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+            
+            // Update timer display
+            function updateTimerDisplay() {
+                const mins = Math.floor(timeLeft / 60);
+                const secs = timeLeft % 60;
+                document.getElementById('timer-display').textContent = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            }
+            
+            // Update eco statistics
+            function updateEcoStats() {
+                const deforested = issues.filter(i => !i.active && i.type === 'deforestation').length;
+                const polluted = issues.filter(i => !i.active && i.type === 'pollution').length;
+                const wasted = issues.filter(i => !i.active && i.type === 'waste').length;
+                
+                forestHealth = Math.round((deforested / 20) * 100);
+                waterHealth = Math.round((polluted / 20) * 100);
+                wildlifeHealth = Math.round((wasted / 20) * 100);
+                
+                document.getElementById('forest-fill').style.width = forestHealth + '%';
+                document.getElementById('water-fill').style.width = waterHealth + '%';
+                document.getElementById('bio-fill').style.width = wildlifeHealth + '%';
+                
+                document.getElementById('forest-pct').textContent = forestHealth + '%';
+                document.getElementById('water-pct').textContent = waterHealth + '%';
+                document.getElementById('bio-pct').textContent = wildlifeHealth + '%';
+            }
+            
+            // Show message
+            function showMessage(text) {
+                messageText = text;
+                messageOpacity = 1;
+                messageTimer = 60; // Show for ~1 second at 60fps
+                
+                const msgEl = document.getElementById('message-area');
+                msgEl.style.opacity = '1';
+                msgEl.textContent = text;
+            }
+            
+            // Show game over screen
+            function showGameOver(title, message) {
+                gameActive = false;
+                clearInterval(timerInterval);
+                
+                const overlay = document.getElementById('game-overlay');
+                const resultTitle = document.getElementById('result-title');
+                const resultStats = document.getElementById('result-stats');
+                
+                resultTitle.textContent = title;
+                resultStats.innerHTML = `
+                    Issues fixed: <span>${score}/${totalIssues}</span><br>
+                    Forest: <span>${forestHealth}%</span><br>
+                    Water: <span>${waterHealth}%</span><br>
+                    Wildlife: <span>${wildlifeHealth}%</span>
+                `;
+                
+                overlay.style.display = 'flex';
+            }
+            
+            // Check win condition
+            function checkWinCondition() {
+                if (score >= totalIssues) {
+                    gameActive = false;
+                    clearInterval(timerInterval);
+                    showGameOver('🌍 EARTH RESTORED!', 'You saved the planet!');
+                }
+            }
+            
+            // Handle repair action
+            function repairIssue() {
+                if (!gameActive) return;
+                
+                // Find closest active issue within repair range
+                let closestIssue = null;
+                let closestDist = 80; // Repair range
+                
+                for (let issue of issues) {
+                    if (!issue.active) continue;
+                    
+                    const dist = Math.hypot(player.x - issue.x, player.y - issue.y);
+                    if (dist < closestDist) {
+                        closestDist = dist;
+                        closestIssue = issue;
+                    }
+                }
+                
+                if (closestIssue) {
+                    // Repair the issue
+                    closestIssue.active = false;
+                    score++;
+                    
+                    document.getElementById('score-display').textContent = `${score}/${totalIssues}`;
+                    
+                    // Show appropriate message
+                    const messages = {
+                        deforestation: '🌲 Reforested area!',
+                        pollution: '💧 Water purified!',
+                        waste: '♻️ Waste cleaned up!'
+                    };
+                    showMessage(messages[closestIssue.type]);
+                    
+                    updateEcoStats();
+                    checkWinCondition();
+                }
+            }
+            
+            // Keyboard event handlers
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    if (!keys.Space) {
+                        keys.Space = true;
+                        repairIssue();
+                    }
+                } else if (e.key in keys) {
+                    e.preventDefault();
+                    keys[e.key] = true;
+                } else if (e.key === 'Shift') {
+                    keys.Shift = true;
+                }
+            });
+            
+            window.addEventListener('keyup', (e) => {
+                if (e.code === 'Space') {
+                    keys.Space = false;
+                } else if (e.key in keys) {
+                    keys[e.key] = false;
+                } else if (e.key === 'Shift') {
+                    keys.Shift = false;
+                }
+            });
+            
+            // Mouse click repair
+            canvas.addEventListener('click', (e) => {
+                e.preventDefault();
+                repairIssue();
+            });
+            
+            // Touch repair for mobile
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                repairIssue();
+            });
+            
+            // Update player position based on keys
+            function updatePlayer() {
+                if (!gameActive) return;
+                
+                const speed = keys.Shift ? player.speed * player.boostMultiplier : player.speed;
+                let dx = 0, dy = 0;
+                
+                if (keys.ArrowLeft) dx -= 1;
+                if (keys.ArrowRight) dx += 1;
+                if (keys.ArrowUp) dy -= 1;
+                if (keys.ArrowDown) dy += 1;
+                
+                if (dx !== 0 || dy !== 0) {
+                    const length = Math.sqrt(dx*dx + dy*dy);
+                    dx = dx / length * speed;
+                    dy = dy / length * speed;
+                    
+                    player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x + dx));
+                    player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y + dy));
+                }
+            }
+            
+            // Drawing functions
+            function drawBackground() {
+                // Sky gradient
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.6);
+                skyGrad.addColorStop(0, '#87CEEB');
+                skyGrad.addColorStop(1, '#B0E0E6');
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, canvas.width, canvas.height * 0.6);
+                
+                // Ground
+                const groundGrad = ctx.createLinearGradient(0, canvas.height * 0.5, 0, canvas.height);
+                groundGrad.addColorStop(0, '#5F9F6F');
+                groundGrad.addColorStop(1, '#3D6B4A');
+                ctx.fillStyle = groundGrad;
+                ctx.fillRect(0, canvas.height * 0.5, canvas.width, canvas.height * 0.5);
+                
+                // Simple trees (decorative)
+                ctx.fillStyle = '#4CAF50';
+                for (let i = 0; i < 12; i++) {
+                    const x = (i * 85) % canvas.width;
+                    ctx.beginPath();
+                    ctx.moveTo(x, canvas.height - 40);
+                    ctx.lineTo(x - 15, canvas.height - 20);
+                    ctx.lineTo(x + 15, canvas.height - 20);
+                    ctx.fillStyle = '#2E7D32';
+                    ctx.fill();
+                }
+            }
+            
+            function drawPlayer() {
+                // Drone body
+                ctx.shadowColor = '#4CAF50';
+                ctx.shadowBlur = 20;
+                
+                // Main body
+                ctx.fillStyle = '#4CAF50';
+                ctx.beginPath();
+                ctx.ellipse(player.x, player.y, player.radius, player.radius * 0.7, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Rotors
+                ctx.fillStyle = '#81C784';
+                ctx.fillRect(player.x - 35, player.y - 10, 20, 20);
+                ctx.fillRect(player.x + 15, player.y - 10, 20, 20);
+                ctx.fillRect(player.x - 10, player.y - 30, 20, 20);
+                ctx.fillRect(player.x - 10, player.y + 10, 20, 20);
+                
+                // Center
+                ctx.fillStyle = '#FFD700';
+                ctx.beginPath();
+                ctx.arc(player.x, player.y, 8, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.shadowBlur = 0;
+            }
+            
+            function drawIssues() {
+                for (let issue of issues) {
+                    if (!issue.active) continue;
+                    
+                    const pulse = Math.sin(Date.now() * 0.005 + issue.pulsePhase) * 0.2 + 0.8;
+                    
+                    ctx.shadowColor = issue.type === 'deforestation' ? '#FF4444' : 
+                                     issue.type === 'pollution' ? '#8B4513' : '#4A4A4A';
+                    ctx.shadowBlur = 15 * pulse;
+                    
+                    // Draw issue based on type
+                    if (issue.type === 'deforestation') {
+                        // Stump
+                        ctx.fillStyle = '#8B4513';
+                        ctx.beginPath();
+                        ctx.rect(issue.x - 15, issue.y - 10, 30, 20);
+                        ctx.fill();
+                        
+                        // Red X
+                        ctx.strokeStyle = '#FF4444';
+                        ctx.lineWidth = 4;
+                        ctx.beginPath();
+                        ctx.moveTo(issue.x - 20, issue.y - 25);
+                        ctx.lineTo(issue.x + 20, issue.y + 15);
+                        ctx.moveTo(issue.x + 20, issue.y - 25);
+                        ctx.lineTo(issue.x - 20, issue.y + 15);
+                        ctx.stroke();
+                        
+                    } else if (issue.type === 'pollution') {
+                        // Brown puddle
+                        ctx.fillStyle = '#8B4513';
+                        ctx.beginPath();
+                        ctx.ellipse(issue.x, issue.y, 25, 15, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        
+                        // Bubbles
+                        ctx.fillStyle = '#A0522D';
+                        for (let i = 0; i < 3; i++) {
+                            ctx.beginPath();
+                            ctx.arc(issue.x - 10 + i*10, issue.y - 5, 4, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                        
+                    } else if (issue.type === 'waste') {
+                        // Trash pile
+                        ctx.fillStyle = '#4A4A4A';
+                        ctx.fillRect(issue.x - 20, issue.y - 15, 15, 30);
+                        ctx.fillRect(issue.x + 5, issue.y - 20, 15, 30);
+                        ctx.fillStyle = '#6B8E23';
+                        ctx.fillRect(issue.x - 10, issue.y - 25, 20, 10);
+                        
+                        // Cans
+                        ctx.fillStyle = '#CD853F';
+                        ctx.fillRect(issue.x - 25, issue.y + 5, 12, 15);
+                        ctx.fillRect(issue.x + 13, issue.y + 5, 12, 15);
+                    }
+                    
+                    // Warning ring
+                    ctx.strokeStyle = '#FFD700';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(issue.x, issue.y, 35, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                
+                ctx.shadowBlur = 0;
+            }
+            
+            function drawRepairRange() {
+                ctx.strokeStyle = '#4CAF50';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 10]);
+                ctx.beginPath();
+                ctx.arc(player.x, player.y, 80, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+            
+            function drawFloatingText() {
+                if (messageOpacity > 0) {
+                    ctx.font = 'bold 24px "Segoe UI"';
+                    ctx.fillStyle = `rgba(255, 255, 255, ${messageOpacity})`;
+                    ctx.strokeStyle = `rgba(0, 0, 0, ${messageOpacity})`;
+                    ctx.lineWidth = 3;
+                    ctx.textAlign = 'center';
+                    
+                    ctx.strokeText(messageText, canvas.width/2, 100);
+                    ctx.fillText(messageText, canvas.width/2, 100);
+                    
+                    messageOpacity -= 0.02;
+                }
+            }
+            
+            // Main animation loop
+            function animate() {
+                // Clear canvas
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // Draw game elements
+                drawBackground();
+                drawIssues();
+                drawRepairRange();
+                drawPlayer();
+                drawFloatingText();
+                
+                // Update
+                updatePlayer();
+                
+                requestAnimationFrame(animate);
+            }
+            
+            // Restart game
+            function restartGame() {
+                init();
+            }
+            
+            // Event listeners for buttons
+            document.getElementById('restart-btn').addEventListener('click', restartGame);
+            document.getElementById('play-again').addEventListener('click', () => {
+                document.getElementById('game-overlay').style.display = 'none';
+                restartGame();
+            });
+            
+            // Prevent context menu on canvas
+            canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+            
+            // Start the game
+            init();
+            animate();
+        })();
+    </script>
+</body>
+</html>

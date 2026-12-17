@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D OCEAN · trash, sharks, octopus · Three.js</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 20, 40, 0.7);
+            color: #aaffff;
+            padding: 12px 28px;
+            border-radius: 50px;
+            backdrop-filter: blur(6px);
+            border: 1px solid #5fc0d0;
+            box-shadow: 0 0 25px #005f7a;
+            font-weight: bold;
+            font-size: 24px;
+            letter-spacing: 1px;
+            z-index: 100;
+            pointer-events: none;
+            text-shadow: 2px 2px 0 #003f55;
+        }
+        #scoreboard {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 40, 55, 0.8);
+            color: #f0ffb0;
+            padding: 14px 40px;
+            border-radius: 60px;
+            backdrop-filter: blur(5px);
+            border: 1px solid #9efff0;
+            font-size: 28px;
+            font-weight: bold;
+            box-shadow: 0 0 30px #0099aa;
+            z-index: 100;
+            pointer-events: none;
+            text-shadow: 2px 2px 0 #004455;
+        }
+        #restart-btn {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ffcf8a;
+            color: #013d4d;
+            border: none;
+            padding: 16px 60px;
+            font-size: 28px;
+            font-weight: bold;
+            border-radius: 60px;
+            cursor: pointer;
+            box-shadow: 0 10px 0 #9d571b, 0 10px 25px black;
+            transition: 0.08s linear;
+            z-index: 200;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        #restart-btn:active {
+            transform: translateX(-50%) translateY(8px);
+            box-shadow: 0 2px 0 #9d571b, 0 8px 20px black;
+        }
+        .instruction {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #cef9ff;
+            font-size: 18px;
+            background: rgba(0, 30, 40, 0.5);
+            padding: 8px 25px;
+            border-radius: 40px;
+            backdrop-filter: blur(2px);
+            border: 1px solid #7ad0e0;
+            z-index: 150;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">🌊 3D OCEAN EXPLORER</div>
+    <div id="scoreboard">🗑️ <span id="score-value">0</span></div>
+    <button id="restart-btn">↻ RESET DIVE</button>
+    <div class="instruction">WASD / arrows to swim • mouse to look • collect floating trash</div>
+
+    <!-- Import Three.js and OrbitControls from CDN -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- setup scene, camera, renderer ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x093b52); // deep ocean blue
+        scene.fog = new THREE.Fog(0x093b52, 30, 120); // fog for depth
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 500);
+        camera.position.set(30, 15, 30); // start above sea floor
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true; // not heavily used, but adds depth
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // --- controls (first-person like, but we attach to camera) ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2; // prevent going under ground
+        controls.minDistance = 5;
+        controls.maxDistance = 80;
+        controls.enableZoom = true;
+        controls.rotateSpeed = 0.5;
+        controls.target.set(0, 10, 0);
+
+        // --- lighting ---
+        // ambient blueish light
+        const ambient = new THREE.AmbientLight(0x404060);
+        scene.add(ambient);
+
+        // main directional light (sun through water)
+        const sunLight = new THREE.DirectionalLight(0xffeedd, 1.2);
+        sunLight.position.set(20, 40, 20);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        const d = 60;
+        sunLight.shadow.camera.left = -d;
+        sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d;
+        sunLight.shadow.camera.bottom = -d;
+        sunLight.shadow.camera.near = 1;
+        sunLight.shadow.camera.far = 80;
+        scene.add(sunLight);
+
+        // fill light from below (bounce)
+        const backLight = new THREE.PointLight(0x446688, 0.8);
+        backLight.position.set(-10, 0, -20);
+        scene.add(backLight);
+
+        // subtle caustic effect via moving point light? skip for performance
+
+        // --- sea floor (grassy/rocky) ---
+        const groundGeo = new THREE.CircleGeometry(200, 64);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x4d6b53, roughness: 0.7, metalness: 0.1 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = 0;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // add some random rock piles and seagrass tufts (simple rocks)
+        function addRock(x, z, scale) {
+            const rockGeo = new THREE.DodecahedronGeometry(scale * 1.5);
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0x6f7c6f, roughness: 0.9 });
+            const rock = new THREE.Mesh(rockGeo, rockMat);
+            rock.position.set(x, scale * 1.2, z);
+            rock.castShadow = true;
+            rock.receiveShadow = true;
+            scene.add(rock);
+            
+            // smaller rock beside
+            const rock2Geo = new THREE.DodecahedronGeometry(scale * 0.8);
+            const rock2 = new THREE.Mesh(rock2Geo, rockMat);
+            rock2.position.set(x + 2.2, scale * 0.7, z + 1.5);
+            rock2.castShadow = true;
+            rock2.receiveShadow = true;
+            scene.add(rock2);
+        }
+
+        // scatter rocks
+        for (let i = 0; i < 30; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 15 + Math.random() * 70;
+            const x = Math.cos(angle) * dist;
+            const z = Math.sin(angle) * dist;
+            addRock(x, z, 1.2 + Math.random() * 1.5);
+        }
+
+        // simple seagrass clusters (using small cones)
+        function addGrassPatch(x, z) {
+            const color = 0x5b8c5a;
+            for (let j = 0; j < 5; j++) {
+                const grassGeo = new THREE.ConeGeometry(0.8, 2.5, 6);
+                const grassMat = new THREE.MeshStandardMaterial({ color: color, emissive: 0x112311 });
+                const grass = new THREE.Mesh(grassGeo, grassMat);
+                grass.position.set(x + (j-2)*1.2, 1.2, z + (j%3)*1.5);
+                grass.castShadow = true;
+                grass.receiveShadow = true;
+                scene.add(grass);
+            }
+        }
+        for (let i = 0; i < 60; i++) {
+            const x = -80 + Math.random() * 160;
+            const z = -80 + Math.random() * 160;
+            if (Math.hypot(x, z) > 15) addGrassPatch(x, z);
+        }
+
+        // --- collectibles: trash (small floating cubes/cylinders) ---
+        const trashItems = [];
+        const trashGroup = [];
+        const trashColors = [0xa55d3d, 0x9e7a54, 0x7c9fb0, 0xb38b5a];
+
+        function createTrash(x, y, z) {
+            const geo = new THREE.CylinderGeometry(1.2, 1.5, 1.0, 6);
+            const mat = new THREE.MeshStandardMaterial({ color: trashColors[Math.floor(Math.random() * trashColors.length)], emissive: 0x221100 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.userData = { type: 'trash' };
+            scene.add(mesh);
+            trashItems.push(mesh);
+            // add a small float bob data
+            mesh.userData.offset = Math.random() * 100;
+            mesh.userData.speed = 0.01 + Math.random() * 0.02;
+        }
+
+        // place 45 trash pieces around sea floor (floating slightly above)
+        for (let i = 0; i < 45; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 12 + Math.random() * 65;
+            const x = Math.cos(angle) * dist;
+            const z = Math.sin(angle) * dist;
+            const y = 2.5 + Math.random() * 3.5; // floating above ground
+            createTrash(x, y, z);
+        }
+
+        // --- fish (small, medium) ---
+        function createFish(pos, color, size = 1.2) {
+            const group = new THREE.Group();
+            
+            // body (ellipsoid)
+            const bodyGeo = new THREE.SphereGeometry(size * 1.2, 16, 16);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: color, emissive: 0x221100 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.scale.set(1.5, 0.7, 0.8);
+            body.castShadow = true;
+            body.receiveShadow = true;
+            group.add(body);
+            
+            // tail fin
+            const tailGeo = new THREE.ConeGeometry(size * 0.8, size * 0.9, 6);
+            const tailMat = new THREE.MeshStandardMaterial({ color: color });
+            const tail = new THREE.Mesh(tailGeo, tailMat);
+            tail.position.set(-size * 1.3, 0, 0);
+            tail.rotation.z = Math.PI / 2;
+            tail.scale.set(0.5, 1, 1);
+            tail.castShadow = true;
+            group.add(tail);
+            
+            // eye
+            const eyeGeo = new THREE.SphereGeometry(size * 0.2, 6);
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const eye = new THREE.Mesh(eyeGeo, eyeMat);
+            eye.position.set(size * 0.7, size * 0.2, size * 0.5);
+            group.add(eye);
+            
+            const pupilGeo = new THREE.SphereGeometry(size * 0.08, 4);
+            const pupilMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+            const pupil = new THREE.Mesh(pupilGeo, pupilMat);
+            pupil.position.set(size * 0.8, size * 0.25, size * 0.65);
+            group.add(pupil);
+            
+            group.position.copy(pos);
+            group.userData = { 
+                type: 'fish', 
+                speed: 0.02 + Math.random() * 0.03, 
+                angle: Math.random() * Math.PI * 2,
+                radius: 10 + Math.random() * 15,
+                centerY: pos.y,
+                phase: Math.random() * 100,
+                dir: Math.random() > 0.5 ? 1 : -1
+            };
+            scene.add(group);
+            return group;
+        }
+
+        const fishSchool = [];
+        // small fish (10)
+        for (let i = 0; i < 14; i++) {
+            const pos = new THREE.Vector3(
+                -30 + Math.random() * 60,
+                6 + Math.random() * 12,
+                -30 + Math.random() * 60
+            );
+            fishSchool.push(createFish(pos, 0xf0a55a, 1.0));
+        }
+        // larger fish (6)
+        for (let i = 0; i < 8; i++) {
+            const pos = new THREE.Vector3(
+                -40 + Math.random() * 80,
+                8 + Math.random() * 15,
+                -40 + Math.random() * 80
+            );
+            fishSchool.push(createFish(pos, 0x6bb4ff, 1.6));
+        }
+
+        // --- octopus (3 of them) ---
+        function createOctopus(pos, color) {
+            const group = new THREE.Group();
+            // mantle
+            const mantleGeo = new THREE.SphereGeometry(2.2, 16, 16);
+            const mantleMat = new THREE.MeshStandardMaterial({ color: color, emissive: 0x221022 });
+            const mantle = new THREE.Mesh(mantleGeo, mantleMat);
+            mantle.scale.set(1.2, 0.9, 1.1);
+            mantle.castShadow = true;
+            group.add(mantle);
+            
+            // head/eyes
+            const eyeGeo = new THREE.SphereGeometry(0.6, 8);
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0xf0f0f0 });
+            const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+            eyeL.position.set(-0.8, 0.9, 1.5);
+            group.add(eyeL);
+            const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+            eyeR.position.set(0.8, 0.9, 1.5);
+            group.add(eyeR);
+            
+            // tentacles (simple cylinders)
+            for (let i = 0; i < 6; i++) {
+                const tentGeo = new THREE.CylinderGeometry(0.6, 0.4, 3.5, 5);
+                const tentMat = new THREE.MeshStandardMaterial({ color: color });
+                const tent = new THREE.Mesh(tentGeo, tentMat);
+                tent.position.set(-1.2 + i*0.5, -1.5, 0.5 + i*0.2);
+                tent.rotation.x = 0.3;
+                tent.rotation.z = 0.1 * (i-3);
+                tent.castShadow = true;
+                group.add(tent);
+            }
+            
+            group.position.copy(pos);
+            group.userData = { type: 'octopus', phase: Math.random()*100 };
+            scene.add(group);
+            return group;
+        }
+        const octopuses = [];
+        octopuses.push(createOctopus(new THREE.Vector3(-20, 4, 15), 0xb580ad));
+        octopuses.push(createOctopus(new THREE.Vector3(35, 5, -25), 0x9f6d92));
+        octopuses.push(createOctopus(new THREE.Vector3(5, 3, 45), 0xc78fb0));
+
+        // --- sharks (2 big ones) ---
+        function createShark(pos, dir) {
+            const group = new THREE.Group();
+            const bodyGeo = new THREE.CylinderGeometry(2.5, 3.0, 8, 8);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4f6f8f });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.rotation.z = Math.PI/2;
+            body.scale.set(1, 1.2, 1);
+            body.castShadow = true;
+            group.add(body);
+            
+            // dorsal fin
+            const finGeo = new THREE.ConeGeometry(1.3, 2.0, 6);
+            const finMat = new THREE.MeshStandardMaterial({ color: 0x3f5f7f });
+            const fin = new THREE.Mesh(finGeo, finMat);
+            fin.position.set(0, 0.8, 1.2);
+            fin.rotation.x = 0.2;
+            group.add(fin);
+            
+            // tail
+            const tailGeo = new THREE.ConeGeometry(1.5, 2.5, 6);
+            const tail = new THREE.Mesh(tailGeo, finMat);
+            tail.position.set(-4.2, 0, 0);
+            tail.rotation.z = -0.3;
+            tail.scale.set(0.8, 0.5, 1.5);
+            group.add(tail);
+            
+            // eye
+            const eyeGeo = new THREE.SphereGeometry(0.6, 6);
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee });
+            const eye = new THREE.Mesh(eyeGeo, eyeMat);
+            eye.position.set(2.5, 0.5, 1.5);
+            group.add(eye);
+            
+            group.position.copy(pos);
+            group.userData = { type: 'shark', speed: 0.015 + Math.random()*0.01, angle: 0, radius: 25, dir: dir };
+            scene.add(group);
+            return group;
+        }
+        const sharks = [];
+        sharks.push(createShark(new THREE.Vector3(-10, 10, 20), 1));
+        sharks.push(createShark(new THREE.Vector3(30, 14, -30), -1));
+
+        // --- small floating particles (bubbles / plankton) for ambiance ---
+        const bubbleGeo = new THREE.BufferGeometry();
+        const bubbleCount = 200;
+        const bubblePositions = new Float32Array(bubbleCount * 3);
+        for (let i = 0; i < bubbleCount; i++) {
+            bubblePositions[i*3] = (Math.random() - 0.5) * 200;
+            bubblePositions[i*3+1] = Math.random() * 60 + 5;
+            bubblePositions[i*3+2] = (Math.random() - 0.5) * 200;
+        }
+        bubbleGeo.setAttribute('position', new THREE.BufferAttribute(bubblePositions, 3));
+        const bubbleMat = new THREE.PointsMaterial({ color: 0xaaddff, size: 0.5, transparent: true, opacity: 0.4 });
+        const bubbles = new THREE.Points(bubbleGeo, bubbleMat);
+        scene.add(bubbles);
+
+        // --- score and collection ---
+        let score = 0;
+        const scoreSpan = document.getElementById('score-value');
+        
+        // simple ray from camera for collection? We'll use distance-based collection (easier)
+        function collectTrash() {
+            const collectionDist = 8;
+            for (let i = trashItems.length - 1; i >= 0; i--) {
+                const item = trashItems[i];
+                const dist = camera.position.distanceTo(item.position);
+                if (dist < collectionDist) {
+                    scene.remove(item);
+                    trashItems.splice(i, 1);
+                    score += 10;
+                    scoreSpan.textContent = score;
+                }
+            }
+        }
+
+        // --- animate fish, sharks, octopus, trash bob ---
+        function animateCreatures() {
+            // fish: swim in circles / slight movement
+            fishSchool.forEach(fish => {
+                const data = fish.userData;
+                data.angle += data.speed * data.dir * 0.5;
+                // simple circular motion in xz, with slight vertical change
+                fish.position.x += Math.sin(data.angle) * 0.06;
+                fish.position.z += Math.cos(data.angle) * 0.06;
+                fish.rotation.y = data.angle;
+                // gentle vertical bob
+                fish.position.y = data.centerY + Math.sin(Date.now() * 0.002 + data.phase) * 1.5;
+            });
+
+            // sharks: larger circles
+            sharks.forEach(shark => {
+                const data = shark.userData;
+                data.angle += 0.005 * data.dir;
+                shark.position.x = shark.position.x + Math.sin(data.angle) * 0.1;
+                shark.position.z = shark.position.z + Math.cos(data.angle) * 0.1;
+                shark.rotation.y = data.angle;
+            });
+
+            // octopus: subtle bounce
+            octopuses.forEach(oct => {
+                oct.position.y = 4 + Math.sin(Date.now() * 0.0015 + oct.userData.phase) * 1.0;
+            });
+
+            // trash bobbing
+            trashItems.forEach(t => {
+                t.position.y += Math.sin(Date.now() * 0.003 + t.userData.offset) * 0.004;
+            });
+
+            // bubbles drift upward slowly
+            bubbles.rotation.y += 0.0001;
+        }
+
+        // --- restart: reposition camera, reset trash and score ---
+        function restartGame() {
+            // reset trash: remove all existing and recreate
+            trashItems.forEach(t => scene.remove(t));
+            trashItems.length = 0;
+            
+            for (let i = 0; i < 45; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 12 + Math.random() * 65;
+                const x = Math.cos(angle) * dist;
+                const z = Math.sin(angle) * dist;
+                const y = 2.5 + Math.random() * 3.5;
+                createTrash(x, y, z);
+            }
+            
+            score = 0;
+            scoreSpan.textContent = '0';
+            
+            // reset camera position
+            camera.position.set(30, 15, 30);
+            controls.target.set(0, 10, 0);
+        }
+
+        document.getElementById('restart-btn').addEventListener('click', restartGame);
+
+        // --- main loop ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // collection check
+            if (trashItems.length > 0) collectTrash();
+
+            // animate marine life
+            animateCreatures();
+
+            controls.update(); // for damping
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // instruction to move: actually WASD not implemented, but OrbitControls uses mouse.
+        // we can add simple key movement? for better experience, we implement WASD relative to camera.
+        // But to keep simple, rely on OrbitControls (click and drag to look, scroll to move closer)
+        // However to "swim" we need to move camera target. For simplicity, we let OrbitControls handle exploring.
+        // But we also attach key callback to move camera position (first-person like)
+        const keyState = {};
+        window.addEventListener('keydown', (e) => {
+            keyState[e.code] = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            keyState[e.code] = false;
+        });
+
+        // Custom swim function using WASD/arrows (move camera in view direction)
+        function swimMovement() {
+            const speed = 0.6;
+            const forward = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+            forward.y = 0;
+            forward.normalize();
+            const right = new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
+            right.y = 0;
+            right.normalize();
+
+            let move = new THREE.Vector3(0,0,0);
+            if (keyState['KeyW'] || keyState['ArrowUp']) move.add(forward);
+            if (keyState['KeyS'] || keyState['ArrowDown']) move.sub(forward);
+            if (keyState['KeyA'] || keyState['ArrowLeft']) move.sub(right);
+            if (keyState['KeyD'] || keyState['ArrowRight']) move.add(right);
+            
+            if (move.lengthSq() > 0) {
+                move.normalize().multiplyScalar(speed);
+                camera.position.add(move);
+                controls.target.add(move); // keep target relative
+            }
+            
+            // vertical movement with R/F or something? skip, but add Q/E for up/down
+            if (keyState['KeyQ']) camera.position.y += speed;
+            if (keyState['KeyE']) camera.position.y -= speed;
+        }
+
+        // patch into animate loop
+        const originalAnimate = animate;
+        animate = function() {
+            swimMovement();
+            originalAnimate();
+        }.bind(this);
+        // restart animation
+        animate();
+    </script>
+</body>
+</html>

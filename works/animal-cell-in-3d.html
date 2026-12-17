@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Animal cell in 3D</title>
+<style>
+:root{--bg:#fff7e0;--ink:#2a2418;--panel:rgba(255,255,255,.75);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1626;--ink:#f3ead2;--panel:rgba(40,30,55,.75)}}
+:root[data-theme="dark"]{--bg:#1b1626;--ink:#f3ead2;--panel:rgba(40,30,55,.75)}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.ui{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button{font:inherit;font-size:15px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--ink);background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid #9a00cc;outline-offset:2px}
+h1{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:16px;margin:0;font-size:22px;font-weight:normal}
+#tip{position:fixed;top:calc(40px + env(safe-area-inset-top,0px));left:16px;margin:0;font-size:14px;opacity:.75;max-width:70%}
+#hover{position:fixed;pointer-events:none;display:none;z-index:5;padding:5px 11px;border-radius:8px;border:1.5px solid var(--ink);background:var(--panel);color:var(--ink);font-size:15px;white-space:nowrap;backdrop-filter:blur(4px)}
+#name{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:16px;font-size:16px;text-align:right}
+</style>
+</head>
+<body>
+<h1>Animal cell</h1>
+<p id="tip">Drag to turn it, scroll or pinch to zoom, tap a part to name it.</p>
+<div id="name"></div>
+<div id="hover" role="tooltip"></div>
+<canvas id="c"></canvas>
+<div class="ui">
+<button id="spin" aria-pressed="true">Auto-spin</button>
+<button id="cut" aria-pressed="false">Cutaway</button>
+<button id="glass" aria-pressed="false">Hide membrane</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const cv=document.getElementById('c');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.localClippingEnabled=true;
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,50);
+S.add(new THREE.HemisphereLight(0xffffff,0x886644,.9));
+const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(3,4,5);S.add(dl);
+const world=new THREE.Group();S.add(world);
+const plane=new THREE.Plane(new THREE.Vector3(0,0,-1),0.0);plane.constant=99;
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.5},o));
+const names=new Map();
+const roots=new Map();
+function tag(o,n){o.traverse(x=>{if(x.isMesh){names.set(x,n);roots.set(x,o)}});return o}
+
+// membrane + cytoplasm
+const mem=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),M(0xf9d766,{transparent:true,opacity:.28,side:THREE.DoubleSide,clippingPlanes:[plane],depthWrite:false}));
+mem.scale.set(1,1.25,.9);world.add(tag(mem,'Cell membrane'));
+const rim=new THREE.Mesh(new THREE.SphereGeometry(1.004,48,32),new THREE.MeshBasicMaterial({color:0x444444,wireframe:true,transparent:true,opacity:.12,clippingPlanes:[plane]}));
+rim.scale.copy(mem.scale);world.add(rim);
+
+// nucleus
+const nuc=new THREE.Group();
+nuc.add(new THREE.Mesh(new THREE.SphereGeometry(.36,40,28),M(0x9a00cc,{transparent:true,opacity:.9})));
+const nu=new THREE.Mesh(new THREE.SphereGeometry(.11,24,18),M(0x330044));nu.position.set(-.04,-.02,.1);nuc.add(nu);
+nuc.position.set(0,.02,0);world.add(tag(nuc,'Nucleus (nucleolus inside)'));
+
+// vesicles
+const ves=[];
+[[-.62,.38,.1],[.52,-.35,.2],[.2,-.7,-.1]].forEach(p=>{
+ const g=new THREE.Group();
+ g.add(new THREE.Mesh(new THREE.SphereGeometry(.1,24,18),M(0xe87f0a)));
+ const r=new THREE.Mesh(new THREE.TorusGeometry(.1,.016,10,28),M(0x3a3010));g.add(r);
+ g.position.set(...p);g.userData.p=g.position.clone();ves.push(g);world.add(tag(g,'Lysosome / vesicle'));
+});
+
+// mitochondria
+const mito=[];
+[[.62,.1,.05,-.5],[-.66,-.1,-.05,.55],[-.05,-.4,.3,.35]].forEach(([x,y,z,a])=>{
+ const g=new THREE.Group();
+ const sh=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),M(0x8a5a10,{transparent:true,opacity:.55}));sh.scale.set(.2,.075,.075);g.add(sh);
+ for(let i=-3;i<=3;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.016,16),M(0xcc6a00));c.position.x=i*.05;c.rotation.z=Math.PI/2;c.scale.set(1,1,i%2?.8:1.3);g.add(c)}
+ g.position.set(x,y,z);g.rotation.z=a;g.userData={p:g.position.clone(),a};mito.push(g);world.add(tag(g,'Mitochondrion'));
+});
+
+// Golgi stacks (curved tubes above nucleus)
+const golgi=new THREE.Group();
+for(let i=0;i<6;i++){
+ const pts=[];for(let t=-1;t<=1.01;t+=.25){pts.push(new THREE.Vector3(t*(.5-i*.03),Math.cos(t*1.2)*.05+i*.055,-t*t*.12))}
+ golgi.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.017,8),M(0x5a4a15)));
+}
+golgi.position.set(0,.5,.05);golgi.rotation.x=-.2;world.add(tag(golgi,'Golgi apparatus'));
+
+// endoplasmic reticulum (folded tubes at the bottom)
+const er=new THREE.Group();
+[[-.5,-.7],[.55,-.7]].forEach(([x,y],k)=>{
+ for(let j=0;j<3;j++){const pts=[];for(let t=0;t<=1.01;t+=.1){pts.push(new THREE.Vector3(Math.sin(t*9+j)*.04*(1+j)+(k?-t:t)*.22*(k?-1:1),-t*.5+Math.sin(t*6+j)*.03,Math.cos(t*7+j)*.06+j*.04-.04))}
+ const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,.014,8),M(0x2a2410));m.position.set(x,y+.25,0);er.add(m)}
+});
+world.add(tag(er,'Endoplasmic reticulum'));
+
+// controls
+let rx=.25,ry=0,zoom=5.2,auto=true,vx=0,drag=false,lx=0,ly=0,moved=0;
+cv.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;moved=0;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lx,dy=e.clientY-ly;moved+=Math.abs(dx)+Math.abs(dy);ry+=dx*.008;rx=Math.max(-1.4,Math.min(1.4,rx+dy*.008));lx=e.clientX;ly=e.clientY});
+cv.addEventListener('pointerup',e=>{drag=false;if(moved<6)pick(e)});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(2.8,Math.min(9,zoom+e.deltaY*.004))},{passive:false});
+const pts={};cv.addEventListener('touchstart',e=>{if(e.touches.length==2)pts.d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)},{passive:true});
+cv.addEventListener('touchmove',e=>{if(e.touches.length==2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);zoom=Math.max(2.8,Math.min(9,zoom-(d-pts.d)*.01));pts.d=d}},{passive:true});
+const ray=new THREE.Raycaster(),nm=document.getElementById('name');
+function pick(e){const r=cv.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);
+ const h=ray.intersectObjects(world.children,true).filter(i=>i.object!==rim&&names.has(i.object));
+ const inner=h.find(i=>i.object!==mem);const o=(inner||h[0]);nm.textContent=o?names.get(o.object):''}
+const hv=document.getElementById('hover');
+let hot=null;
+function setHot(root){if(hot===root)return;
+ if(hot)hot.traverse(x=>{if(x.isMesh&&x.material.emissive)x.material.emissive.setHex(0)});
+ hot=root;
+ if(root)root.traverse(x=>{if(x.isMesh&&x.material.emissive)x.material.emissive.setHex(0x8a6a20)})}
+function hoverAt(e){if(drag||e.pointerType==='touch'){hv.style.display='none';setHot(null);return}
+ const r=cv.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);
+ const h=ray.intersectObjects(world.children,true).filter(i=>i.object!==rim&&names.has(i.object));
+ const o=h.find(i=>i.object!==mem)||h[0];
+ if(o){hv.textContent=names.get(o.object);hv.style.display='block';hv.style.left=Math.min(e.clientX+14,innerWidth-hv.offsetWidth-8)+'px';hv.style.top=(e.clientY+16)+'px';cv.style.cursor='pointer';setHot(roots.get(o.object))}
+ else{hv.style.display='none';setHot(null);cv.style.cursor=drag?'grabbing':'grab'}}
+cv.addEventListener('pointermove',hoverAt);
+cv.addEventListener('pointerleave',()=>{hv.style.display='none';setHot(null)});
+cv.addEventListener('pointerdown',()=>{hv.style.display='none';setHot(null)});
+function tog(id,fn){const b=document.getElementById(id);b.onclick=()=>{const v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',v);fn(v)}}
+tog('spin',v=>auto=v);
+tog('cut',v=>plane.constant=v?0:99);
+tog('glass',v=>{mem.visible=!v;rim.visible=!v});
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(reduce){auto=false;document.getElementById('spin').setAttribute('aria-pressed','false')}
+function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+
+const clock=new THREE.Clock();
+(function loop(){requestAnimationFrame(loop);const t=clock.getElapsedTime();
+ if(auto&&!drag)ry+=.0045;
+ world.rotation.set(rx,ry,0);
+ cam.position.set(0,0,Math.max(zoom,innerWidth<innerHeight?zoom*1.35:zoom));cam.lookAt(0,0,0);
+ if(!reduce){
+  const s=1+Math.sin(t*1.6)*.025;mem.scale.set(1*s,1.25*s,.9*s);rim.scale.copy(mem.scale);
+  nuc.scale.setScalar(1+Math.sin(t*2.2)*.03);
+  ves.forEach((g,i)=>{g.position.set(g.userData.p.x+Math.sin(t*.8+i*2)*.05,g.userData.p.y+Math.cos(t*.7+i*3)*.05,g.userData.p.z+Math.sin(t*.6+i)*.04)});
+  mito.forEach((g,i)=>{g.position.set(g.userData.p.x+Math.cos(t*.5+i*2)*.04,g.userData.p.y+Math.sin(t*.7+i*2)*.05,g.userData.p.z);g.rotation.z=g.userData.a+Math.sin(t*.6+i)*.15;g.rotation.x=Math.sin(t*.9+i)*.2});
+  golgi.rotation.z=Math.sin(t*.5)*.03;
+ }
+ R.render(S,cam)})();
+</script>
+</body>
+</html>

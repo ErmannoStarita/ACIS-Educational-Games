@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>飞行模拟 - 北京核心区｜Bilingual Physics Edition</title>
+  <style>
+    :root {
+      --panel: rgba(8, 14, 24, 0.68);
+      --panel2: rgba(9, 20, 36, 0.82);
+      --line: rgba(255,255,255,.14);
+      --text: #ecf4ff;
+      --muted: #98a9bf;
+      --blue: #68b7ff;
+      --cyan: #5df3ff;
+      --gold: #f4c96b;
+      --red: #ff6b6b;
+      --green: #8cf5b7;
+      --shadow: 0 18px 45px rgba(0,0,0,.42);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #02050a; }
+    body {
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+      color: var(--text);
+      user-select: none;
+    }
+    canvas { display: block; }
+
+    #vignette {
+      position: fixed; inset: 0; z-index: 3; pointer-events: none;
+      background: radial-gradient(circle at center, rgba(255,255,255,0) 45%, rgba(0,0,0,.34) 100%);
+      mix-blend-mode: multiply;
+    }
+    #damageFlash {
+      position: fixed; inset: 0; z-index: 4; pointer-events: none;
+      background: radial-gradient(circle at center, rgba(255,0,0,0) 45%, rgba(255,0,0,.42) 100%);
+      opacity: 0; transition: opacity .16s ease;
+    }
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; z-index: 10; pointer-events: none;
+      width: 44px; height: 44px; transform: translate(-50%, -50%);
+      filter: drop-shadow(0 2px 6px rgba(0,0,0,.6));
+    }
+    #crosshair::before, #crosshair::after { content: ""; position: absolute; background: rgba(238, 249, 255, .8); border-radius: 4px; }
+    #crosshair::before { width: 2px; height: 44px; left: 21px; top: 0; }
+    #crosshair::after { width: 44px; height: 2px; left: 0; top: 21px; }
+    #crosshair .ring { position:absolute; inset: 12px; border: 1px solid rgba(93,243,255,.7); border-radius: 50%; }
+    #crosshair .dot { position:absolute; width: 5px; height: 5px; border-radius: 50%; background:#fff; left:50%; top:50%; transform:translate(-50%,-50%); }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(11, 24, 42, .78), rgba(4, 8, 14, .66));
+      backdrop-filter: blur(16px) saturate(135%);
+      -webkit-backdrop-filter: blur(16px) saturate(135%);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      border-radius: 18px;
+    }
+    .chip {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      height: 26px; padding: 0 10px; border: 1px solid rgba(255,255,255,.15);
+      border-radius: 999px; background: rgba(255,255,255,.08); color: #dcefff;
+      font-size: 12px; white-space: nowrap;
+    }
+    .key {
+      display:inline-flex; align-items:center; justify-content:center;
+      min-width: 23px; height: 21px; padding: 0 7px; border-radius: 6px;
+      border: 1px solid rgba(255,255,255,.26); background: rgba(255,255,255,.11);
+      color: #fff; font-weight: 800; font-size: 11px;
+      box-shadow: inset 0 -1px 0 rgba(255,255,255,.16);
+    }
+
+    #topbar {
+      position: fixed; z-index: 13; top: 16px; left: 50%; transform: translateX(-50%);
+      min-width: min(1020px, calc(100vw - 32px)); max-width: calc(100vw - 32px);
+      height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 12px;
+    }
+    #brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    #brandIcon {
+      width: 38px; height: 38px; border-radius: 13px;
+      background: conic-gradient(from 20deg, #4eb7ff, #5df3ff, #f4c96b, #4eb7ff);
+      box-shadow: 0 0 25px rgba(93, 243, 255, .24);
+      display:flex; align-items:center; justify-content:center; color:#04101d; font-weight: 900;
+    }
+    #brand h1 { font-size: 16px; letter-spacing: .4px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #brand p { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #topActions { display:flex; gap: 8px; align-items: center; }
+    .uiBtn {
+      border: 1px solid rgba(255,255,255,.16); color: #eef8ff; background: rgba(255,255,255,.08);
+      border-radius: 12px; padding: 9px 12px; cursor: pointer; font-weight: 700;
+      transition: transform .15s ease, background .15s ease, border-color .15s ease;
+    }
+    .uiBtn:hover { transform: translateY(-1px); background: rgba(93,243,255,.12); border-color: rgba(93,243,255,.38); }
+
+    #leftPanel {
+      position: fixed; z-index: 12; left: 18px; top: 90px; width: 302px;
+      padding: 16px; display: grid; gap: 12px;
+    }
+    .miniTitle { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom: 8px; }
+    .miniTitle b { font-size: 13px; color: #f5fbff; letter-spacing: .3px; }
+    .miniTitle span { color: var(--muted); font-size: 11px; }
+    #controlGrid { display:grid; grid-template-columns: 1fr 1fr; gap: 7px 9px; font-size: 12px; color: #d9e8f7; line-height: 1.45; }
+    .controlRow { display:flex; align-items:center; gap: 6px; min-width: 0; }
+    .controlRow span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #physicsBars { display:grid; gap: 8px; }
+    .barLine { display:grid; grid-template-columns: 58px 1fr 38px; align-items:center; gap: 8px; font-size: 11px; color: var(--muted); }
+    .bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; border: 1px solid rgba(255,255,255,.10); }
+    .barFill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--blue), var(--cyan)); }
+    .barFill.warn { background: linear-gradient(90deg, var(--gold), var(--red)); }
+
+    #rightPanel {
+      position: fixed; z-index: 12; right: 18px; top: 90px; width: 344px; max-height: calc(100vh - 205px);
+      padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    #categoryTabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tab {
+      border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.07); color: #dcefff;
+      padding: 7px 10px; border-radius: 999px; cursor: pointer; font-size: 12px; font-weight: 700;
+    }
+    .tab.active { background: rgba(93,243,255,.17); border-color: rgba(93,243,255,.48); color:#fff; }
+    #knowledgeCard { min-height: 190px; overflow: hidden; position: relative; }
+    #knowledgeCard h2 { font-size: 18px; margin-bottom: 8px; color: #fff; }
+    #knowledgeCard h3 { font-size: 12px; color: var(--gold); margin-bottom: 8px; letter-spacing:.5px; }
+    #knowledgeCard p { color: #d9e8f7; font-size: 13px; line-height: 1.72; }
+    #poiList { display: grid; gap: 7px; overflow: auto; padding-right: 4px; }
+    #poiList::-webkit-scrollbar { width: 6px; }
+    #poiList::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 10px; }
+    .poiBtn {
+      text-align: left; border: 1px solid rgba(255,255,255,.11); border-radius: 13px;
+      background: rgba(255,255,255,.06); color: #eaf5ff; padding: 9px 10px; cursor: pointer;
+    }
+    .poiBtn:hover, .poiBtn.active { border-color: rgba(93,243,255,.48); background: rgba(93,243,255,.10); }
+    .poiBtn strong { display:block; font-size: 12px; margin-bottom: 4px; }
+    .poiBtn small { display:block; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    #hud {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 12;
+      min-width: min(1040px, calc(100vw - 36px));
+      padding: 12px 14px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px;
+    }
+    .hudItem {
+      border-radius: 14px; border: 1px solid rgba(255,255,255,.10); background: rgba(255,255,255,.055);
+      padding: 9px 10px; text-align: center; min-width: 0;
+    }
+    .hudItem .label { font-size: 10px; color: var(--muted); letter-spacing: .9px; margin-bottom: 5px; text-transform: uppercase; }
+    .hudItem .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace; font-weight: 900; font-size: 16px; color: #fff; white-space: nowrap; }
+    .hudItem.warning .value { color: var(--red); }
+    .hudItem.good .value { color: var(--green); }
+
+    #prompt {
+      position: fixed; z-index: 30; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: min(560px, calc(100vw - 36px)); padding: 26px 28px; text-align: center;
+      transition: opacity .35s ease, transform .35s ease;
+    }
+    #prompt.hidden { opacity: 0; transform: translate(-50%, -50%) scale(.96); pointer-events:none; }
+    #prompt .big { font-size: 54px; margin-bottom: 10px; filter: drop-shadow(0 10px 25px rgba(0,0,0,.35)); }
+    #prompt h2 { font-size: 22px; margin-bottom: 8px; }
+    #prompt p { color: #bed0e4; line-height: 1.7; font-size: 14px; }
+    #prompt .promptGrid { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:14px; }
+
+    #miniMapWrap {
+      position: fixed; z-index: 12; right: 18px; bottom: 122px; width: 186px; height: 186px;
+      padding: 10px;
+    }
+    #miniMap { width:100%; height:100%; border-radius: 13px; background: rgba(0,0,0,.24); border: 1px solid rgba(255,255,255,.12); }
+    #toast {
+      position: fixed; z-index: 16; left: 50%; top: 86px; transform: translateX(-50%);
+      padding: 10px 14px; border-radius: 999px; color: #fff; font-size: 13px;
+      background: rgba(0,0,0,.62); border: 1px solid rgba(255,255,255,.15);
+      opacity: 0; transition: opacity .25s ease, transform .25s ease; pointer-events: none;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(6px); }
+
+    @media (max-width: 960px) {
+      #leftPanel, #rightPanel { display: none; }
+      #hud { grid-template-columns: repeat(4, 1fr); }
+      #miniMapWrap { width: 148px; height: 148px; bottom: 166px; }
+      #topbar { height: auto; align-items: flex-start; }
+      #brand p { display:none; }
+      .uiBtn { padding: 8px 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="vignette"></div>
+  <div id="damageFlash"></div>
+  <div id="crosshair"><div class="ring"></div><div class="dot"></div></div>
+
+  <div id="topbar" class="panel">
+    <div id="brand">
+      <div id="brandIcon">BJ</div>
+      <div>
+        <h1 data-i18n="title">北京核心区飞行模拟</h1>
+        <p data-i18n="subtitle">硬核物理 · 真实碰撞箱 · 地理/经济/历史/地标/商品/习俗百科</p>
+      </div>
+    </div>
+    <div id="topActions">
+      <span class="chip" id="nearestChip">POI --</span>
+      <button class="uiBtn" id="langBtn">EN</button>
+      <button class="uiBtn" id="camBtn" data-i18n="camBtn">镜头</button>
+      <button class="uiBtn" id="resetBtn" data-i18n="resetBtn">重置</button>
+    </div>
+  </div>
+
+  <aside id="leftPanel" class="panel">
+    <section>
+      <div class="miniTitle"><b data-i18n="controlsTitle">控制</b><span>Pointer Lock</span></div>
+      <div id="controlGrid">
+        <div class="controlRow"><span class="key">W</span><span data-i18n="ctrlW">增加总距/拉升</span></div>
+        <div class="controlRow"><span class="key">S</span><span data-i18n="ctrlS">降低总距/下降</span></div>
+        <div class="controlRow"><span class="key">A</span><span data-i18n="ctrlA">左脚舵</span></div>
+        <div class="controlRow"><span class="key">D</span><span data-i18n="ctrlD">右脚舵</span></div>
+        <div class="controlRow"><span class="key">↑</span><span data-i18n="ctrlUp">压杆前飞</span></div>
+        <div class="controlRow"><span class="key">↓</span><span data-i18n="ctrlDown">拉杆减速</span></div>
+        <div class="controlRow"><span class="key">←</span><span data-i18n="ctrlLeft">左横滚</span></div>
+        <div class="controlRow"><span class="key">→</span><span data-i18n="ctrlRight">右横滚</span></div>
+        <div class="controlRow"><span class="key">C</span><span data-i18n="ctrlC">切换运镜</span></div>
+        <div class="controlRow"><span class="key">L</span><span data-i18n="ctrlL">中英切换</span></div>
+        <div class="controlRow"><span class="key">H</span><span data-i18n="ctrlH">高度保持</span></div>
+        <div class="controlRow"><span class="key">R</span><span data-i18n="ctrlR">复位飞机</span></div>
+      </div>
+    </section>
+    <section>
+      <div class="miniTitle"><b data-i18n="physicsTitle">飞行状态</b><span data-i18n="physicsSub">多点碰撞探针</span></div>
+      <div id="physicsBars">
+        <div class="barLine"><span data-i18n="barRotor">转速</span><div class="bar"><div class="barFill" id="barRotor"></div></div><span id="barRotorText">0%</span></div>
+        <div class="barLine"><span data-i18n="barDamage">损伤</span><div class="bar"><div class="barFill warn" id="barDamage"></div></div><span id="barDamageText">0%</span></div>
+        <div class="barLine"><span data-i18n="barLift">升力</span><div class="bar"><div class="barFill" id="barLift"></div></div><span id="barLiftText">0%</span></div>
+      </div>
+    </section>
+  </aside>
+
+  <aside id="rightPanel" class="panel">
+    <div class="miniTitle"><b data-i18n="knowledgeTitle">北京百科</b><span data-i18n="knowledgeSub">靠近地标自动更新</span></div>
+    <div id="categoryTabs"></div>
+    <article id="knowledgeCard"></article>
+    <div class="miniTitle"><b data-i18n="nearbyTitle">地标导航</b><span id="distanceText">--m</span></div>
+    <div id="poiList"></div>
+  </aside>
+
+  <div id="miniMapWrap" class="panel"><canvas id="miniMap" width="166" height="166"></canvas></div>
+
+  <div id="hud" class="panel">
+    <div class="hudItem"><div class="label">ALT</div><div class="value" id="hudAlt">0m</div></div>
+    <div class="hudItem"><div class="label">SPD</div><div class="value" id="hudSpeed">0</div></div>
+    <div class="hudItem"><div class="label">VSI</div><div class="value" id="hudVsi">0</div></div>
+    <div class="hudItem"><div class="label">HDG</div><div class="value" id="hudHdg">N</div></div>
+    <div class="hudItem"><div class="label">COL</div><div class="value" id="hudCol">0%</div></div>
+    <div class="hudItem"><div class="label">RPM</div><div class="value" id="hudRpm">0%</div></div>
+    <div class="hudItem"><div class="label">G</div><div class="value" id="hudG">1.0</div></div>
+    <div class="hudItem"><div class="label">MODE</div><div class="value" id="hudMode">CHASE</div></div>
+  </div>
+
+  <div id="prompt" class="panel">
+    <div class="big">🚁</div>
+    <h2 data-i18n="promptTitle">点击屏幕接管控制</h2>
+    <p data-i18n="promptDesc">ESC 释放鼠标。靠近地标时右侧会显示地理、经济、历史、地标、商品和习俗信息。</p>
+    <div class="promptGrid">
+      <span class="chip">W/S Collective</span><span class="chip">Arrow Cyclic</span><span class="chip">A/D Pedal</span><span class="chip">C Camera</span>
+    </div>
+  </div>
+  <div id="toast"></div>
+
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // ============================================================
+    // 单文件说明：本文件只有 HTML/CSS/JS，所有模型、贴图、百科数据均程序化生成。
+    // Simulation note: stylized Beijing core area; physics/collision are improved, not certified real-world avionics.
+    // ============================================================
+
+    const $ = (id) => document.getElementById(id);
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const tmpV1 = new THREE.Vector3();
+    const tmpV2 = new THREE.Vector3();
+    const tmpV3 = new THREE.Vector3();
+    const yAxis = new THREE.Vector3(0, 1, 0);
+
+    const state = {
+      lang: 'zh',
+      selectedCategory: 'landmarks',
+      selectedPoiId: null,
+      time: 0,
+      cameraMode: 0,
+      autoHover: false,
+      toastTimer: 0
+    };
+
+    const i18n = {
+      zh: {
+        title: '北京核心区飞行模拟', subtitle: '硬核物理 · 真实碰撞箱 · 地理/经济/历史/地标/商品/习俗百科',
+        camBtn: '镜头', resetBtn: '重置', controlsTitle: '控制', ctrlW: '增加总距/拉升', ctrlS: '降低总距/下降', ctrlA: '左脚舵', ctrlD: '右脚舵',
+        ctrlUp: '压杆前飞', ctrlDown: '拉杆减速', ctrlLeft: '左横滚', ctrlRight: '右横滚', ctrlC: '切换运镜', ctrlL: '中英切换', ctrlH: '高度保持', ctrlR: '复位飞机',
+        physicsTitle: '飞行状态', physicsSub: '多点碰撞探针', barRotor: '转速', barDamage: '损伤', barLift: '升力', knowledgeTitle: '北京百科', knowledgeSub: '靠近地标自动更新', nearbyTitle: '地标导航',
+        promptTitle: '点击屏幕接管控制', promptDesc: 'ESC 释放鼠标。靠近地标时右侧会显示地理、经济、历史、地标、商品和习俗信息。',
+        category_geography: '地理', category_economy: '经济', category_history: '历史', category_landmarks: '地标', category_goods: '商品', category_customs: '习俗',
+        near: '最近', autoHoverOn: '高度保持：开启', autoHoverOff: '高度保持：关闭', cam: '镜头', reset: '已复位', collision: '碰撞减速',
+        mode0: '追随', mode1: '电影', mode2: '座舱', mode3: '俯视'
+      },
+      en: {
+        title: 'Beijing Core Flight Simulator', subtitle: 'Hardcore physics · Realistic colliders · Geography/Economy/History/Landmarks/Goods/Customs',
+        camBtn: 'Camera', resetBtn: 'Reset', controlsTitle: 'Controls', ctrlW: 'Increase collective / climb', ctrlS: 'Decrease collective / descend', ctrlA: 'Left pedal', ctrlD: 'Right pedal',
+        ctrlUp: 'Cyclic forward', ctrlDown: 'Cyclic back', ctrlLeft: 'Roll left', ctrlRight: 'Roll right', ctrlC: 'Switch camera', ctrlL: 'Chinese/English', ctrlH: 'Altitude hold', ctrlR: 'Reset aircraft',
+        physicsTitle: 'Flight State', physicsSub: 'multi-probe collision', barRotor: 'Rotor', barDamage: 'Damage', barLift: 'Lift', knowledgeTitle: 'Beijing Guide', knowledgeSub: 'updates near landmarks', nearbyTitle: 'Landmark Nav',
+        promptTitle: 'Click to take control', promptDesc: 'Press ESC to release mouse. When you approach landmarks, the side panel shows geography, economy, history, goods, and customs.',
+        category_geography: 'Geography', category_economy: 'Economy', category_history: 'History', category_landmarks: 'Landmarks', category_goods: 'Goods', category_customs: 'Customs',
+        near: 'Nearest', autoHoverOn: 'Altitude hold: ON', autoHoverOff: 'Altitude hold: OFF', cam: 'Camera', reset: 'Reset complete', collision: 'Collision damping',
+        mode0: 'CHASE', mode1: 'CINE', mode2: 'COCKPIT', mode3: 'TOP'
+      }
+    };
+
+    const categoryOrder = ['geography', 'economy', 'history', 'landmarks', 'goods', 'customs'];
+    const categoryIcon = { geography: '🧭', economy: '💹', history: '📜', landmarks: '🏛️', goods: '🛍️', customs: '🎭' };
+
+    const knowledge = {
+      geography: {
+        zhTitle: '北京核心区地理', enTitle: 'Geography of the Core Area', zhSub: '中轴线 / 长安街 / 城市肌理', enSub: 'Central Axis / Chang’an Avenue / urban texture',
+        zh: '场景围绕北京中轴线和长安街组织：南北方向串联前门、天安门、紫禁城与钟鼓楼意象；东西方向由长安街展开，形成政务、文化、商业与交通节点。水系用护城河和湖面表达，胡同肌理用低矮院落群表达。',
+        en: 'The map is organized around Beijing’s Central Axis and Chang’an Avenue. The north–south axis links Qianmen, Tiananmen, the Forbidden City, and old-city imagery; the east–west avenue connects civic, cultural, commercial, and transit nodes. Moats, ponds, hutongs, and courtyards are represented procedurally.'
+      },
+      economy: {
+        zhTitle: '经济与城市功能', enTitle: 'Economy & Urban Functions', zhSub: '服务业 / 文旅 / 商业 / 金融', enSub: 'services / tourism / retail / finance',
+        zh: '北京核心区不是单一观光区：西侧以政务和金融服务为符号，东侧以王府井商业和旅游消费为符号，南侧加入前门与传统街区，北侧以宫城文化资产带动文旅。场景中用高楼、商街、摊位和游览动线模拟这些功能差异。',
+        en: 'The core area is more than sightseeing: western blocks symbolize civic and financial services, eastern blocks show retail and tourism around Wangfujing, the south models Qianmen-style commerce, and the north emphasizes cultural tourism around palace heritage. Towers, streets, stalls, and routes express these roles.'
+      },
+      history: {
+        zhTitle: '历史层次', enTitle: 'Historical Layers', zhSub: '都城格局 / 皇城 / 近现代广场', enSub: 'capital layout / imperial city / modern civic square',
+        zh: '城市结构叠加了古代都城规划、皇城宫殿、近现代广场空间和现代城市道路。飞行路线从前门到天安门，再到宫城与景山方向，可以看到轴线、城门、广场和宫殿屋顶形成的连续空间。',
+        en: 'The city model layers ancient capital planning, the imperial palace system, modern civic-square space, and contemporary roads. Flying from Qianmen to Tiananmen and the palace district reveals the continuity of gates, squares, axial planning, and golden roofs.'
+      },
+      landmarks: {
+        zhTitle: '地标系统', enTitle: 'Landmark System', zhSub: '靠近自动识别', enSub: 'auto-detected when nearby',
+        zh: '新增多个可识别地标：天安门、人民英雄纪念碑、人民大会堂、国家博物馆、毛主席纪念堂、紫禁城、前门、王府井、金融街、胡同四合院和北京站意象。每个地标都有独立标签、碰撞体和百科信息。',
+        en: 'Recognizable landmarks include Tiananmen, the Monument to the People’s Heroes, the Great Hall, the National Museum, the Mausoleum, the Forbidden City, Qianmen, Wangfujing, Financial Street, hutong courtyards, and Beijing Railway Station imagery. Each has labels, colliders, and guide text.'
+      },
+      goods: {
+        zhTitle: '代表商品', enTitle: 'Representative Goods', zhSub: '文创 / 小吃 / 老字号', enSub: 'souvenirs / snacks / heritage brands',
+        zh: '商街和摊位中加入了北京烤鸭、冰糖葫芦、兔儿爷、景泰蓝、茶叶、京味点心等商品意象。它们不是贴图图片，而是用简单几何体和标签程序化生成，保证单文件运行。',
+        en: 'Commercial streets and stalls include symbolic goods such as Peking duck, candied hawthorn, Lord Rabbit figurines, cloisonné, tea, and Beijing-style pastries. They are made from procedural geometry and labels, keeping the whole project single-file.'
+      },
+      customs: {
+        zhTitle: '习俗与生活方式', enTitle: 'Customs & Everyday Culture', zhSub: '胡同 / 庙会 / 京剧 / 升旗', enSub: 'hutongs / temple fairs / opera / flag ceremony',
+        zh: '习俗模块用四合院、胡同街巷、庙会灯笼、京剧脸谱色块和广场升旗意象表达北京生活文化。靠近相关区域会自动切换说明，适合做飞行导览式展示。',
+        en: 'The customs layer uses courtyards, hutong lanes, temple-fair lanterns, Peking-opera color motifs, and civic-square ceremony imagery. Nearby areas switch the guide text automatically, making the simulator work like an aerial tour.'
+      }
+    };
+
+    const poiData = [
+      { id:'centralAxis', cat:'geography', x:0, z:-180, radius:170, name:{zh:'北京中轴线', en:'Beijing Central Axis'}, brief:{zh:'南北展开的城市骨架', en:'north–south urban spine'}, desc:{zh:'场景以中轴线组织地标，飞行时可沿南北方向串联前门、天安门、广场和宫城。', en:'The scene uses the central axis as its organizing spine, linking Qianmen, Tiananmen, the civic square, and the palace district.'} },
+      { id:'changAn', cat:'geography', x:0, z:-330, radius:150, name:{zh:'长安街', en:'Chang’an Avenue'}, brief:{zh:'东西向城市主干道', en:'major east–west avenue'}, desc:{zh:'长安街在地图中作为东西向主路，连接政务、商业和交通节点。', en:'Chang’an Avenue is modeled as the main east–west road connecting civic, commercial, and transit nodes.'} },
+      { id:'tiananmen', cat:'landmarks', x:0, z:-420, radius:135, name:{zh:'天安门城楼', en:'Tiananmen Gate Tower'}, brief:{zh:'红墙金瓦的核心地标', en:'red walls and golden roofs'}, desc:{zh:'红墙、重檐屋顶和城门体量被重新建模，碰撞箱按墙体、屋顶和门楼分开计算。', en:'The red walls, layered roofs, and gate massing are rebuilt with separate wall, roof, and tower colliders.'} },
+      { id:'monument', cat:'history', x:0, z:0, radius:105, name:{zh:'人民英雄纪念碑', en:'Monument to the People’s Heroes'}, brief:{zh:'广场中央纪念性地标', en:'central commemorative landmark'}, desc:{zh:'纪念碑使用多级台基和高耸碑身，低速擦碰会被缓冲，高速碰撞会明显损伤。', en:'The monument uses stepped bases and a tall stele. Low-speed contact is damped; high-speed impact produces visible damage.'} },
+      { id:'greatHall', cat:'economy', x:-260, z:100, radius:150, name:{zh:'人民大会堂', en:'Great Hall of the People'}, brief:{zh:'政务会议功能象征', en:'symbol of civic assembly'}, desc:{zh:'西侧大型建筑加入柱廊与台阶，用于表现政务、会议和城市公共功能。', en:'The large western building includes columns and steps, symbolizing civic assembly and public functions.'} },
+      { id:'museum', cat:'history', x:260, z:100, radius:150, name:{zh:'国家博物馆意象', en:'National Museum imagery'}, brief:{zh:'历史文化展示节点', en:'history and culture node'}, desc:{zh:'东侧大型建筑代表历史文化展示空间，与西侧建筑形成广场两翼。', en:'The eastern block represents historical and cultural exhibition space, forming the square’s opposite wing.'} },
+      { id:'mausoleum', cat:'history', x:0, z:350, radius:120, name:{zh:'纪念堂意象', en:'Mausoleum imagery'}, brief:{zh:'南侧纪念性建筑', en:'southern commemorative building'}, desc:{zh:'南侧建筑用方正体量、柱廊和台基表达纪念性空间。', en:'The southern structure uses a square mass, colonnades, and a platform to represent commemorative space.'} },
+      { id:'forbiddenCity', cat:'landmarks', x:0, z:-760, radius:280, name:{zh:'紫禁城宫殿群', en:'Forbidden City palace group'}, brief:{zh:'宫殿、院落、金瓦屋顶', en:'palaces, courtyards, golden roofs'}, desc:{zh:'宫殿群新增多进院落、宫门、红墙和护城河，适合低空穿越但屋顶与墙体均有碰撞。', en:'The palace district adds courtyards, gates, red walls, and moats. Low-altitude touring is possible, but roofs and walls collide.'} },
+      { id:'qianmen', cat:'history', x:0, z:720, radius:150, name:{zh:'前门城楼意象', en:'Qianmen Gate imagery'}, brief:{zh:'老城南端门户', en:'southern gate of the old city'}, desc:{zh:'南端加入前门城楼与传统街区，形成中轴线南段的飞行终点。', en:'The southern end adds Qianmen gate and traditional street imagery, making an axial destination.'} },
+      { id:'wangfujing', cat:'goods', x:610, z:-210, radius:170, name:{zh:'王府井商业街', en:'Wangfujing Shopping Street'}, brief:{zh:'商业、文创、小吃', en:'shopping, souvenirs, snacks'}, desc:{zh:'商业街加入霓虹招牌、摊位和商品几何体，用来表现旅游消费和城市夜经济。', en:'The shopping street adds neon signs, stalls, and product-like geometry to represent tourism consumption and night economy.'} },
+      { id:'financial', cat:'economy', x:-740, z:-180, radius:190, name:{zh:'金融街意象', en:'Financial Street imagery'}, brief:{zh:'金融服务和现代商务', en:'finance and modern business'}, desc:{zh:'西侧高楼群象征金融服务与总部经济，增加玻璃幕墙反射和高层碰撞箱。', en:'The western towers symbolize financial services and headquarters economy, with glassy facades and tall collision volumes.'} },
+      { id:'hutong', cat:'customs', x:520, z:-680, radius:160, name:{zh:'胡同四合院', en:'Hutong Courtyards'}, brief:{zh:'低矮街巷与生活文化', en:'low lanes and everyday culture'}, desc:{zh:'胡同区域由低矮院墙、门楼、树和灯笼组成，低速飞行会更容易感到空间压迫。', en:'The hutong area is built from low walls, gates, trees, and lanterns, making low-speed flight feel tighter.'} },
+      { id:'customMarket', cat:'customs', x:-500, z:560, radius:145, name:{zh:'庙会与京味习俗', en:'Temple fair & Beijing customs'}, brief:{zh:'灯笼、戏曲、民俗摊位', en:'lanterns, opera, folk stalls'}, desc:{zh:'这里用灯笼、脸谱色块和摊位表现庙会、京剧与传统节庆氛围。', en:'Lanterns, opera-color motifs, and stalls represent temple fairs, Peking opera, and festive customs.'} }
+    ];
+
+    // ==================== Renderer / Scene ====================
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x8ebde2, 0.00034);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
+    document.body.appendChild(renderer.domElement);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.35, 9500);
+    camera.position.set(0, 22, -250);
+
+    // Procedural sky texture
+    function makeSkyTexture() {
+      const c = document.createElement('canvas'); c.width = 32; c.height = 512;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 0, c.height);
+      grad.addColorStop(0, '#3c79c5'); grad.addColorStop(0.5, '#8fc5ec'); grad.addColorStop(1, '#e9c78f');
+      g.fillStyle = grad; g.fillRect(0,0,c.width,c.height);
+      return new THREE.CanvasTexture(c);
+    }
+    scene.background = makeSkyTexture();
+
+    scene.add(new THREE.HemisphereLight(0xdceeff, 0x33414f, 1.15));
+    const sun = new THREE.DirectionalLight(0xfff3d5, 2.8);
+    sun.position.set(650, 900, 460);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.camera.near = 30; sun.shadow.camera.far = 3200;
+    sun.shadow.camera.left = -1500; sun.shadow.camera.right = 1500;
+    sun.shadow.camera.top = 1500; sun.shadow.camera.bottom = -1500;
+    sun.shadow.bias = -0.00045;
+    scene.add(sun);
+
+    const fill = new THREE.DirectionalLight(0x80c8ff, 0.55);
+    fill.position.set(-800, 500, -600);
+    scene.add(fill);
+
+    // ==================== Materials / Procedural Textures ====================
+    function canvasTexture(draw, w=512, h=512) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d'); draw(ctx, w, h);
+      const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8;
+      return tex;
+    }
+
+    const groundTex = canvasTexture((ctx,w,h)=>{
+      ctx.fillStyle = '#535957'; ctx.fillRect(0,0,w,h);
+      for(let i=0;i<900;i++){
+        const v = 70 + Math.random()*55; ctx.fillStyle = `rgba(${v},${v+5},${v+3},${Math.random()*0.18})`;
+        ctx.fillRect(Math.random()*w, Math.random()*h, 1+Math.random()*3, 1+Math.random()*3);
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,.04)'; ctx.lineWidth = 1;
+      for(let x=0;x<w;x+=32){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+      for(let y=0;y<h;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+    });
+    groundTex.repeat.set(22,22);
+
+    const squareTex = canvasTexture((ctx,w,h)=>{
+      ctx.fillStyle = '#aaa69b'; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = 'rgba(80,75,68,.35)'; ctx.lineWidth = 2;
+      for(let x=0;x<w;x+=32){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+      for(let y=0;y<h;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+      ctx.fillStyle = 'rgba(255,255,255,.09)';
+      for(let i=0;i<120;i++) ctx.fillRect(Math.random()*w, Math.random()*h, 12, 1);
+    });
+    squareTex.repeat.set(8,12);
+
+    const roadTex = canvasTexture((ctx,w,h)=>{
+      ctx.fillStyle = '#20242a'; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = 'rgba(255,255,255,.5)';
+      for(let y=90;y<h;y+=170){ for(let x=0;x<w;x+=90) ctx.fillRect(x+18,y,42,5); }
+      ctx.fillStyle = 'rgba(255,215,130,.5)'; ctx.fillRect(0,h/2-2,w,4);
+      for(let i=0;i<700;i++){ ctx.fillStyle = `rgba(255,255,255,${Math.random()*0.05})`; ctx.fillRect(Math.random()*w,Math.random()*h,Math.random()*5,1); }
+    });
+    roadTex.repeat.set(18,2);
+
+    const mat = {
+      ground: new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1, metalness: 0 }),
+      square: new THREE.MeshStandardMaterial({ map: squareTex, roughness: .95 }),
+      road: new THREE.MeshStandardMaterial({ map: roadTex, roughness: .88 }),
+      redWall: new THREE.MeshStandardMaterial({ color: 0x9b1d20, roughness: .78 }),
+      deepRed: new THREE.MeshStandardMaterial({ color: 0x671114, roughness: .86 }),
+      goldRoof: new THREE.MeshStandardMaterial({ color: 0xe0ad25, roughness: .42, metalness: .26 }),
+      roofDark: new THREE.MeshStandardMaterial({ color: 0x30343b, roughness: .86 }),
+      marble: new THREE.MeshStandardMaterial({ color: 0xf0efe7, roughness: .58 }),
+      stone: new THREE.MeshStandardMaterial({ color: 0xb9b5ab, roughness: .82 }),
+      building: new THREE.MeshStandardMaterial({ color: 0xd2c9b8, roughness: .78 }),
+      glass: new THREE.MeshStandardMaterial({ color: 0x8fc8e6, roughness: .16, metalness: .42, transparent: true, opacity: .78 }),
+      darkGlass: new THREE.MeshStandardMaterial({ color: 0x1c2a35, roughness: .25, metalness: .55 }),
+      water: new THREE.MeshStandardMaterial({ color: 0x1c637b, roughness: .12, metalness: .35, transparent: true, opacity: .78 }),
+      tree: new THREE.MeshStandardMaterial({ color: 0x1e6b3b, roughness: .8 }),
+      trunk: new THREE.MeshStandardMaterial({ color: 0x6b4426, roughness: .9 }),
+      neon: new THREE.MeshStandardMaterial({ color: 0x44d7ff, emissive: 0x126b9d, emissiveIntensity: 1.2 }),
+      lantern: new THREE.MeshStandardMaterial({ color: 0xff3737, emissive: 0x8a0707, emissiveIntensity: .85 }),
+      duck: new THREE.MeshStandardMaterial({ color: 0xb35c24, roughness: .5 }),
+      candy: new THREE.MeshStandardMaterial({ color: 0xe63131, roughness: .4 }),
+      tea: new THREE.MeshStandardMaterial({ color: 0x285b35, roughness: .65 })
+    };
+
+    // ==================== Colliders ====================
+    const colliders = [];
+    const debugColliders = false;
+
+    class OBBCollider {
+      constructor(center, half, quat, label = 'obb', restitution = 0.12) {
+        this.type = 'obb'; this.center = center.clone(); this.half = half.clone(); this.quat = quat.clone(); this.inv = quat.clone().invert();
+        this.label = label; this.restitution = restitution;
+      }
+      sphereContact(point, radius) {
+        const local = point.clone().sub(this.center).applyQuaternion(this.inv);
+        const inside = Math.abs(local.x) <= this.half.x && Math.abs(local.y) <= this.half.y && Math.abs(local.z) <= this.half.z;
+        if (inside) {
+          const dx = this.half.x - Math.abs(local.x), dy = this.half.y - Math.abs(local.y), dz = this.half.z - Math.abs(local.z);
+          let normalLocal = new THREE.Vector3(); let pen = radius;
+          if (dx <= dy && dx <= dz) { normalLocal.set(local.x >= 0 ? 1 : -1, 0, 0); pen += dx; }
+          else if (dy <= dx && dy <= dz) { normalLocal.set(0, local.y >= 0 ? 1 : -1, 0); pen += dy; }
+          else { normalLocal.set(0, 0, local.z >= 0 ? 1 : -1); pen += dz; }
+          return { hit: true, penetration: pen, normal: normalLocal.applyQuaternion(this.quat).normalize(), label: this.label, restitution: this.restitution };
+        }
+        const clamped = local.clone().clamp(this.half.clone().multiplyScalar(-1), this.half);
+        const closest = clamped.applyQuaternion(this.quat).add(this.center);
+        const delta = point.clone().sub(closest);
+        const distSq = delta.lengthSq();
+        if (distSq < radius * radius) {
+          const dist = Math.sqrt(Math.max(distSq, 1e-8));
+          return { hit: true, penetration: radius - dist, normal: delta.multiplyScalar(1 / dist), label: this.label, restitution: this.restitution };
+        }
+        return { hit: false };
+      }
+    }
+
+    class CylinderCollider {
+      constructor(center, radius, halfHeight, label = 'cylinder', restitution = 0.08) {
+        this.type = 'cylinder'; this.center = center.clone(); this.radius = radius; this.halfHeight = halfHeight; this.label = label; this.restitution = restitution;
+      }
+      sphereContact(point, r) {
+        const py = clamp(point.y, this.center.y - this.halfHeight, this.center.y + this.halfHeight);
+        const dx = point.x - this.center.x; const dz = point.z - this.center.z;
+        const len = Math.sqrt(dx*dx + dz*dz);
+        let cx = this.center.x, cz = this.center.z;
+        if (len > 1e-6) { const k = Math.min(1, this.radius / len); cx += dx * k; cz += dz * k; }
+        const closest = new THREE.Vector3(cx, py, cz);
+        const delta = point.clone().sub(closest);
+        const distSq = delta.lengthSq();
+        if (distSq < r*r) {
+          const dist = Math.sqrt(Math.max(distSq, 1e-8));
+          return { hit: true, penetration: r-dist, normal: delta.multiplyScalar(1/dist), label: this.label, restitution: this.restitution };
+        }
+        return { hit:false };
+      }
+    }
+
+    function addOBBFromMesh(mesh, label, shrink = 0.96) {
+      mesh.updateWorldMatrix(true, false);
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      const bb = mesh.geometry.boundingBox;
+      const localCenter = bb.min.clone().add(bb.max).multiplyScalar(0.5);
+      const localSize = bb.max.clone().sub(bb.min).multiplyScalar(0.5);
+      const scale = new THREE.Vector3(); const quat = new THREE.Quaternion(); const center = new THREE.Vector3();
+      mesh.getWorldPosition(center); mesh.getWorldQuaternion(quat); mesh.getWorldScale(scale);
+      center.copy(mesh.localToWorld(localCenter.clone()));
+      const half = localSize.multiply(scale).multiplyScalar(shrink);
+      const collider = new OBBCollider(center, half, quat, label);
+      colliders.push(collider);
+      if (debugColliders) {
+        const boxGeo = new THREE.BoxGeometry(half.x*2, half.y*2, half.z*2);
+        const helper = new THREE.Mesh(boxGeo, new THREE.MeshBasicMaterial({ color:0xff0044, wireframe:true }));
+        helper.position.copy(center); helper.quaternion.copy(quat); scene.add(helper);
+      }
+    }
+
+    function registerGroupColliders(group, label, shrink = 0.96) {
+      scene.add(group); group.updateMatrixWorld(true);
+      group.traverse((o) => {
+        if (o.isMesh && o.userData.collider !== false && !o.userData.noCollider) addOBBFromMesh(o, label, shrink);
+      });
+    }
+
+    // ==================== Labels ====================
+    function makeLabelTexture(text, sub = '', color = '#5df3ff') {
+      const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 160;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0,0,512,160);
+      ctx.fillStyle = 'rgba(5,10,18,.70)'; roundRect(ctx, 12, 18, 488, 106, 22); ctx.fill();
+      ctx.strokeStyle = color; ctx.globalAlpha = .75; ctx.lineWidth = 3; roundRect(ctx, 12, 18, 488, 106, 22); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffffff'; ctx.font = '700 34px Microsoft YaHei, Arial'; ctx.fillText(text, 34, 65);
+      ctx.fillStyle = 'rgba(216,232,247,.82)'; ctx.font = '22px Microsoft YaHei, Arial'; ctx.fillText(sub, 34, 100);
+      ctx.strokeStyle = color; ctx.beginPath(); ctx.moveTo(256,124); ctx.lineTo(256,154); ctx.stroke();
+      const tex = new THREE.CanvasTexture(canvas); tex.anisotropy = 4; return tex;
+    }
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+    }
+    const labelSprites = new Map();
+    function createLabel(poi, y = 60, color = '#5df3ff') {
+      const tex = makeLabelTexture(poi.name.zh + ' / ' + poi.name.en, poi.brief.zh + ' · ' + poi.brief.en, color);
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+      spr.position.set(poi.x, y, poi.z); spr.scale.set(86, 27, 1); spr.renderOrder = 99;
+      spr.userData.poiId = poi.id;
+      scene.add(spr); labelSprites.set(poi.id, spr);
+    }
+
+    // ==================== World Building ====================
+    function meshBox(w,h,d, material, x=0,y=0,z=0) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
+      m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true; return m;
+    }
+    function createHippedRoof(w,h,d) {
+      const geo = new THREE.CylinderGeometry(0.18, 1, h, 4, 1, false);
+      const roof = new THREE.Mesh(geo, mat.goldRoof);
+      roof.rotation.y = Math.PI / 4; roof.scale.set(w/1.414, 1, d/1.414); roof.castShadow = true; roof.receiveShadow = true;
+      return roof;
+    }
+    function addColumn(group, x, z, h, material = mat.marble) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.8, h, 14), material);
+      c.position.set(x, h/2, z); c.castShadow = true; c.receiveShadow = true; group.add(c);
+    }
+    function addTree(x, z, scale=1) {
+      const g = new THREE.Group(); g.position.set(x,0,z);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.55*scale,.8*scale,6*scale,8), mat.trunk); trunk.position.y=3*scale; trunk.castShadow=true; trunk.userData.noCollider=true; g.add(trunk);
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(4.2*scale,12,8), mat.tree); crown.position.y=8.5*scale; crown.castShadow=true; crown.userData.noCollider=true; g.add(crown);
+      scene.add(g);
+    }
+    function addLamp(group, x,z, h=12) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(.18,.25,h,8), mat.darkGlass); pole.position.set(x,h/2,z); pole.castShadow=true; pole.userData.noCollider=true; group.add(pole);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(.8,12,8), mat.neon); head.position.set(x,h+.45,z); head.userData.noCollider=true; group.add(head);
+      const light = new THREE.PointLight(0x7ee7ff, .35, 55); light.position.set(x,h+.6,z); group.add(light);
+    }
+
+    // Ground
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), mat.ground);
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+    const square = new THREE.Mesh(new THREE.PlaneGeometry(620, 1080), mat.square);
+    square.rotation.x = -Math.PI / 2; square.position.set(0, .06, 100); square.receiveShadow = true; scene.add(square);
+
+    const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(4300, 115), mat.road);
+    roadEW.rotation.x = -Math.PI / 2; roadEW.position.set(0, .08, -330); roadEW.receiveShadow = true; scene.add(roadEW);
+    const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(76, 2300), mat.road);
+    roadNS.rotation.x = -Math.PI / 2; roadNS.position.set(0, .09, -160); roadNS.receiveShadow = true; scene.add(roadNS);
+
+    // Water / moat
+    function addWater(x,z,w,d) {
+      const water = new THREE.Mesh(new THREE.PlaneGeometry(w,d), mat.water);
+      water.rotation.x = -Math.PI/2; water.position.set(x,.11,z); water.receiveShadow=true; scene.add(water); return water;
+    }
+    addWater(0,-650,760,34); addWater(0,-930,760,34); addWater(-385,-790,34,315); addWater(385,-790,34,315);
+    addWater(760,-500,180,120); addWater(-900,90,130,95);
+
+    function createTiananmen() {
+      const g = new THREE.Group(); g.position.set(0,0,-420);
+      const base = meshBox(150,20,45,mat.redWall,0,10,0); g.add(base);
+      for (let i=-2;i<=2;i++) { const arch = meshBox(16,11,47,mat.deepRed,i*27,6.5,0); arch.userData.noCollider=true; g.add(arch); }
+      const pavilion = meshBox(92,15,26,mat.redWall,0,27.5,0); g.add(pavilion);
+      for (let x=-52;x<=52;x+=26) addColumn(g,x,-16,14,mat.goldRoof);
+      const roof1 = createHippedRoof(108,7,36); roof1.position.y=38; g.add(roof1);
+      const roof2 = createHippedRoof(82,6,28); roof2.position.y=45; g.add(roof2);
+      const flag = new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,38,10), mat.darkGlass); flag.position.set(0,19,38); flag.castShadow=true; flag.userData.noCollider=true; g.add(flag);
+      const flagCloth = meshBox(18,9,.7,new THREE.MeshStandardMaterial({ color:0xf12b2b, roughness:.55 }),9,36,38); flagCloth.userData.noCollider=true; g.add(flagCloth);
+      registerGroupColliders(g, 'Tiananmen', .94);
+    }
+
+    function createMonument() {
+      const g = new THREE.Group(); g.position.set(0,0,0);
+      g.add(meshBox(42,4,42,mat.marble,0,2,0));
+      g.add(meshBox(33,4,33,mat.marble,0,6,0));
+      g.add(meshBox(22,3,22,mat.stone,0,9.5,0));
+      const stele = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 6.8, 40, 4), mat.marble); stele.rotation.y=Math.PI/4; stele.position.y=31; stele.castShadow=true; stele.receiveShadow=true; g.add(stele);
+      const cap = createHippedRoof(13,3,13); cap.position.y=52.5; g.add(cap);
+      registerGroupColliders(g, 'Monument', .95);
+    }
+
+    function createColonnadeBuilding(w,h,d,x,z,label) {
+      const g = new THREE.Group(); g.position.set(x,0,z);
+      g.add(meshBox(w+22,5,d+22,mat.marble,0,2.5,0));
+      g.add(meshBox(w,h,d,mat.building,0,h/2+5,0));
+      g.add(meshBox(w+12,5,d+12,mat.building,0,h+8,0));
+      const frontZ = -d/2 - 7;
+      for (let i=0;i<9;i++) addColumn(g, -w/2 + 18 + i*(w-36)/8, frontZ, h+4, mat.marble);
+      for (let i=0;i<5;i++) addColumn(g, -w/2 - 7, -d/2 + 30 + i*(d-60)/4, h*.78, mat.marble);
+      registerGroupColliders(g, label, .95);
+    }
+
+    function createMausoleum() {
+      const g = new THREE.Group(); g.position.set(0,0,350);
+      g.add(meshBox(118,5,100,mat.marble,0,2.5,0));
+      g.add(meshBox(92,24,74,mat.building,0,17,0));
+      g.add(meshBox(106,5,88,mat.marble,0,31.5,0));
+      for(let x=-42;x<=42;x+=14){ addColumn(g,x,-44,27,mat.marble); addColumn(g,x,44,27,mat.marble); }
+      registerGroupColliders(g, 'Mausoleum', .95);
+    }
+
+    function createForbiddenCity() {
+      const root = new THREE.Group(); root.position.set(0,0,-770);
+      // walls
+      const wallMat = mat.redWall;
+      root.add(meshBox(760,22,18,wallMat,0,11,160));
+      root.add(meshBox(760,22,18,wallMat,0,11,-170));
+      root.add(meshBox(18,22,340,wallMat,-380,11,0));
+      root.add(meshBox(18,22,340,wallMat,380,11,0));
+      const gate = meshBox(112,24,32,wallMat,0,12,168); root.add(gate);
+      const gateRoof = createHippedRoof(126,7,42); gateRoof.position.set(0,29,168); root.add(gateRoof);
+      const palacePositions = [
+        {z:72,w:118,d:54,h:28}, {z:-12,w:150,d:68,h:32}, {z:-98,w:112,d:52,h:26}
+      ];
+      for (const p of palacePositions) {
+        const hall = meshBox(p.w,p.h,p.d,mat.redWall,0,p.h/2+6,p.z); root.add(hall);
+        const roof = createHippedRoof(p.w+26,9,p.d+22); roof.position.set(0,p.h+18,p.z); root.add(roof);
+        const platform = meshBox(p.w+44,6,p.d+34,mat.marble,0,3,p.z); root.add(platform);
+        for(let x=-p.w/2+14;x<=p.w/2-14;x+=18) addColumn(root,x,p.z-p.d/2-8,p.h*.72,mat.goldRoof);
+      }
+      // small side halls
+      for(let side of [-1,1]){
+        for(let i=0;i<3;i++){
+          const z = 80 - i*82;
+          const hall = meshBox(72,18,38,mat.redWall,side*210,15,z); root.add(hall);
+          const roof = createHippedRoof(84,6,48); roof.position.set(side*210,27,z); root.add(roof);
+        }
+      }
+      registerGroupColliders(root, 'Forbidden City', .94);
+    }
+
+    function createQianmen() {
+      const g = new THREE.Group(); g.position.set(0,0,720);
+      g.add(meshBox(115,26,52,mat.deepRed,0,13,0));
+      const tower = meshBox(78,22,35,mat.redWall,0,38,0); g.add(tower);
+      const roof1 = createHippedRoof(92,8,48); roof1.position.y=54; g.add(roof1);
+      const roof2 = createHippedRoof(68,6,36); roof2.position.y=63; g.add(roof2);
+      registerGroupColliders(g, 'Qianmen', .95);
+    }
+
+    function createFinancialStreet() {
+      const g = new THREE.Group(); g.position.set(-740,0,-180);
+      for(let i=0;i<12;i++){
+        const x = (i%4)*72 - 110; const z = Math.floor(i/4)*84 - 70;
+        const h = 70 + (i%5)*22 + Math.random()*12;
+        const b = meshBox(42+Math.random()*18,h,44+Math.random()*20, i%2?mat.darkGlass:mat.glass, x,h/2,z);
+        g.add(b);
+        if(i%3===0){ const antenna = new THREE.Mesh(new THREE.CylinderGeometry(.5,.7,22,8), mat.neon); antenna.position.set(x,h+11,z); antenna.userData.noCollider=true; g.add(antenna); }
+      }
+      registerGroupColliders(g, 'Financial Street', .98);
+    }
+
+    function createWangfujing() {
+      const g = new THREE.Group(); g.position.set(610,0,-210);
+      const street = new THREE.Mesh(new THREE.PlaneGeometry(360,78), mat.square); street.rotation.x=-Math.PI/2; street.position.y=.13; street.userData.noCollider=true; g.add(street);
+      for(let i=0;i<10;i++){
+        const side = i%2===0?-1:1;
+        const z = -150 + i*34;
+        const shop = meshBox(48,24+Math.random()*12,38,mat.building,side*74,14,z); g.add(shop);
+        const sign = meshBox(38,8,1.5,i%3===0?mat.neon:mat.lantern,side*74,31,z-20*side); sign.userData.noCollider=true; g.add(sign);
+      }
+      // goods stalls
+      for(let i=0;i<9;i++){
+        const x = -34 + (i%3)*34; const z = -105 + Math.floor(i/3)*58;
+        const stall = meshBox(18,8,16,mat.roofDark,x,4,z); g.add(stall);
+        const roof = createHippedRoof(24,4,22); roof.position.set(x,12,z); roof.material = i%2?mat.lantern:mat.goldRoof; roof.userData.noCollider=true; g.add(roof);
+        const goods = new THREE.Mesh(new THREE.SphereGeometry(3,12,8), [mat.duck, mat.candy, mat.tea][i%3]); goods.position.set(x,10,z); goods.userData.noCollider=true; g.add(goods);
+      }
+      registerGroupColliders(g, 'Wangfujing', .95);
+    }
+
+    function createHutong() {
+      const g = new THREE.Group(); g.position.set(520,0,-680);
+      for(let row=0;row<4;row++){
+        for(let col=0;col<4;col++){
+          const x = col*48-72; const z = row*45-70;
+          g.add(meshBox(36,9,4,mat.deepRed,x,4.5,z-18));
+          g.add(meshBox(36,9,4,mat.deepRed,x,4.5,z+18));
+          g.add(meshBox(4,9,36,mat.deepRed,x-18,4.5,z));
+          g.add(meshBox(4,9,36,mat.deepRed,x+18,4.5,z));
+          const house = meshBox(24,10,16,mat.building,x,9,z); g.add(house);
+          const roof = createHippedRoof(30,4,22); roof.position.set(x,16,z); roof.material=mat.roofDark; g.add(roof);
+        }
+      }
+      for(let i=0;i<14;i++){
+        const lantern = new THREE.Mesh(new THREE.SphereGeometry(2.2,12,8), mat.lantern);
+        lantern.position.set(-98 + Math.random()*196, 15, -94 + Math.random()*190); lantern.userData.noCollider=true; g.add(lantern);
+      }
+      registerGroupColliders(g, 'Hutong', .92);
+    }
+
+    function createTempleFair() {
+      const g = new THREE.Group(); g.position.set(-500,0,560);
+      for(let i=0;i<12;i++){
+        const x = -120 + (i%4)*80; const z = -70 + Math.floor(i/4)*70;
+        const stall = meshBox(36,13,28,mat.building,x,6.5,z); g.add(stall);
+        const roof = createHippedRoof(46,6,36); roof.position.set(x,17,z); roof.material = i%2?mat.lantern:mat.goldRoof; roof.userData.noCollider=true; g.add(roof);
+        const mask = meshBox(13,18,1.2,new THREE.MeshStandardMaterial({ color: i%3===0?0x1e7cff:i%3===1?0xff3b3b:0xffffff, emissive: i%3===1?0x5a0808:0x000000, emissiveIntensity:.45 }),x,25,z-15); mask.userData.noCollider=true; g.add(mask);
+      }
+      for(let i=0;i<18;i++){
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(2.4,12,8), mat.lantern);
+        lamp.position.set(-160+Math.random()*320, 28+Math.random()*12, -120+Math.random()*240); lamp.userData.noCollider=true; g.add(lamp);
+      }
+      registerGroupColliders(g, 'Temple Fair', .95);
+    }
+
+    function createRailwayStation() {
+      const g = new THREE.Group(); g.position.set(850,0,620);
+      g.add(meshBox(250,38,95,mat.building,0,19,0));
+      g.add(meshBox(280,8,110,mat.roofDark,0,42,0));
+      const arch = new THREE.Mesh(new THREE.CylinderGeometry(34,34,14,32,1,false,0,Math.PI), mat.darkGlass);
+      arch.rotation.z = Math.PI/2; arch.position.set(0,20,-50); arch.userData.noCollider=true; g.add(arch);
+      for(let x=-95;x<=95;x+=38) addColumn(g,x,-57,34,mat.marble);
+      registerGroupColliders(g, 'Railway Station', .96);
+    }
+
+    // Create city
+    createTiananmen(); createMonument();
+    createColonnadeBuilding(155,40,285,-260,100,'Great Hall');
+    createColonnadeBuilding(155,40,285,260,100,'Museum');
+    createMausoleum(); createForbiddenCity(); createQianmen(); createFinancialStreet(); createWangfujing(); createHutong(); createTempleFair(); createRailwayStation();
+
+    // Generic city blocks with colliders outside core
+    function createCityBlocks() {
+      const group = new THREE.Group();
+      const zones = [
+        {cx:-1050,cz:-520,w:5,d:4,glass:false},{cx:1080,cz:-520,w:5,d:4,glass:true},{cx:-1000,cz:420,w:5,d:4,glass:false},{cx:1100,cz:350,w:5,d:4,glass:true}
+      ];
+      for (const zone of zones) {
+        for(let ix=0; ix<zone.w; ix++) for(let iz=0; iz<zone.d; iz++) {
+          const h = zone.glass ? 48 + Math.random()*90 : 22 + Math.random()*45;
+          const b = meshBox(46+Math.random()*24, h, 42+Math.random()*28, zone.glass ? mat.glass : mat.building, zone.cx + ix*90, h/2, zone.cz + iz*92);
+          group.add(b);
+        }
+      }
+      registerGroupColliders(group, 'City Block', .98);
+    }
+    createCityBlocks();
+
+    // Trees and lights
+    for(let x=-290;x<=290;x+=38){ addTree(x, -250, .75); addTree(x, 500, .7); }
+    for(let z=-520;z<=560;z+=55){ addTree(-340,z,.65); addTree(340,z,.65); }
+    const lampGroup = new THREE.Group();
+    for(let x=-900;x<=900;x+=120){ addLamp(lampGroup,x,-382,11); addLamp(lampGroup,x,-278,11); }
+    for(let z=-650;z<=760;z+=120){ addLamp(lampGroup,-54,z,10); addLamp(lampGroup,54,z,10); }
+    scene.add(lampGroup);
+
+    for (const poi of poiData) {
+      createLabel(poi, poi.id === 'forbiddenCity' ? 92 : 66, poi.cat === 'economy' ? '#f4c96b' : poi.cat === 'customs' ? '#ff6b6b' : '#5df3ff');
+    }
+
+    // ==================== Helicopter Model ====================
+    const helicopter = new THREE.Group(); scene.add(helicopter);
+    const heliMat = new THREE.MeshStandardMaterial({ color: 0x303943, roughness: .44, metalness: .42 });
+    const heliDark = new THREE.MeshStandardMaterial({ color: 0x10161d, roughness: .72, metalness: .35 });
+    const heliGlass = new THREE.MeshStandardMaterial({ color: 0x111e2a, roughness: .12, metalness: .65, transparent: true, opacity: .84 });
+    const skidMat = new THREE.MeshStandardMaterial({ color: 0x656b72, roughness: .46, metalness: .55 });
+
+    function addHeliMesh(mesh) { mesh.castShadow=true; mesh.receiveShadow=true; helicopter.add(mesh); return mesh; }
+    addHeliMesh(new THREE.Mesh(new THREE.BoxGeometry(1.7,1.45,4.3), heliMat)).position.set(0,1.8,0);
+    const nose = addHeliMesh(new THREE.Mesh(new THREE.BoxGeometry(1.28,1.05,1.75), heliMat)); nose.position.set(0,1.55,2.82); nose.rotation.x=.08;
+    const cockpit = addHeliMesh(new THREE.Mesh(new THREE.BoxGeometry(1.32,.82,1.62), heliGlass)); cockpit.position.set(0,2.2,1.83); cockpit.rotation.x=-.28;
+    const cockpitTop = addHeliMesh(new THREE.Mesh(new THREE.BoxGeometry(1.42,.48,1.95), heliGlass)); cockpitTop.position.set(0,2.62,.52);
+    const engine = addHeliMesh(new THREE.Mesh(new THREE.BoxGeometry(1.25,.58,2.1), heliMat)); engine.position.set(0,2.84,-.48);
+    const wing = addHeliMesh(new THREE.Mesh(new THREE.BoxGeometry(4.7,.15,.82), heliMat)); wing.position.set(0,1.65,.45);
+    for (const sx of [-1,1]) {
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(.2,.22,1.25,10), heliDark); pod.rotation.x=Math.PI/2; pod.position.set(sx*1.82,1.36,.44); addHeliMesh(pod);
+    }
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(.22,.58,6.4,8), heliMat); tail.rotation.x=Math.PI/2; tail.position.set(0,2.1,-4.62); addHeliMesh(tail);
+    const vTail = addHeliMesh(new THREE.Mesh(new THREE.BoxGeometry(.16,2.15,1.0), heliMat)); vTail.position.set(0,2.7,-7.7); vTail.rotation.x=-.18;
+    const hTail = addHeliMesh(new THREE.Mesh(new THREE.BoxGeometry(2.1,.1,.62), heliMat)); hTail.position.set(0,2.2,-7.45);
+
+    const mainRotorGroup = new THREE.Group(); mainRotorGroup.position.set(0,3.42,-.5); helicopter.add(mainRotorGroup);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,.78,12), heliDark); mast.position.y=-.36; mast.castShadow=true; mainRotorGroup.add(mast);
+    const hub = new THREE.Mesh(new THREE.SphereGeometry(.34,16,10), heliDark); hub.castShadow=true; mainRotorGroup.add(hub);
+    const rotorDisc = new THREE.Mesh(new THREE.CylinderGeometry(7.3,7.3,.018,64), new THREE.MeshStandardMaterial({color:0x0f151a, transparent:true, opacity:.10, roughness:.7}));
+    rotorDisc.position.y=.015; rotorDisc.userData.noCollider=true; mainRotorGroup.add(rotorDisc);
+    for(let i=0;i<4;i++){
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(.34,.045,8.2), heliDark); blade.position.z=4.1; blade.castShadow=true;
+      const pivot = new THREE.Group(); pivot.rotation.y=i*Math.PI/2; pivot.add(blade); mainRotorGroup.add(pivot);
+    }
+    const tailRotorGroup = new THREE.Group(); tailRotorGroup.position.set(.18,3.16,-7.75); helicopter.add(tailRotorGroup);
+    const tailHub = new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.4,10), heliDark); tailHub.rotation.z=Math.PI/2; tailRotorGroup.add(tailHub);
+    for(let i=0;i<4;i++){
+      const tb = new THREE.Mesh(new THREE.BoxGeometry(.1,1.25,.035), heliDark); tb.position.y=.62;
+      const pivot = new THREE.Group(); pivot.rotation.x=i*Math.PI/2; pivot.add(tb); tailRotorGroup.add(pivot);
+    }
+    const skidL = new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,5.65,10), skidMat); skidL.rotation.x=Math.PI/2; skidL.position.set(-1.22,.25,.45); addHeliMesh(skidL);
+    const skidR = new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,5.65,10), skidMat); skidR.rotation.x=Math.PI/2; skidR.position.set(1.22,.25,.45); addHeliMesh(skidR);
+    for (const sx of [-1,1]) for (const z of [1.85,-1.15]) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(.055,.06,1.75,8), skidMat); st.position.set(sx*1.03,.86,z); st.rotation.z=sx*.38; addHeliMesh(st);
+    }
+
+    // ==================== Physics ====================
+    const physics = {
+      pos: new THREE.Vector3(0, 6.5, -205),
+      vel: new THREE.Vector3(0,0,0),
+      acc: new THREE.Vector3(0,0,0),
+      yaw: Math.PI, pitch: 0, roll: 0,
+      yawRate: 0,
+      collective: .50,
+      targetCollective: .50,
+      rotorRPM: .72,
+      liftRatio: 0,
+      damage: 0,
+      gLoad: 1,
+      collisionFlash: 0,
+      lastImpact: 0,
+      hoverAlt: 18
+    };
+    const input = { w:false,s:false,a:false,d:false,up:false,down:false,left:false,right:false, locked:false, mx:0,my:0,mw:0 };
+    const camState = { az: Math.PI, el: .22, dist: 32, shake: 0 };
+
+    const heliProbes = [
+      { name:'body', local:new THREE.Vector3(0,1.85,.25), r:1.45 },
+      { name:'nose', local:new THREE.Vector3(0,1.55,2.85), r:.95 },
+      { name:'engine', local:new THREE.Vector3(0,2.72,-.62), r:1.05 },
+      { name:'tail', local:new THREE.Vector3(0,2.25,-4.75), r:.55 },
+      { name:'tailRotor', local:new THREE.Vector3(.18,3.16,-7.75), r:.75 },
+      { name:'skidL', local:new THREE.Vector3(-1.22,.25,.35), r:.38 },
+      { name:'skidR', local:new THREE.Vector3(1.22,.25,.35), r:.38 }
+    ];
+
+    function resetHeli() {
+      physics.pos.set(0, 8.5, -205); physics.vel.set(0,0,0); physics.acc.set(0,0,0);
+      physics.yaw = Math.PI; physics.pitch = 0; physics.roll = 0; physics.yawRate = 0;
+      physics.targetCollective = .52; physics.collective = .52; physics.rotorRPM = .75;
+      physics.damage = 0; physics.collisionFlash = 0; physics.hoverAlt = 18;
+      showToast(t('reset'));
+    }
+
+    function currentQuaternion() {
+      const qYaw = new THREE.Quaternion().setFromAxisAngle(yAxis, physics.yaw);
+      const qPitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), physics.pitch);
+      const qRoll = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1), -physics.roll);
+      return qYaw.multiply(qPitch).multiply(qRoll);
+    }
+
+    function applyCollision(qTotal, dt) {
+      let hitCount = 0;
+      for (const probe of heliProbes) {
+        const world = probe.local.clone().applyQuaternion(qTotal).add(physics.pos);
+        // Ground with spring/damping contact
+        const bottom = world.y - probe.r;
+        if (bottom < 0.85) {
+          const pen = .85 - bottom;
+          physics.pos.y += pen * .74;
+          if (physics.vel.y < 0) {
+            const impact = -physics.vel.y;
+            physics.vel.y *= -0.18;
+            physics.vel.x *= .84; physics.vel.z *= .84;
+            if (impact > 4) physics.damage = clamp(physics.damage + (impact - 4) * .012, 0, 1);
+          }
+          hitCount++;
+        }
+        for (const col of colliders) {
+          const contact = col.sphereContact(world, probe.r);
+          if (!contact.hit) continue;
+          hitCount++;
+          physics.pos.add(contact.normal.clone().multiplyScalar(contact.penetration * .72));
+          const vNormal = physics.vel.dot(contact.normal);
+          if (vNormal < 0) {
+            const impact = -vNormal;
+            physics.vel.sub(contact.normal.clone().multiplyScalar(vNormal * (1.05 + contact.restitution)));
+            const tangent = physics.vel.clone().sub(contact.normal.clone().multiplyScalar(physics.vel.dot(contact.normal)));
+            physics.vel.sub(tangent.multiplyScalar(.08));
+            if (impact > 5.5) {
+              physics.damage = clamp(physics.damage + (impact - 5.5) * .01, 0, 1);
+              physics.collisionFlash = clamp((impact - 5.5) / 35, .18, .72);
+              if (state.time - physics.lastImpact > .6) { physics.lastImpact = state.time; showToast(t('collision') + ': ' + col.label); }
+            }
+          }
+        }
+      }
+      if (hitCount > 0) {
+        physics.pitch *= .985; physics.roll *= .985; physics.yawRate *= .96;
+      }
+      const limit = 2100;
+      if (physics.pos.x > limit) { physics.pos.x = limit; physics.vel.x *= -.22; }
+      if (physics.pos.x < -limit) { physics.pos.x = -limit; physics.vel.x *= -.22; }
+      if (physics.pos.z > limit) { physics.pos.z = limit; physics.vel.z *= -.22; }
+      if (physics.pos.z < -limit) { physics.pos.z = -limit; physics.vel.z *= -.22; }
+      if (physics.pos.y > 760) { physics.pos.y = 760; if (physics.vel.y > 0) physics.vel.y = 0; }
+    }
+
+    function updatePhysics(dt) {
+      dt = Math.min(dt, 0.032);
+      state.time += dt;
+
+      if (input.w) physics.targetCollective += .36 * dt;
+      if (input.s) physics.targetCollective -= .46 * dt;
+      if (!input.w && !input.s && state.autoHover) {
+        const altError = physics.hoverAlt - physics.pos.y;
+        physics.targetCollective += clamp(altError * .0025 - physics.vel.y * .010, -.18, .18) * dt;
+      } else if (!input.w && !input.s && !state.autoHover) {
+        physics.targetCollective += (.49 - physics.targetCollective) * .42 * dt;
+      }
+      physics.targetCollective = clamp(physics.targetCollective, 0, 1);
+      physics.collective += (physics.targetCollective - physics.collective) * (1 - Math.exp(-dt * 4.2));
+
+      const desiredPitch = (input.up ? .42 : 0) + (input.down ? -.38 : 0);
+      const desiredRoll = (input.right ? .42 : 0) + (input.left ? -.42 : 0);
+      physics.pitch += (desiredPitch - physics.pitch) * (1 - Math.exp(-dt * 3.6));
+      physics.roll += (desiredRoll - physics.roll) * (1 - Math.exp(-dt * 3.9));
+      const pedal = (input.a ? 1 : 0) - (input.d ? 1 : 0);
+      physics.yawRate += (pedal * 1.16 - physics.yawRate) * (1 - Math.exp(-dt * 4.3));
+      physics.yaw += physics.yawRate * dt + physics.roll * .10 * dt;
+
+      physics.rotorRPM += ((.58 + physics.collective * .45) * (1 - physics.damage * .34) - physics.rotorRPM) * (1 - Math.exp(-dt * 2.8));
+      physics.rotorRPM = clamp(physics.rotorRPM, .18, 1.08);
+
+      const q = currentQuaternion();
+      const up = new THREE.Vector3(0,1,0).applyQuaternion(q);
+      const invQ = q.clone().invert();
+      const gravity = new THREE.Vector3(0, -9.81, 0);
+      const wind = new THREE.Vector3(Math.sin(state.time*.13)*2.2, 0, Math.cos(state.time*.09)*1.45);
+      const relVel = physics.vel.clone().sub(wind);
+      const speed = relVel.length();
+      const groundEffect = physics.pos.y < 22 ? 1 + (1 - clamp(physics.pos.y/22, 0, 1)) * .24 : 1;
+      const translationalLift = 1 + clamp(speed/58, 0, 1) * .16;
+      const vortexLoss = (physics.vel.y < -7 && physics.collective > .66 && speed < 13) ? .72 : 1;
+      const maxLift = 9.81 * 2.12;
+      const liftMag = maxLift * physics.collective * physics.rotorRPM * groundEffect * translationalLift * vortexLoss;
+      const lift = up.multiplyScalar(liftMag);
+      physics.liftRatio = liftMag / 9.81;
+
+      const localVel = relVel.clone().applyQuaternion(invQ);
+      const dragLocal = new THREE.Vector3(
+        -localVel.x * Math.abs(localVel.x) * .017 - localVel.x * .055,
+        -localVel.y * Math.abs(localVel.y) * .011 - localVel.y * .035,
+        -localVel.z * Math.abs(localVel.z) * .006 - localVel.z * .030
+      );
+      const drag = dragLocal.applyQuaternion(q);
+      const tailAntiTorque = new THREE.Vector3(Math.sin(physics.yaw) * pedal * .8, 0, Math.cos(physics.yaw) * pedal * .8);
+      const newAcc = gravity.add(lift).add(drag).add(tailAntiTorque);
+      physics.gLoad = clamp(newAcc.clone().add(new THREE.Vector3(0,9.81,0)).length() / 9.81, 0, 4.2);
+      physics.acc.copy(newAcc);
+      physics.vel.add(newAcc.multiplyScalar(dt));
+      const maxSpeed = 86 * (1 - physics.damage * .28);
+      if (physics.vel.length() > maxSpeed) physics.vel.setLength(maxSpeed);
+      physics.pos.add(physics.vel.clone().multiplyScalar(dt));
+
+      applyCollision(q, dt);
+      helicopter.position.copy(physics.pos); helicopter.quaternion.copy(q);
+      mainRotorGroup.rotation.y -= (20 + physics.rotorRPM * 62) * dt;
+      tailRotorGroup.rotation.x -= (35 + physics.rotorRPM * 92) * dt;
+      rotorDisc.material.opacity = .06 + clamp(physics.rotorRPM,0,1)*.09;
+      physics.damage = clamp(physics.damage - dt * .002, 0, 1);
+      physics.collisionFlash = Math.max(0, physics.collisionFlash - dt * 1.8);
+    }
+
+    // ==================== Camera / Cinematic Movement ====================
+    function updateCamera(dt) {
+      camState.az -= input.mx * .0032;
+      camState.el += input.my * .0026;
+      camState.el = clamp(camState.el, -.08, 1.35);
+      camState.dist = clamp(camState.dist + input.mw * .05, 10, 92);
+      input.mx = input.my = input.mw = 0;
+
+      const q = currentQuaternion();
+      const forward = new THREE.Vector3(0,0,1).applyQuaternion(q);
+      const right = new THREE.Vector3(1,0,0).applyQuaternion(q);
+      const up = new THREE.Vector3(0,1,0).applyQuaternion(q);
+      const speedFactor = clamp(physics.vel.length()/65, 0, 1);
+      let desired = new THREE.Vector3(); let look = physics.pos.clone().add(physics.vel.clone().multiplyScalar(.28));
+      look.y += 1.9;
+
+      if (state.cameraMode === 0) {
+        const dyn = camState.dist + speedFactor * 16;
+        desired.set(
+          physics.pos.x + Math.sin(camState.az) * Math.cos(camState.el) * dyn,
+          physics.pos.y + Math.sin(camState.el) * dyn + 5 + speedFactor*4,
+          physics.pos.z + Math.cos(camState.az) * Math.cos(camState.el) * dyn
+        );
+      } else if (state.cameraMode === 1) {
+        desired.copy(physics.pos).add(forward.clone().multiplyScalar(-38 - speedFactor*18)).add(right.clone().multiplyScalar(18*Math.sin(state.time*.18))).add(new THREE.Vector3(0,16 + speedFactor*9,0));
+        look.add(forward.clone().multiplyScalar(13));
+      } else if (state.cameraMode === 2) {
+        desired.copy(physics.pos).add(new THREE.Vector3(0,.85,0).applyQuaternion(q)).add(forward.clone().multiplyScalar(1.9));
+        look.copy(desired).add(forward.clone().multiplyScalar(45)).add(up.clone().multiplyScalar(-2));
+      } else {
+        desired.copy(physics.pos).add(new THREE.Vector3(0,92,0)).add(physics.vel.clone().multiplyScalar(-.18));
+        look.copy(physics.pos);
+      }
+
+      const smooth = state.cameraMode === 2 ? .55 : .09;
+      camera.position.lerp(desired, 1 - Math.exp(-dt * smooth * 18));
+      const shake = (.015 + speedFactor*.045 + physics.collisionFlash*.22) * (state.cameraMode === 2 ? 1.7 : 1);
+      camera.position.x += Math.sin(state.time*33.1) * shake;
+      camera.position.y += Math.sin(state.time*41.7) * shake*.55;
+      camera.position.z += Math.cos(state.time*29.5) * shake;
+      camera.lookAt(look);
+      camera.fov += ((62 + speedFactor*8 + physics.collisionFlash*5) - camera.fov) * (1 - Math.exp(-dt*4));
+      camera.updateProjectionMatrix();
+    }
+
+    // ==================== UI ====================
+    function t(key) { return i18n[state.lang][key] || key; }
+    function applyLanguage() {
+      document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+      document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+      $('langBtn').textContent = state.lang === 'zh' ? 'EN' : '中';
+      buildCategoryTabs(); buildPoiList(); renderKnowledge();
+    }
+    function buildCategoryTabs() {
+      const box = $('categoryTabs'); box.innerHTML = '';
+      for (const cat of categoryOrder) {
+        const b = document.createElement('button'); b.className = 'tab' + (state.selectedCategory === cat ? ' active' : '');
+        b.textContent = `${categoryIcon[cat]} ${t('category_' + cat)}`;
+        b.onclick = () => { state.selectedCategory = cat; state.selectedPoiId = null; buildCategoryTabs(); buildPoiList(); renderKnowledge(); };
+        box.appendChild(b);
+      }
+    }
+    function buildPoiList() {
+      const list = $('poiList'); list.innerHTML = '';
+      const filtered = poiData.filter(p => p.cat === state.selectedCategory || state.selectedCategory === 'landmarks');
+      for (const p of filtered) {
+        const btn = document.createElement('button'); btn.className = 'poiBtn' + (p.id === state.selectedPoiId ? ' active' : '');
+        btn.innerHTML = `<strong>${p.name[state.lang]}</strong><small>${categoryIcon[p.cat]} ${p.brief[state.lang]}</small>`;
+        btn.onclick = () => { state.selectedPoiId = p.id; state.selectedCategory = p.cat; buildCategoryTabs(); buildPoiList(); renderKnowledge(); focusLabel(p.id); };
+        list.appendChild(btn);
+      }
+    }
+    function renderKnowledge(nearest = null) {
+      let html = '';
+      const selectedPoi = poiData.find(p => p.id === state.selectedPoiId);
+      if (selectedPoi) {
+        html = `<h3>${categoryIcon[selectedPoi.cat]} ${t('category_' + selectedPoi.cat)}</h3><h2>${selectedPoi.name[state.lang]}</h2><p>${selectedPoi.desc[state.lang]}</p>`;
+      } else if (nearest && nearest.dist < nearest.poi.radius) {
+        const p = nearest.poi;
+        html = `<h3>${t('near')} · ${Math.round(nearest.dist)}m · ${categoryIcon[p.cat]} ${t('category_' + p.cat)}</h3><h2>${p.name[state.lang]}</h2><p>${p.desc[state.lang]}</p>`;
+      } else {
+        const k = knowledge[state.selectedCategory];
+        html = `<h3>${state.lang === 'zh' ? k.zhSub : k.enSub}</h3><h2>${state.lang === 'zh' ? k.zhTitle : k.enTitle}</h2><p>${state.lang === 'zh' ? k.zh : k.en}</p>`;
+      }
+      $('knowledgeCard').innerHTML = html;
+    }
+    function nearestPoi() {
+      let best = null;
+      for (const p of poiData) {
+        const dx = physics.pos.x - p.x; const dz = physics.pos.z - p.z;
+        const dist = Math.sqrt(dx*dx + dz*dz);
+        if (!best || dist < best.dist) best = { poi:p, dist };
+      }
+      return best;
+    }
+    function focusLabel(id) {
+      const spr = labelSprites.get(id); if (!spr) return;
+      spr.material.opacity = 1; spr.scale.set(102, 32, 1);
+      setTimeout(() => { spr.scale.set(86, 27, 1); }, 650);
+    }
+    function showToast(msg) {
+      const el = $('toast'); el.textContent = msg; el.classList.add('show');
+      clearTimeout(state.toastTimer); state.toastTimer = setTimeout(() => el.classList.remove('show'), 1450);
+    }
+    function updateBars() {
+      const rpm = clamp(physics.rotorRPM, 0, 1);
+      $('barRotor').style.width = Math.round(rpm*100) + '%'; $('barRotorText').textContent = Math.round(rpm*100) + '%';
+      $('barDamage').style.width = Math.round(physics.damage*100) + '%'; $('barDamageText').textContent = Math.round(physics.damage*100) + '%';
+      $('barLift').style.width = Math.round(clamp(physics.liftRatio/1.8,0,1)*100) + '%'; $('barLiftText').textContent = Math.round(physics.liftRatio*100) + '%';
+    }
+    function updateHUD() {
+      const alt = Math.max(0, physics.pos.y - .85);
+      const speed = physics.vel.length() * 3.6;
+      $('hudAlt').textContent = `${Math.round(alt)}m`;
+      $('hudSpeed').textContent = `${Math.round(speed)}km/h`;
+      $('hudVsi').textContent = `${physics.vel.y >= 0 ? '+' : ''}${physics.vel.y.toFixed(1)}m/s`;
+      $('hudCol').textContent = `${Math.round(physics.collective*100)}%`;
+      $('hudRpm').textContent = `${Math.round(physics.rotorRPM*100)}%`;
+      $('hudG').textContent = physics.gLoad.toFixed(1);
+      const dirs = state.lang === 'zh' ? ['北','东北','东','东南','南','西南','西','西北'] : ['N','NE','E','SE','S','SW','W','NW'];
+      const idx = Math.round((((physics.yaw % (Math.PI*2)) + Math.PI*2) % (Math.PI*2)) / (Math.PI/4)) % 8;
+      $('hudHdg').textContent = dirs[idx];
+      $('hudMode').textContent = t('mode' + state.cameraMode);
+      $('damageFlash').style.opacity = physics.collisionFlash;
+      updateBars();
+    }
+
+    const mini = $('miniMap'); const miniCtx = mini.getContext('2d');
+    function drawMiniMap() {
+      const w = mini.width, h = mini.height, cx = w/2, cy = h/2, scale = .055;
+      miniCtx.clearRect(0,0,w,h);
+      const grad = miniCtx.createRadialGradient(cx,cy,10,cx,cy,w*.72); grad.addColorStop(0,'rgba(93,243,255,.10)'); grad.addColorStop(1,'rgba(0,0,0,.20)');
+      miniCtx.fillStyle = grad; miniCtx.fillRect(0,0,w,h);
+      miniCtx.strokeStyle = 'rgba(255,255,255,.11)'; miniCtx.lineWidth = 1;
+      for(let i=-2;i<=2;i++){ miniCtx.beginPath(); miniCtx.moveTo(cx+i*36,0); miniCtx.lineTo(cx+i*36,h); miniCtx.stroke(); miniCtx.beginPath(); miniCtx.moveTo(0,cy+i*36); miniCtx.lineTo(w,cy+i*36); miniCtx.stroke(); }
+      miniCtx.strokeStyle = 'rgba(244,201,107,.5)'; miniCtx.beginPath(); miniCtx.moveTo(cx, 0); miniCtx.lineTo(cx, h); miniCtx.stroke();
+      miniCtx.strokeStyle = 'rgba(104,183,255,.5)'; miniCtx.beginPath(); miniCtx.moveTo(0, cy + (-330 - physics.pos.z)*scale); miniCtx.lineTo(w, cy + (-330 - physics.pos.z)*scale); miniCtx.stroke();
+      for (const p of poiData) {
+        const x = cx + (p.x - physics.pos.x) * scale; const y = cy + (p.z - physics.pos.z) * scale;
+        if (x < -8 || x > w+8 || y < -8 || y > h+8) continue;
+        miniCtx.fillStyle = p.cat === 'economy' ? '#f4c96b' : p.cat === 'customs' ? '#ff6b6b' : '#5df3ff';
+        miniCtx.beginPath(); miniCtx.arc(x,y,3.2,0,Math.PI*2); miniCtx.fill();
+      }
+      miniCtx.save(); miniCtx.translate(cx,cy); miniCtx.rotate(physics.yaw);
+      miniCtx.fillStyle = '#ffffff'; miniCtx.beginPath(); miniCtx.moveTo(0,-9); miniCtx.lineTo(6,8); miniCtx.lineTo(0,4); miniCtx.lineTo(-6,8); miniCtx.closePath(); miniCtx.fill();
+      miniCtx.restore();
+    }
+    function updatePoiUI() {
+      const n = nearestPoi();
+      $('nearestChip').textContent = `${t('near')}: ${n.poi.name[state.lang]} · ${Math.round(n.dist)}m`;
+      $('distanceText').textContent = `${Math.round(n.dist)}m`;
+      if (!state.selectedPoiId) renderKnowledge(n);
+      for (const [id, spr] of labelSprites) {
+        const p = poiData.find(x => x.id === id); if (!p) continue;
+        const dist = Math.hypot(physics.pos.x - p.x, physics.pos.z - p.z);
+        const targetScale = dist < p.radius ? 100 : 86;
+        spr.scale.lerp(new THREE.Vector3(targetScale, targetScale/3.18, 1), .08);
+        spr.material.opacity = clamp(1.15 - dist/950, .32, 1);
+      }
+    }
+
+    // ==================== Events ====================
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyW') input.w = true; if (e.code === 'KeyS') input.s = true;
+      if (e.code === 'KeyA') input.a = true; if (e.code === 'KeyD') input.d = true;
+      if (e.code === 'ArrowUp') { input.up = true; e.preventDefault(); }
+      if (e.code === 'ArrowDown') { input.down = true; e.preventDefault(); }
+      if (e.code === 'ArrowLeft') { input.left = true; e.preventDefault(); }
+      if (e.code === 'ArrowRight') { input.right = true; e.preventDefault(); }
+      if (e.code === 'KeyC') cycleCamera();
+      if (e.code === 'KeyL') toggleLang();
+      if (e.code === 'KeyH') { state.autoHover = !state.autoHover; physics.hoverAlt = physics.pos.y; showToast(state.autoHover ? t('autoHoverOn') : t('autoHoverOff')); }
+      if (e.code === 'KeyR') resetHeli();
+    });
+    document.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyW') input.w = false; if (e.code === 'KeyS') input.s = false;
+      if (e.code === 'KeyA') input.a = false; if (e.code === 'KeyD') input.d = false;
+      if (e.code === 'ArrowUp') input.up = false; if (e.code === 'ArrowDown') input.down = false;
+      if (e.code === 'ArrowLeft') input.left = false; if (e.code === 'ArrowRight') input.right = false;
+    });
+    document.addEventListener('mousemove', (e) => { if (input.locked) { input.mx += e.movementX; input.my += e.movementY; }});
+    document.addEventListener('wheel', (e) => { if (input.locked) input.mw += e.deltaY; }, { passive: true });
+    document.addEventListener('pointerlockchange', () => {
+      input.locked = document.pointerLockElement === renderer.domElement;
+      $('prompt').classList.toggle('hidden', input.locked);
+      if (!input.locked) { input.mx = 0; input.my = 0; }
+    });
+    renderer.domElement.addEventListener('click', () => { if (!input.locked) renderer.domElement.requestPointerLock(); });
+    $('langBtn').onclick = toggleLang;
+    $('camBtn').onclick = cycleCamera;
+    $('resetBtn').onclick = resetHeli;
+    function toggleLang(){ state.lang = state.lang === 'zh' ? 'en' : 'zh'; applyLanguage(); }
+    function cycleCamera(){ state.cameraMode = (state.cameraMode + 1) % 4; showToast(`${t('cam')}: ${t('mode' + state.cameraMode)}`); }
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ==================== Loop ====================
+    const clock = new THREE.Clock(); let uiAccum = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      updatePhysics(dt);
+      updateCamera(dt);
+      uiAccum += dt;
+      if (uiAccum > .055) { updateHUD(); updatePoiUI(); drawMiniMap(); uiAccum = 0; }
+      renderer.render(scene, camera);
+    }
+    applyLanguage(); resetHeli(); animate();
+  </script>
+</body>
+</html>

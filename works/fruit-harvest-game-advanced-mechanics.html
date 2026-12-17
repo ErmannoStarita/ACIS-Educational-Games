@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fruit Harvest Game - Advanced Mechanics</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #FF785E;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            touch-action: none; /* Prevents screen scrolling when swiping on mobile */
+        }
+
+        h1 {
+            color: #333;
+            margin-top: 20px;
+        }
+
+        #game-container {
+            position: relative;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            border-radius: 10px;
+            overflow: hidden;
+            background-color: #87CEEB;
+            border: 4px solid #5D4037;
+            cursor: none; /* Hides cursor over the game to focus on the basket */
+        }
+
+        #ui-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 10px 20px;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: space-between;
+            font-size: 24px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        #restart-btn {
+            display: none;
+            margin-top: 20px;
+            padding: 10px 20px;
+            font-size: 18px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        #restart-btn:hover {
+            background-color: #45a049;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Fruity Game</h1>
+    <h1>Fruity Game</h1>
+    <h1>Fruity Game</h1>
+    
+    <div id="game-container">
+        <div id="ui-bar">
+            <div>Score: <span id="score">0</span></div>
+            <div>Lives: <span id="lives">5</span></div>
+        </div>
+        <canvas id="gameCanvas" width="600" height="500"></canvas>
+    </div>
+
+    <button id="restart-btn" onclick="resetGame()">Play Again</button>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const livesElement = document.getElementById('lives');
+        const restartBtn = document.getElementById('restart-btn');
+
+        // Game Variables
+        let score = 0;
+        let lives = 5;
+        let gameOver = false;
+        let animationId;
+        let frameCount = 0;
+        let items = []; // Changed from 'fruits' to 'items' to include bombs/stars
+
+        // Item Databases
+        const goodFruits = ['🍎', '🍊', '🍇', '🍌', '🍓', '🍑'];
+        const hazards = ['---------hazard---------'];
+        const powerups = ['😎'];
+
+        // Basket Object
+        const basket = {
+            width: 120, // Slightly shrunk from easy mode to balance the new powerups
+            height: 30,
+            x: canvas.width / 2 - 60,
+            y: canvas.height - 40,
+            speed: 10,
+            dx: 0
+        };
+
+        // Draw the basket
+        function drawBasket() {
+            ctx.fillStyle = '#8B4513';
+            
+            ctx.beginPath();
+            ctx.moveTo(basket.x, basket.y);
+            ctx.lineTo(basket.x + basket.width, basket.y);
+            ctx.lineTo(basket.x + basket.width - 15, basket.y + basket.height);
+            ctx.lineTo(basket.x + 15, basket.y + basket.height);
+            ctx.fill();
+            ctx.closePath();
+
+            ctx.fillStyle = '#A0522D';
+            ctx.fillRect(basket.x - 5, basket.y, basket.width + 10, 8);
+        }
+
+        // Spawn a new item (Fruit, Bomb, or Star)
+        function spawnItem() {
+            const size = 30;
+            const x = Math.random() * (canvas.width - size * 2) + size;
+            
+            // Determine what type of item to spawn
+            let rand = Math.random();
+            let emoji, type;
+
+            if (rand < 0.15) {
+                // 15% chance for a bomb
+                emoji = hazards[0];
+                type = 'hazard';
+            } else if (rand < 0.20) {
+                // 5% chance for a star
+                emoji = powerups[0];
+                type = 'powerup';
+            } else {
+                // 80% chance for regular fruit
+                emoji = goodFruits[Math.floor(Math.random() * goodFruits.length)];
+                type = 'fruit';
+            }
+            
+            // Items fall at slightly varied speeds
+            const speed = 2 + Math.random() * 2; 
+            
+            items.push({ x, y: -30, size, emoji, speed, type });
+        }
+
+        // Draw and update falling items
+        function handleItems() {
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            for (let i = items.length - 1; i >= 0; i--) {
+                let item = items[i];
+                item.y += item.speed;
+
+                // Draw item emoji
+                ctx.font = `${item.size}px Arial`;
+                ctx.fillText(item.emoji, item.x, item.y);
+
+                // Collision Detection with basket
+                if (item.y + (item.size / 2) >= basket.y && 
+                    item.y - (item.size / 2) <= basket.y + basket.height &&
+                    item.x >= basket.x && 
+                    item.x <= basket.x + basket.width) {
+                    
+                    // Apply effects based on item type
+                    if (item.type === 'fruit') {
+                        score += 10;
+                    } else if (item.type === 'hazard') {
+                        lives--;
+                        score = Math.max(0, score - 20); // Prevent negative score
+                        
+                        // Screen flash effect for damage
+                        ctx.fillStyle = 'rgba(255, 0, 0, 0.3)';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    } else if (item.type === 'powerup') {
+                        score += 50;
+                        lives++;
+                        
+                        // Screen flash effect for powerup
+                        ctx.fillStyle = 'rgba(255, 255, 0, 0.2)';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    }
+
+                    scoreElement.innerText = score;
+                    livesElement.innerText = lives;
+                    items.splice(i, 1);
+
+                    // Check for Game Over on bomb catch
+                    if (lives <= 0) gameOver = true;
+                    
+                    continue; // Skip ground check if caught
+                }
+
+                // Check if item hit the ground
+                if (item.y - (item.size / 2) > canvas.height) {
+                    // Only penalize for dropping good fruit
+                    if (item.type === 'fruit') {
+                        lives--;
+                        livesElement.innerText = lives;
+                    }
+                    items.splice(i, 1);
+                    
+                    if (lives <= 0) {
+                        gameOver = true;
+                    }
+                }
+            }
+        }
+
+        // Move the basket based on input bounds
+        function moveBasket() {
+            basket.x += basket.dx;
+            checkBasketBounds();
+        }
+
+        function checkBasketBounds() {
+            if (basket.x < 0) {
+                basket.x = 0;
+            } else if (basket.x + basket.width > canvas.width) {
+                basket.x = canvas.width - basket.width;
+            }
+        }
+
+        // Main Game Loop
+        function gameLoop() {
+            if (gameOver) {
+                displayGameOver();
+                return;
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            moveBasket();
+            drawBasket();
+
+            frameCount++;
+            if (frameCount % 60 === 0) {
+                spawnItem();
+            }
+
+            handleItems();
+
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        // Display Game Over Screen
+        function displayGameOver() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = 'red';
+            ctx.textAlign = 'center';
+            
+            ctx.font = '50px Arial';
+            ctx.fillText('sry game over Master Ermanno...', canvas.width / 2, canvas.height / 2 - 20);
+            
+            ctx.font = '30px Arial';
+            ctx.fillText(`Final Score: ${score}`, canvas.width / 2, canvas.height / 2 + 30);
+            
+            restartBtn.style.display = 'block';
+            canvas.style.cursor = 'default'; // Restore cursor
+        }
+
+        // Reset game state
+        function resetGame() {
+            score = 0;
+            lives = 5;
+            gameOver = false;
+            items = [];
+            frameCount = 0;
+            basket.x = canvas.width / 2 - 60;
+            
+            scoreElement.innerText = score;
+            livesElement.innerText = lives;
+            restartBtn.style.display = 'none';
+            canvas.style.cursor = 'none'; // Hide cursor again
+            
+            gameLoop();
+        }
+
+        // --- CONTROLS ---
+
+        // 1. Keyboard
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                basket.dx = -basket.speed;
+            } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                basket.dx = basket.speed;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || 
+                e.key === 'a' || e.key === 'd' || 
+                e.key === 'A' || e.key === 'D') {
+                basket.dx = 0;
+            }
+        });
+
+        // 2. Mouse 
+        canvas.addEventListener('mousemove', (e) => {
+            if (gameOver) return;
+            const rect = canvas.getBoundingClientRect();
+            // Center the basket on the cursor
+            basket.x = e.clientX - rect.left - (basket.width / 2); 
+            checkBasketBounds();
+        });
+
+        // 3. Touch (Mobile support)
+        canvas.addEventListener('touchmove', (e) => {
+            if (gameOver) return;
+            e.preventDefault(); // Prevents screen scrolling
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            basket.x = touch.clientX - rect.left - (basket.width / 2);
+            checkBasketBounds();
+        }, { passive: false });
+
+        // Start the game!
+        gameLoop();
+    </script>
+</body>
+</html>

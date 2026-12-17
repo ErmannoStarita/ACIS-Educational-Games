@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Kingdom of Lumière - Google Earth Style Map | France 3D</title>
+    
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Leaflet plugins for 3D terrain and satellite -->
+    <script src="https://unpkg.com/leaflet.control.tilelayerswitcher/dist/leaflet.control.tilelayerswitcher.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.control.tilelayerswitcher/dist/leaflet.control.tilelayerswitcher.css" />
+    
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Cinzel', 'Georgia', serif;
+            background: #000;
+            overflow: hidden;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+        }
+
+        /* Google Earth style HUD */
+        .game-hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: linear-gradient(135deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.7) 100%);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 12px 24px;
+            border-left: 4px solid #c9a04b;
+            border-bottom: 1px solid #c9a04b;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+            pointer-events: none;
+            font-family: 'Cinzel', 'Georgia', serif;
+        }
+        
+        .game-hud h1 {
+            margin: 0;
+            font-size: 1.4rem;
+            background: linear-gradient(135deg, #f9e0a0, #c9a04b);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: 2px;
+        }
+        
+        .game-hud .subtitle {
+            font-size: 0.7rem;
+            color: #b9d2b1;
+            font-style: italic;
+            margin-top: 4px;
+        }
+        
+        /* Control panel - Google Earth style */
+        .control-panel {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(8px);
+            border-radius: 12px;
+            padding: 12px;
+            color: white;
+            font-size: 11px;
+            border: 1px solid #c9a04b;
+            pointer-events: auto;
+            font-family: monospace;
+            min-width: 200px;
+        }
+        
+        .control-panel button {
+            background: #2c3a24;
+            border: 1px solid #c9a04b;
+            color: #ffefc0;
+            padding: 6px 10px;
+            border-radius: 20px;
+            cursor: pointer;
+            margin: 3px;
+            font-size: 10px;
+            transition: 0.2s;
+            width: calc(50% - 6px);
+        }
+        
+        .control-panel button:hover {
+            background: #4a683a;
+            box-shadow: 0 0 8px gold;
+        }
+        
+        .stats {
+            font-size: 9px;
+            margin-top: 8px;
+            padding-top: 6px;
+            border-top: 1px solid #c9a04b50;
+            color: #ddd;
+        }
+        
+        .instruction {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px);
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 10px;
+            color: #ccc;
+            font-family: monospace;
+            pointer-events: none;
+        }
+        
+        .compass-rose {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: rgba(0,0,0,0.6);
+            border-radius: 50%;
+            padding: 8px;
+            font-size: 24px;
+            text-align: center;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+            width: 45px;
+            height: 45px;
+            line-height: 29px;
+        }
+        
+        /* Custom marker popup styling */
+        .custom-popup .leaflet-popup-content-wrapper {
+            background: #fef3da;
+            color: #2c2b26;
+            border-radius: 12px;
+            border-left: 6px solid #c9a04b;
+            font-family: 'Georgia', serif;
+            max-width: 280px;
+        }
+        
+        .custom-popup .leaflet-popup-content {
+            padding: 8px;
+            font-size: 13px;
+        }
+        
+        .popup-title {
+            font-weight: bold;
+            font-size: 1.1rem;
+            border-bottom: 1px solid #aa7c3c;
+            margin-bottom: 8px;
+            color: #3b2a1f;
+        }
+        
+        .popup-lore {
+            font-style: italic;
+            font-size: 0.85rem;
+            line-height: 1.4;
+            color: #4e3a25;
+        }
+        
+        .popup-type {
+            font-size: 0.7rem;
+            margin-top: 8px;
+            color: #8B7355;
+        }
+        
+        /* Zoom control styling */
+        .leaflet-control-zoom {
+            border: none !important;
+            background: rgba(0,0,0,0.7) !important;
+            backdrop-filter: blur(8px);
+        }
+        
+        .leaflet-control-zoom a {
+            background: #1a1a1a !important;
+            color: #c9a04b !important;
+            border-color: #c9a04b !important;
+        }
+        
+        @media (max-width: 768px) {
+            .game-hud { padding: 8px 16px; }
+            .game-hud h1 { font-size: 1rem; }
+            .control-panel { min-width: 160px; padding: 8px; }
+            .control-panel button { font-size: 8px; padding: 4px 6px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    
+    <div class="game-hud">
+        <h1>🌍 KINGDOM OF LUMIÈRE 🌍</h1>
+        <div class="subtitle">~ Google Earth Style Satellite Map | France Realm ~</div>
+    </div>
+    
+    <div class="compass-rose">
+        <i class="fas fa-compass"></i>
+    </div>
+    
+    <div class="control-panel">
+        <strong>🎮 GOOGLE EARTH STYLE</strong><br>
+        <button id="satelliteView">🛰️ Satellite View</button>
+        <button id="terrainView">⛰️ Terrain View</button>
+        <button id="streetView">🗺️ Street View</button>
+        <button id="flyToParis">🗼 Fly to Paris</button>
+        <button id="resetView">🌐 Reset View</button>
+        <div class="stats" id="markerStats">📍 Loading 40+ legendary sites...</div>
+        <div style="font-size: 8px; margin-top: 5px;">🖱️ Drag to pan | Scroll to zoom in/out</div>
+    </div>
+    
+    <div class="instruction">
+        🎯 <strong>Google Earth Experience:</strong> Click any glowing marker to reveal quest lore • Switch between Satellite/Terrain/Street views
+    </div>
+
+    <script>
+        // Initialize map with dark background (Google Earth style)
+        const map = L.map('map', {
+            zoomControl: true,
+            fadeAnimation: true,
+            zoomAnimation: true,
+            markerZoomAnimation: true
+        }).setView([46.603, 2.0], 6);
+        
+        // Different base layers for Google Earth style
+        // 1. Satellite imagery (Google Earth primary view)
+        const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+            maxZoom: 19,
+            subdomains: '',
+            className: 'satellite-tiles'
+        });
+        
+        // 2. Terrain with labels (Google Earth hybrid)
+        const terrainLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CartoDB',
+            maxZoom: 19,
+            subdomains: 'abcd',
+            className: 'terrain-tiles'
+        });
+        
+        // 3. Street view (detailed roads)
+        const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> contributors',
+            maxZoom: 19,
+            className: 'street-tiles'
+        });
+        
+        // Start with satellite view (Google Earth default)
+        satelliteLayer.addTo(map);
+        let currentLayer = 'satellite';
+        
+        // 40+ Locations with coordinates and fantasy lore
+        const locations = [
+            // === MAJOR LANDMARKS (10) ===
+            { name: "Eiffel Spire of the Skyforged", lat: 48.8584, lng: 2.2945, type: "⚜️ Monument", lore: "The Skyforged Tower hums with ancient runes. Quest: 'Retrieve the Cog of Aethel from the ghostly iron lattice before the Midnight Carnival vanishes.'" },
+            { name: "Mont Saint-Michel's Tidal Citadel", lat: 48.636, lng: -1.5113, type: "🌊 Citadel", lore: "The Abbey of Tides rises from quicksilver sands. When the moon bleeds silver, find the Grimoire of the Archangel." },
+            { name: "Palace of Versailles - Hall of Mirrored Fae", lat: 48.8049, lng: 2.1204, type: "👑 Palace", lore: "The Sun King's ghost trades secrets. Find the glass rose that fractured the Fae Accords." },
+            { name: "Château de Chambord - Wyrm's Rest", lat: 47.6159, lng: 1.5171, type: "🐉 Castle", lore: "The double-helix staircase leads to the Wyrm's Observatory. Reforge three enchanted keystones." },
+            { name: "Cathédrale de Reims - Crown of Ancients", lat: 49.2538, lng: 4.0344, type: "👑 Cathedral", lore: "The Hallowed Coronation Stone pulses. Delve into the crypts beneath the rose window." },
+            { name: "Carcassonne - Twin-Walled Bastion", lat: 43.2067, lng: 2.3648, type: "🏰 Fortress", lore: "The Cathar Phoenix stirs. Defeat the Echo-Knight to earn the Aether Ballista plans." },
+            { name: "Gorges du Verdon - Serpent's Canyon", lat: 43.7367, lng: 6.2184, type: "💚 Natural Wonder", lore: "The turquoise river hides a sleeping hydra. Collect three emerald scales without waking the beast." },
+            { name: "Mont Blanc - Frost Giant's Throne", lat: 45.8326, lng: 6.8652, type: "❄️ Mountain", lore: "Jötunn runes cover the ice caverns. Retrieve the Heartflame from the Permafrost Forge." },
+            { name: "Dune du Pilat - Shifting Amber Wastes", lat: 44.5892, lng: -1.2127, type: "🏜️ Desert", lore: "Each full moon, a golden scarab burrows deep. Hunt it before sunrise for the Key of Shifting Sands." },
+            { name: "Palais des Papes - Schism Vaults", lat: 43.9508, lng: 4.8075, type: "⚜️ Palace", lore: "Two rival mage factions war beneath. Retrieve the split Papal Seal from the Shadow Pope." },
+            
+            // === PARIS STREETS & BUILDINGS ===
+            { name: "Champs-Élysées - The Gilded Processional", lat: 48.8698, lng: 2.3074, type: "🛍️ Boulevard", lore: "A mysterious merchant sells 'memories in a bottle.' Find the lost perfume of Empress Josephine." },
+            { name: "Louvre Museum - Crystal Pyramid Vault", lat: 48.8606, lng: 2.3376, type: "🎨 Museum", lore: "The Mona Lisa's ghost offers: 'Retrieve the stolen brush of Da Vinci from the catacombs.'" },
+            { name: "Sacré-Cœur - White-Domed Sanctuary", lat: 48.8867, lng: 2.3431, type: "⛪ Basilica", lore: "Light three candles at midnight to reveal the heart of Paris guarded by stone gargoyles." },
+            { name: "Le Marais - The Enchanted Quarter", lat: 48.8590, lng: 2.3610, type: "🏘️ District", lore: "Find the hidden courtyard where time flows backward — the key is a blacksmith's riddle." },
+            { name: "Rue de Rivoli - Arcade of Echoes", lat: 48.8635, lng: 2.3314, type: "🚶 Street", lore: "Each archway leads to a different year. Navigate to 1789 and retrieve the tricolor rose." },
+            { name: "Latin Quarter - Scholars' Labyrinth", lat: 48.8500, lng: 2.3420, type: "📚 Quarter", lore: "Unriddle the three paradoxes carved into the fountain of Saint-Michel." },
+            { name: "Pont Neuf - Bridge of Whispers", lat: 48.8573, lng: 2.3405, type: "🌉 Bridge", lore: "Free the drowned poet by singing his forgotten verse at midnight." },
+            { name: "Opéra Garnier - Phantom's Stage", lat: 48.8719, lng: 2.3317, type: "🎭 Opera", lore: "Find the underground lake and convince the phantom to return the stolen aria." },
+            { name: "Montmartre - Artist's Ascent", lat: 48.8860, lng: 2.3380, type: "🎨 Hill", lore: "Trade your most vivid memory for a brush that paints the future." },
+            { name: "Place de la Concorde - Obelisk of Alignment", lat: 48.8656, lng: 2.3212, type: "🗿 Square", lore: "Align the shadow at solstice to open the portal to the Luxor temple." },
+            { name: "Rue Mouffetard - Goblin Market", lat: 48.8430, lng: 2.3495, type: "🧺 Market", lore: "Trade a genuine laugh for a vial of starlight every Saturday." },
+            { name: "Saint-Germain-des-Prés", lat: 48.8539, lng: 2.3331, type: "☕ Quarter", lore: "Solve the equation of desire to transmute lead into croissants." },
+            { name: "Boulevard Haussmann - Gold Leaf Galleria", lat: 48.8738, lng: 2.3265, type: "🛍️ Boulevard", lore: "Find the dress that fits only the truth-teller." },
+            { name: "Père Lachaise Cemetery", lat: 48.8618, lng: 2.3940, type: "💀 Cemetery", lore: "Win Jim Morrison's poetry slam to earn the key to the Underworld's library." },
+            
+            // === LYON ===
+            { name: "Vieux Lyon - Traboules of Secrets", lat: 45.7640, lng: 4.8275, type: "🚪 Passageways", lore: "Navigate the hidden traboules without being seen by the shadow weavers." },
+            { name: "Basilique de Fourvière", lat: 45.7624, lng: 4.8221, type: "✨ Basilica", lore: "Climb the hill on your knees and one wish shall be granted." },
+            { name: "Place Bellecour - Giant's Chessboard", lat: 45.7578, lng: 4.8320, type: "♟️ Square", lore: "Checkmate the bronze horse to win a celestial steed." },
+            
+            // === MARSEILLE ===
+            { name: "Vieux Port - Fisherman's Bargain", lat: 43.2958, lng: 5.3740, type: "⛵ Port", lore: "Sail to Château d'If at midnight and return with a feather from the Count's raven." },
+            { name: "Notre-Dame de la Garde", lat: 43.2841, lng: 5.3715, type: "🔔 Basilica", lore: "Offer a model boat to receive protection from rogue waves." },
+            { name: "Le Panier - Artist's Ladder", lat: 43.2990, lng: 5.3700, type: "🎨 District", lore: "Find the hidden self-portrait to unlock creative immortality." },
+            
+            // === BORDEAUX ===
+            { name: "Place de la Bourse - Water Mirror", lat: 44.8416, lng: -0.5710, type: "💧 Square", lore: "Step through the mirror at dawn and retrieve the golden vine." },
+            { name: "Rue Sainte-Catherine", lat: 44.8350, lng: -0.5718, type: "🛒 Street", lore: "Find the receipt of lost love hidden in a vintage shop." },
+            
+            // === NICE ===
+            { name: "Promenade des Anglais", lat: 43.6939, lng: 7.2630, type: "🌊 Promenade", lore: "Your future lies beneath the fourth blue chair, says the palm reader." },
+            { name: "Cours Saleya Flower Market", lat: 43.6955, lng: 7.2750, type: "🌸 Market", lore: "Persuade the Orchid Queen to give you her sweetest perfume." },
+            
+            // === EXTRA: STRASBOURG & CORSICA ===
+            { name: "Strasbourg Cathedral - Spire of Whispers", lat: 48.5815, lng: 7.7509, type: "⛪ Cathedral", lore: "The astronomical clock speaks riddles. Solve the celestial riddle to stop the plague of nightmares." },
+            { name: "Bonifacio - Cliffside Citadel", lat: 41.3871, lng: 9.1591, type: "🏰 Citadel", lore: "The sea caves hide a dragon turtle. Offer it a pearl to cross the Strait of Whispers." }
+        ];
+        
+        // Update marker count
+        document.getElementById('markerStats').innerHTML = `📍 ${locations.length} legendary sites • Google Earth Mode`;
+        
+        // Custom marker icon (glowing pin)
+        function createCustomIcon(type, isSelected = false) {
+            let color = '#C9A04B';
+            if (type.includes('Monument') || type.includes('Palace')) color = '#DAA520';
+            else if (type.includes('Cathedral') || type.includes('Basilica')) color = '#B8860B';
+            else if (type.includes('Street') || type.includes('Boulevard')) color = '#6B8E23';
+            else if (type.includes('Natural')) color = '#4A7A6E';
+            else if (type.includes('Mountain')) color = '#A0A0A0';
+            
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32" width="24" height="32">
+                <path fill="${color}" stroke="#FFD700" stroke-width="1.5" d="M12,0 C6.5,0 2,4.5 2,10 C2,17 12,32 12,32 C12,32 22,17 22,10 C22,4.5 17.5,0 12,0 Z"/>
+                <circle fill="white" cx="12" cy="10" r="3"/>
+            </svg>`;
+            
+            return L.divIcon({
+                html: `<div style="filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); animation: pulse 2s infinite;">${svg}</div>`,
+                iconSize: [24, 32],
+                popupAnchor: [0, -16],
+                className: 'glow-marker'
+            });
+        }
+        
+        // Add glow animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes pulse {
+                0%, 100% { transform: scale(1); opacity: 1; }
+                50% { transform: scale(1.1); opacity: 0.9; filter: drop-shadow(0 0 4px gold); }
+            }
+            .glow-marker {
+                transition: all 0.2s;
+            }
+        `;
+        document.head.appendChild(style);
+        
+        // Add all markers to map
+        locations.forEach(loc => {
+            const marker = L.marker([loc.lat, loc.lng], {
+                icon: createCustomIcon(loc.type),
+                riseOnHover: true
+            }).addTo(map);
+            
+            // Custom popup content
+            const popupContent = `
+                <div class="popup-title">${loc.name}</div>
+                <div class="popup-type">${loc.type}</div>
+                <div class="popup-lore">📜 ${loc.lore}</div>
+                <div style="margin-top: 6px; font-size: 9px; color: #8B7355;">📍 ${loc.lat.toFixed(3)}°, ${loc.lng.toFixed(3)}°</div>
+                <div style="font-size: 9px; margin-top: 4px;">✨ +250 Adventure XP</div>
+            `;
+            
+            marker.bindPopup(popupContent, {
+                className: 'custom-popup',
+                maxWidth: 280,
+                minWidth: 200
+            });
+        });
+        
+        // Button controls
+        document.getElementById('satelliteView').addEventListener('click', () => {
+            map.removeLayer(satelliteLayer);
+            map.removeLayer(terrainLayer);
+            map.removeLayer(streetLayer);
+            satelliteLayer.addTo(map);
+            currentLayer = 'satellite';
+            showNotification('🛰️ Satellite View Mode - Google Earth Style');
+        });
+        
+        document.getElementById('terrainView').addEventListener('click', () => {
+            map.removeLayer(satelliteLayer);
+            map.removeLayer(terrainLayer);
+            map.removeLayer(streetLayer);
+            terrainLayer.addTo(map);
+            currentLayer = 'terrain';
+            showNotification('⛰️ Terrain View Mode - Mountain contours visible');
+        });
+        
+        document.getElementById('streetView').addEventListener('click', () => {
+            map.removeLayer(satelliteLayer);
+            map.removeLayer(terrainLayer);
+            map.removeLayer(streetLayer);
+            streetLayer.addTo(map);
+            currentLayer = 'street';
+            showNotification('🗺️ Street View Mode - Detailed roads and labels');
+        });
+        
+        document.getElementById('flyToParis').addEventListener('click', () => {
+            map.flyTo([48.8566, 2.3522], 12, {
+                duration: 1.5,
+                animate: true
+            });
+            showNotification('🗼 Flying to the City of Light...');
+        });
+        
+        document.getElementById('resetView').addEventListener('click', () => {
+            map.flyTo([46.603, 2.0], 6, {
+                duration: 1.2,
+                animate: true
+            });
+            showNotification('🌐 Resetting to France overview...');
+        });
+        
+        // Notification helper
+        function showNotification(msg) {
+            const notification = document.createElement('div');
+            notification.style.position = 'fixed';
+            notification.style.bottom = '80px';
+            notification.style.left = '50%';
+            notification.style.transform = 'translateX(-50%)';
+            notification.style.background = 'rgba(0,0,0,0.9)';
+            notification.style.color = '#c9a04b';
+            notification.style.padding = '8px 16px';
+            notification.style.borderRadius = '30px';
+            notification.style.border = '1px solid #c9a04b';
+            notification.style.zIndex = '2000';
+            notification.style.fontSize = '12px';
+            notification.style.fontWeight = 'bold';
+            notification.style.backdropFilter = 'blur(8px)';
+            notification.style.fontFamily = 'monospace';
+            notification.innerHTML = msg;
+            document.body.appendChild(notification);
+            setTimeout(() => notification.remove(), 2000);
+        }
+        
+        // Welcome message
+        setTimeout(() => {
+            showNotification('✨ Google Earth Style Map Ready! Click any golden marker for quest lore ✨');
+        }, 1000);
+        
+        console.log(`✅ Google Earth Style Map Loaded | ${locations.length} fantasy locations | France`);
+    </script>
+</body>
+</html>

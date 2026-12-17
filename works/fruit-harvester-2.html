@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fruit Harvester</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #87CEEB; /* Sky blue */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: none; /* Prevent zooming on mobile */
+        }
+
+        #game-container {
+            position: relative;
+            background: linear-gradient(to bottom, #87CEEB 0%, #a4e0f7 80%, #4CAF50 80%, #2E8B57 100%);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 15px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            text-shadow: 2px 2px 0px rgba(255,255,255,0.7);
+            pointer-events: none;
+        }
+
+        #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 10;
+        }
+
+        #game-over-screen h1 {
+            font-size: 48px;
+            margin-bottom: 10px;
+            color: #FF6347;
+        }
+
+        #game-over-screen p {
+            font-size: 24px;
+            margin-bottom: 30px;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 20px;
+            font-weight: bold;
+            background-color: #FFD700;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="ui-layer">
+            <div>Score: <span id="score">0</span></div>
+            <div>Lives: <span id="lives">❤️❤️❤️</span></div>
+        </div>
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+        
+        <div id="game-over-screen">
+            <h1>Game Over!</h1>
+            <p>Final Score: <span id="final-score">0</span></p>
+            <button onclick="resetGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const livesEl = document.getElementById('lives');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScoreEl = document.getElementById('final-score');
+
+        // Game Configuration
+        const GAME_WIDTH = canvas.width;
+        const GAME_HEIGHT = canvas.height;
+        let animationId;
+        let frameCount = 0;
+        let isGameOver = false;
+
+        // Player (Basket)
+        const player = {
+            x: GAME_WIDTH / 2,
+            y: GAME_HEIGHT - 60,
+            size: 60,
+            speed: 7,
+            dx: 0
+        };
+
+        // Game State
+        let score = 0;
+        let lives = 3;
+        let items = [];
+        let baseSpeed = 3;
+        let spawnRate = 60; // Lower is faster
+
+        // Item Types
+        const itemTypes = [
+            { type: 'apple', emoji: '🍎', points: 10, prob: 40 },
+            { type: 'orange', emoji: '🍊', points: 15, prob: 30 },
+            { type: 'grape', emoji: '🍇', points: 20, prob: 20 },
+            { type: 'star', emoji: '⭐', points: 50, prob: 5 },
+            { type: 'bomb', emoji: '💣', points: 0, prob: 15, isBad: true }
+        ];
+
+        // Input Handling
+        let rightPressed = false;
+        let leftPressed = false;
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Right' || e.key === 'ArrowRight' || e.key === 'd') rightPressed = true;
+            else if (e.key === 'Left' || e.key === 'ArrowLeft' || e.key === 'a') leftPressed = true;
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'Right' || e.key === 'ArrowRight' || e.key === 'd') rightPressed = false;
+            else if (e.key === 'Left' || e.key === 'ArrowLeft' || e.key === 'a') leftPressed = false;
+        });
+
+        // Mouse & Touch Support
+        function handlePointer(e) {
+            const rect = canvas.getBoundingClientRect();
+            let clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            let relativeX = clientX - rect.left;
+            if (relativeX > 0 && relativeX < GAME_WIDTH) {
+                player.x = relativeX;
+            }
+        }
+        canvas.addEventListener('mousemove', handlePointer);
+        canvas.addEventListener('touchmove', handlePointer);
+
+        // Utility: Get Random Item based on probability
+        function getRandomItemConfig() {
+            let rand = Math.random() * 100;
+            let sum = 0;
+            for (let item of itemTypes) {
+                sum += item.prob;
+                if (rand <= sum) return item;
+            }
+            return itemTypes[0];
+        }
+
+        // Spawn a new item
+        function spawnItem() {
+            const config = getRandomItemConfig();
+            const size = 40;
+            const x = Math.random() * (GAME_WIDTH - size) + size / 2;
+            
+            items.push({
+                x: x,
+                y: -size,
+                size: size,
+                emoji: config.emoji,
+                points: config.points,
+                isBad: config.isBad,
+                speed: baseSpeed + (Math.random() * 2) // Add some variance
+            });
+        }
+
+        // Update lives UI
+        function updateLivesUI() {
+            let hearts = '';
+            for(let i=0; i<lives; i++) hearts += '❤️';
+            livesEl.innerText = hearts;
+        }
+
+        // Main Game Loop
+        function update() {
+            if (isGameOver) return;
+
+            // Player movement via keyboard
+            if (rightPressed) player.x += player.speed;
+            else if (leftPressed) player.x -= player.speed;
+
+            // Boundary checks for player
+            if (player.x < player.size / 2) player.x = player.size / 2;
+            if (player.x > GAME_WIDTH - player.size / 2) player.x = GAME_WIDTH - player.size / 2;
+
+            // Difficulty Scaling
+            if (score > 100 && score < 300) { baseSpeed = 4; spawnRate = 50; }
+            else if (score >= 300 && score < 600) { baseSpeed = 5; spawnRate = 40; }
+            else if (score >= 600) { baseSpeed = 6; spawnRate = 30; }
+
+            // Spawn items
+            frameCount++;
+            if (frameCount % spawnRate === 0) {
+                spawnItem();
+            }
+
+            // Update items and check collisions
+            for (let i = items.length - 1; i >= 0; i--) {
+                let item = items[i];
+                item.y += item.speed;
+
+                // Check collision with player (simple radius-based check)
+                let dist = Math.hypot(player.x - item.x, player.y - item.y);
+                if (dist < (player.size/2 + item.size/2 - 5)) { // -5 makes hitbox slightly forgiving
+                    if (item.isBad) {
+                        lives--;
+                        updateLivesUI();
+                        if (lives <= 0) endGame();
+                    } else {
+                        score += item.points;
+                        scoreEl.innerText = score;
+                    }
+                    items.splice(i, 1);
+                    continue;
+                }
+
+                // Remove items that fall off screen
+                if (item.y > GAME_HEIGHT + item.size) {
+                    // Optional: Punish for dropping good fruits? 
+                    // Let's keep it casual and just remove them.
+                    items.splice(i, 1);
+                }
+            }
+        }
+
+        function draw() {
+            // Clear canvas (background handles color)
+            ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            // Draw Items
+            for (let item of items) {
+                ctx.font = `${item.size}px Arial`;
+                ctx.fillText(item.emoji, item.x, item.y);
+            }
+
+            // Draw Player (Basket)
+            ctx.font = `${player.size}px Arial`;
+            ctx.fillText('🧺', player.x, player.y);
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            if (!isGameOver) {
+                animationId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function endGame() {
+            isGameOver = true;
+            gameOverScreen.style.display = 'flex';
+            finalScoreEl.innerText = score;
+        }
+
+        function resetGame() {
+            isGameOver = false;
+            score = 0;
+            lives = 3;
+            items = [];
+            baseSpeed = 0.5;
+            spawnRate = 60;
+            frameCount = 0;
+            
+            scoreEl.innerText = score;
+            updateLivesUI();
+            gameOverScreen.style.display = 'none';
+            player.x = GAME_WIDTH / 2;
+            
+            gameLoop();
+        }
+
+        // Start the game
+        updateLivesUI();
+        gameLoop();
+    </script>
+</body>
+</html>

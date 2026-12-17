@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>外星农场绑架 - 3D街机游戏 | 加速冲刺 | 鼠标右键视角</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Arial', 'Microsoft YaHei', sans-serif;
+        }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0,0,0,0.75);
+            padding: 12px 20px;
+            border-radius: 8px;
+            backdrop-filter: blur(5px);
+            pointer-events: none;
+            z-index: 10;
+            font-size: 14px;
+            border-left: 4px solid #0ff;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+        #score-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: gold;
+            background: rgba(0,0,0,0.75);
+            padding: 12px 24px;
+            border-radius: 8px;
+            backdrop-filter: blur(5px);
+            font-size: 26px;
+            font-weight: bold;
+            font-family: monospace;
+            pointer-events: none;
+            z-index: 10;
+            letter-spacing: 2px;
+            border-right: 3px solid gold;
+        }
+        #energy-bar-container {
+            position: absolute;
+            bottom: 30px;
+            left: 20px;
+            width: 280px;
+            background: rgba(0,0,0,0.7);
+            border-radius: 12px;
+            padding: 5px;
+            backdrop-filter: blur(4px);
+            border: 1px solid #0ff;
+            pointer-events: none;
+            z-index: 10;
+        }
+        #energy-bar {
+            width: 100%;
+            height: 24px;
+            background: #00aaff;
+            border-radius: 8px;
+            transition: width 0.1s linear;
+            box-shadow: 0 0 8px #0ff;
+        }
+        .energy-text {
+            position: absolute;
+            top: -24px;
+            left: 5px;
+            color: #ccf;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        #boost-bar-container {
+            position: absolute;
+            bottom: 30px;
+            left: 310px;
+            width: 180px;
+            background: rgba(0,0,0,0.7);
+            border-radius: 12px;
+            padding: 5px;
+            backdrop-filter: blur(4px);
+            border: 1px solid #ffaa44;
+            pointer-events: none;
+            z-index: 10;
+        }
+        #boost-bar {
+            width: 100%;
+            height: 18px;
+            background: #ffaa44;
+            border-radius: 8px;
+            transition: width 0.1s linear;
+            box-shadow: 0 0 6px #ffaa44;
+        }
+        .boost-text {
+            position: absolute;
+            top: -20px;
+            left: 5px;
+            color: #ffcc88;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        #controls-hint {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.7);
+            padding: 10px 14px;
+            border-radius: 8px;
+            color: #ccffcc;
+            font-size: 12px;
+            font-family: monospace;
+            pointer-events: none;
+            z-index: 10;
+            text-align: right;
+            backdrop-filter: blur(4px);
+            border-right: 2px solid #0f0;
+        }
+        @media (max-width: 700px) {
+            #score-panel { font-size: 18px; padding: 8px 16px; top: 10px; right: 10px; }
+            #info { font-size: 10px; top: 10px; left: 10px; }
+            #energy-bar-container { width: 150px; bottom: 15px; left: 10px; }
+            #boost-bar-container { width: 120px; bottom: 15px; left: 175px; }
+            #controls-hint { font-size: 9px; bottom: 10px; right: 10px; }
+            .boost-text { font-size: 8px; top: -16px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        🛸 外星绑架行动 | 牵引光束(按住空格) 绑架动物赚分
+    </div>
+    <div id="score-panel">
+        🏆 得分: <span id="scoreValue">0</span>
+    </div>
+    <div id="energy-bar-container">
+        <div class="energy-text">⚡ 光束能量</div>
+        <div id="energy-bar" style="width: 100%"></div>
+    </div>
+    <div id="boost-bar-container">
+        <div class="boost-text">💨 加速能量 (Shift)</div>
+        <div id="boost-bar" style="width: 100%"></div>
+    </div>
+    <div id="controls-hint">
+        🎮 WASD 移动飞船 &nbsp;&nbsp;|&nbsp;&nbsp; 🖱️ 鼠标右键拖拽 旋转视角<br>
+        🔘 空格键 (按住) 激活牵引光束 &nbsp;&nbsp;|&nbsp;&nbsp; ⚡ Shift 键加速冲刺
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- 初始化场景、相机、渲染器 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050b2a);
+        scene.fog = new THREE.FogExp2(0x050b2a, 0.0025);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(12, 7, 14);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+        
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+        
+        // 轨道控制 - 鼠标右键旋转
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableZoom = true;
+        controls.zoomSpeed = 1.0;
+        controls.enablePan = false;
+        controls.rotateSpeed = 1.2;
+        controls.target.set(0, 1.5, 0);
+        controls.mouseButtons = {
+            LEFT: THREE.MOUSE.NONE,
+            MIDDLE: THREE.MOUSE.NONE,
+            RIGHT: THREE.MOUSE.ROTATE
+        };
+        
+        let ship = null;
+        
+        // --- 增强灯光系统 ---
+        const ambientLight = new THREE.AmbientLight(0x1a1a2e, 0.6);
+        scene.add(ambientLight);
+        
+        const dirLight = new THREE.DirectionalLight(0xcceeff, 0.9);
+        dirLight.position.set(8, 18, 4);
+        dirLight.castShadow = true;
+        dirLight.receiveShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 0.5;
+        dirLight.shadow.camera.far = 45;
+        dirLight.shadow.camera.left = -12;
+        dirLight.shadow.camera.right = 12;
+        dirLight.shadow.camera.top = 12;
+        dirLight.shadow.camera.bottom = -12;
+        scene.add(dirLight);
+        
+        const backLight = new THREE.PointLight(0xaa8866, 0.4);
+        backLight.position.set(-5, 5, -8);
+        scene.add(backLight);
+        
+        const fillLight = new THREE.PointLight(0x88aaff, 0.25);
+        fillLight.position.set(3, 4, 2);
+        scene.add(fillLight);
+        
+        // 飞船光晕
+        const shipLight = new THREE.PointLight(0x33ccff, 0.9, 22);
+        shipLight.castShadow = false;
+        scene.add(shipLight);
+        
+        // 月亮
+        const moonGeometry = new THREE.SphereGeometry(1.4, 64, 64);
+        const moonMaterial = new THREE.MeshStandardMaterial({ color: 0xfff5c0, emissive: 0x553300, emissiveIntensity: 0.4 });
+        const moon = new THREE.Mesh(moonGeometry, moonMaterial);
+        moon.position.set(-26, 19, -32);
+        scene.add(moon);
+        const moonLight = new THREE.PointLight(0xffcc99, 0.5, 60);
+        moonLight.position.copy(moon.position);
+        scene.add(moonLight);
+        
+        // --- 星星: 2500颗 ---
+        const starField1 = new THREE.Points(
+            new THREE.BufferGeometry(),
+            new THREE.PointsMaterial({ color: 0xffffff, size: 0.18, transparent: true, opacity: 0.8 })
+        );
+        const starCount = 2500;
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+            starPositions[i*3] = (Math.random() - 0.5) * 450;
+            starPositions[i*3+1] = (Math.random() - 0.5) * 90 + 8;
+            starPositions[i*3+2] = (Math.random() - 0.5) * 180 - 80;
+        }
+        starField1.geometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        scene.add(starField1);
+        
+        const starField2 = new THREE.Points(
+            new THREE.BufferGeometry(),
+            new THREE.PointsMaterial({ color: 0xaaddff, size: 0.1 })
+        );
+        const starPos2 = new Float32Array(1200 * 3);
+        for (let i = 0; i < 1200; i++) {
+            starPos2[i*3] = (Math.random() - 0.5) * 500;
+            starPos2[i*3+1] = (Math.random() - 0.5) * 100 + 5;
+            starPos2[i*3+2] = (Math.random() - 0.5) * 220 - 110;
+        }
+        starField2.geometry.setAttribute('position', new THREE.BufferAttribute(starPos2, 3));
+        scene.add(starField2);
+        
+        // --- 地面 ---
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x2c6e2c, roughness: 0.85, metalness: 0.05 });
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(95, 95), groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -1.2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+        
+        // 草地
+        const grassColors = [0x4c9e3c, 0x5cae4c, 0x3c8e2c];
+        for (let i = 0; i < 1200; i++) {
+            const blade = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.06, 0.12, 0.15 + Math.random()*0.25, 3),
+                new THREE.MeshStandardMaterial({ color: grassColors[Math.floor(Math.random()*grassColors.length)] })
+            );
+            const x = (Math.random() - 0.5) * 88;
+            const z = (Math.random() - 0.5) * 88;
+            blade.position.set(x, -1.05 + Math.random()*0.1, z);
+            blade.castShadow = false;
+            scene.add(blade);
+        }
+        
+        // 小石头
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x887a6e });
+        for (let i = 0; i < 300; i++) {
+            const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08), stoneMat);
+            const x = (Math.random() - 0.5) * 70;
+            const z = (Math.random() - 0.5) * 70;
+            stone.position.set(x, -1.15, z);
+            stone.scale.set(1, Math.random()*0.6+0.3, 1);
+            stone.castShadow = true;
+            scene.add(stone);
+        }
+        
+        // 萤火虫
+        const fireflyCount = 180;
+        const fireflies = [];
+        const fireflyGeo = new THREE.SphereGeometry(0.05, 6, 6);
+        for (let i = 0; i < fireflyCount; i++) {
+            const fly = new THREE.Mesh(fireflyGeo, new THREE.MeshStandardMaterial({ color: 0xffdd77, emissive: 0xffaa44, emissiveIntensity: 0.6 }));
+            fly.userData = {
+                posX: (Math.random() - 0.5) * 50,
+                posZ: (Math.random() - 0.5) * 45,
+                speedY: 0.3 + Math.random() * 0.6,
+                offset: Math.random() * Math.PI * 2
+            };
+            fly.position.set(fly.userData.posX, 0.2 + Math.random() * 1.5, fly.userData.posZ);
+            scene.add(fly);
+            fireflies.push(fly);
+        }
+        
+        // 云朵
+        const cloudMat = new THREE.MeshStandardMaterial({ color: 0xddeeff, transparent: true, opacity: 0.65 });
+        function addCloud(x, z, y) {
+            const group = new THREE.Group();
+            const parts = [0.7, 0.9, 0.6, 0.5];
+            parts.forEach((s, idx) => {
+                const part = new THREE.Mesh(new THREE.SphereGeometry(s, 7, 7), cloudMat);
+                part.position.set((idx-1.5)*0.5, idx*0.1, (idx%2)*0.3);
+                part.castShadow = false;
+                group.add(part);
+            });
+            group.position.set(x, y, z);
+            scene.add(group);
+            return group;
+        }
+        const clouds = [
+            addCloud(-15, -12, 8), addCloud(5, -18, 7.5), addCloud(12, 5, 9), addCloud(-8, 14, 8.2),
+            addCloud(0, 20, 7.8), addCloud(-20, 8, 8.5), addCloud(18, -5, 8)
+        ];
+        
+        // --- 农场建筑 ---
+        function createBarn(x, z, colorVariant = 0xbc6f25) {
+            const group = new THREE.Group();
+            const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.9, 2.4), new THREE.MeshStandardMaterial({ color: colorVariant, roughness: 0.5 }));
+            base.position.y = 0;
+            base.castShadow = true;
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.3, 4), new THREE.MeshStandardMaterial({ color: 0xaa3e1c }));
+            roof.position.y = 1.15;
+            roof.castShadow = true;
+            const door = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.1, 0.1), new THREE.MeshStandardMaterial({ color: 0x8b5a2b }));
+            door.position.set(0, 0.2, 1.22);
+            group.add(base, roof, door);
+            const windowLight = new THREE.PointLight(0xffaa66, 0.65, 10);
+            windowLight.position.set(0.7, 0.7, 1.25);
+            group.add(windowLight);
+            group.position.set(x, -0.5, z);
+            return group;
+        }
+        
+        function createSilo(x, z) {
+            const group = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 2.0, 16), new THREE.MeshStandardMaterial({ color: 0xccbb99 }));
+            body.castShadow = true;
+            const dome = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.6, 8), new THREE.MeshStandardMaterial({ color: 0xaa8866 }));
+            dome.position.y = 1.1;
+            group.add(body, dome);
+            group.position.set(x, -0.65, z);
+            return group;
+        }
+        
+        function createWindmill(x, z) {
+            const group = new THREE.Group();
+            const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 2.0, 8), new THREE.MeshStandardMaterial({ color: 0xcbae86 }));
+            tower.castShadow = true;
+            const rotorGroup = new THREE.Group();
+            const arm1 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, 0.25), new THREE.MeshStandardMaterial({ color: 0xddbb99 }));
+            const arm2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.4, 0.25), new THREE.MeshStandardMaterial({ color: 0xddbb99 }));
+            rotorGroup.add(arm1, arm2);
+            rotorGroup.position.y = 1.25;
+            group.add(tower, rotorGroup);
+            group.position.set(x, -0.65, z);
+            return { group, rotor: rotorGroup };
+        }
+        
+        function createTreeDetailed(x, z) {
+            const group = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.55, 1.2, 6), new THREE.MeshStandardMaterial({ color: 0x8B5A2B }));
+            trunk.position.y = -0.2;
+            trunk.castShadow = true;
+            const foliage1 = new THREE.Mesh(new THREE.ConeGeometry(0.7, 0.9, 8), new THREE.MeshStandardMaterial({ color: 0x5fa83d }));
+            foliage1.position.y = 0.3;
+            const foliage2 = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.8, 8), new THREE.MeshStandardMaterial({ color: 0x4c9e2c }));
+            foliage2.position.y = 0.85;
+            group.add(trunk, foliage1, foliage2);
+            group.position.set(x, -0.7, z);
+            return group;
+        }
+        
+        scene.add(createBarn(-9, -5, 0xbc6f25));
+        scene.add(createBarn(8, -6.5, 0xc97e3a));
+        scene.add(createSilo(5, -7.5));
+        scene.add(createSilo(-6, -8));
+        const windmillData = createWindmill(-3, 7.5);
+        scene.add(windmillData.group);
+        const windmillData2 = createWindmill(7, 5.5);
+        scene.add(windmillData2.group);
+        
+        // 围栏
+        const fencePositions = [[-11, -9.5], [-9, -10.8], [-6, -11.2], [-2, -11.5], [3, -11.2], [7, -10.5], [10.5, -8], [11, -4], [9.5, 2.5], [7.5, 6], [3.5, 8.5], [-1.5, 9], [-6, 8], [-9.5, 5.5], [-11, 1.5], [-11.5, -2.5]];
+        fencePositions.forEach(pos => {
+            const plank = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.65, 1.3), new THREE.MeshStandardMaterial({ color: 0xcb9e6b }));
+            plank.position.set(pos[0], -0.55, pos[1]);
+            plank.rotation.y = Math.random() * 0.6;
+            plank.castShadow = true;
+            scene.add(plank);
+        });
+        
+        // 树木
+        const treePositions = [[-13, -5], [-12, 1], [-10, 7], [-6, 9.5], [-1, 10.5], [4, 9.2], [8, 6.5], [11, 2.5], [12.5, -2], [10, -7.5], [5, -10.8], [0, -12], [-5, -11.5], [-10, -9]];
+        treePositions.forEach(pos => scene.add(createTreeDetailed(pos[0], pos[1])));
+        for (let i = 0; i < 60; i++) {
+            let x = (Math.random() - 0.5) * 62;
+            let z = (Math.random() - 0.5) * 56;
+            if (Math.abs(x) < 15 && Math.abs(z) < 14) continue;
+            scene.add(createTreeDetailed(x, z));
+        }
+        
+        // --- 动物系统 ---
+        const animals = [];
+        function createAnimal(type, x, z) {
+            const group = new THREE.Group();
+            let points;
+            if (type === 'cow') {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 1.3), new THREE.MeshStandardMaterial({ color: 0xf5f5f5 }));
+                body.castShadow = true;
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), new THREE.MeshStandardMaterial({ color: 0xeeddbb }));
+                head.position.set(0, 0.28, 0.7);
+                const spot = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshStandardMaterial({ color: 0x553322 }));
+                spot.position.set(0.45, 0.1, 0.35);
+                group.add(body, head, spot);
+                points = 30;
+            } else if (type === 'pig') {
+                const body = new THREE.Mesh(new THREE.SphereGeometry(0.6, 24, 24), new THREE.MeshStandardMaterial({ color: 0xffb7c5 }));
+                const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 8), new THREE.MeshStandardMaterial({ color: 0xdd9988 }));
+                snout.position.set(0, 0.22, 0.7);
+                group.add(body, snout);
+                points = 20;
+            } else {
+                const body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 24), new THREE.MeshStandardMaterial({ color: 0xeaeaea, roughness: 0.7 }));
+                const wool = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x777777, emissiveIntensity: 0.1 }));
+                group.add(body, wool);
+                points = 10;
+            }
+            group.position.set(x, -0.75, z);
+            
+            const div = document.createElement('div');
+            div.textContent = type === 'cow' ? '🐄 30' : (type === 'pig' ? '🐷 20' : '🐑 10');
+            div.style.cssText = 'color:#ffdd99;font-size:13px;font-weight:bold;text-shadow:1px 1px 0 black;background:rgba(0,0,0,0.6);padding:2px 6px;border-radius:12px;white-space:nowrap;';
+            const label = new CSS2DObject(div);
+            label.position.set(0, 0.85, 0);
+            group.add(label);
+            return { group, type, points, label, velocity: new THREE.Vector3((Math.random() - 0.5) * 0.7, 0, (Math.random() - 0.5) * 0.7) };
+        }
+        
+        const animalTypesList = ['cow', 'cow', 'pig', 'pig', 'pig', 'sheep', 'sheep', 'sheep', 'sheep', 'cow', 'pig', 'sheep', 'sheep', 'cow'];
+        const animalStartPos = [[-2.5, -2], [3.2, -1.8], [-3.2, 2.2], [4.2, 3], [0.5, 4.5], [-4.2, -3.2], [5.5, -4], [-1.2, 5.5], [1.5, -3.8], [-3.8, -4.8], [2.8, 4.5], [-1.8, 3.2], [4, -2], [-3, 1.5]];
+        for (let i = 0; i < animalTypesList.length; i++) {
+            const type = animalTypesList[i];
+            const pos = animalStartPos[i % animalStartPos.length];
+            const animal = createAnimal(type, pos[0], pos[1]);
+            scene.add(animal.group);
+            animals.push(animal);
+        }
+        
+        // --- 飞船模型 ---
+        const shipGroup = new THREE.Group();
+        const core = new THREE.Mesh(new THREE.SphereGeometry(0.58, 32, 32), new THREE.MeshStandardMaterial({ color: 0x33ccff, emissive: 0x0088aa, emissiveIntensity: 0.85 }));
+        core.castShadow = true;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.12, 32, 64), new THREE.MeshStandardMaterial({ color: 0x88ddff, emissive: 0x44aaff, emissiveIntensity: 0.7 }));
+        ring.rotation.x = Math.PI / 2;
+        const spikes = new THREE.Group();
+        for (let i = 0; i < 6; i++) {
+            const spike = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 6), new THREE.MeshStandardMaterial({ color: 0xbbffff }));
+            spike.position.set(Math.cos(i * Math.PI*2/6)*1.0, 0.22, Math.sin(i * Math.PI*2/6)*1.0);
+            spikes.add(spike);
+        }
+        shipGroup.add(core, ring, spikes);
+        scene.add(shipGroup);
+        ship = shipGroup;
+        
+        // 牵引光束粒子
+        const beamPoints = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0x55ffdd, size: 0.1, transparent: true, opacity: 0.85 }));
+        scene.add(beamPoints);
+        
+        // --- 加速特效粒子 (尾迹) ---
+        const boostTrail = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xff8844, size: 0.08, transparent: true, opacity: 0.7 }));
+        scene.add(boostTrail);
+        
+        // 键盘控制
+        const keyState = { w: false, s: false, a: false, d: false, space: false, shift: false };
+        window.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+            if (key === 'w') keyState.w = true;
+            if (key === 's') keyState.s = true;
+            if (key === 'a') keyState.a = true;
+            if (key === 'd') keyState.d = true;
+            if (key === ' ') { keyState.space = true; e.preventDefault(); }
+            if (key === 'shift') { keyState.shift = true; e.preventDefault(); }
+        });
+        window.addEventListener('keyup', (e) => {
+            const key = e.key.toLowerCase();
+            if (key === 'w') keyState.w = false;
+            if (key === 's') keyState.s = false;
+            if (key === 'a') keyState.a = false;
+            if (key === 'd') keyState.d = false;
+            if (key === ' ') { keyState.space = false; e.preventDefault(); }
+            if (key === 'shift') { keyState.shift = false; e.preventDefault(); }
+        });
+        
+        // 能量与分数 + 加速能量
+        let energy = 100;
+        let boostEnergy = 100; // 加速能量条
+        let score = 0;
+        const scoreSpan = document.getElementById('scoreValue');
+        const energyBar = document.getElementById('energy-bar');
+        const boostBar = document.getElementById('boost-bar');
+        
+        function updateUI() {
+            scoreSpan.textContent = score;
+            energyBar.style.width = `${energy}%`;
+            energyBar.style.backgroundColor = energy < 30 ? '#ff6644' : (energy < 60 ? '#ffaa44' : '#00aaff');
+            boostBar.style.width = `${boostEnergy}%`;
+        }
+        
+        let shipVel = new THREE.Vector3(0, 0, 0);
+        const baseMaxSpeed = 7.2;
+        const boostMaxSpeed = 12.5;
+        const acceleration = 0.55;
+        let isBoosting = false;
+        
+        function updateAnimals(dt, shipPos, beamActiveFlag, currentEnergy) {
+            for (let i = 0; i < animals.length; i++) {
+                const ani = animals[i];
+                const pos = ani.group.position;
+                const dx = pos.x - shipPos.x;
+                const dz = pos.z - shipPos.z;
+                const dist = Math.hypot(dx, dz);
+                
+                if (beamActiveFlag && currentEnergy > 0 && dist < 3.2) {
+                    score += ani.points;
+                    updateUI();
+                    scene.remove(ani.group);
+                    animals.splice(i,1);
+                    const newType = animalTypesList[Math.floor(Math.random() * animalTypesList.length)];
+                    const angleSpawn = Math.random() * Math.PI * 2;
+                    const radSpawn = 10 + Math.random() * 8;
+                    let nx = shipPos.x + Math.cos(angleSpawn) * radSpawn;
+                    let nz = shipPos.z + Math.sin(angleSpawn) * radSpawn;
+                    nx = Math.min(18, Math.max(-18, nx));
+                    nz = Math.min(17, Math.max(-17, nz));
+                    const newAnimal = createAnimal(newType, nx, nz);
+                    scene.add(newAnimal.group);
+                    animals.push(newAnimal);
+                    i--;
+                    continue;
+                }
+                
+                if (dist < 5.0) {
+                    const dir = new THREE.Vector3(pos.x - shipPos.x, 0, pos.z - shipPos.z).normalize();
+                    ani.velocity.x += dir.x * 0.38 * dt;
+                    ani.velocity.z += dir.z * 0.38 * dt;
+                    ani.velocity.x = Math.min(3.0, Math.max(-3.0, ani.velocity.x));
+                    ani.velocity.z = Math.min(3.0, Math.max(-3.0, ani.velocity.z));
+                } else {
+                    ani.velocity.x += (Math.random() - 0.5) * 1.0 * dt;
+                    ani.velocity.z += (Math.random() - 0.5) * 1.0 * dt;
+                    ani.velocity.x *= 0.97;
+                    ani.velocity.z *= 0.97;
+                }
+                let newX = pos.x + ani.velocity.x * dt;
+                let newZ = pos.z + ani.velocity.z * dt;
+                newX = Math.min(16, Math.max(-16, newX));
+                newZ = Math.min(15, Math.max(-15, newZ));
+                ani.group.position.set(newX, -0.75, newZ);
+                if (Math.abs(ani.velocity.x) > 0.08 || Math.abs(ani.velocity.z) > 0.08) {
+                    ani.group.rotation.y = Math.atan2(ani.velocity.x, ani.velocity.z);
+                }
+            }
+        }
+        
+        let lastTime = performance.now();
+        let cloudTime = 0;
+        
+        function animate() {
+            const now = performance.now();
+            let dt = Math.min(0.033, (now - lastTime) / 1000);
+            lastTime = now;
+            if (dt <= 0) dt = 0.016;
+            
+            // 加速逻辑: Shift 且能量>0
+            const shiftPressed = keyState.shift;
+            isBoosting = shiftPressed && boostEnergy > 0;
+            let currentMaxSpeed = isBoosting ? boostMaxSpeed : baseMaxSpeed;
+            if (isBoosting) {
+                boostEnergy = Math.max(0, boostEnergy - 42 * dt);
+                updateUI();
+                // 增加飞船光晕强度
+                shipLight.intensity = 1.4;
+            } else {
+                if (boostEnergy < 100) boostEnergy = Math.min(100, boostEnergy + 28 * dt);
+                shipLight.intensity = 0.9;
+                updateUI();
+            }
+            
+            // 飞船移动
+            let moveX = 0, moveZ = 0;
+            if (keyState.w) moveZ -= 1;
+            if (keyState.s) moveZ += 1;
+            if (keyState.a) moveX -= 1;
+            if (keyState.d) moveX += 1;
+            if (moveX !== 0 || moveZ !== 0) {
+                const len = Math.hypot(moveX, moveZ);
+                moveX /= len; moveZ /= len;
+                shipVel.x += moveX * acceleration * dt;
+                shipVel.z += moveZ * acceleration * dt;
+            }
+            shipVel.x *= 0.98;
+            shipVel.z *= 0.98;
+            let newX = ship.position.x + shipVel.x * dt * currentMaxSpeed;
+            let newZ = ship.position.z + shipVel.z * dt * currentMaxSpeed;
+            newX = Math.min(20, Math.max(-20, newX));
+            newZ = Math.min(18, Math.max(-18, newZ));
+            ship.position.set(newX, 2.15 + Math.sin(Date.now() * 0.009) * 0.1, newZ);
+            
+            // 加速特效：尾迹粒子
+            if (isBoosting && shipVel.length() > 0.5) {
+                const trailCount = 12;
+                const trailPos = [];
+                for (let i = 0; i < trailCount; i++) {
+                    const backOff = -0.6 - i * 0.12;
+                    const side = (Math.random() - 0.5) * 0.3;
+                    trailPos.push(
+                        ship.position.x - shipVel.x * 0.4 + side,
+                        ship.position.y - 0.2 + Math.random() * 0.3,
+                        ship.position.z - shipVel.z * 0.4 + (Math.random() - 0.5) * 0.3
+                    );
+                }
+                boostTrail.geometry.dispose();
+                boostTrail.geometry = new THREE.BufferGeometry();
+                boostTrail.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(trailPos), 3));
+                boostTrail.visible = true;
+            } else {
+                boostTrail.visible = false;
+            }
+            
+            shipLight.position.copy(ship.position);
+            shipLight.position.y += 0.3;
+            controls.target.lerp(ship.position, 0.1);
+            controls.update();
+            
+            // 光束逻辑
+            const beamNow = keyState.space && energy > 0;
+            if (beamNow) {
+                energy = Math.max(0, energy - 18 * dt);
+                updateUI();
+                const particles = [];
+                for (let i = 0; i < 28; i++) {
+                    const t = i / 28;
+                    const yOff = -t * 3.0;
+                    const rad = 0.32 * (1 - t);
+                    const a1 = Date.now() * 0.025 + i;
+                    particles.push(ship.position.x + Math.sin(a1) * rad, ship.position.y + yOff - 0.7, ship.position.z + Math.cos(a1 * 0.8) * rad);
+                }
+                beamPoints.geometry.dispose();
+                beamPoints.geometry = new THREE.BufferGeometry();
+                beamPoints.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(particles), 3));
+                beamPoints.visible = true;
+            } else {
+                beamPoints.visible = false;
+                if (energy < 100) energy = Math.min(100, energy + 30 * dt);
+                updateUI();
+            }
+            
+            updateAnimals(dt, ship.position, beamNow, energy);
+            
+            // 风车旋转
+            windmillData.rotor.rotation.y += 0.032;
+            windmillData2.rotor.rotation.y += 0.032;
+            
+            // 环境动画
+            starField1.rotation.y += 0.0003;
+            starField2.rotation.x += 0.0002;
+            fireflies.forEach(fly => {
+                fly.position.y += Math.sin(Date.now() * 0.002 + fly.userData.offset) * 0.008;
+            });
+            cloudTime += dt;
+            clouds.forEach((cloud, idx) => {
+                cloud.position.x += Math.sin(cloudTime * 0.1 + idx) * 0.002;
+                cloud.position.z += Math.cos(cloudTime * 0.08 + idx) * 0.001;
+            });
+            
+            // 飞船动态
+            ship.rotation.z = Math.sin(Date.now() * 0.01) * 0.07;
+            ship.rotation.x = Math.sin(Date.now() * 0.007) * 0.04;
+            if (isBoosting) {
+                ship.rotation.z += 0.03;
+            }
+            
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+        
+        updateUI();
+        animate();
+    </script>
+</body>
+</html>

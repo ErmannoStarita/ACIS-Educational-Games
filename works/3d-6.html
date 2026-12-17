@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🌍 生态清扫者 | 地球日3D游戏</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:opsz,wght@14..32,400;14..32,600;14..32,800&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+}
+
+body {
+    overflow: hidden;
+    font-family: 'Inter', sans-serif;
+}
+
+/* 启动画面 */
+#boot-screen {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 30% 20%, #0a2f0a, #020d02);
+    color: #ccffcc;
+    z-index: 10000;
+    cursor: pointer;
+    text-align: center;
+    transition: opacity 0.8s ease;
+}
+
+#boot-screen h1 {
+    font-size: 4.5rem;
+    letter-spacing: 8px;
+    text-shadow: 0 0 20px #00ff88;
+    font-family: 'Orbitron', monospace;
+}
+
+.boot-sub {
+    margin-top: 25px;
+    background: rgba(0,30,0,0.7);
+    padding: 12px 28px;
+    border-radius: 60px;
+    border-left: 2px solid #00ff88;
+    border-right: 2px solid #00ff88;
+    font-size: 1.1rem;
+}
+
+/* HUD 界面 */
+#hud {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(12px);
+    padding: 16px 28px;
+    border-radius: 20px;
+    border-left: 5px solid #00ffaa;
+    color: white;
+    z-index: 100;
+    font-family: 'Orbitron', monospace;
+}
+
+#score-label {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: #aaffaa;
+}
+
+#score-val {
+    font-size: 58px;
+    font-weight: 900;
+    line-height: 1;
+    text-shadow: 0 0 8px #00ff88;
+}
+
+#combo {
+    font-size: 16px;
+    margin-top: 6px;
+    background: #000000aa;
+    display: inline-block;
+    padding: 4px 14px;
+    border-radius: 30px;
+}
+
+/* 雷达 */
+#radar-container {
+    position: absolute;
+    bottom: 30px;
+    right: 30px;
+    z-index: 100;
+    text-align: center;
+}
+
+.radar-label {
+    color: #aaffaa;
+    font-size: 10px;
+    letter-spacing: 2px;
+    margin-bottom: 5px;
+    background: #031003cc;
+    padding: 2px 10px;
+    border-radius: 20px;
+}
+
+#radar {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    border: 2px solid #00ff88;
+    background: rgba(0, 20, 0, 0.8);
+    box-shadow: 0 0 12px #00aa55;
+    overflow: hidden;
+}
+
+#radar-sweep {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: conic-gradient(from 0deg, rgba(0,255,100,0) 0%, rgba(0,255,100,0.25) 100%);
+    border-radius: 50%;
+    animation: sweep 2s linear infinite;
+}
+
+@keyframes sweep {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+#radar-dot {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background: #ff3366;
+    border-radius: 50%;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 12px #ff3366;
+    transition: all 0.05s linear;
+}
+
+/* 题目弹窗 */
+#quest-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.94);
+    backdrop-filter: blur(14px);
+    align-items: center;
+    justify-content: center;
+    z-index: 5000;
+}
+
+#quest-card {
+    background: linear-gradient(145deg, #072010, #021005);
+    padding: 35px 30px;
+    border-radius: 48px;
+    border: 1px solid #00ffaa;
+    box-shadow: 0 20px 40px rgba(0,255,150,0.2);
+    color: white;
+    max-width: 600px;
+    width: 90%;
+    text-align: center;
+}
+
+#question-text {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 30px;
+    line-height: 1.3;
+    font-family: 'Orbitron', monospace;
+}
+
+.ans-btn {
+    width: 100%;
+    padding: 16px;
+    margin-top: 14px;
+    background: #0a2f1f;
+    border: 2px solid #44ffaa;
+    border-radius: 60px;
+    color: white;
+    font-size: 1.1rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.ans-btn:hover {
+    background: #00ff88;
+    color: #001e00;
+    transform: scale(1.02);
+}
+
+/* 提示信息 */
+#toast-msg {
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #000000cc;
+    backdrop-filter: blur(10px);
+    color: #ccffcc;
+    padding: 8px 24px;
+    border-radius: 50px;
+    font-size: 1rem;
+    z-index: 200;
+    pointer-events: none;
+    transition: opacity 0.25s;
+    opacity: 0;
+    white-space: nowrap;
+    font-weight: bold;
+}
+
+/* 屏幕闪效果 */
+.screen-flash {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    transition: opacity 0.2s;
+    opacity: 0;
+}
+
+/* 指引文字 */
+#guide-tip {
+    position: absolute;
+    bottom: 30px;
+    left: 30px;
+    background: rgba(0,0,0,0.6);
+    padding: 8px 18px;
+    border-radius: 30px;
+    color: #aaffaa;
+    font-size: 13px;
+    font-family: monospace;
+    z-index: 100;
+}
+</style>
+</head>
+<body>
+
+<div id="boot-screen">
+    <h1>🌿 ECO·SWEEP</h1>
+    <div class="boot-sub">⚡ 冲向绿色能量核 · 答对修复地球 ⚡</div>
+    <div style="margin-top: 45px; font-size: 0.9rem;">▼ 点击开始 ▼</div>
+    <div style="margin-top: 15px; font-size: 0.7rem; opacity:0.7;">WASD / 方向键 移动 | Shift 冲刺 | 空格 跳跃</div>
+</div>
+
+<div id="hud">
+    <div id="score-label">🌍 修复点数</div>
+    <div id="score-val">0</div>
+    <div id="combo">🔥 连击 x1</div>
+</div>
+
+<div id="radar-container">
+    <div class="radar-label">📍 生态核心雷达</div>
+    <div id="radar">
+        <div id="radar-sweep"></div>
+        <div id="radar-dot"></div>
+    </div>
+</div>
+
+<div id="quest-overlay">
+    <div id="quest-card">
+        <div id="question-text">加载环保挑战中...</div>
+        <div id="answer-box"></div>
+        <div style="margin-top: 20px; font-size: 12px; opacity:0.6;">💡 答对得高分+传送 | 答错只重置连击</div>
+    </div>
+</div>
+
+<div id="toast-msg"></div>
+<div id="guide-tip">🎯 朝雷达红点方向走 → 靠近绿色光球</div>
+<div class="screen-flash" id="flash-effect"></div>
+
+<script type="importmap">
+{
+    "imports": {
+        "three": "https://unpkg.com/three@0.132.2/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.132.2/examples/jsm/"
+    }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+// ---------- 环保题库 ----------
+const ECO_QUESTIONS = [
+    { q: "🌳 全球每年大约有多少棵树被砍伐？", answers: ["15亿棵", "3亿棵", "50亿棵"], correct: 0, fact: "每年损失150亿棵树，相当于每分钟48个足球场！" },
+    { q: "🐋 到2050年，海洋中塑料的重量将超过什么？", answers: ["所有鱼类总和", "所有船只", "所有海洋哺乳动物"], correct: 0, fact: "每年有1100万吨塑料流入海洋" },
+    { q: "🌊 海洋吸收了人类排放的多少二氧化碳？", answers: ["约30%", "约10%", "约55%"], correct: 0, fact: "海洋酸化正在摧毁珊瑚礁" },
+    { q: "⚡ 全球增长最快的废弃物类型是？", answers: ["电子垃圾", "塑料瓶", "纺织品"], correct: 0, fact: "电子垃圾含重金属，必须回收" },
+    { q: "🐝 全球75%的农作物依赖哪种生物授粉？", answers: ["蜜蜂", "蝴蝶", "蝙蝠"], correct: 0, fact: "蜜蜂减少威胁粮食安全" },
+    { q: "🔥 亚马逊雨林砍伐的最主要原因是？", answers: ["农业和畜牧业", "城市建设", "采矿"], correct: 0, fact: "80%的毁林与养牛和大豆种植有关" }
+];
+
+// 环境主题
+const BIOMES = [
+    { name: "🌴 亚马逊雨林", floor: 0x2d6a2f, sky: 0xa8d5a8, fog: 0x88bb88 },
+    { name: "🐠 大堡礁", floor: 0x2c6e9e, sky: 0x7ec8ff, fog: 0x5f9eff },
+    { name: "🏜️ 撒哈拉绿洲", floor: 0xe0b87a, sky: 0xffbe6e, fog: 0xdba551 },
+    { name: "❄️ 南极冰川", floor: 0xcceeff, sky: 0xb5e4ff, fog: 0xaad0ff },
+    { name: "🌊 太平洋清洁区", floor: 0x1f6390, sky: 0x69c4ff, fog: 0x4090dd }
+];
+
+// ---------- 游戏状态 ----------
+let score = 0;
+let combo = 1;
+let currentBiomeIdx = 0;
+let questionIdx = 0;
+let isWaitingForAnswer = false;     // 防止重复弹窗
+let currentCorePosition = { x: 0, z: 0 };
+
+// 屏幕元素
+const bootScreen = document.getElementById('boot-screen');
+const scoreEl = document.getElementById('score-val');
+const comboEl = document.getElementById('combo');
+const questOverlay = document.getElementById('quest-overlay');
+const questionText = document.getElementById('question-text');
+const answerBox = document.getElementById('answer-box');
+const toastMsg = document.getElementById('toast-msg');
+const flashEffect = document.getElementById('flash-effect');
+
+function showMessage(msg, isGood = true) {
+    toastMsg.style.opacity = '1';
+    toastMsg.innerText = msg;
+    toastMsg.style.color = isGood ? '#ccffcc' : '#ffaaaa';
+    setTimeout(() => { toastMsg.style.opacity = '0'; }, 1800);
+}
+
+function screenFlash(color) {
+    flashEffect.style.backgroundColor = color;
+    flashEffect.style.opacity = '0.5';
+    setTimeout(() => { flashEffect.style.opacity = '0'; }, 150);
+}
+
+// 更新UI
+function updateUI() {
+    scoreEl.innerText = score;
+    comboEl.innerText = `🔥 连击 x${combo}`;
+}
+
+// ---------- 传送 + 刷新题目 ----------
+function teleportAndSpawnQuestion() {
+    // 切换环境
+    currentBiomeIdx = (currentBiomeIdx + 1) % BIOMES.length;
+    const biome = BIOMES[currentBiomeIdx];
+    scene.background = new THREE.Color(biome.sky);
+    scene.fog.color = new THREE.Color(biome.fog);
+    groundMat.color.setHex(biome.floor);
+    
+    // 随机放置核心 (距离玩家80-200单位)
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 90 + Math.random() * 130;
+    const newX = Math.cos(angle) * radius;
+    const newZ = Math.sin(angle) * radius;
+    anomalyCore.position.set(newX, 1.2, newZ);
+    currentCorePosition = { x: newX, z: newZ };
+    
+    // 重新布置守卫小球
+    guardians.forEach((g, idx) => {
+        const ang = (idx / guardians.length) * Math.PI * 2;
+        g.position.set(newX + Math.cos(ang) * 6, 1.3 + Math.sin(idx) * 0.5, newZ + Math.sin(ang) * 6);
+    });
+    
+    // 传送动画
+    anomalyCore.scale.set(1.5, 1.5, 1.5);
+    setTimeout(() => { anomalyCore.scale.set(1, 1, 1); }, 250);
+    
+    showMessage(`✨ 传送到 ${biome.name} ✨`, true);
+    
+    // 🔥 关键修复：传送后立刻准备新题目（但不自动弹出，等玩家靠近）
+    // 重置等待状态，让玩家靠近时能触发
+    isWaitingForAnswer = false;
+}
+
+// 弹出题目
+function showQuestion() {
+    if (isWaitingForAnswer) return; // 已经有一道题在等待回答
+    isWaitingForAnswer = true;
+    
+    controls.unlock(); // 解锁鼠标，显示指针
+    
+    const qData = ECO_QUESTIONS[questionIdx % ECO_QUESTIONS.length];
+    questionText.innerText = qData.q;
+    answerBox.innerHTML = "";
+    questOverlay.style.display = "flex";
+    
+    qData.answers.forEach((ans, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'ans-btn';
+        btn.innerText = ans;
+        btn.onclick = () => {
+            const isCorrect = (idx === qData.correct);
+            
+            if (isCorrect) {
+                const gain = combo;
+                score += gain;
+                combo++;
+                updateUI();
+                showMessage(`✅ 正确！ +${gain} 修复点数  |  ${qData.fact}`, true);
+                screenFlash('rgba(0,255,100,0.3)');
+            } else {
+                combo = 1;
+                updateUI();
+                showMessage(`❌ 错误！正确答案是：${qData.answers[qData.correct]}。连击重置`, false);
+                screenFlash('rgba(255,50,50,0.3)');
+            }
+            
+            // 关闭弹窗
+            questOverlay.style.display = "none";
+            isWaitingForAnswer = false;
+            
+            // 无论对错：传送 + 刷新下一道题目（但等下次靠近时触发）
+            questionIdx++;
+            teleportAndSpawnQuestion();
+            
+            // 重新锁定鼠标，让玩家继续探索
+            controls.lock();
+        };
+        answerBox.appendChild(btn);
+    });
+}
+
+// ---------- THREE.JS 3D场景 ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x112211);
+scene.fog = new THREE.FogExp2(0x88aa88, 0.0025);
+
+const camera = new THREE.PerspectiveCamera(85, window.innerWidth / window.innerHeight, 0.1, 2000);
+camera.position.set(0, 1.8, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const controls = new PointerLockControls(camera, document.body);
+
+// 地面
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x2f6a3f, roughness: 0.7 });
+const groundPlane = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), groundMat);
+groundPlane.rotation.x = -Math.PI / 2;
+groundPlane.position.y = -0.2;
+groundPlane.receiveShadow = true;
+scene.add(groundPlane);
+
+// 草地粒子
+const grassPoints = new THREE.Points(
+    new THREE.BufferGeometry(),
+    new THREE.PointsMaterial({ color: 0x88ff88, size: 0.15 })
+);
+const grassPos = [];
+for (let i = 0; i < 2500; i++) {
+    const r = 50 + Math.random() * 400;
+    const a = Math.random() * Math.PI * 2;
+    grassPos.push(Math.cos(a) * r, -0.1, Math.sin(a) * r);
+}
+grassPoints.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(grassPos), 3));
+scene.add(grassPoints);
+
+// 树木
+function addTree(x, z) {
+    const group = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 1.6), new THREE.MeshStandardMaterial({ color: 0x8B5A2B }));
+    trunk.position.y = 0.8;
+    trunk.castShadow = true;
+    group.add(trunk);
+    const foliage = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.3, 6), new THREE.MeshStandardMaterial({ color: 0x4caf50 }));
+    foliage.position.y = 1.7;
+    foliage.castShadow = true;
+    group.add(foliage);
+    group.position.set(x, -0.2, z);
+    scene.add(group);
+}
+for (let i = 0; i < 300; i++) {
+    let r = 45 + Math.random() * 380;
+    let a = Math.random() * Math.PI * 2;
+    addTree(Math.cos(a) * r, Math.sin(a) * r);
+}
+
+// 生态核心（绿色发光球）
+const coreMat = new THREE.MeshStandardMaterial({ color: 0x33ff99, emissive: 0x22aa66, emissiveIntensity: 1.1 });
+const anomalyCore = new THREE.Mesh(new THREE.IcosahedronGeometry(1.7, 0), coreMat);
+anomalyCore.castShadow = true;
+scene.add(anomalyCore);
+
+// 光环
+const glow = new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 16), new THREE.MeshBasicMaterial({ color: 0x66ffaa, transparent: true, opacity: 0.2 }));
+anomalyCore.add(glow);
+
+// 守卫小球
+const guardians = [];
+for (let i = 0; i < 6; i++) {
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.85), new THREE.MeshStandardMaterial({ color: 0xff6688, emissive: 0x882233 }));
+    orb.castShadow = true;
+    scene.add(orb);
+    guardians.push(orb);
+}
+
+// 灯光
+const ambient = new THREE.AmbientLight(0x404060);
+scene.add(ambient);
+const dirLight = new THREE.DirectionalLight(0xfff5d1, 1.2);
+dirLight.position.set(20, 25, 10);
+dirLight.castShadow = true;
+scene.add(dirLight);
+const fillLight = new THREE.PointLight(0x4488aa, 0.5);
+fillLight.position.set(0, 10, 0);
+scene.add(fillLight);
+
+// ---------- 玩家控制 ----------
+const keys = { KeyW: false, KeyS: false, KeyA: false, KeyD: false, Space: false, ShiftLeft: false, ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+window.addEventListener('keydown', (e) => { if (keys.hasOwnProperty(e.code)) keys[e.code] = true; });
+window.addEventListener('keyup', (e) => { if (keys.hasOwnProperty(e.code)) keys[e.code] = false; });
+
+let vy = 0;
+let grounded = true;
+
+function handleMove(dt) {
+    if (!controls.isLocked) return;
+    let speed = keys.ShiftLeft ? 38 : 20;
+    let mx = 0, mz = 0;
+    if (keys.KeyW || keys.ArrowUp) mz -= 1;
+    if (keys.KeyS || keys.ArrowDown) mz += 1;
+    if (keys.KeyA || keys.ArrowLeft) mx -= 1;
+    if (keys.KeyD || keys.ArrowRight) mx += 1;
+    if (mx !== 0 || mz !== 0) {
+        const len = Math.hypot(mx, mz);
+        mx /= len; mz /= len;
+    }
+    controls.moveRight(mx * speed * dt);
+    controls.moveForward(mz * speed * dt);
+    
+    if (keys.Space && grounded) {
+        vy = 7.5;
+        grounded = false;
+        keys.Space = false;
+    }
+    vy -= 18 * dt;
+    camera.position.y += vy * dt;
+    if (camera.position.y <= 1.6) {
+        camera.position.y = 1.6;
+        vy = 0;
+        grounded = true;
+    }
+}
+
+// 雷达更新
+function updateRadar() {
+    const dx = anomalyCore.position.x - camera.position.x;
+    const dz = anomalyCore.position.z - camera.position.z;
+    let angle = Math.atan2(dz, dx);
+    const r = 50;
+    const cx = 60, cy = 60;
+    const dot = document.getElementById('radar-dot');
+    dot.style.left = `${cx + Math.cos(angle) * r}px`;
+    dot.style.top = `${cy + Math.sin(angle) * r}px`;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 15) dot.style.backgroundColor = '#ff8888';
+    else dot.style.backgroundColor = '#ff4466';
+}
+
+// 动画循环
+let lastTime = performance.now();
+
+function animate() {
+    const now = performance.now();
+    let dt = Math.min(0.033, (now - lastTime) / 1000);
+    lastTime = now;
+    
+    handleMove(dt);
+    
+    // 守卫动画
+    const t = performance.now() * 0.0025;
+    guardians.forEach((g, i) => {
+        const ang = t * 1.8 + i;
+        const r = 5.2;
+        g.position.x = anomalyCore.position.x + Math.cos(ang) * r;
+        g.position.z = anomalyCore.position.z + Math.sin(ang) * r;
+        g.position.y = 1.2 + Math.sin(t * 3 + i) * 0.5;
+    });
+    
+    anomalyCore.rotation.y += 0.02;
+    glow.rotation.z += 0.01;
+    
+    // 碰撞检测：靠近核心且没有在等待题目 → 弹出题目
+    if (controls.isLocked && !isWaitingForAnswer) {
+        const distToCore = camera.position.distanceTo(anomalyCore.position);
+        if (distToCore < 5.5) {
+            showQuestion();
+        }
+    }
+    
+    updateRadar();
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+}
+
+// 启动游戏
+bootScreen.addEventListener('click', () => {
+    bootScreen.style.opacity = '0';
+    setTimeout(() => bootScreen.style.display = 'none', 600);
+    controls.lock();
+    
+    // 初始设置
+    currentBiomeIdx = 0;
+    const biome = BIOMES[0];
+    scene.background = new THREE.Color(biome.sky);
+    scene.fog.color = new THREE.Color(biome.fog);
+    groundMat.color.setHex(biome.floor);
+    
+    const startAngle = Math.random() * Math.PI * 2;
+    anomalyCore.position.set(Math.cos(startAngle) * 100, 1.2, Math.sin(startAngle) * 100);
+    guardians.forEach((g, i) => {
+        const ang = (i / guardians.length) * Math.PI * 2;
+        g.position.set(anomalyCore.position.x + Math.cos(ang) * 5.5, 1.2, anomalyCore.position.z + Math.sin(ang) * 5.5);
+    });
+    
+    showMessage("🌱 朝雷达红点走！靠近绿色光球答题修复地球", true);
+});
+
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+animate();
+</script>
+</body>
+</html>

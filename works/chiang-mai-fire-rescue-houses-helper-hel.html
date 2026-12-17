@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chiang Mai Fire Rescue – Houses, Helper Helis, Large Fires</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 16px 28px;
+            border-radius: 60px;
+            backdrop-filter: blur(8px);
+            border: 2px solid #ffaa33;
+            box-shadow: 0 0 30px #ffaa3380;
+            display: flex;
+            gap: 50px;
+            z-index: 1000;
+            font-weight: bold;
+            font-size: 1.2rem;
+            pointer-events: none;
+        }
+        
+        .hud-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .water-bar-bg {
+            width: 200px;
+            height: 28px;
+            background: #1a2a3a;
+            border-radius: 30px;
+            border: 2px solid #5af;
+            overflow: hidden;
+        }
+        
+        #waterFill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #2af, #0ff);
+            transition: width 0.1s;
+        }
+        
+        #restartBtn {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #f90;
+            border: none;
+            color: #111;
+            font-weight: 900;
+            font-size: 1.8rem;
+            padding: 15px 50px;
+            border-radius: 70px;
+            cursor: pointer;
+            z-index: 2000;
+            border-bottom: 8px solid #b50;
+            letter-spacing: 3px;
+            box-shadow: 0 10px 30px black;
+            transition: 0.08s;
+        }
+        
+        #restartBtn:active {
+            transform: translateX(-50%) translateY(6px);
+            border-bottom-width: 2px;
+        }
+        
+        #status {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(40, 20, 10, 0.95);
+            color: #ffaa00;
+            padding: 16px 40px;
+            border-radius: 60px;
+            font-size: 2rem;
+            font-weight: bold;
+            border: 3px solid #ffaa00;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+            box-shadow: 0 0 30px #ff9900;
+            pointer-events: none;
+        }
+        
+        #minimap {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            width: 350px;
+            height: 350px;
+            background: rgba(20, 30, 20, 0.95);
+            border: 4px solid #ffaa33;
+            border-radius: 20px;
+            z-index: 1500;
+            backdrop-filter: blur(4px);
+            box-shadow: 0 0 30px black;
+            overflow: hidden;
+        }
+        
+        #minimap-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        
+        #minimap-title {
+            position: absolute;
+            top: 5px;
+            left: 10px;
+            color: #ffaa33;
+            font-weight: bold;
+            font-size: 16px;
+            text-shadow: 1px 1px black;
+            z-index: 1501;
+        }
+        
+        #compass {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px black;
+            z-index: 1501;
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            background: #000000cc;
+            color: #ddd;
+            padding: 20px 30px;
+            border-radius: 30px;
+            font-size: 1.2rem;
+            border: 1px solid #f90;
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+            line-height: 1.8;
+            pointer-events: none;
+        }
+        
+        #controls kbd {
+            background: #333;
+            border-radius: 6px;
+            padding: 4px 10px;
+            color: #ffaa33;
+            font-weight: bold;
+        }
+        
+        #instruction {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #000000aa;
+            color: white;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-size: 1.1rem;
+            border: 1px solid #ffaa33;
+            pointer-events: none;
+            z-index: 1000;
+        }
+        
+        #altitude-indicator {
+            position: absolute;
+            bottom: 400px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            color: #7af;
+            padding: 8px 20px;
+            border-radius: 30px;
+            font-size: 1.3rem;
+            border: 1px solid #5af;
+            z-index: 1000;
+            pointer-events: none;
+        }
+        
+        #target-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 50px;
+            height: 50px;
+            border: 4px solid #ffaa33;
+            border-radius: 50%;
+            box-shadow: 0 0 20px #ffaa33;
+            z-index: 1500;
+            pointer-events: none;
+            transition: all 0.1s ease;
+        }
+        
+        #target-indicator.green {
+            border-color: #00ff00;
+            box-shadow: 0 0 30px #00ff00;
+            width: 60px;
+            height: 60px;
+        }
+        
+        #target-status {
+            position: absolute;
+            top: 60%;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 1rem;
+            z-index: 1500;
+            pointer-events: none;
+        }
+        
+        #health-indicator {
+            position: absolute;
+            top: 100px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #ff5555;
+            padding: 8px 20px;
+            border-radius: 30px;
+            font-size: 1.3rem;
+            border: 1px solid #ff0000;
+            z-index: 1000;
+            pointer-events: none;
+        }
+        
+        .label-small {
+            font-size: 14px !important;
+            color: #ffdd99;
+            text-shadow: 1px 1px 2px black;
+            white-space: nowrap;
+        }
+        
+        .airport-label {
+            font-size: 18px !important;
+            color: white;
+            background: #0066cc80;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid #aaf;
+        }
+    </style>
+</head>
+<body>
+    <div id="instruction">🚁 Click to lock • Mouse look • WASD fly • Q/E up/down • LEFT CLICK on fire = auto-extinguish</div>
+    
+    <div id="hud">
+        <div class="hud-item">💧 WATER</div>
+        <div class="hud-item">
+            <div class="water-bar-bg">
+                <div id="waterFill"></div>
+            </div>
+        </div>
+        <div class="hud-item" id="waterPercent">100%</div>
+    </div>
+    
+    <div id="status">🔥 <span id="firesLeft">200</span></div>
+    <div id="health-indicator">🚁 HEALTH: <span id="healthValue">100</span>%</div>
+    
+    <div id="minimap">
+        <canvas id="minimap-canvas" width="350" height="350"></canvas>
+        <div id="minimap-title">CHIANG MAI PROVINCE</div>
+        <div id="compass">N ↑</div>
+    </div>
+    
+    <div id="controls">
+        <div><kbd>WASD</kbd> – fly</div>
+        <div><kbd>Q/E</kbd> – descend/ascend</div>
+        <div><kbd>Mouse</kbd> – free look</div>
+        <div><kbd>Left Click</kbd> – auto-extinguish</div>
+        <div><kbd>SPACE</kbd> – refill at lake</div>
+        <div><kbd>R</kbd> – restart</div>
+        <div style="color:#7af; margin-top:12px;">🏘️ 3000+ houses • 2000+ buildings • 200 fires</div>
+        <div style="color:#aaf;">🚁 3 helper helicopters • Large fires</div>
+    </div>
+    
+    <div id="altitude-indicator">ALTITUDE: <span id="altValue">200</span>m</div>
+    <div id="target-indicator"></div>
+    <div id="target-status">🎯 No target</div>
+    
+    <button id="restartBtn">🔥 RESTART MISSION</button>
+
+    <!-- Three.js imports -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // ------------------------------------------------------------
+        // SCENE SETUP
+        // ------------------------------------------------------------
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87c1e0);
+        scene.fog = new THREE.FogExp2(0x9a8c7a, 0.0015);
+
+        const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 5000);
+        camera.position.set(0, 300, 350);
+
+        // ------------------------------------------------------------
+        // RENDERERS
+        // ------------------------------------------------------------
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setPixelRatio(devicePixelRatio);
+        renderer.toneMapping = THREE.ReinhardToneMapping;
+        document.body.appendChild(renderer.domElement);
+
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // ------------------------------------------------------------
+        // CONTROLS
+        // ------------------------------------------------------------
+        const controls = new PointerLockControls(camera, document.body);
+        renderer.domElement.addEventListener('click', () => controls.lock());
+
+        // ------------------------------------------------------------
+        // KEY STATE
+        // ------------------------------------------------------------
+        const keyState = {
+            w: false, a: false, s: false, d: false, q: false, e: false, space: false
+        };
+
+        document.addEventListener('keydown', (e) => {
+            switch (e.code) {
+                case 'KeyW': keyState.w = true; e.preventDefault(); break;
+                case 'KeyA': keyState.a = true; e.preventDefault(); break;
+                case 'KeyS': keyState.s = true; e.preventDefault(); break;
+                case 'KeyD': keyState.d = true; e.preventDefault(); break;
+                case 'KeyQ': keyState.q = true; e.preventDefault(); break;
+                case 'KeyE': keyState.e = true; e.preventDefault(); break;
+                case 'Space': keyState.space = true; e.preventDefault(); attemptRefill(); break;
+                case 'KeyR': restartGame(); e.preventDefault(); break;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            switch (e.code) {
+                case 'KeyW': keyState.w = false; e.preventDefault(); break;
+                case 'KeyA': keyState.a = false; e.preventDefault(); break;
+                case 'KeyS': keyState.s = false; e.preventDefault(); break;
+                case 'KeyD': keyState.d = false; e.preventDefault(); break;
+                case 'KeyQ': keyState.q = false; e.preventDefault(); break;
+                case 'KeyE': keyState.e = false; e.preventDefault(); break;
+                case 'Space': keyState.space = false; e.preventDefault(); break;
+            }
+        });
+
+        // ------------------------------------------------------------
+        // LIGHTING
+        // ------------------------------------------------------------
+        const sun = new THREE.DirectionalLight(0xffeedd, 1.3);
+        sun.position.set(30, 300, 40);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 16384;
+        sun.shadow.mapSize.height = 16384;
+        sun.shadow.camera.near = 1;
+        sun.shadow.camera.far = 2000;
+        sun.shadow.camera.left = -1000;
+        sun.shadow.camera.right = 1000;
+        sun.shadow.camera.top = 1000;
+        sun.shadow.camera.bottom = -1000;
+        scene.add(sun);
+
+        const ambient = new THREE.AmbientLight(0x99bbcc);
+        scene.add(ambient);
+
+        const fillLight = new THREE.PointLight(0xccaa88, 0.8);
+        fillLight.position.set(-200, 200, 300);
+        scene.add(fillLight);
+
+        const backLight = new THREE.PointLight(0x99aacc, 0.5);
+        backLight.position.set(0, 150, -500);
+        scene.add(backLight);
+
+        // ------------------------------------------------------------
+        // GROUND
+        // ------------------------------------------------------------
+        const groundGeo = new THREE.CircleGeometry(25000, 512);
+        const groundMat = new THREE.MeshStandardMaterial({ 
+            color: 0x3a6740, 
+            roughness: 0.8 
+        });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // ------------------------------------------------------------
+        // MOUNTAIN TRACKING
+        // ------------------------------------------------------------
+        const mountainMeshes = [];
+        const buildingMeshes = [];
+        const houseMeshes = []; // Separate array for houses
+
+        function createMountain(baseX, baseZ, baseScale, color, name) {
+            const group = new THREE.Group();
+
+            const peakGeo = new THREE.ConeGeometry(baseScale * 1.8, baseScale * 3, 64);
+            const peakMat = new THREE.MeshStandardMaterial({ color });
+            const peak = new THREE.Mesh(peakGeo, peakMat);
+            peak.position.y = baseScale * 1.5;
+            peak.castShadow = true;
+            group.add(peak);
+            mountainMeshes.push(peak);
+
+            const shoulderGeo = new THREE.ConeGeometry(baseScale * 2.2, baseScale * 2, 64);
+            const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x5d8c5d });
+            const shoulder = new THREE.Mesh(shoulderGeo, shoulderMat);
+            shoulder.position.y = baseScale * 0.9;
+            shoulder.castShadow = true;
+            group.add(shoulder);
+            mountainMeshes.push(shoulder);
+
+            group.position.set(baseX, 0, baseZ);
+            scene.add(group);
+
+            if (name) {
+                const div = document.createElement('div');
+                div.textContent = name;
+                div.style.color = '#ffdd99';
+                div.style.fontSize = '20px';
+                div.style.fontWeight = 'bold';
+                div.style.textShadow = '1px 1px 2px black';
+                div.classList.add('label-small');
+                const label = new CSS2DObject(div);
+                label.position.set(baseX, baseScale * 2.5, baseZ);
+                scene.add(label);
+            }
+        }
+
+        // Major mountains
+        createMountain(1500, 1800, 280, 0x4d6b4d, 'Doi Inthanon');
+        createMountain(-700, -550, 200, 0x5d8c5d, 'Doi Suthep');
+        createMountain(-1000, -200, 170, 0x6a4e3a, 'Doi Pui');
+        createMountain(1800, -1500, 240, 0x5d6b4d, 'Doi Chiang Dao');
+        createMountain(-1600, 1300, 190, 0x6d8c5d, 'Doi Ang Khang');
+        createMountain(400, -1100, 150, 0x4d8c5d, 'Doi Khun Tan');
+        
+        // Smaller mountains
+        for (let i = 0; i < 80; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = 1000 + Math.random() * 1800;
+            const x = Math.cos(a) * r;
+            const z = Math.sin(a) * r;
+            const s = 40 + Math.random() * 100;
+            createMountain(x, z, s, 0x5d8c5d, null);
+        }
+
+        // ------------------------------------------------------------
+        // WATER ZONES & LAKES (with mountain avoidance)
+        // ------------------------------------------------------------
+        const waterZones = [];
+
+        function isNearMountain(x, z, min = 200) {
+            for (let m of mountainMeshes) {
+                const w = m.getWorldPosition(new THREE.Vector3());
+                if (Math.hypot(x - w.x, z - w.z) < min) return true;
+            }
+            return false;
+        }
+
+        function createLake(x, z, size, name) {
+            if (isNearMountain(x, z, size + 300)) return;
+
+            const water = new THREE.Mesh(
+                new THREE.CylinderGeometry(size, size, 2, 64),
+                new THREE.MeshStandardMaterial({ 
+                    color: 0x3399ff, 
+                    transparent: true, 
+                    opacity: 0.8, 
+                    emissive: 0x113366 
+                })
+            );
+            water.position.set(x, 1, z);
+            water.receiveShadow = true;
+            scene.add(water);
+
+            const shore = new THREE.Mesh(
+                new THREE.TorusGeometry(size + 2, 1.5, 16, 64),
+                new THREE.MeshStandardMaterial({ color: 0xccaa88 })
+            );
+            shore.rotation.x = Math.PI / 2;
+            shore.position.set(x, 1.8, z);
+            scene.add(shore);
+
+            waterZones.push({ x, z, r: size + 40 });
+
+            const div = document.createElement('div');
+            div.textContent = `💧 ${name}`;
+            div.style.color = '#aaf';
+            div.style.fontSize = '16px';
+            div.style.textShadow = '1px 1px 2px black';
+            const label = new CSS2DObject(div);
+            label.position.set(x, 35, z);
+            scene.add(label);
+        }
+
+        // Create lakes
+        createLake(600, -1000, 120, 'Mae Kuang');
+        createLake(-800, -400, 100, 'Huay Tung Tao');
+        createLake(1100, 600, 140, 'Mae Ngat');
+        createLake(-500, 800, 90, 'Ang Kaew');
+        createLake(700, -500, 80, 'Huay Kaew');
+        createLake(-900, -700, 110, 'Mae Hia');
+        createLake(400, 700, 100, 'Mae Chaem');
+        createLake(1300, -800, 120, 'Lampang Res.');
+        createLake(-1200, 600, 130, 'Lamphun Lake');
+        createLake(300, 1300, 90, 'Doi Saket Lk');
+        createLake(-600, -900, 100, 'San Pa Tong');
+        createLake(900, -1200, 110, 'Chae Hom');
+        createLake(-1400, -500, 120, 'Mae Wang');
+        createLake(1500, 900, 130, 'Fang Lake');
+        createLake(-400, -1300, 90, 'Hot Springs');
+        createLake(500, 500, 80, 'Royal Park');
+
+        // ------------------------------------------------------------
+        // MOAT (Chiang Mai Old City)
+        // ------------------------------------------------------------
+        const moatSize = 500;
+        const moatY = 0.5;
+        const moatMat = new THREE.MeshStandardMaterial({ color: 0x3399ff, transparent: true, opacity: 0.7 });
+
+        const ms1 = new THREE.Mesh(new THREE.BoxGeometry(moatSize + 40, 1.5, 30), moatMat);
+        ms1.position.set(0, moatY, moatSize / 2 + 20);
+        ms1.receiveShadow = true;
+        scene.add(ms1);
+        waterZones.push({ x: 0, z: moatSize / 2 + 20, r: 50 });
+
+        const ms2 = new THREE.Mesh(new THREE.BoxGeometry(moatSize + 40, 1.5, 30), moatMat);
+        ms2.position.set(0, moatY, -moatSize / 2 - 20);
+        ms2.receiveShadow = true;
+        scene.add(ms2);
+        waterZones.push({ x: 0, z: -moatSize / 2 - 20, r: 50 });
+
+        const ms3 = new THREE.Mesh(new THREE.BoxGeometry(30, 1.5, moatSize - 40), moatMat);
+        ms3.position.set(moatSize / 2 + 20, moatY, 0);
+        ms3.receiveShadow = true;
+        scene.add(ms3);
+        waterZones.push({ x: moatSize / 2 + 20, z: 0, r: 50 });
+
+        const ms4 = new THREE.Mesh(new THREE.BoxGeometry(30, 1.5, moatSize - 40), moatMat);
+        ms4.position.set(-moatSize / 2 - 20, moatY, 0);
+        ms4.receiveShadow = true;
+        scene.add(ms4);
+        waterZones.push({ x: -moatSize / 2 - 20, z: 0, r: 50 });
+
+        // Bridges
+        const bMat = new THREE.MeshStandardMaterial({ color: 0xccaa88 });
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(50, 1.5, 25), bMat);
+        b1.position.set(0, 1.2, moatSize / 2);
+        b1.castShadow = true;
+        scene.add(b1);
+
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(50, 1.5, 25), bMat);
+        b2.position.set(0, 1.2, -moatSize / 2);
+        b2.castShadow = true;
+        scene.add(b2);
+
+        const b3 = new THREE.Mesh(new THREE.BoxGeometry(25, 1.5, 50), bMat);
+        b3.position.set(moatSize / 2, 1.2, 0);
+        b3.castShadow = true;
+        scene.add(b3);
+
+        const b4 = new THREE.Mesh(new THREE.BoxGeometry(25, 1.5, 50), bMat);
+        b4.position.set(-moatSize / 2, 1.2, 0);
+        b4.castShadow = true;
+        scene.add(b4);
+
+        // ------------------------------------------------------------
+        // DISTRICTS
+        // ------------------------------------------------------------
+        const districts = [
+            { name: "Chiang Mai", x: 0, z: 0 },
+            { name: "Lamphun", x: -600, z: -500 },
+            { name: "Lampang", x: 1000, z: -700 },
+            { name: "Mae Rim", x: -150, z: 500 },
+            { name: "San Kamphaeng", x: 500, z: -250 },
+            { name: "Hang Dong", x: -500, z: -350 },
+            { name: "Fang", x: 1300, z: 1000 },
+            { name: "Doi Saket", x: 600, z: -400 },
+            { name: "Phrao", x: 900, z: 600 },
+            { name: "Chom Thong", x: -800, z: 700 },
+            { name: "Hot", x: -1000, z: 250 },
+            { name: "Mae Chaem", x: -1200, z: -300 },
+            { name: "Mae Taeng", x: 300, z: 800 }
+        ];
+
+        // ------------------------------------------------------------
+        // ROADS AND BUILDINGS (with houses)
+        // ------------------------------------------------------------
+        function createHighway(start, end, w = 15, hasBuildings = true) {
+            const dir = new THREE.Vector3().subVectors(end, start);
+            const len = dir.length();
+            dir.normalize();
+
+            // Road segments
+            for (let i = 0; i < len; i += 12) {
+                const x = start.x + dir.x * i;
+                const z = start.z + dir.z * i;
+
+                const seg = new THREE.Mesh(
+                    new THREE.BoxGeometry(w, 0.4, 10),
+                    new THREE.MeshStandardMaterial({ color: 0x444444 })
+                );
+                seg.position.set(x, 0.6, z);
+                seg.rotation.y = Math.atan2(dir.x, dir.z);
+                seg.receiveShadow = true;
+                scene.add(seg);
+            }
+
+            // Buildings and houses along the road
+            if (hasBuildings) {
+                for (let i = 120; i < len - 120; i += 40) {
+                    const x = start.x + dir.x * i;
+                    const z = start.z + dir.z * i;
+
+                    for (let s = -1; s <= 1; s += 2) {
+                        const perp = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(s * 30);
+                        const bx = x + perp.x;
+                        const bz = z + perp.z;
+
+                        // Check if in water
+                        let wet = false;
+                        for (let ww of waterZones) {
+                            if (Math.hypot(bx - ww.x, bz - ww.z) < ww.r) wet = true;
+                        }
+
+                        if (!wet) {
+                            // 70% chance of house, 30% chance of commercial building
+                            if (Math.random() < 0.7) {
+                                // Create a house
+                                const houseColor = Math.random() > 0.5 ? 0xe0b080 : 0xc0a060;
+                                const roofColor = 0xaa5533;
+                                
+                                // House base
+                                const houseBase = new THREE.Mesh(
+                                    new THREE.BoxGeometry(10, 5, 10),
+                                    new THREE.MeshStandardMaterial({ color: houseColor })
+                                );
+                                houseBase.position.set(bx, 2.5, bz);
+                                houseBase.castShadow = true;
+                                houseBase.receiveShadow = true;
+                                scene.add(houseBase);
+                                houseMeshes.push(houseBase);
+                                
+                                // Roof (pointy)
+                                const roof = new THREE.Mesh(
+                                    new THREE.ConeGeometry(7, 4, 4),
+                                    new THREE.MeshStandardMaterial({ color: roofColor })
+                                );
+                                roof.position.set(bx, 6, bz);
+                                roof.rotation.y = Math.PI / 4;
+                                roof.castShadow = true;
+                                roof.receiveShadow = true;
+                                scene.add(roof);
+                                houseMeshes.push(roof);
+                                
+                                // Door
+                                const door = new THREE.Mesh(
+                                    new THREE.BoxGeometry(1.5, 2, 0.5),
+                                    new THREE.MeshStandardMaterial({ color: 0x8b5a2b })
+                                );
+                                door.position.set(bx + 3, 1, bz);
+                                door.castShadow = true;
+                                scene.add(door);
+                                
+                                // Windows
+                                const windowMat = new THREE.MeshStandardMaterial({ color: 0xffdd99 });
+                                const win1 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 0.5), windowMat);
+                                win1.position.set(bx - 3, 3, bz);
+                                win1.castShadow = true;
+                                scene.add(win1);
+                                
+                                const win2 = win1.clone();
+                                win2.position.set(bx, 3, bz + 3);
+                                win2.rotation.y = Math.PI / 2;
+                                scene.add(win2);
+                            } else {
+                                // Commercial building (taller)
+                                const h = 10 + Math.random() * 30;
+                                const building = new THREE.Mesh(
+                                    new THREE.BoxGeometry(14, h, 14),
+                                    new THREE.MeshStandardMaterial({ color: 0xaaaaaa })
+                                );
+                                building.position.set(bx, h / 2, bz);
+                                building.castShadow = true;
+                                building.receiveShadow = true;
+                                scene.add(building);
+                                buildingMeshes.push(building);
+
+                                // Windows
+                                for (let w = 2; w < h; w += 5) {
+                                    const win = new THREE.Mesh(
+                                        new THREE.BoxGeometry(2, 2.5, 0.2),
+                                        new THREE.MeshStandardMaterial({ color: 0xffdd99, emissive: 0x332200 })
+                                    );
+                                    win.position.set(bx + 7, h / 2 - 2, bz);
+                                    win.castShadow = true;
+                                    scene.add(win);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Connect districts with roads
+        for (let i = 0; i < districts.length; i++) {
+            for (let j = i + 1; j < districts.length; j++) {
+                if (Math.random() > 0.5) {
+                    createHighway(
+                        { x: districts[i].x, z: districts[i].z },
+                        { x: districts[j].x, z: districts[j].z },
+                        18, true
+                    );
+                }
+            }
+        }
+
+        // Ring roads
+        for (let r = 400; r <= 1500; r += 350) {
+            for (let a = 0; a < Math.PI * 2; a += Math.PI / 20) {
+                const x1 = Math.sin(a) * r;
+                const z1 = Math.cos(a) * r;
+                const x2 = Math.sin(a + Math.PI / 20) * r;
+                const z2 = Math.cos(a + Math.PI / 20) * r;
+                createHighway({ x: x1, z: z1 }, { x: x2, z: z2 }, 12, false);
+            }
+        }
+
+        // Random city buildings (mix of houses and commercial)
+        const cityBuildings = 2000;
+        for (let i = 0; i < cityBuildings; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 50 + Math.random() * 800;
+            const x = Math.cos(angle) * dist;
+            const z = Math.sin(angle) * dist;
+
+            let wet = false;
+            for (let w of waterZones) {
+                if (Math.hypot(x - w.x, z - w.z) < w.r) wet = true;
+            }
+
+            if (!wet) {
+                if (Math.random() < 0.65) { // 65% houses
+                    // House
+                    const houseColor = Math.random() > 0.5 ? 0xe0b080 : 0xc0a060;
+                    const roofColor = 0xaa5533;
+                    
+                    const houseBase = new THREE.Mesh(
+                        new THREE.BoxGeometry(8, 4, 8),
+                        new THREE.MeshStandardMaterial({ color: houseColor })
+                    );
+                    houseBase.position.set(x, 2, z);
+                    houseBase.castShadow = true;
+                    houseBase.receiveShadow = true;
+                    scene.add(houseBase);
+                    houseMeshes.push(houseBase);
+                    
+                    const roof = new THREE.Mesh(
+                        new THREE.ConeGeometry(6, 3.5, 4),
+                        new THREE.MeshStandardMaterial({ color: roofColor })
+                    );
+                    roof.position.set(x, 5, z);
+                    roof.rotation.y = Math.PI / 4;
+                    roof.castShadow = true;
+                    roof.receiveShadow = true;
+                    scene.add(roof);
+                    houseMeshes.push(roof);
+                    
+                    // Small door/window details randomly
+                    if (Math.random() > 0.5) {
+                        const door = new THREE.Mesh(
+                            new THREE.BoxGeometry(1.2, 1.8, 0.4),
+                            new THREE.MeshStandardMaterial({ color: 0x8b5a2b })
+                        );
+                        door.position.set(x + 2.5, 1, z);
+                        door.castShadow = true;
+                        scene.add(door);
+                    }
+                } else {
+                    // Commercial building
+                    const h = 8 + Math.random() * 35;
+                    const col = Math.random() > 0.6 ? 0x88aadd : 0xaa8866;
+                    const building = new THREE.Mesh(
+                        new THREE.BoxGeometry(12, h, 12),
+                        new THREE.MeshStandardMaterial({ color: col })
+                    );
+                    building.position.set(x, h / 2, z);
+                    building.castShadow = true;
+                    building.receiveShadow = true;
+                    scene.add(building);
+                    buildingMeshes.push(building);
+                }
+            }
+        }
+
+        // Farm fields (unchanged)
+        const farmCount = 1200;
+        for (let i = 0; i < farmCount; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 200 + Math.random() * 1500;
+            const x = Math.cos(angle) * dist;
+            const z = Math.sin(angle) * dist;
+
+            let wet = false;
+            for (let w of waterZones) {
+                if (Math.hypot(x - w.x, z - w.z) < w.r + 30) wet = true;
+            }
+
+            if (!wet) {
+                const field = new THREE.Mesh(
+                    new THREE.BoxGeometry(20 + Math.random() * 20, 0.3, 20 + Math.random() * 20),
+                    new THREE.MeshStandardMaterial({ color: 0xaac77a })
+                );
+                field.position.set(x, 0.15, z);
+                field.receiveShadow = true;
+                scene.add(field);
+
+                for (let c = 0; c < 6; c++) {
+                    const crop = new THREE.Mesh(
+                        new THREE.BoxGeometry(1.2, 1.2, 1.2),
+                        new THREE.MeshStandardMaterial({ color: 0xddaa33 })
+                    );
+                    crop.position.set(x - 6 + Math.random() * 12, 0.9, z - 6 + Math.random() * 12);
+                    crop.castShadow = true;
+                    scene.add(crop);
+                }
+            }
+        }
+
+        // Green areas / trees (unchanged)
+        const greenCount = 800;
+        for (let i = 0; i < greenCount; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 100 + Math.random() * 1800;
+            const x = Math.cos(angle) * dist;
+            const z = Math.sin(angle) * dist;
+
+            let wet = false;
+            for (let w of waterZones) {
+                if (Math.hypot(x - w.x, z - w.z) < w.r) wet = true;
+            }
+
+            if (!wet) {
+                const treeH = 4 + Math.random() * 6;
+                const trunk = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.8, 1, 2),
+                    new THREE.MeshStandardMaterial({ color: 0x8b5a2b })
+                );
+                trunk.position.set(x, 1, z);
+                trunk.castShadow = true;
+                scene.add(trunk);
+
+                const foliage = new THREE.Mesh(
+                    new THREE.ConeGeometry(2, 4, 6),
+                    new THREE.MeshStandardMaterial({ color: 0x2d6a2d })
+                );
+                foliage.position.set(x, 3.5, z);
+                foliage.castShadow = true;
+                scene.add(foliage);
+            }
+        }
+
+        // ------------------------------------------------------------
+        // AIRPORT
+        // ------------------------------------------------------------
+        const airportPos = { x: -1500, z: -800 };
+
+        function createAirport() {
+            const apronMat = new THREE.MeshStandardMaterial({ color: 0x666666 });
+
+            // Apron
+            for (let i = 0; i < 10; i++) {
+                const b = new THREE.Mesh(new THREE.BoxGeometry(40, 0.5, 60), apronMat);
+                b.position.set(airportPos.x + i * 80 - 200, 0.3, airportPos.z - 100);
+                b.receiveShadow = true;
+                scene.add(b);
+            }
+
+            // Runway
+            const runway = new THREE.Mesh(
+                new THREE.BoxGeometry(100, 0.3, 2500),
+                new THREE.MeshStandardMaterial({ color: 0x222222 })
+            );
+            runway.position.set(airportPos.x, 0.2, airportPos.z);
+            runway.rotation.y = Math.PI / 2;
+            runway.receiveShadow = true;
+            scene.add(runway);
+
+            // Runway markings
+            for (let i = -1000; i < 1000; i += 100) {
+                const mark = new THREE.Mesh(
+                    new THREE.BoxGeometry(2, 0.4, 40),
+                    new THREE.MeshStandardMaterial({ color: 0xffaa00 })
+                );
+                mark.position.set(airportPos.x + 15, 0.5, airportPos.z + i);
+                mark.rotation.y = Math.PI / 2;
+                mark.receiveShadow = true;
+                scene.add(mark);
+            }
+
+            // Terminal buildings
+            for (let i = 0; i < 8; i++) {
+                const term = new THREE.Mesh(
+                    new THREE.BoxGeometry(60, 12, 40),
+                    new THREE.MeshStandardMaterial({ color: 0xcccccc })
+                );
+                term.position.set(airportPos.x - 200 + i * 70, 6, airportPos.z + 300);
+                term.castShadow = true;
+                term.receiveShadow = true;
+                scene.add(term);
+                buildingMeshes.push(term);
+            }
+
+            // Control tower
+            const tower = new THREE.Mesh(
+                new THREE.CylinderGeometry(5, 8, 30, 8),
+                new THREE.MeshStandardMaterial({ color: 0xaaaaaa })
+            );
+            tower.position.set(airportPos.x - 250, 15, airportPos.z + 350);
+            tower.castShadow = true;
+            scene.add(tower);
+            buildingMeshes.push(tower);
+
+            // Airport label
+            const div = document.createElement('div');
+            div.textContent = '✈️ Chiang Mai Intl.';
+            div.style.color = '#fff';
+            div.style.fontSize = '18px';
+            div.style.background = '#0066cc80';
+            div.style.padding = '2px 8px';
+            div.style.borderRadius = '12px';
+            div.style.border = '1px solid #aaf';
+            const label = new CSS2DObject(div);
+            label.position.set(airportPos.x - 150, 50, airportPos.z + 200);
+            scene.add(label);
+        }
+
+        createAirport();
+
+        // ------------------------------------------------------------
+        // TEMPLES
+        // ------------------------------------------------------------
+        function createTemple(x, z, scale, name) {
+            // Check if in water
+            for (let w of waterZones) {
+                if (Math.hypot(x - w.x, z - w.z) < w.r) return;
+            }
+
+            const g = new THREE.Group();
+
+            // Base platform
+            const base = new THREE.Mesh(
+                new THREE.BoxGeometry(30 * scale, 5 * scale, 30 * scale),
+                new THREE.MeshStandardMaterial({ color: 0xccaa88 })
+            );
+            base.position.y = 2.5 * scale;
+            base.castShadow = true;
+            g.add(base);
+
+            // Main chedi
+            const c1 = new THREE.Mesh(
+                new THREE.CylinderGeometry(8 * scale, 10 * scale, 15 * scale, 8),
+                new THREE.MeshStandardMaterial({ color: 0xffaa33, emissive: 0x442200 })
+            );
+            c1.position.y = 10 * scale;
+            c1.castShadow = true;
+            g.add(c1);
+
+            const c2 = new THREE.Mesh(
+                new THREE.ConeGeometry(5 * scale, 12 * scale, 8),
+                new THREE.MeshStandardMaterial({ color: 0xffdd66, emissive: 0x332200 })
+            );
+            c2.position.y = 18 * scale;
+            c2.castShadow = true;
+            g.add(c2);
+
+            // Spire
+            const spire = new THREE.Mesh(
+                new THREE.ConeGeometry(2 * scale, 8 * scale, 6),
+                new THREE.MeshStandardMaterial({ color: 0xffaa00 })
+            );
+            spire.position.y = 25 * scale;
+            spire.castShadow = true;
+            g.add(spire);
+
+            g.position.set(x, 0, z);
+            scene.add(g);
+
+            // Label
+            const div = document.createElement('div');
+            div.textContent = `🏯 ${name}`;
+            div.style.fontSize = '16px';
+            div.style.color = '#ffaa33';
+            div.style.textShadow = '1px 1px 2px black';
+            const label = new CSS2DObject(div);
+            label.position.set(x, 35 * scale, z);
+            scene.add(label);
+        }
+
+        // Create temples
+        createTemple(-700, -500, 1.8, 'Wat Suthep');
+        createTemple(1000, 1200, 2.2, 'Wat Inthanon');
+        createTemple(1200, -1000, 2.0, 'Wat Chiang Dao');
+        createTemple(-1000, 800, 1.7, 'Wat Ang Khang');
+        createTemple(-500, -400, 1.5, 'Wat Phra Singh');
+        createTemple(100, 100, 1.6, 'Wat Chedi Luang');
+        createTemple(800, -600, 1.5, 'Wat Lampang');
+        createTemple(-700, -600, 1.5, 'Wat Hariphunchai');
+        createTemple(0, 150, 1.3, 'Wat Chiang Man');
+        createTemple(-100, 0, 1.4, 'Wat Pan Tao');
+        createTemple(350, -250, 1.3, 'Wat Umong');
+        createTemple(-350, 300, 1.4, 'Wat Suan Dok');
+        createTemple(450, 450, 1.5, 'Wat Doi Kham');
+
+        // ------------------------------------------------------------
+        // BUDDHA STATUES
+        // ------------------------------------------------------------
+        for (let i = 0; i < 50; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = 150 + Math.random() * 800;
+            const x = Math.cos(a) * r;
+            const z = Math.sin(a) * r;
+
+            let wet = false;
+            for (let w of waterZones) {
+                if (Math.hypot(x - w.x, z - w.z) < w.r) wet = true;
+            }
+
+            if (!wet) {
+                const g = new THREE.Group();
+
+                const base = new THREE.Mesh(
+                    new THREE.BoxGeometry(8, 2, 8),
+                    new THREE.MeshStandardMaterial({ color: 0xccaa88 })
+                );
+                base.position.y = 1;
+                base.castShadow = true;
+                g.add(base);
+
+                const body = new THREE.Mesh(
+                    new THREE.CylinderGeometry(3, 4, 8, 6),
+                    new THREE.MeshStandardMaterial({ color: 0xffdd99, emissive: 0x221100 })
+                );
+                body.position.y = 6;
+                body.castShadow = true;
+                g.add(body);
+
+                const head = new THREE.Mesh(
+                    new THREE.SphereGeometry(2.5, 8),
+                    new THREE.MeshStandardMaterial({ color: 0xffdd99 })
+                );
+                head.position.y = 11;
+                head.castShadow = true;
+                g.add(head);
+
+                g.position.set(x, 0, z);
+                scene.add(g);
+            }
+        }
+
+        // ------------------------------------------------------------
+        // PLAYER HELICOPTER (Realistic)
+        // ------------------------------------------------------------
+        const heliGroup = new THREE.Group();
+
+        // Fuselage
+        const fuselage = new THREE.Mesh(
+            new THREE.CylinderGeometry(2.5, 2.5, 5.5, 12),
+            new THREE.MeshStandardMaterial({ color: 0x2d5a2d, roughness: 0.4 })
+        );
+        fuselage.rotation.x = Math.PI / 2;
+        fuselage.position.y = 2;
+        fuselage.castShadow = true;
+        heliGroup.add(fuselage);
+
+        // Cockpit
+        const cockpit = new THREE.Mesh(
+            new THREE.SphereGeometry(1.8, 16),
+            new THREE.MeshStandardMaterial({ color: 0x88ccff, emissive: 0x112244, transparent: true, opacity: 0.8 })
+        );
+        cockpit.position.set(0, 2.6, 2.2);
+        cockpit.scale.set(1.1, 0.8, 0.9);
+        cockpit.castShadow = true;
+        heliGroup.add(cockpit);
+
+        // Tail boom
+        const tailBoom = new THREE.Mesh(
+            new THREE.BoxGeometry(1.4, 1.0, 5.0),
+            new THREE.MeshStandardMaterial({ color: 0x1f4f1f })
+        );
+        tailBoom.position.set(0, 2.2, -2.8);
+        tailBoom.castShadow = true;
+        heliGroup.add(tailBoom);
+
+        // Tail fin
+        const tailFin = new THREE.Mesh(
+            new THREE.BoxGeometry(0.8, 2.0, 0.8),
+            new THREE.MeshStandardMaterial({ color: 0x1f4f1f })
+        );
+        tailFin.position.set(0, 3.2, -4.2);
+        tailFin.castShadow = true;
+        heliGroup.add(tailFin);
+
+        // Rotor hub
+        const rotorHub = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.2, 1.2, 0.6, 8),
+            new THREE.MeshStandardMaterial({ color: 0xaaaaaa, metalness: 0.8 })
+        );
+        rotorHub.position.set(0, 4.4, 0.1);
+        rotorHub.castShadow = true;
+        heliGroup.add(rotorHub);
+
+        // Main rotor (group for animation)
+        const mainRotor = new THREE.Group();
+        mainRotor.position.set(0, 4.7, 0.1);
+
+        const blade = new THREE.Mesh(
+            new THREE.BoxGeometry(7.5, 0.2, 1.2),
+            new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.7 })
+        );
+        blade.castShadow = true;
+        mainRotor.add(blade);
+
+        const blade2 = blade.clone();
+        blade2.rotation.y = Math.PI / 2;
+        mainRotor.add(blade2);
+
+        heliGroup.add(mainRotor);
+
+        // Tail rotor (group for animation)
+        const tailRotor = new THREE.Group();
+        tailRotor.position.set(0, 2.5, -5.0);
+
+        const tblade = new THREE.Mesh(
+            new THREE.BoxGeometry(2.0, 0.2, 0.5),
+            new THREE.MeshStandardMaterial({ color: 0xcccccc })
+        );
+        tblade.castShadow = true;
+        tailRotor.add(tblade);
+
+        const tblade2 = tblade.clone();
+        tblade2.rotation.x = Math.PI / 2;
+        tailRotor.add(tblade2);
+
+        heliGroup.add(tailRotor);
+
+        // Landing skids
+        const skidL = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.3, 0.3, 4.5),
+            new THREE.MeshStandardMaterial({ color: 0x333333 })
+        );
+        skidL.position.set(-1.8, 0.8, 0.2);
+        skidL.rotation.z = 0.1;
+        skidL.castShadow = true;
+        heliGroup.add(skidL);
+
+        const skidR = skidL.clone();
+        skidR.position.set(1.8, 0.8, 0.2);
+        skidR.rotation.z = -0.1;
+        heliGroup.add(skidR);
+
+        heliGroup.position.set(0, 250, 0);
+        heliGroup.castShadow = true;
+        scene.add(heliGroup);
+
+        // ------------------------------------------------------------
+        // HELPER HELICOPTERS (AI)
+        // ------------------------------------------------------------
+        class HelperHelicopter {
+            constructor(x, z, color) {
+                this.group = new THREE.Group();
+                
+                // Simplified but detailed helper heli
+                const body = new THREE.Mesh(
+                    new THREE.CylinderGeometry(2.0, 2.0, 4.5, 8),
+                    new THREE.MeshStandardMaterial({ color: color, roughness: 0.5 })
+                );
+                body.rotation.x = Math.PI / 2;
+                body.position.y = 1.8;
+                body.castShadow = true;
+                this.group.add(body);
+
+                const cockpit = new THREE.Mesh(
+                    new THREE.SphereGeometry(1.4, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x88ccff, transparent: true, opacity: 0.7 })
+                );
+                cockpit.position.set(0, 2.2, 1.6);
+                cockpit.scale.set(1.0, 0.7, 0.8);
+                cockpit.castShadow = true;
+                this.group.add(cockpit);
+
+                // Rotor (for animation)
+                this.rotor = new THREE.Group();
+                this.rotor.position.set(0, 3.8, 0.1);
+                
+                const rBlade = new THREE.Mesh(
+                    new THREE.BoxGeometry(6.0, 0.15, 1.0),
+                    new THREE.MeshStandardMaterial({ color: 0xcccccc })
+                );
+                rBlade.castShadow = true;
+                this.rotor.add(rBlade);
+                
+                const rBlade2 = rBlade.clone();
+                rBlade2.rotation.y = Math.PI / 2;
+                this.rotor.add(rBlade2);
+                
+                this.group.add(this.rotor);
+
+                this.group.position.set(x, 200, z);
+                this.group.castShadow = true;
+                scene.add(this.group);
+
+                this.targetFire = null;
+                this.water = 100;
+                this.active = true;
+                this.speed = 2.5;
+                this.patrolTarget = null;
+            }
+
+            update(helperHelis) {
+                if (!this.active) return;
+
+                // Find closest fire if no target or target is gone
+                if (!this.targetFire || !this.targetFire.active) {
+                    let closestDist = Infinity;
+                    for (let fire of fires) {
+                        if (!fire.active) continue;
+                        const dist = this.group.position.distanceTo(fire.mesh.position);
+                        if (dist < closestDist) {
+                            closestDist = dist;
+                            this.targetFire = fire;
+                        }
+                    }
+                }
+
+                // Move toward target fire
+                if (this.targetFire && this.targetFire.active) {
+                    const targetPos = this.targetFire.mesh.position.clone();
+                    targetPos.y += 25; // Hover height
+                    
+                    const dir = new THREE.Vector3().subVectors(targetPos, this.group.position).normalize();
+                    this.group.position.x += dir.x * this.speed;
+                    this.group.position.z += dir.z * this.speed;
+                    
+                    // Match altitude
+                    if (Math.abs(this.group.position.y - targetPos.y) > 5) {
+                        this.group.position.y += (targetPos.y - this.group.position.y) * 0.02;
+                    }
+
+                    // Rotate to face direction
+                    this.group.rotation.y = Math.atan2(dir.x, dir.z);
+
+                    // Extinguish if close
+                    const distToFire = this.group.position.distanceTo(this.targetFire.mesh.position);
+                    if (distToFire < 40 && this.water > 0) {
+                        this.targetFire.health -= 0.02;
+                        this.water -= 0.3;
+                        
+                        // Water drop effect
+                        for (let i = 0; i < 2; i++) {
+                            const drop = new THREE.Mesh(
+                                new THREE.SphereGeometry(0.8, 4),
+                                new THREE.MeshStandardMaterial({ color: 0x33aaff, emissive: 0x004488 })
+                            );
+                            drop.position.copy(this.group.position.clone().add(
+                                new THREE.Vector3((Math.random() - 0.5) * 4, -2, (Math.random() - 0.5) * 4)
+                            ));
+                            scene.add(drop);
+                            drops.push({ mesh: drop, vel: new THREE.Vector3(0, -0.8, 0) });
+                        }
+
+                        if (this.targetFire.health <= 0) {
+                            this.targetFire.active = false;
+                            this.targetFire.mesh.visible = false;
+                            this.targetFire = null;
+                        } else {
+                            this.targetFire.mesh.scale.set(
+                                0.5 + 0.5 * this.targetFire.health,
+                                0.5 + 0.5 * this.targetFire.health,
+                                0.5 + 0.5 * this.targetFire.health
+                            );
+                        }
+                    }
+                } else {
+                    // Patrol randomly if no target
+                    if (Math.random() < 0.01 || !this.patrolTarget) {
+                        this.patrolTarget = new THREE.Vector3(
+                            (Math.random() - 0.5) * 2000,
+                            200,
+                            (Math.random() - 0.5) * 2000
+                        );
+                    }
+                    if (this.patrolTarget) {
+                        const dir = new THREE.Vector3().subVectors(this.patrolTarget, this.group.position).normalize();
+                        this.group.position.x += dir.x * this.speed * 0.5;
+                        this.group.position.z += dir.z * this.speed * 0.5;
+                        this.group.rotation.y = Math.atan2(dir.x, dir.z);
+                    }
+                }
+
+                // Rotor animation
+                if (this.rotor) this.rotor.rotation.y += 0.8;
+            }
+        }
+
+        // Create 3 helper helicopters
+        const helperHelis = [
+            new HelperHelicopter(400, 300, 0xcc3333),  // Red
+            new HelperHelicopter(-300, -400, 0x3333cc), // Blue
+            new HelperHelicopter(200, -500, 0x33cc33)   // Green
+        ];
+
+        // ------------------------------------------------------------
+        // LARGE FIRES (200 total)
+        // ------------------------------------------------------------
+        const fires = [];
+
+        function createFire(x, y, z, sizeScale = 1.0) {
+            // Check if in water
+            for (let w of waterZones) {
+                if (Math.hypot(x - w.x, z - w.z) < w.r) return;
+            }
+
+            const group = new THREE.Group();
+
+            // Main flame (larger)
+            const flameMat = new THREE.MeshStandardMaterial({ color: 0xff5500, emissive: 0x441100 });
+            const f1 = new THREE.Mesh(new THREE.ConeGeometry(3.5 * sizeScale, 6.0 * sizeScale, 8), flameMat);
+            f1.position.y = 3.0 * sizeScale;
+            f1.castShadow = true;
+            group.add(f1);
+
+            // Inner flame
+            const f2 = new THREE.Mesh(
+                new THREE.ConeGeometry(2.8 * sizeScale, 6.5 * sizeScale, 8),
+                new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0x332200 })
+            );
+            f2.position.set(0.8 * sizeScale, 4.0 * sizeScale, 0.8 * sizeScale);
+            f2.castShadow = true;
+            group.add(f2);
+
+            // Smoke column (larger)
+            const smoke = new THREE.Mesh(
+                new THREE.CylinderGeometry(3.0 * sizeScale, 3.8 * sizeScale, 8.0 * sizeScale, 8),
+                new THREE.MeshStandardMaterial({ color: 0x777777, emissive: 0x111111, transparent: true, opacity: 0.5 })
+            );
+            smoke.position.y = 7.0 * sizeScale;
+            group.add(smoke);
+
+            group.position.set(x, y, z);
+            scene.add(group);
+
+            fires.push({
+                mesh: group,
+                health: 1.0,
+                active: true,
+                size: sizeScale
+            });
+        }
+
+        // Mountain fires (larger)
+        for (let i = 0; i < 70; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = 1500 + Math.random() * 1000;
+            const x = Math.cos(a) * r;
+            const z = Math.sin(a) * r;
+            createFire(x, 100 + Math.random() * 200, z, 1.2 + Math.random() * 0.5);
+        }
+
+        // Forest fires
+        for (let i = 0; i < 60; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = 800 + Math.random() * 1000;
+            const x = Math.cos(a) * r;
+            const z = Math.sin(a) * r;
+            createFire(x, 30 + Math.random() * 100, z, 1.0 + Math.random() * 0.4);
+        }
+
+        // Farm fires
+        for (let i = 0; i < 50; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = 400 + Math.random() * 900;
+            const x = Math.cos(a) * r;
+            const z = Math.sin(a) * r;
+            createFire(x, 5, z, 0.9 + Math.random() * 0.3);
+        }
+
+        // District fires
+        districts.forEach(d => {
+            if (Math.random() > 0.5) {
+                createFire(d.x + 100, 5, d.z + 100, 1.1);
+                createFire(d.x - 100, 5, d.z - 100, 1.1);
+            }
+        });
+
+        // ------------------------------------------------------------
+        // UI ELEMENTS
+        // ------------------------------------------------------------
+        const targetIndicator = document.getElementById('target-indicator');
+        const targetStatus = document.getElementById('target-status');
+        const waterFill = document.getElementById('waterFill');
+        const waterPercent = document.getElementById('waterPercent');
+        const firesLeftSpan = document.getElementById('firesLeft');
+        const altSpan = document.getElementById('altValue');
+        const healthSpan = document.getElementById('healthValue');
+        const minimapCanvas = document.getElementById('minimap-canvas');
+        const ctx = minimapCanvas.getContext('2d');
+        const mapScale = 28;
+
+        let water = 100;
+        const maxWater = 100;
+        const refillAmount = 30;
+        let heliHealth = 100;
+        let invincible = false;
+        let currentTarget = null;
+        let isExtinguishing = false;
+        const drops = [];
+
+        function updateUI() {
+            waterFill.style.width = water + '%';
+            waterPercent.innerText = Math.floor(water) + '%';
+            firesLeftSpan.innerText = fires.filter(f => f.active).length;
+            altSpan.innerText = Math.floor(heliGroup.position.y);
+            healthSpan.innerText = heliHealth;
+        }
+        updateUI();
+
+        // ------------------------------------------------------------
+        // GAME FUNCTIONS
+        // ------------------------------------------------------------
+        function restartGame() {
+            water = 100;
+            heliHealth = 100;
+            fires.forEach(f => {
+                f.health = 1.0;
+                f.active = true;
+                f.mesh.visible = true;
+                f.mesh.scale.set(1, 1, 1);
+            });
+            drops.length = 0;
+            heliGroup.position.set(0, 250, 0);
+            heliGroup.rotation.y = 0;
+            isExtinguishing = false;
+            currentTarget = null;
+            invincible = false;
+            updateUI();
+        }
+
+        function createExplosion(pos) {
+            for (let i = 0; i < 12; i++) {
+                const p = new THREE.Mesh(
+                    new THREE.SphereGeometry(1.5, 4),
+                    new THREE.MeshStandardMaterial({ color: 0xff5500, emissive: 0x441100 })
+                );
+                p.position.copy(pos);
+                p.position.y += 5;
+                scene.add(p);
+                setTimeout(() => scene.remove(p), 400);
+            }
+        }
+
+        function checkCollisions() {
+            if (invincible) return;
+
+            const hp = heliGroup.position;
+
+            // Check mountains
+            for (let m of mountainMeshes) {
+                const w = m.getWorldPosition(new THREE.Vector3());
+                if (hp.distanceTo(w) < 25) {
+                    heliHealth -= 15;
+                    invincible = true;
+                    setTimeout(() => invincible = false, 1000);
+                    createExplosion(hp.clone());
+                    if (heliHealth <= 0) restartGame();
+                    updateUI();
+                    return;
+                }
+            }
+
+            // Check buildings and houses
+            for (let b of buildingMeshes) {
+                const w = b.getWorldPosition(new THREE.Vector3());
+                if (hp.distanceTo(w) < 18) {
+                    heliHealth -= 10;
+                    invincible = true;
+                    setTimeout(() => invincible = false, 1000);
+                    createExplosion(hp.clone());
+                    if (heliHealth <= 0) restartGame();
+                    updateUI();
+                    return;
+                }
+            }
+            
+            for (let h of houseMeshes) {
+                const w = h.getWorldPosition(new THREE.Vector3());
+                if (hp.distanceTo(w) < 15) {
+                    heliHealth -= 8;
+                    invincible = true;
+                    setTimeout(() => invincible = false, 1000);
+                    createExplosion(hp.clone());
+                    if (heliHealth <= 0) restartGame();
+                    updateUI();
+                    return;
+                }
+            }
+        }
+
+        // ------------------------------------------------------------
+        // AIMING SYSTEM
+        // ------------------------------------------------------------
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        });
+
+        function getTargetFire() {
+            if (!controls.isLocked) return null;
+
+            raycaster.setFromCamera(mouse, camera);
+
+            let closest = null;
+            let cd = Infinity;
+
+            for (let f of fires) {
+                if (!f.active) continue;
+
+                const s = new THREE.Sphere(f.mesh.position, 35);
+                if (raycaster.ray.intersectSphere(s)) {
+                    const d = camera.position.distanceTo(f.mesh.position);
+                    if (d < cd) {
+                        cd = d;
+                        closest = f;
+                    }
+                }
+            }
+
+            return closest;
+        }
+
+        function updateTargetIndicator() {
+            if (!controls.isLocked) {
+                targetIndicator.classList.remove('green');
+                return;
+            }
+
+            const t = getTargetFire();
+            if (t) {
+                targetIndicator.classList.add('green');
+                targetStatus.textContent = '🔥 TARGETED';
+                targetStatus.style.color = '#0f0';
+            } else {
+                targetIndicator.classList.remove('green');
+                targetStatus.textContent = '🎯 No target';
+                targetStatus.style.color = '#fff';
+            }
+        }
+
+        document.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            if (!controls.isLocked) return;
+
+            const t = getTargetFire();
+            if (t && t.active && water >= 5) {
+                currentTarget = t;
+                isExtinguishing = true;
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            isExtinguishing = false;
+            currentTarget = null;
+        });
+
+        function attemptRefill() {
+            let ok = false;
+            waterZones.forEach(z => {
+                if (Math.hypot(heliGroup.position.x - z.x, heliGroup.position.z - z.z) < z.r + 60) {
+                    water = Math.min(maxWater, water + refillAmount);
+                    updateUI();
+                    ok = true;
+                }
+            });
+
+            if (ok) {
+                // Splash effect
+                for (let i = 0; i < 12; i++) {
+                    const s = new THREE.Mesh(
+                        new THREE.SphereGeometry(2, 4),
+                        new THREE.MeshStandardMaterial({ color: 0x44aaff, transparent: true, opacity: 0.6 })
+                    );
+                    s.position.copy(heliGroup.position);
+                    s.position.y -= 8;
+                    scene.add(s);
+                    setTimeout(() => scene.remove(s), 350);
+                }
+            }
+        }
+
+        // ------------------------------------------------------------
+        // MINI-MAP
+        // ------------------------------------------------------------
+        function updateMinimap() {
+            ctx.clearRect(0, 0, 350, 350);
+            ctx.fillStyle = '#2d5a2d';
+            ctx.fillRect(0, 0, 350, 350);
+
+            // Mountains
+            mountainMeshes.forEach(m => {
+                const w = m.getWorldPosition(new THREE.Vector3());
+                const mx = 175 + w.x / mapScale;
+                const my = 175 - w.z / mapScale;
+                if (mx > 0 && mx < 350 && my > 0 && my < 350) {
+                    ctx.fillStyle = '#8b5a2b';
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 4, 0, 2 * Math.PI);
+                    ctx.fill();
+                }
+            });
+
+            // Lakes
+            waterZones.forEach(z => {
+                const mx = 175 + z.x / mapScale;
+                const my = 175 - z.z / mapScale;
+                if (mx > 0 && mx < 350 && my > 0 && my < 350) {
+                    ctx.fillStyle = '#3399ff';
+                    ctx.beginPath();
+                    ctx.arc(mx, my, z.r / mapScale, 0, 2 * Math.PI);
+                    ctx.fill();
+                }
+            });
+
+            // Fires
+            fires.forEach(f => {
+                if (!f.active) return;
+                const mx = 175 + f.mesh.position.x / mapScale;
+                const my = 175 - f.mesh.position.z / mapScale;
+                if (mx > 0 && mx < 350 && my > 0 && my < 350) {
+                    ctx.fillStyle = '#ff3333';
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 4, 0, 2 * Math.PI);
+                    ctx.fill();
+                }
+            });
+
+            // Districts
+            districts.forEach(d => {
+                const mx = 175 + d.x / mapScale;
+                const my = 175 - d.z / mapScale;
+                if (mx > 0 && mx < 350 && my > 0 && my < 350) {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 3, 0, 2 * Math.PI);
+                    ctx.fill();
+                }
+            });
+
+            // Helper helicopters
+            helperHelis.forEach(h => {
+                const mx = 175 + h.group.position.x / mapScale;
+                const my = 175 - h.group.position.z / mapScale;
+                if (mx > 0 && mx < 350 && my > 0 && my < 350) {
+                    ctx.fillStyle = '#ffaa00';
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 3, 0, 2 * Math.PI);
+                    ctx.fill();
+                }
+            });
+
+            // Player helicopter
+            const hx = 175 + heliGroup.position.x / mapScale;
+            const hy = 175 - heliGroup.position.z / mapScale;
+            ctx.fillStyle = '#ffff00';
+            ctx.beginPath();
+            ctx.moveTo(hx, hy - 8);
+            ctx.lineTo(hx + 6, hy + 4);
+            ctx.lineTo(hx - 6, hy + 4);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // ------------------------------------------------------------
+        // MOVEMENT PARAMETERS
+        // ------------------------------------------------------------
+        const moveSpeed = 4;
+        const climbSpeed = 3;
+        const moveDir = new THREE.Vector3();
+
+        // ------------------------------------------------------------
+        // ANIMATION LOOP
+        // ------------------------------------------------------------
+        function animate() {
+            requestAnimationFrame(animate);
+
+            updateTargetIndicator();
+            updateMinimap();
+            checkCollisions();
+
+            // Update helper helicopters
+            helperHelis.forEach(h => h.update(helperHelis));
+
+            // Player auto-extinguish
+            if (isExtinguishing && currentTarget && currentTarget.active) {
+                if (water >= 2) {
+                    // Create water drops
+                    for (let i = 0; i < 8; i++) {
+                        const d = new THREE.Mesh(
+                            new THREE.SphereGeometry(1.2, 6),
+                            new THREE.MeshStandardMaterial({ color: 0x33aaff, emissive: 0x004488 })
+                        );
+                        d.position.copy(heliGroup.position.clone().add(
+                            new THREE.Vector3((Math.random() - 0.5) * 6, -4, (Math.random() - 0.5) * 6)
+                        ));
+                        scene.add(d);
+                        drops.push({ mesh: d, vel: new THREE.Vector3(0, -1.2, 0) });
+                    }
+
+                    currentTarget.health -= 0.03;
+                    water = Math.max(0, water - 1);
+
+                    if (currentTarget.health <= 0) {
+                        currentTarget.active = false;
+                        currentTarget.mesh.visible = false;
+                        isExtinguishing = false;
+                        currentTarget = null;
+                    } else {
+                        currentTarget.mesh.scale.set(
+                            0.5 + 0.5 * currentTarget.health,
+                            0.5 + 0.5 * currentTarget.health,
+                            0.5 + 0.5 * currentTarget.health
+                        );
+                    }
+                    updateUI();
+                } else {
+                    isExtinguishing = false;
+                    currentTarget = null;
+                }
+            }
+
+            // Player manual movement
+            moveDir.set(0, 0, 0);
+
+            if (controls.isLocked && !isExtinguishing) {
+                const camDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+                const horiz = camDir.clone();
+                horiz.y = 0;
+                horiz.normalize();
+
+                const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+                right.y = 0;
+                right.normalize();
+
+                if (keyState.w) moveDir.add(horiz);
+                if (keyState.s) moveDir.sub(horiz);
+                if (keyState.d) moveDir.add(right);
+                if (keyState.a) moveDir.sub(right);
+
+                if (moveDir.length() > 0.1) {
+                    moveDir.normalize();
+                    heliGroup.position.x += moveDir.x * moveSpeed;
+                    heliGroup.position.z += moveDir.z * moveSpeed;
+                    heliGroup.rotation.y = Math.atan2(moveDir.x, moveDir.z);
+                }
+
+                if (keyState.q) heliGroup.position.y -= climbSpeed;
+                if (keyState.e) heliGroup.position.y += climbSpeed;
+                heliGroup.position.y = Math.max(40, Math.min(1500, heliGroup.position.y));
+            }
+
+            // Player auto-hover when extinguishing
+            if (isExtinguishing && currentTarget) {
+                const tp = currentTarget.mesh.position.clone();
+                tp.y += 35;
+                heliGroup.position.lerp(tp, 0.04);
+                const d = new THREE.Vector3().subVectors(currentTarget.mesh.position, heliGroup.position).normalize();
+                heliGroup.rotation.y = Math.atan2(d.x, d.z);
+            }
+
+            // Rotor animations
+            mainRotor.rotation.y += 0.9;
+            tailRotor.rotation.x += 1.1;
+
+            // Update water drops
+            for (let i = drops.length - 1; i >= 0; i--) {
+                drops[i].mesh.position.y += drops[i].vel.y;
+                if (drops[i].mesh.position.y < 3) {
+                    scene.remove(drops[i].mesh);
+                    drops.splice(i, 1);
+                }
+            }
+
+            // Camera follow
+            const hf = new THREE.Vector3(0, 0, 1).applyQuaternion(heliGroup.quaternion);
+            hf.y = 0;
+            hf.normalize();
+
+            const camOff = hf.clone().multiplyScalar(-50);
+            camOff.y = 25;
+
+            const targetCamPos = heliGroup.position.clone().add(camOff);
+            camera.position.lerp(targetCamPos, 0.05);
+
+            altSpan.innerText = Math.floor(heliGroup.position.y);
+
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+
+        animate();
+
+        // ------------------------------------------------------------
+        // RESIZE HANDLER
+        // ------------------------------------------------------------
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Restart button
+        document.getElementById('restartBtn').addEventListener('click', restartGame);
+    </script>
+</body>
+</html>

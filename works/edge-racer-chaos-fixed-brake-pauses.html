@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EDGE RACER · chaos fixed · brake pauses</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: #0a0f1e;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Courier New', monospace;
+        }
+        .game-wrapper {
+            background: #121a2a;
+            padding: 20px 20px 25px;
+            border-radius: 30px;
+            box-shadow: 0 20px 30px rgba(0, 0, 0, 0.7), inset 0 1px 4px rgba(255, 255, 255, 0.1);
+        }
+        canvas {
+            display: block;
+            width: 900px;
+            height: 500px;
+            border-radius: 18px;
+            box-shadow: 0 0 0 2px #2e3a4e, 0 15px 25px rgba(0, 0, 0, 0.6);
+            background: #141c26;
+            cursor: pointer;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        .panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 16px;
+            padding: 0 8px;
+            color: #b7cdff;
+            font-weight: 600;
+            letter-spacing: 1px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .char-selector {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .char-btn, .mode-btn {
+            background: #1e2a3a;
+            border: 2px solid #3e5068;
+            color: #b7cdff;
+            font-weight: bold;
+            font-size: 0.9rem;
+            padding: 6px 14px;
+            border-radius: 40px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.1s ease;
+            box-shadow: 0 3px 0 #0a1018;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 1px;
+        }
+        .char-btn.active {
+            border-color: #ffc857;
+            background: #253b55;
+            color: #fff;
+            box-shadow: 0 0 12px #ffc85780, 0 3px 0 #0a1018;
+            transform: translateY(-1px);
+        }
+        .mode-btn {
+            border-color: #3e5068;
+        }
+        .mode-btn.active {
+            border-color: #ff3b3b;
+            background: #3a1a1a;
+            color: #fff;
+            box-shadow: 0 0 14px #ff3b3b80, 0 3px 0 #0a1018;
+            transform: translateY(-1px);
+        }
+        .char-btn:active, .mode-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 0 0 #0a1018;
+        }
+        .icon {
+            font-size: 1.2rem;
+            line-height: 1;
+        }
+        .scoreboard {
+            display: flex;
+            gap: 18px;
+            background: #0d1420;
+            padding: 6px 18px;
+            border-radius: 40px;
+            border: 1px solid #2f4055;
+            font-size: 0.9rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .scoreboard span {
+            color: #ffd966;
+            margin-left: 6px;
+            font-size: 1.1rem;
+        }
+        .hint {
+            font-size: 0.75rem;
+            opacity: 0.8;
+            letter-spacing: 0.5px;
+        }
+        .boost-indicator {
+            color: #ffaa33;
+            font-weight: bold;
+            transition: opacity 0.1s;
+            opacity: 0;
+        }
+        .boost-indicator.active {
+            opacity: 1;
+            text-shadow: 0 0 8px #ffaa33;
+        }
+        .brake-indicator {
+            color: #ff3b3b;
+            font-weight: bold;
+            transition: opacity 0.1s;
+            opacity: 0;
+        }
+        .brake-indicator.active {
+            opacity: 1;
+            text-shadow: 0 0 8px #ff3b3b;
+        }
+        .speed-display {
+            color: #7effc0;
+            font-weight: bold;
+            margin-left: 6px;
+            min-width: 60px;
+            display: inline-block;
+            text-align: right;
+        }
+        .pause-indicator {
+            color: #ffcc00;
+            font-weight: bold;
+            font-size: 1.1rem;
+            letter-spacing: 3px;
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+        .pause-indicator.active {
+            opacity: 1;
+            text-shadow: 0 0 12px #ffcc00;
+        }
+    </style>
+</head>
+<body>
+<div class="game-wrapper">
+    <canvas id="gameCanvas" width="900" height="500"></canvas>
+    <div class="panel">
+        <div class="char-selector">
+            <button class="char-btn" data-character="blaze">
+                <span class="icon">🏎️</span> BLAZE
+            </button>
+            <button class="char-btn active" data-character="nova">
+                <span class="icon">⚡</span> NOVA
+            </button>
+            <button class="char-btn" data-character="reaper">
+                <span class="icon">💀</span> REAPER
+            </button>
+            <button class="mode-btn" id="chaosBtn">
+                <span class="icon">💥</span> CHAOS MODE
+            </button>
+        </div>
+        <div class="scoreboard">
+            <div>DIST <span id="distanceDisplay">0</span></div>
+            <div>SPD <span id="speedDisplay" class="speed-display">0</span></div>
+            <div>BEST <span id="bestDisplay">0</span></div>
+            <div class="boost-indicator" id="boostIndicator">⚡ BOOST</div>
+            <div class="brake-indicator" id="brakeIndicator">🛑 BRAKE</div>
+            <div class="pause-indicator" id="pauseIndicator">⏸ PAUSED</div>
+        </div>
+        <div class="hint">← → / A D · SHIFT boost · S brake (pauses) · SPACE restart</div>
+    </div>
+</div>
+<script>
+    (function() {
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+
+        // ---------- GAME CONSTANTS ----------
+        const ROAD_LEFT = 120;
+        const ROAD_RIGHT = 780;
+        const ROAD_WIDTH = ROAD_RIGHT - ROAD_LEFT;
+        const LANE_COUNT = 3;
+        const LANE_WIDTH = ROAD_WIDTH / LANE_COUNT;
+
+        const PLAYER_Y = 380;
+        const PLAYER_W = 44;
+        const PLAYER_H = 76;
+        const BASE_SPEED = 5.5;
+        const STEER_SPEED = 6.5;
+
+        const ACCEL = 0.004;
+        const BOOST_ACCEL = 0.085;
+        const PASSIVE_MAX = 16;
+
+        // How wide a "no-spawn" zone around the player's current X should be in chaos mode
+        const CHAOS_SAFE_X_MARGIN = 60; // px on each side of player
+        // In chaos mode, obstacles never spawn below this Y (behind the car)
+        const CHAOS_MIN_SPAWN_Y = PLAYER_Y - 40;
+
+        const OBSTACLE_SIZES = {
+            0: { w: 26, h: 26 },
+            1: { w: 56, h: 56 },
+            2: { w: 80, h: 48 }
+        };
+
+        const CHARACTERS = {
+            blaze: { body: '#FF5E3A', accent: '#FFB347', glow: '#FF7F50', icon: '🔥', name: 'BLAZE' },
+            nova:  { body: '#33C4FF', accent: '#A0E7FF', glow: '#00A6FF', icon: '⚡', name: 'NOVA' },
+            reaper:{ body: '#9B59B6', accent: '#D2B4DE', glow: '#8E44AD', icon: '💀', name: 'REAPER' }
+        };
+
+        // ---------- STATE ----------
+        let currentCharacter = 'nova';
+        let playerX = canvas.width / 2;
+        let carVelocity = BASE_SPEED;
+        let distance = 0;
+        let bestDistance = 0;
+        let obstacles = [];
+        let spawnTimer = 0;
+        let gameActive = true;
+        let isBoosting = false;
+        let isBraking = false;
+        let chaosMode = false;
+
+        const distanceDisplay = document.getElementById('distanceDisplay');
+        const bestDisplay = document.getElementById('bestDisplay');
+        const speedDisplay = document.getElementById('speedDisplay');
+        const boostIndicator = document.getElementById('boostIndicator');
+        const brakeIndicator = document.getElementById('brakeIndicator');
+        const pauseIndicator = document.getElementById('pauseIndicator');
+        const chaosBtn = document.getElementById('chaosBtn');
+
+        try {
+            const saved = localStorage.getItem('edgeRacerBestTopDown');
+            if (saved) bestDistance = parseInt(saved, 10) || 0;
+        } catch (e) {}
+        bestDisplay.textContent = Math.floor(bestDistance);
+
+        // ---------- CHAOS MODE TOGGLE ----------
+        chaosBtn.addEventListener('click', () => {
+            chaosMode = !chaosMode;
+            if (chaosMode) {
+                chaosBtn.classList.add('active');
+                chaosBtn.innerHTML = '<span class="icon">💥</span> CHAOS ON';
+            } else {
+                chaosBtn.classList.remove('active');
+                chaosBtn.innerHTML = '<span class="icon">💥</span> CHAOS MODE';
+            }
+            resetGame();
+        });
+
+        // ---------- INPUT ----------
+        const keys = { left: false, right: false, shift: false, brake: false };
+
+        function setKey(e, pressed) {
+            const k = e.key;
+            const c = e.code;
+            if (k === 'ArrowLeft' || k === 'a' || k === 'A' || c === 'KeyA' || c === 'ArrowLeft') {
+                keys.left = pressed;
+                e.preventDefault();
+                return true;
+            }
+            if (k === 'ArrowRight' || k === 'd' || k === 'D' || c === 'KeyD' || c === 'ArrowRight') {
+                keys.right = pressed;
+                e.preventDefault();
+                return true;
+            }
+            if (k === 'Shift' || c === 'ShiftLeft' || c === 'ShiftRight') {
+                keys.shift = pressed;
+                e.preventDefault();
+                return true;
+            }
+            if (k === 's' || k === 'S' || c === 'KeyS') {
+                keys.brake = pressed;
+                e.preventDefault();
+                return true;
+            }
+            return false;
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                resetGame();
+                return;
+            }
+            setKey(e, true);
+        });
+
+        window.addEventListener('keyup', (e) => {
+            setKey(e, false);
+        });
+
+        window.addEventListener('blur', () => {
+            keys.left = false;
+            keys.right = false;
+            keys.shift = false;
+            keys.brake = false;
+        });
+
+        // ---------- CHARACTER SELECTION ----------
+        const charButtons = document.querySelectorAll('.char-btn');
+        charButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const char = btn.dataset.character;
+                if (char in CHARACTERS) {
+                    currentCharacter = char;
+                    charButtons.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                }
+            });
+        });
+
+        // ---------- RESET ----------
+        function resetGame() {
+            playerX = canvas.width / 2;
+            carVelocity = BASE_SPEED;
+            distance = 0;
+            obstacles = [];
+            spawnTimer = 0;
+            gameActive = true;
+            isBoosting = false;
+            isBraking = false;
+            keys.shift = false;
+            keys.brake = false;
+            boostIndicator.classList.remove('active');
+            brakeIndicator.classList.remove('active');
+            pauseIndicator.classList.remove('active');
+            distanceDisplay.textContent = '0';
+            speedDisplay.textContent = '0';
+        }
+
+        // ---------- SPAWN ----------
+        function spawnObstacle() {
+            const typeRoll = Math.random();
+            let type;
+            if (typeRoll < 0.5) type = 0;
+            else if (typeRoll < 0.85) type = 1;
+            else type = 2;
+
+            const size = OBSTACLE_SIZES[type];
+
+            if (!chaosMode) {
+                // Classic mode: spawn from top of road
+                const x = ROAD_LEFT + size.w/2 + Math.random() * (ROAD_WIDTH - size.w);
+                const y = -size.h - 20;
+                obstacles.push({
+                    x: x, y: y, vx: 0,
+                    vy: 2.5 + Math.random() * 2.5,
+                    type: type, w: size.w, h: size.h
+                });
+                return;
+            }
+
+            // ---------- CHAOS MODE SPAWN RULES ----------
+            // Pick an edge, but restrict so obstacles never appear behind the car
+            // and never on the same X-axis (within margin) as the car.
+            // Edges: 0 = top, 2 = left, 3 = right (edge 1 = bottom is DISABLED to avoid behind-the-car spawns)
+            const allowedEdges = [0, 2, 3]; // top, left, right only
+            const edge = allowedEdges[Math.floor(Math.random() * allowedEdges.length)];
+
+            let x, y;
+            let attempts = 0;
+            const maxAttempts = 20;
+            let valid = false;
+
+            while (!valid && attempts < maxAttempts) {
+                attempts++;
+                if (edge === 0) {
+                    // Top edge: full road width, but avoid player's X column
+                    x = ROAD_LEFT + size.w/2 + Math.random() * (ROAD_WIDTH - size.w);
+                    y = -size.h - 20;
+                } else if (edge === 2) {
+                    // Left edge: y must be above the player (never behind the car)
+                    x = ROAD_LEFT - size.w - 20;
+                    y = Math.random() * (CHAOS_MIN_SPAWN_Y - size.h) + size.h;
+                } else { // edge === 3, right edge
+                    x = ROAD_RIGHT + size.w + 20;
+                    y = Math.random() * (CHAOS_MIN_SPAWN_Y - size.h) + size.h;
+                }
+
+                // Check: X must not be within the player's no-spawn column
+                // (unless it's a top-edge spawn that's far above and can be dodged)
+                const xTooClose = Math.abs(x - playerX) < (PLAYER_W / 2 + CHAOS_SAFE_X_MARGIN + size.w / 2);
+
+                // Check: Y must not be below the car (behind the car)
+                const yBehindCar = y > CHAOS_MIN_SPAWN_Y;
+
+                if (!xTooClose && !yBehindCar) {
+                    valid = true;
+                }
+            }
+
+            // If we couldn't find a valid spot, skip this spawn
+            if (!valid) return;
+
+            // Velocity points toward the player
+            const dx = playerX - x;
+            const dy = PLAYER_Y - y;
+            const len = Math.hypot(dx, dy) || 1;
+            const speed = 2.5 + Math.random() * 3.5;
+
+            obstacles.push({
+                x: x, y: y,
+                vx: (dx / len) * speed,
+                vy: (dy / len) * speed,
+                type: type, w: size.w, h: size.h
+            });
+        }
+
+        // ---------- UPDATE ----------
+        function updateGame() {
+            if (!gameActive) return;
+
+            // ----- BRAKE = PAUSE THE WORLD -----
+            const brakeHeld = keys.brake;
+
+            if (brakeHeld) {
+                brakeIndicator.classList.add('active');
+                pauseIndicator.classList.add('active');
+                isBraking = true;
+                isBoosting = false;
+                boostIndicator.classList.remove('active');
+
+                // Steering still works while paused
+                if (keys.left && !keys.right) {
+                    playerX -= STEER_SPEED;
+                } else if (keys.right && !keys.left) {
+                    playerX += STEER_SPEED;
+                }
+                const halfCar = PLAYER_W / 2;
+                playerX = Math.max(ROAD_LEFT + halfCar + 4, Math.min(ROAD_RIGHT - halfCar - 4, playerX));
+
+                return; // fully paused
+            } else {
+                brakeIndicator.classList.remove('active');
+                pauseIndicator.classList.remove('active');
+                isBraking = false;
+            }
+
+            // Boost
+            isBoosting = keys.shift;
+            if (isBoosting) boostIndicator.classList.add('active');
+            else boostIndicator.classList.remove('active');
+
+            // Steering
+            if (keys.left && !keys.right) {
+                playerX -= STEER_SPEED;
+            } else if (keys.right && !keys.left) {
+                playerX += STEER_SPEED;
+            }
+            const halfCar = PLAYER_W / 2;
+            playerX = Math.max(ROAD_LEFT + halfCar + 4, Math.min(ROAD_RIGHT - halfCar - 4, playerX));
+
+            // Speed
+            if (isBoosting) {
+                carVelocity += BOOST_ACCEL;
+            } else {
+                if (carVelocity < PASSIVE_MAX) {
+                    carVelocity = Math.min(PASSIVE_MAX, carVelocity + ACCEL);
+                }
+                if (carVelocity > PASSIVE_MAX) {
+                    carVelocity = Math.max(PASSIVE_MAX, carVelocity - 0.08);
+                }
+            }
+
+            if (isNaN(carVelocity) || carVelocity < BASE_SPEED * 0.3) {
+                carVelocity = BASE_SPEED * 0.3;
+            }
+
+            const speedFactor = carVelocity / BASE_SPEED;
+
+            // Distance
+            distance += speedFactor * 0.55;
+            distanceDisplay.textContent = Math.floor(distance);
+            speedDisplay.textContent = Math.floor(carVelocity * 10);
+
+            // Spawn
+            spawnTimer += speedFactor * (isBoosting ? 1.6 : 1);
+            const spawnThreshold = Math.max(10, 40 - carVelocity * 1.4);
+            if (spawnTimer > spawnThreshold) {
+                spawnTimer = 0;
+                const maxObs = chaosMode ? 26 : 18;
+                if (obstacles.length < maxObs) spawnObstacle();
+            }
+
+            // Move obstacles & collision
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+
+                obs.x += obs.vx * (1 + speedFactor * 0.4);
+                obs.y += obs.vy * (1 + speedFactor * 0.4);
+
+                if (chaosMode) {
+                    if (obs.x < ROAD_LEFT - 150 || obs.x > ROAD_RIGHT + 150 ||
+                        obs.y < -200 || obs.y > canvas.height + 200) {
+                        obstacles.splice(i, 1);
+                        continue;
+                    }
+                } else {
+                    if (obs.y > canvas.height + 150) {
+                        obstacles.splice(i, 1);
+                        continue;
+                    }
+                }
+
+                // AABB collision
+                const obsLeft   = obs.x - obs.w / 2;
+                const obsRight  = obs.x + obs.w / 2;
+                const obsTop    = obs.y - obs.h / 2;
+                const obsBottom = obs.y + obs.h / 2;
+
+                const pl = playerX - PLAYER_W / 2;
+                const pr = playerX + PLAYER_W / 2;
+                const pt = PLAYER_Y - PLAYER_H / 2;
+                const pb = PLAYER_Y + PLAYER_H / 2;
+
+                if (pr > obsLeft && pl < obsRight && pb > obsTop && pt < obsBottom) {
+                    gameActive = false;
+                    if (distance > bestDistance) {
+                        bestDistance = distance;
+                        bestDisplay.textContent = Math.floor(bestDistance);
+                        try { localStorage.setItem('edgeRacerBestTopDown', Math.floor(bestDistance)); } catch (e) {}
+                    }
+                    carVelocity = 0;
+                    isBoosting = false;
+                    boostIndicator.classList.remove('active');
+                    brakeIndicator.classList.remove('active');
+                    pauseIndicator.classList.remove('active');
+                    break;
+                }
+            }
+
+            if (distance > bestDistance) {
+                bestDistance = distance;
+                bestDisplay.textContent = Math.floor(bestDistance);
+            }
+        }
+
+        // ---------- DRAW HELPERS ----------
+        function drawTopDownCar(x, y, scale, char, isPlayer = false) {
+            const s = scale;
+            ctx.save();
+            ctx.translate(x, y);
+
+            if (isPlayer) {
+                const glowIntensity = isBoosting ? 30 + Math.min(30, carVelocity * 0.8) : 18;
+                ctx.shadowBlur = glowIntensity;
+                ctx.shadowColor = isBoosting ? '#ffaa33' : (isBraking ? '#ff3b3b' : char.glow);
+            }
+
+            ctx.fillStyle = char.body;
+            ctx.fillRect(-16 * s, -24 * s, 32 * s, 48 * s);
+            ctx.fillStyle = char.accent;
+            ctx.fillRect(-12 * s, -30 * s, 24 * s, 12 * s);
+            ctx.fillRect(-18 * s, 18 * s, 36 * s, 10 * s);
+            ctx.fillStyle = '#1a2635';
+            ctx.fillRect(-10 * s, -14 * s, 20 * s, 16 * s);
+            ctx.fillStyle = '#3a5a7a';
+            ctx.fillRect(-7 * s, -18 * s, 14 * s, 6 * s);
+            ctx.fillStyle = '#111';
+            ctx.fillRect(-20 * s, -20 * s, 6 * s, 12 * s);
+            ctx.fillRect(14 * s, -20 * s, 6 * s, 12 * s);
+            ctx.fillRect(-20 * s, 8 * s, 6 * s, 12 * s);
+            ctx.fillRect(14 * s, 8 * s, 6 * s, 12 * s);
+            ctx.fillStyle = '#FFF9C4';
+            ctx.fillRect(-12 * s, -32 * s, 6 * s, 5 * s);
+            ctx.fillRect(6 * s, -32 * s, 6 * s, 5 * s);
+            ctx.fillStyle = '#FF3B3B';
+            ctx.fillRect(-12 * s, 26 * s, 6 * s, 4 * s);
+            ctx.fillRect(6 * s, 26 * s, 6 * s, 4 * s);
+            if (isPlayer) {
+                ctx.font = `${16 * s}px "Courier New", monospace`;
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(char.icon, 0, 2 * s);
+            }
+
+            ctx.restore();
+        }
+
+        function drawTopDownObstacle(obs) {
+            const s = 1;
+            ctx.save();
+            ctx.translate(obs.x, obs.y);
+
+            if (obs.type === 0) {
+                ctx.fillStyle = '#F39C12';
+                ctx.beginPath();
+                ctx.moveTo(0, -12 * s);
+                ctx.lineTo(12 * s, 10 * s);
+                ctx.lineTo(-12 * s, 10 * s);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#F7DC6F';
+                ctx.fillRect(-5 * s, -2 * s, 10 * s, 5 * s);
+                ctx.fillStyle = '#B03A2E';
+                ctx.fillRect(-13 * s, 10 * s, 26 * s, 4 * s);
+            } else if (obs.type === 1) {
+                ctx.fillStyle = '#E67E22';
+                ctx.fillRect(-26 * s, -26 * s, 52 * s, 52 * s);
+                ctx.fillStyle = '#F1C40F';
+                ctx.fillRect(-16 * s, -26 * s, 32 * s, 52 * s);
+                ctx.fillStyle = '#222';
+                for (let i = -22; i < 22; i += 12) {
+                    ctx.fillRect(i * s, -26 * s, 5 * s, 52 * s);
+                }
+                ctx.strokeStyle = '#4a2a0a';
+                ctx.lineWidth = 3 * s;
+                ctx.strokeRect(-26 * s, -26 * s, 52 * s, 52 * s);
+            } else {
+                ctx.fillStyle = '#B03A2E';
+                ctx.fillRect(-38 * s, -22 * s, 76 * s, 44 * s);
+                ctx.fillStyle = '#F4D03F';
+                ctx.fillRect(-30 * s, -14 * s, 60 * s, 12 * s);
+                ctx.fillStyle = '#333';
+                ctx.fillRect(-12 * s, -22 * s, 24 * s, 44 * s);
+                ctx.fillStyle = '#111';
+                ctx.fillRect(-40 * s, -18 * s, 6 * s, 10 * s);
+                ctx.fillRect(34 * s, -18 * s, 6 * s, 10 * s);
+                ctx.fillRect(-40 * s, 8 * s, 6 * s, 10 * s);
+                ctx.fillRect(34 * s, 8 * s, 6 * s, 10 * s);
+            }
+
+            ctx.restore();
+        }
+
+        // ---------- MAIN DRAW ----------
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#0f1a22';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#1e2a36';
+            ctx.fillRect(ROAD_LEFT, 0, ROAD_WIDTH, canvas.height);
+            ctx.strokeStyle = '#adc6f0';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(ROAD_LEFT, 0);
+            ctx.lineTo(ROAD_LEFT, canvas.height);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(ROAD_RIGHT, 0);
+            ctx.lineTo(ROAD_RIGHT, canvas.height);
+            ctx.stroke();
+
+            ctx.fillStyle = '#cdd9f0';
+            for (let i = 1; i < LANE_COUNT; i++) {
+                const x = ROAD_LEFT + LANE_WIDTH * i;
+                for (let y = 0; y < canvas.height; y += 32) {
+                    ctx.fillRect(x - 2, y, 4, 16);
+                }
+            }
+
+            if (chaosMode && gameActive) {
+                ctx.fillStyle = 'rgba(255, 40, 40, 0.06)';
+                ctx.fillRect(ROAD_LEFT, 0, ROAD_WIDTH, canvas.height);
+            }
+
+            for (let obs of obstacles) {
+                drawTopDownObstacle(obs);
+            }
+
+            const char = CHARACTERS[currentCharacter];
+            drawTopDownCar(playerX, PLAYER_Y, 1.0, char, true);
+
+            // Speed lines (only when not paused)
+            if (!isBraking) {
+                const lineCount = Math.min(50, Math.floor(10 + carVelocity * 2));
+                const lineAlpha = Math.min(0.6, 0.1 + carVelocity * 0.03);
+                ctx.fillStyle = isBoosting
+                    ? `rgba(255,170,51,${lineAlpha})`
+                    : `rgba(200,220,255,${lineAlpha})`;
+
+                for (let i = 0; i < lineCount; i++) {
+                    const speedVar = isBoosting ? 0.4 : 0.15;
+                    const offsetY = (Date.now() * speedVar + i * 53) % canvas.height;
+                    const x = 40 + i * 18;
+                    const w = Math.min(80, 20 + carVelocity * 3);
+                    ctx.fillRect(x, offsetY, w, 2);
+                }
+            }
+
+            if (chaosMode && gameActive) {
+                ctx.font = 'bold 16px "Courier New", monospace';
+                ctx.fillStyle = '#ff3b3b';
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = '#ff3b3b';
+                ctx.textAlign = 'center';
+                ctx.fillText('💥 CHAOS MODE 💥', canvas.width / 2, 30);
+                ctx.shadowBlur = 0;
+                ctx.textAlign = 'left';
+            }
+
+            if (!gameActive) {
+                ctx.fillStyle = 'rgba(0,0,0,0.75)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.font = 'bold 48px "Courier New", monospace';
+                ctx.fillStyle = '#ffc857';
+                ctx.shadowBlur = 30;
+                ctx.shadowColor = '#ff7b00';
+                ctx.textAlign = 'center';
+                ctx.fillText('CRASH', canvas.width/2, 240);
+                ctx.font = '24px "Courier New", monospace';
+                ctx.fillStyle = '#dfe9ff';
+                ctx.fillText('PRESS SPACE TO RESTART', canvas.width/2, 330);
+                ctx.shadowBlur = 0;
+            } else if (distance > bestDistance - 1 && distance > 30) {
+                ctx.font = 'bold 22px "Courier New", monospace';
+                ctx.fillStyle = '#ffd966';
+                ctx.shadowBlur = 16;
+                ctx.shadowColor = '#ffaa00';
+                ctx.textAlign = 'center';
+                ctx.fillText('NEW BEST!', canvas.width/2, 90);
+                ctx.shadowBlur = 0;
+            }
+
+            ctx.font = 'bold 16px "Courier New", monospace';
+            ctx.fillStyle = char.accent;
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = char.glow;
+            ctx.textAlign = 'right';
+            ctx.fillText(char.name, canvas.width - 30, 50);
+            ctx.shadowBlur = 0;
+            ctx.textAlign = 'left';
+
+            ctx.font = 'bold 18px "Courier New", monospace';
+            ctx.fillStyle = isBoosting ? '#ffaa33' : (isBraking ? '#ff3b3b' : '#7effc0');
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = isBoosting ? '#ffaa33' : (isBraking ? '#ff3b3b' : '#7effc0');
+            ctx.textAlign = 'left';
+            ctx.fillText(`SPD ${Math.floor(carVelocity * 10)}`, 30, 40);
+
+            if (isBraking && gameActive) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.font = 'bold 64px "Courier New", monospace';
+                ctx.fillStyle = '#ffcc00';
+                ctx.shadowBlur = 40;
+                ctx.shadowColor = '#ffaa00';
+                ctx.textAlign = 'center';
+                ctx.fillText('⏸ PAUSED', canvas.width/2, canvas.height/2 - 10);
+
+                ctx.font = '22px "Courier New", monospace';
+                ctx.fillStyle = '#dfe9ff';
+                ctx.shadowBlur = 0;
+                ctx.fillText('release S to resume', canvas.width/2, canvas.height/2 + 45);
+                ctx.textAlign = 'left';
+            } else if (isBoosting && gameActive) {
+                ctx.font = 'bold 20px "Courier New", monospace';
+                ctx.fillStyle = '#ffaa33';
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = '#ffaa33';
+                ctx.textAlign = 'center';
+                ctx.fillText('⚡ UNLIMITED BOOST ⚡', canvas.width/2, 110);
+                ctx.shadowBlur = 0;
+                ctx.textAlign = 'left';
+            }
+        }
+
+        // ---------- LOOP ----------
+        function gameLoop() {
+            updateGame();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ---------- INIT ----------
+        resetGame();
+        gameLoop();
+
+        charButtons.forEach(btn => {
+            if (btn.dataset.character === currentCharacter) btn.classList.add('active');
+            else btn.classList.remove('active');
+        });
+
+        canvas.addEventListener('touchstart', (e) => e.preventDefault());
+    })();
+</script>
+</body>
+</html>

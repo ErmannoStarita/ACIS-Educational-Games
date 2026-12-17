@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dino Jump - Reliable Version</title>
+    <style>
+        body { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #f7f7f7; font-family: 'Courier New', monospace; overflow: hidden; }
+        canvas { background: white; border-bottom: 2px solid #535353; box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+        .ui { position: absolute; top: 20px; font-size: 24px; color: #535353; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="ui" id="scoreBoard">Score: 0</div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const scoreBoard = document.getElementById("scoreBoard");
+
+canvas.width = 800;
+canvas.height = 200;
+
+// GAME VARIABLES
+let score = 0;
+let gameSpeed = 6;
+let isGameOver = false;
+let obstacles = [];
+let frameCount = 0;
+let nextSpawnFrame = 100; // Initial distance to first cactus
+
+// PHYSICS
+const gravity = 0.7;
+const dino = {
+    x: 50,
+    y: 150,
+    w: 40,
+    h: 40,
+    dy: 0,
+    jumpForce: 13,
+    grounded: false,
+    color: "#535353"
+};
+
+// INPUT HANDLING
+function jump() {
+    if (dino.grounded && !isGameOver) {
+        dino.dy = -dino.jumpForce;
+        dino.grounded = false;
+    }
+    if (isGameOver) {
+        resetGame();
+    }
+}
+
+window.addEventListener("keydown", (e) => { if(e.code === "Space" || e.code === "ArrowUp") jump(); });
+canvas.addEventListener("mousedown", jump);
+
+function resetGame() {
+    score = 0;
+    gameSpeed = 6;
+    obstacles = [];
+    isGameOver = false;
+    frameCount = 0;
+    nextSpawnFrame = 100;
+    dino.y = 150;
+    dino.dy = 0;
+    loop();
+}
+
+function spawnObstacle() {
+    // Logic: Only spawn if we've reached the 'nextSpawnFrame'
+    if (frameCount >= nextSpawnFrame) {
+        obstacles.push({
+            x: canvas.width,
+            y: 160,
+            w: 20,
+            h: 40
+        });
+        
+        // CALCULATE NEXT RANDOM DISTANCE
+        // min 70 frames, max 180 frames away
+        let randomGap = Math.floor(Math.random() * 110) + 70;
+        nextSpawnFrame = frameCount + randomGap;
+    }
+}
+
+function loop() {
+    if (isGameOver) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    frameCount++;
+
+    // 1. DINO PHYSICS
+    dino.dy += gravity;
+    dino.y += dino.dy;
+
+    // Floor collision
+    if (dino.y + dino.h > canvas.height) {
+        dino.y = canvas.height - dino.h;
+        dino.dy = 0;
+        dino.grounded = true;
+    }
+
+    // Draw Dino
+    ctx.fillStyle = dino.color;
+    ctx.fillRect(dino.x, dino.y, dino.w, dino.h);
+
+    // 2. OBSTACLES
+    spawnObstacle();
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        let o = obstacles[i];
+        o.x -= gameSpeed;
+
+        // Draw Cactus
+        ctx.fillStyle = "#ff4d4d"; // Red cactus for visibility
+        ctx.fillRect(o.x, o.y, o.w, o.h);
+
+        // 3. COLLISION DETECTION
+        if (
+            dino.x < o.x + o.w &&
+            dino.x + dino.w > o.x &&
+            dino.y < o.y + o.h &&
+            dino.y + dino.h > o.y
+        ) {
+            isGameOver = true;
+            ctx.fillStyle = "rgba(0,0,0,0.5)";
+            ctx.fillRect(0,0, canvas.width, canvas.height);
+            ctx.fillStyle = "white";
+            ctx.font = "30px Arial";
+            ctx.fillText("GAME OVER - Click to Restart", 180, 110);
+        }
+
+        // Remove offscreen obstacles and update score
+        if (o.x + o.w < 0) {
+            obstacles.splice(i, 1);
+            score++;
+            scoreBoard.innerText = "Score: " + score;
+            gameSpeed += 0.1; // Speed increases slowly
+        }
+    }
+
+    requestAnimationFrame(loop);
+}
+
+// Start the game
+loop();
+</script>
+</body>
+</html>

@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Sandbox Garden - Planting Game</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+        }
+
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255,255,255,0.2);
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        #resources {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+
+        .resource {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .resource span:first-child {
+            font-size: 24px;
+        }
+
+        #tools-panel {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 25px;
+            border-radius: 50px;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255,255,255,0.2);
+            display: flex;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        .tool-btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tool-btn.selected {
+            transform: scale(1.1);
+            box-shadow: 0 0 20px rgba(255,255,255,0.5);
+        }
+
+        .plant-btn { background: #4CAF50; color: white; }
+        .water-btn { background: #2196F3; color: white; }
+        .harvest-btn { background: #FF9800; color: white; }
+        .clear-btn { background: #f44336; color: white; }
+
+        #seed-panel {
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255,255,255,0.2);
+            z-index: 100;
+        }
+
+        .seed-type {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px;
+            margin: 10px 0;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+            color: white;
+        }
+
+        .seed-type.selected {
+            border-color: #4CAF50;
+            background: rgba(76, 175, 80, 0.3);
+            transform: scale(1.05);
+        }
+
+        .seed-type:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        .seed-emoji {
+            font-size: 40px;
+            margin-bottom: 5px;
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 100px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 100;
+        }
+
+        .control-btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.9);
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .control-btn:hover {
+            transform: scale(1.05);
+            background: white;
+        }
+
+        #instructions {
+            position: absolute;
+            bottom: 30px;
+            left: 20px;
+            color: rgba(255,255,255,0.7);
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 14px;
+            z-index: 100;
+        }
+
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            border: 2px solid white;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .growth-indicator {
+            position: absolute;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-size: 12px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="info-panel">
+        <div id="resources">
+            <div class="resource">
+                <span>🌱</span>
+                <span id="seeds-count">50</span>
+            </div>
+            <div class="resource">
+                <span>💧</span>
+                <span id="water-count">30</span>
+            </div>
+            <div class="resource">
+                <span>💰</span>
+                <span id="harvest-count">0</span>
+            </div>
+        </div>
+        <div>Selected: <span id="selected-info">Plant - Flower</span></div>
+    </div>
+
+    <div id="tools-panel">
+        <button class="tool-btn plant-btn selected" data-tool="plant">🌱 Plant</button>
+        <button class="tool-btn water-btn" data-tool="water">💧 Water</button>
+        <button class="tool-btn harvest-btn" data-tool="harvest">✂️ Harvest</button>
+        <button class="tool-btn clear-btn" data-tool="clear">🗑️ Clear</button>
+    </div>
+
+    <div id="seed-panel">
+        <h3 style="color: white; text-align: center; margin-top: 0;">Seed Types</h3>
+        <div class="seed-type selected" data-seed="flower">
+            <span class="seed-emoji">🌸</span>
+            <span>Flower</span>
+            <small style="color: #aaa;">3 stages</small>
+        </div>
+        <div class="seed-type" data-seed="tree">
+            <span class="seed-emoji">🌳</span>
+            <span>Tree</span>
+            <small style="color: #aaa;">5 stages</small>
+        </div>
+        <div class="seed-type" data-seed="vegetable">
+            <span class="seed-emoji">🥕</span>
+            <span>Vegetable</span>
+            <small style="color: #aaa;">4 stages</small>
+        </div>
+    </div>
+
+    <div id="controls">
+        <button class="control-btn" id="new-day">🌞 New Day</button>
+        <button class="control-btn" id="reset-game">🔄 Reset</button>
+    </div>
+
+    <div id="instructions">
+        WASD: Move | Mouse: Look | Click: Use tool | Scroll: Zoom
+    </div>
+
+    <div id="crosshair"></div>
+
+    <!-- Import Three.js and OrbitControls -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // Game state
+        const GRID_SIZE = 8;
+        const CELL_SIZE = 2;
+        let seeds = 50;
+        let water = 30;
+        let harvest = 0;
+        let selectedTool = 'plant';
+        let selectedSeed = 'flower';
+        
+        // Plant data
+        const plants = new Map(); // Key: "x,y", Value: plant data
+        
+        const seedTypes = {
+            flower: {
+                name: 'Flower',
+                color: 0xff69b4,
+                growthStages: [0.3, 0.6, 1.0],
+                growthColors: [0x4CAF50, 0x8BC34A, 0xFF69B4],
+                growthTime: 3,
+                value: 5
+            },
+            tree: {
+                name: 'Tree',
+                color: 0x8B4513,
+                growthStages: [0.2, 0.4, 0.6, 0.8, 1.0],
+                growthColors: [0x4CAF50, 0x6B8E23, 0x2E7D32, 0x1B5E20, 0x0A3A0A],
+                growthTime: 5,
+                value: 15
+            },
+            vegetable: {
+                name: 'Vegetable',
+                color: 0xFFA500,
+                growthStages: [0.25, 0.5, 0.75, 1.0],
+                growthColors: [0x4CAF50, 0x8BC34A, 0xFFC107, 0xFF9800],
+                growthTime: 4,
+                value: 10
+            }
+        };
+
+        // Three.js setup
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB); // Sky blue
+        scene.fog = new THREE.Fog(0x87CEEB, 20, 50);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(15, 12, 15);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // CSS2 Renderer for labels
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // Controls
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2.2; // Limit angle to prevent going under ground
+        controls.minDistance = 10;
+        controls.maxDistance = 30;
+
+        // Lighting
+        // Ambient light
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+
+        // Directional light (sun)
+        const sunLight = new THREE.DirectionalLight(0xfff5d1, 1);
+        sunLight.position.set(20, 30, 10);
+        sunLight.castShadow = true;
+        sunLight.receiveShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        const d = 20;
+        sunLight.shadow.camera.left = -d;
+        sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d;
+        sunLight.shadow.camera.bottom = -d;
+        sunLight.shadow.camera.near = 1;
+        sunLight.shadow.camera.far = 50;
+        scene.add(sunLight);
+
+        // Fill light
+        const fillLight = new THREE.DirectionalLight(0x4466ff, 0.5);
+        fillLight.position.set(-10, 10, 20);
+        scene.add(fillLight);
+
+        // Create ground grid
+        function createGround() {
+            // Base ground plane
+            const groundGeometry = new THREE.PlaneGeometry(GRID_SIZE * CELL_SIZE, GRID_SIZE * CELL_SIZE);
+            const groundMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x8B4513,
+                roughness: 0.8,
+                metalness: 0.2
+            });
+            const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -0.1;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Grid lines
+            const gridHelper = new THREE.GridHelper(GRID_SIZE * CELL_SIZE, GRID_SIZE, 0xffffff, 0xcccccc);
+            gridHelper.position.y = 0;
+            scene.add(gridHelper);
+
+            // Create individual plot cells
+            const offset = (GRID_SIZE * CELL_SIZE) / 2 - CELL_SIZE/2;
+            
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    // Plot border
+                    const borderGeometry = new THREE.BoxGeometry(CELL_SIZE - 0.1, 0.1, CELL_SIZE - 0.1);
+                    const borderMaterial = new THREE.MeshStandardMaterial({ color: 0x5D2906 });
+                    const border = new THREE.Mesh(borderGeometry, borderMaterial);
+                    border.position.set(i * CELL_SIZE - offset, 0, j * CELL_SIZE - offset);
+                    border.receiveShadow = true;
+                    scene.add(border);
+
+                    // Soil patch
+                    const soilGeometry = new THREE.CircleGeometry(0.8, 8);
+                    const soilMaterial = new THREE.MeshStandardMaterial({ color: 0x5D3A1A });
+                    const soil = new THREE.Mesh(soilGeometry, soilMaterial);
+                    soil.rotation.x = -Math.PI / 2;
+                    soil.position.set(i * CELL_SIZE - offset, 0.05, j * CELL_SIZE - offset);
+                    soil.receiveShadow = true;
+                    scene.add(soil);
+                }
+            }
+        }
+
+        // Create a plant at grid position
+        function createPlant(x, y, seedType, growthStage = 0) {
+            const offset = (GRID_SIZE * CELL_SIZE) / 2 - CELL_SIZE/2;
+            const posX = x * CELL_SIZE - offset;
+            const posZ = y * CELL_SIZE - offset;
+            
+            const plantGroup = new THREE.Group();
+            const seedInfo = seedTypes[seedType];
+            const growthPercent = seedInfo.growthStages[growthStage] || 0.3;
+            
+            // Stem
+            const stemHeight = 0.5 + growthPercent * 1.5;
+            const stemGeometry = new THREE.CylinderGeometry(0.1, 0.15, stemHeight);
+            const stemMaterial = new THREE.MeshStandardMaterial({ color: 0x4CAF50 });
+            const stem = new THREE.Mesh(stemGeometry, stemMaterial);
+            stem.position.y = stemHeight / 2;
+            stem.castShadow = true;
+            stem.receiveShadow = true;
+            plantGroup.add(stem);
+
+            // Leaves/Flower based on type and growth
+            if (seedType === 'flower') {
+                // Flower head
+                const flowerSize = 0.3 + growthPercent * 0.4;
+                const flowerGeometry = new THREE.SphereGeometry(flowerSize, 8);
+                const flowerMaterial = new THREE.MeshStandardMaterial({ color: seedInfo.growthColors[growthStage] || 0xFF69B4 });
+                const flower = new THREE.Mesh(flowerGeometry, flowerMaterial);
+                flower.position.y = stemHeight;
+                flower.castShadow = true;
+                flower.receiveShadow = true;
+                plantGroup.add(flower);
+
+                // Leaves
+                for (let i = 0; i < 4; i++) {
+                    const leafGeometry = new THREE.ConeGeometry(0.2, 0.3, 6);
+                    const leafMaterial = new THREE.MeshStandardMaterial({ color: 0x4CAF50 });
+                    const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
+                    leaf.position.y = stemHeight * 0.6;
+                    leaf.position.x = Math.sin(i * Math.PI/2) * 0.3;
+                    leaf.position.z = Math.cos(i * Math.PI/2) * 0.3;
+                    leaf.rotation.x = Math.PI/4;
+                    leaf.rotation.y = i * Math.PI/2;
+                    leaf.castShadow = true;
+                    plantGroup.add(leaf);
+                }
+            } else if (seedType === 'tree') {
+                // Tree trunk (already have stem)
+                stem.material.color.setHex(0x8B4513);
+                
+                // Foliage
+                const foliageSize = 0.5 + growthPercent * 0.8;
+                const foliageGeometry = new THREE.ConeGeometry(foliageSize, foliageSize * 1.5, 8);
+                const foliageMaterial = new THREE.MeshStandardMaterial({ color: seedInfo.growthColors[growthStage] || 0x2E7D32 });
+                const foliage = new THREE.Mesh(foliageGeometry, foliageMaterial);
+                foliage.position.y = stemHeight + foliageSize * 0.5;
+                foliage.castShadow = true;
+                foliage.receiveShadow = true;
+                plantGroup.add(foliage);
+            } else if (seedType === 'vegetable') {
+                // Vegetable body
+                const vegSize = 0.2 + growthPercent * 0.4;
+                let vegGeometry, vegMaterial;
+                
+                if (growthStage < 2) {
+                    vegGeometry = new THREE.SphereGeometry(vegSize, 6);
+                    vegMaterial = new THREE.MeshStandardMaterial({ color: 0x4CAF50 });
+                } else {
+                    vegGeometry = new THREE.ConeGeometry(vegSize * 1.5, vegSize * 2, 6);
+                    vegMaterial = new THREE.MeshStandardMaterial({ color: seedInfo.growthColors[growthStage] || 0xFF9800 });
+                }
+                
+                const vegetable = new THREE.Mesh(vegGeometry, vegMaterial);
+                vegetable.position.y = stemHeight * 0.3;
+                vegetable.castShadow = true;
+                vegetable.receiveShadow = true;
+                plantGroup.add(vegetable);
+
+                // Leaves
+                for (let i = 0; i < 3; i++) {
+                    const leafGeometry = new THREE.ConeGeometry(0.15, 0.2, 4);
+                    const leafMaterial = new THREE.MeshStandardMaterial({ color: 0x4CAF50 });
+                    const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
+                    leaf.position.y = stemHeight * 0.8;
+                    leaf.position.x = Math.sin(i * 2.09) * 0.2;
+                    leaf.position.z = Math.cos(i * 2.09) * 0.2;
+                    leaf.rotation.x = Math.PI/3;
+                    leaf.rotation.y = i * 2.09;
+                    leaf.castShadow = true;
+                    plantGroup.add(leaf);
+                }
+            }
+
+            plantGroup.position.set(posX, 0, posZ);
+            
+            // Add water indicator (CSS2D)
+            const waterDiv = document.createElement('div');
+            waterDiv.className = 'growth-indicator';
+            waterDiv.textContent = '💧';
+            waterDiv.style.backgroundColor = 'rgba(33, 150, 243, 0.7)';
+            const waterLabel = new CSS2DObject(waterDiv);
+            waterLabel.position.set(0, 2, 0);
+            plantGroup.add(waterLabel);
+
+            // Add growth indicator
+            const growthDiv = document.createElement('div');
+            growthDiv.className = 'growth-indicator';
+            growthDiv.textContent = `${growthStage + 1}/${seedInfo.growthTime}`;
+            growthDiv.style.backgroundColor = 'rgba(0,0,0,0.7)';
+            const growthLabel = new CSS2DObject(growthDiv);
+            growthLabel.position.set(0, 1.5, 0);
+            plantGroup.add(growthLabel);
+
+            return plantGroup;
+        }
+
+        // Update plant visuals
+        function updatePlant(x, y, plantData) {
+            const key = `${x},${y}`;
+            const oldPlant = plants.get(key);
+            if (oldPlant) {
+                scene.remove(oldPlant);
+            }
+            
+            const newPlant = createPlant(x, y, plantData.seedType, plantData.growthStage);
+            plants.set(key, newPlant);
+            scene.add(newPlant);
+        }
+
+        // Handle cell interaction
+        function handleCellClick(x, y) {
+            const key = `${x},${y}`;
+            const plantData = plants.get(key);
+
+            switch(selectedTool) {
+                case 'plant':
+                    if (!plantData && seeds > 0) {
+                        const newPlant = {
+                            seedType: selectedSeed,
+                            growthStage: 0,
+                            waterLevel: 1,
+                            maxGrowth: seedTypes[selectedSeed].growthTime
+                        };
+                        plants.set(key, newPlant);
+                        const plantGroup = createPlant(x, y, selectedSeed, 0);
+                        plants.set(key, plantGroup);
+                        scene.add(plantGroup);
+                        seeds--;
+                    }
+                    break;
+
+                case 'water':
+                    if (plantData && water > 0) {
+                        // Find the plant data from the map
+                        for (let [k, v] of plants.entries()) {
+                            if (k === key) {
+                                const plantInfo = v.userData || { waterLevel: 0 };
+                                plantInfo.waterLevel = Math.min(3, (plantInfo.waterLevel || 0) + 1);
+                                v.userData = plantInfo;
+                                
+                                // Update water indicator
+                                const waterLabel = v.children.find(c => c instanceof CSS2DObject && c.element.textContent.includes('💧'));
+                                if (waterLabel) {
+                                    waterLabel.element.textContent = '💧'.repeat(plantInfo.waterLevel);
+                                }
+                                break;
+                            }
+                        }
+                        water--;
+                    }
+                    break;
+
+                case 'harvest':
+                    if (plantData) {
+                        for (let [k, v] of plants.entries()) {
+                            if (k === key) {
+                                const plantInfo = v.userData || {};
+                                if (plantInfo.growthStage >= seedTypes[plantInfo.seedType].growthTime - 1) {
+                                    harvest += seedTypes[plantInfo.seedType].value;
+                                    if (Math.random() > 0.5) seeds += 2;
+                                    
+                                    scene.remove(v);
+                                    plants.delete(k);
+                                }
+                                break;
+                            }
+                        }
+                    }
+                    break;
+
+                case 'clear':
+                    if (plantData) {
+                        for (let [k, v] of plants.entries()) {
+                            if (k === key) {
+                                scene.remove(v);
+                                plants.delete(k);
+                                break;
+                            }
+                        }
+                    }
+                    break;
+            }
+
+            updateUI();
+        }
+
+        // Raycaster for click detection
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        renderer.domElement.addEventListener('click', (event) => {
+            mouse.x = (event.clientX / renderer.domElement.clientWidth) * 2 - 1;
+            mouse.y = -(event.clientY / renderer.domElement.clientHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+
+            // Check for ground plane intersection
+            const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+            const target = new THREE.Vector3();
+            const ray = raycaster.ray;
+            
+            if (ray.intersectPlane(plane, target)) {
+                // Convert world position to grid coordinates
+                const offset = (GRID_SIZE * CELL_SIZE) / 2 - CELL_SIZE/2;
+                const gridX = Math.round((target.x + offset) / CELL_SIZE);
+                const gridY = Math.round((target.z + offset) / CELL_SIZE);
+                
+                if (gridX >= 0 && gridX < GRID_SIZE && gridY >= 0 && gridY < GRID_SIZE) {
+                    handleCellClick(gridX, gridY);
+                }
+            }
+        });
+
+        // New day - plants grow
+        function newDay() {
+            for (let [key, plantGroup] of plants.entries()) {
+                const plantInfo = plantGroup.userData || { waterLevel: 0, growthStage: 0, seedType: 'flower' };
+                
+                if (plantInfo.waterLevel > 0) {
+                    if (plantInfo.growthStage < seedTypes[plantInfo.seedType].growthTime - 1) {
+                        plantInfo.growthStage++;
+                        
+                        // Update plant visuals
+                        const [x, y] = key.split(',').map(Number);
+                        const newPlant = createPlant(x, y, plantInfo.seedType, plantInfo.growthStage);
+                        newPlant.userData = plantInfo;
+                        
+                        scene.remove(plantGroup);
+                        plants.set(key, newPlant);
+                        scene.add(newPlant);
+                    }
+                    plantInfo.waterLevel--;
+                } else {
+                    plantGroup.userData = plantInfo;
+                }
+            }
+            
+            // Daily resource regeneration
+            water += 5;
+            seeds += 2;
+            
+            updateUI();
+        }
+
+        // Reset game
+        function resetGame() {
+            // Remove all plants
+            for (let plant of plants.values()) {
+                scene.remove(plant);
+            }
+            plants.clear();
+            
+            seeds = 50;
+            water = 30;
+            harvest = 0;
+            
+            updateUI();
+        }
+
+        // Update UI
+        function updateUI() {
+            document.getElementById('seeds-count').textContent = seeds;
+            document.getElementById('water-count').textContent = water;
+            document.getElementById('harvest-count').textContent = harvest;
+            
+            let selectedInfo = selectedTool.charAt(0).toUpperCase() + selectedTool.slice(1);
+            if (selectedTool === 'plant') {
+                selectedInfo += ` - ${seedTypes[selectedSeed].name}`;
+            }
+            document.getElementById('selected-info').textContent = selectedInfo;
+        }
+
+        // Event listeners for UI
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                selectedTool = btn.dataset.tool;
+                updateUI();
+            });
+        });
+
+        document.querySelectorAll('.seed-type').forEach(seed => {
+            seed.addEventListener('click', (e) => {
+                document.querySelectorAll('.seed-type').forEach(s => s.classList.remove('selected'));
+                seed.classList.add('selected');
+                selectedSeed = seed.dataset.seed;
+                updateUI();
+            });
+        });
+
+        document.getElementById('new-day').addEventListener('click', newDay);
+        document.getElementById('reset-game').addEventListener('click', resetGame);
+
+        // Initialize scene
+        createGround();
+
+        // Add some decorative elements
+        // Sky with stars/sun
+        const sunGeometry = new THREE.SphereGeometry(1, 16, 16);
+        const sunMaterial = new THREE.MeshStandardMaterial({ color: 0xffdd77, emissive: 0xff5500 });
+        const sunMesh = new THREE.Mesh(sunGeometry, sunMaterial);
+        sunMesh.position.set(20, 30, 10);
+        scene.add(sunMesh);
+
+        // Add some clouds
+        function createCloud(x, y, z) {
+            const cloudGroup = new THREE.Group();
+            const cloudMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
+            
+            const p1 = new THREE.Mesh(new THREE.SphereGeometry(1), cloudMaterial);
+            const p2 = new THREE.Mesh(new THREE.SphereGeometry(0.8), cloudMaterial);
+            p2.position.set(0.8, 0.2, 0.3);
+            const p3 = new THREE.Mesh(new THREE.SphereGeometry(0.9), cloudMaterial);
+            p3.position.set(-0.8, 0.1, -0.2);
+            const p4 = new THREE.Mesh(new THREE.SphereGeometry(0.7), cloudMaterial);
+            p4.position.set(0.3, 0.3, -0.7);
+            
+            cloudGroup.add(p1, p2, p3, p4);
+            cloudGroup.position.set(x, y, z);
+            return cloudGroup;
+        }
+
+        scene.add(createCloud(-5, 8, -5));
+        scene.add(createCloud(5, 7, 5));
+        scene.add(createCloud(0, 9, 10));
+
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Animate clouds
+            scene.children.forEach(child => {
+                if (child.isGroup && child.children.length === 4 && child.children[0].material.color.getHex() === 0xffffff) {
+                    child.position.x += 0.005;
+                    if (child.position.x > 15) child.position.x = -15;
+                }
+            });
+
+            controls.update();
+
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+
+        animate();
+
+        // Handle window resize
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Initialize UI
+        updateUI();
+    </script>
+</body>
+</html>

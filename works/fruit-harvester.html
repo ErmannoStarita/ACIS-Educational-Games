@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fruit Harvester</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #2c3e50;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            touch-action: none;
+        }
+        #game-stage {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            height: 80vh;
+            background: linear-gradient(to bottom, #56ccf2, #2f80ed);
+            border: 5px solid #ecf0f1;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        #basket {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            width: 80px;
+            height: 45px;
+            background: #8b4513;
+            border-radius: 0 0 50px 50px;
+            border: 4px solid #5d2e0a;
+            transform: translateX(-50%);
+            z-index: 10;
+        }
+        .fruit {
+            position: absolute;
+            font-size: 35px;
+            cursor: default;
+            user-select: none;
+        }
+        #score-board {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            pointer-events: none;
+        }
+        #game-over-screen {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        button {
+            padding: 12px 25px;
+            font-size: 18px;
+            background: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: transform 0.2s;
+        }
+        button:hover { transform: scale(1.1); }
+    </style>
+</head>
+<body>
+
+<div id="game-stage">
+    <div id="score-board">Score: <span id="score">0</span> | Lives: <span id="lives">3</span></div>
+    <div id="basket"></div>
+    
+    <div id="game-over-screen">
+        <h1>GAME OVER</h1>
+        <p>You harvested <span id="final-score">0</span> fruits!</p>
+        <button onclick="startGame()">Restart Game</button>
+    </div>
+</div>
+
+<script>
+    const stage = document.getElementById('game-stage');
+    const basket = document.getElementById('basket');
+    const scoreText = document.getElementById('score');
+    const livesText = document.getElementById('lives');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const finalScoreText = document.getElementById('final-score');
+
+    let score = 0;
+    let lives = 3;
+    let isPlaying = false;
+    let fruitInterval;
+    const fruits = ['🍎', '🍌', '🍇', '🍓', '🍊', '🍍', '🍒'];
+
+    // Track mouse/touch movement
+    function moveBasket(e) {
+        if (!isPlaying) return;
+        const rect = stage.getBoundingClientRect();
+        let clientX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+        let x = clientX - rect.left;
+        
+        // Center the basket on cursor and keep in bounds
+        let halfWidth = basket.offsetWidth / 2;
+        if (x < halfWidth) x = halfWidth;
+        if (x > rect.width - halfWidth) x = rect.width - halfWidth;
+        
+        basket.style.left = x + 'px';
+    }
+
+    stage.addEventListener('mousemove', moveBasket);
+    stage.addEventListener('touchmove', moveBasket);
+
+    function spawnFruit() {
+        if (!isPlaying) return;
+
+        const fruit = document.createElement('div');
+        fruit.className = 'fruit';
+        fruit.innerHTML = fruits[Math.floor(Math.random() * fruits.length)];
+        
+        const startX = Math.random() * (stage.offsetWidth - 40);
+        fruit.style.left = startX + 'px';
+        fruit.style.top = '-50px';
+        stage.appendChild(fruit);
+
+        let speed = 3 + (score * 0.2); // Gets faster as you score
+        let currentPos = -50;
+
+        function fall() {
+            if (!isPlaying) {
+                fruit.remove();
+                return;
+            }
+
+            currentPos += speed;
+            fruit.style.top = currentPos + 'px';
+
+            // Catch detection
+            const fRect = fruit.getBoundingClientRect();
+            const bRect = basket.getBoundingClientRect();
+
+            if (fRect.bottom >= bRect.top && 
+                fRect.left < bRect.right && 
+                fRect.right > bRect.left) {
+                score++;
+                scoreText.innerText = score;
+                fruit.remove();
+            } 
+            // Missed detection
+            else if (currentPos > stage.offsetHeight) {
+                lives--;
+                livesText.innerText = lives;
+                fruit.remove();
+                if (lives <= 0) endGame();
+            } 
+            else {
+                requestAnimationFrame(fall);
+            }
+        }
+        requestAnimationFrame(fall);
+    }
+
+    function startGame() {
+        score = 0;
+        lives = 3;
+        isPlaying = true;
+        scoreText.innerText = score;
+        livesText.innerText = lives;
+        gameOverScreen.style.display = 'none';
+        
+        // Remove any old fruits
+        document.querySelectorAll('.fruit').forEach(f => f.remove());
+
+        // Spawn fruits every 1 second
+        if(fruitInterval) clearInterval(fruitInterval);
+        fruitInterval = setInterval(spawnFruit, 1000);
+    }
+
+    function endGame() {
+        isPlaying = false;
+        clearInterval(fruitInterval);
+        finalScoreText.innerText = score;
+        gameOverScreen.style.display = 'flex';
+    }
+
+    // Auto-start
+    startGame();
+</script>
+
+</body>
+</html>

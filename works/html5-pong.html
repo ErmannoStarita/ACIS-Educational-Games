@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HTML5 Pong</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            color: white;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        canvas {
+            background-color: #000;
+            border: 2px solid #fff;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="pongCanvas" width="800" height="400"></canvas>
+
+    <script>
+        const canvas = document.getElementById("pongCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // Game Objects
+        const ball = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            radius: 10,
+            speed: 5,
+            velocityX: 5,
+            velocityY: 5,
+            color: "WHITE"
+        };
+
+        const user = {
+            x: 0,
+            y: (canvas.height - 100) / 2,
+            width: 10,
+            height: 100,
+            score: 0,
+            color: "WHITE",
+            dy: 0
+        };
+
+        const opponent = {
+            x: canvas.width - 10,
+            y: (canvas.height - 100) / 2,
+            width: 10,
+            height: 100,
+            score: 0,
+            color: "WHITE",
+            dy: 0
+        };
+
+        const net = {
+            x: (canvas.width - 2) / 2,
+            y: 0,
+            height: 10,
+            width: 2,
+            color: "WHITE"
+        };
+
+        // Key Listeners
+        const keys = {};
+        window.addEventListener("keydown", (e) => {
+            keys[e.key] = true;
+        });
+        window.addEventListener("keyup", (e) => {
+            keys[e.key] = false;
+        });
+
+        // Drawing Functions
+        function drawRect(x, y, w, h, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, w, h);
+        }
+
+        function drawArc(x, y, r, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2, true);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawNet() {
+            for (let i = 0; i <= canvas.height; i += 15) {
+                drawRect(net.x, net.y + i, net.width, net.height, net.color);
+            }
+        }
+
+        function drawText(text, x, y) {
+            ctx.fillStyle = "#FFF";
+            ctx.font = "45px Courier New";
+            ctx.fillText(text, x, y);
+        }
+
+        // Collision Detection
+        function collision(b, p) {
+            p.top = p.y;
+            p.bottom = p.y + p.height;
+            p.left = p.x;
+            p.right = p.x + p.width;
+
+            b.top = b.y - b.radius;
+            b.bottom = b.y + b.radius;
+            b.left = b.x - b.radius;
+            b.right = b.x + b.radius;
+
+            return p.left < b.right && p.top < b.bottom && p.right > b.left && p.bottom > b.top;
+        }
+
+        // Reset Ball
+        function resetBall() {
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ball.velocityX = -ball.velocityX; // Send to the other player
+            ball.speed = 5;
+        }
+
+        // Update Game Logic
+        function update() {
+            // Move User (Left Paddle - W and S keys)
+            if ((keys["w"] || keys["W"]) && user.y > 0) {
+                user.y -= 8;
+            }
+            if ((keys["s"] || keys["S"]) && user.y < canvas.height - user.height) {
+                user.y += 8;
+            }
+
+            // Move Opponent (Right Paddle - Up and Down Arrows)
+            if (keys["ArrowUp"] && opponent.y > 0) {
+                opponent.y -= 8;
+            }
+            if (keys["ArrowDown"] && opponent.y < canvas.height - opponent.height) {
+                opponent.y += 8;
+            }
+
+            // Move Ball
+            ball.x += ball.velocityX;
+            ball.y += ball.velocityY;
+
+            // Simple AI for opponent if you want to play alone (uncomment to use)
+            // opponent.y += ((ball.y - (opponent.y + opponent.height / 2))) * 0.1;
+
+            // Ball collision with top and bottom walls
+            if (ball.y - ball.radius < 0 || ball.y + ball.radius > canvas.height) {
+                ball.velocityY = -ball.velocityY;
+            }
+
+            // Check if ball hits user or opponent paddle
+            let player = (ball.x < canvas.width / 2) ? user : opponent;
+
+            if (collision(ball, player)) {
+                // Calculate where the ball hit the paddle
+                let collidePoint = (ball.y - (player.y + player.height / 2));
+                // Normalize the value between -1 and 1
+                collidePoint = collidePoint / (player.height / 2);
+                
+                // Calculate angle in Radian (max 45 degrees)
+                let angleRad = (Math.PI / 4) * collidePoint;
+                
+                // Determine direction
+                let direction = (ball.x < canvas.width / 2) ? 1 : -1;
+                
+                // Change velocity X and Y
+                ball.velocityX = direction * ball.speed * Math.cos(angleRad);
+                ball.velocityY = ball.speed * Math.sin(angleRad);
+                
+                // Increase speed to make it harder over time
+                ball.speed += 0.5;
+            }
+
+            // Update Score
+            if (ball.x - ball.radius < 0) {
+                opponent.score++;
+                resetBall();
+            } else if (ball.x + ball.radius > canvas.width) {
+                user.score++;
+                resetBall();
+            }
+        }
+
+        // Render Game
+        function render() {
+            // Clear the canvas
+            drawRect(0, 0, canvas.width, canvas.height, "#000");
+            
+            // Draw the net
+            drawNet();
+            
+            // Draw scores
+            drawText(user.score, canvas.width / 4, canvas.height / 5);
+            drawText(opponent.score, 3 * canvas.width / 4, canvas.height / 5);
+            
+            // Draw paddles
+            drawRect(user.x, user.y, user.width, user.height, user.color);
+            drawRect(opponent.x, opponent.y, opponent.width, opponent.height, opponent.color);
+            
+            // Draw ball
+            drawArc(ball.x, ball.y, ball.radius, ball.color);
+        }
+
+        // Game Loop
+        function gameLoop() {
+            update();
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start the game
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>

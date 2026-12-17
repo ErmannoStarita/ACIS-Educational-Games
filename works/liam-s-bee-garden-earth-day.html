@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🐝 LIAM'S BEE GARDEN - EARTH DAY</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #87CEEB; /* fallback color */
+        }
+        
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(20, 40, 10, 0.85);
+            backdrop-filter: blur(5px);
+            padding: 15px 25px;
+            border-radius: 40px;
+            border: 3px solid #FFD966;
+            color: white;
+            z-index: 100;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+        
+        #hud h1 {
+            margin: 0;
+            font-size: 1.8rem;
+            color: #FFE484;
+        }
+        
+        #personal-name {
+            background: #FFB347;
+            color: #1E4A1E;
+            padding: 3px 15px;
+            border-radius: 30px;
+            font-size: 1.2rem;
+            margin-left: 10px;
+        }
+        
+        #score-box {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #FFD700;
+            margin-top: 5px;
+        }
+        
+        #controls-panel {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(20, 40, 10, 0.9);
+            padding: 12px 25px;
+            border-radius: 50px;
+            border: 3px solid #FFD966;
+            color: white;
+            z-index: 100;
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+            font-size: 1.1rem;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+        
+        .key {
+            background: #2D5A2D;
+            border: 2px solid #FFD966;
+            padding: 5px 15px;
+            border-radius: 30px;
+            color: #FFFFAA;
+            font-weight: bold;
+        }
+        
+        #reticle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            z-index: 200;
+            pointer-events: none;
+            box-shadow: 0 0 20px gold;
+            transition: all 0.2s ease;
+        }
+        
+        #reticle::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 8px;
+            height: 8px;
+            background: yellow;
+            border-radius: 50%;
+            box-shadow: 0 0 15px orange;
+        }
+        
+        #reticle.lock-on {
+            width: 70px;
+            height: 70px;
+            border-color: #7FFF00;
+            border-width: 5px;
+            box-shadow: 0 0 40px #7FFF00;
+        }
+        
+        #reticle.success {
+            width: 100px;
+            height: 100px;
+            border-color: gold;
+            border-width: 8px;
+            box-shadow: 0 0 80px gold;
+        }
+        
+        #message-area {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(30, 60, 30, 0.95);
+            color: #FFE484;
+            padding: 40px 60px;
+            border-radius: 80px;
+            border: 6px solid gold;
+            font-size: 2.5rem;
+            font-weight: bold;
+            z-index: 300;
+            display: none;
+            text-align: center;
+            box-shadow: 0 0 100px gold;
+            white-space: nowrap;
+        }
+        
+        #reset-btn {
+            position: absolute;
+            bottom: 120px;
+            right: 30px;
+            background: #4CAF50;
+            color: white;
+            border: 4px solid #FFD966;
+            padding: 15px 35px;
+            border-radius: 60px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 150;
+            box-shadow: 0 6px 0 #2E7D32;
+            transition: 0.1s;
+        }
+        
+        #reset-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 0 0 #2E7D32;
+        }
+        
+        #altitude-indicator {
+            position: absolute;
+            bottom: 120px;
+            right: 280px;
+            background: rgba(0,0,0,0.6);
+            color: #AAFFAA;
+            padding: 10px 25px;
+            border-radius: 40px;
+            font-size: 1.5rem;
+            border: 2px solid #88CC88;
+            z-index: 150;
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #1E4A1E;
+            font-size: 2rem;
+            background: rgba(255,255,255,0.8);
+            padding: 20px 40px;
+            border-radius: 40px;
+            z-index: 1000;
+            border: 3px solid #FFD966;
+        }
+        
+        #error-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #8B0000;
+            font-size: 1.5rem;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            z-index: 1000;
+            border: 3px solid red;
+            display: none;
+            text-align: center;
+            max-width: 80%;
+        }
+        
+        @media (max-width: 800px) {
+            #message-area { font-size: 1.5rem; padding: 20px 30px; white-space: normal; }
+            #controls-panel { gap: 15px; font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">🌸 LOADING GARDEN... 🌸</div>
+    <div id="error-message"></div>
+    
+    <div id="hud">
+        <h1>🐝 LIAM'S BEE <span id="personal-name">earth hero</span></h1>
+        <div id="score-box">🌼 0 / 15</div>
+    </div>
+
+    <div id="reticle"></div>
+
+    <div id="message-area">✨ ALL FLOWERS POLLINATED! ✨<br>🌍 HAPPY EARTH DAY LIAM! 🌍</div>
+   
+    <button id="reset-btn">🌸 RESTART</button>
+   
+    <div id="altitude-indicator">ALT: 0 m</div>
+
+    <div id="controls-panel">
+        <span><span class="key">W/S</span> pitch</span>
+        <span><span class="key">A/D</span> roll</span>
+        <span><span class="key">↑/↓</span> speed</span>
+        <span><span class="key">SPACE</span> pollinate</span>
+        <span>🎯 aim with mouse</span>
+    </div>
+
+    <!-- Load Three.js from CDN with fallback -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+        // Hide loading when script starts
+        setTimeout(() => {
+            document.getElementById('loading').style.display = 'none';
+        }, 3000);
+        
+        // Error handling
+        window.onerror = function(msg, url, line) {
+            document.getElementById('loading').style.display = 'none';
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.style.display = 'block';
+            errorDiv.innerHTML = `Oops! Something went wrong.<br>${msg}<br>Please refresh the page.`;
+            return false;
+        };
+    </script>
+    
+    <script>
+        // Wait for Three.js to load
+        if (typeof THREE === 'undefined') {
+            document.getElementById('error-message').style.display = 'block';
+            document.getElementById('error-message').innerHTML = 'Failed to load 3D graphics. Please check your internet connection.';
+        } else {
+            // Game starts when DOM is ready
+            document.addEventListener('DOMContentLoaded', initGame);
+        }
+        
+        function initGame() {
+            try {
+                // --- SETUP SCENE (simplified for reliability) ---
+                const scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x87CEEB); // Sky blue
+                
+                const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(0, 4, 5); // Start further back to see flowers
+                
+                const renderer = new THREE.WebGLRenderer({ antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.shadowMap.enabled = true;
+                document.body.appendChild(renderer.domElement);
+                
+                // Hide loading
+                document.getElementById('loading').style.display = 'none';
+                
+                // --- LIGHTS ---
+                const ambientLight = new THREE.AmbientLight(0x404060);
+                scene.add(ambientLight);
+                
+                const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+                dirLight.position.set(5, 10, 7);
+                dirLight.castShadow = true;
+                scene.add(dirLight);
+                
+                // Add a second light for fill
+                const fillLight = new THREE.DirectionalLight(0xffeedd, 0.5);
+                fillLight.position.set(-5, 5, 5);
+                scene.add(fillLight);
+                
+                // --- GROUND ---
+                const groundGeo = new THREE.CircleGeometry(30, 32);
+                const groundMat = new THREE.MeshStandardMaterial({ color: 0x6B8E6B });
+                const ground = new THREE.Mesh(groundGeo, groundMat);
+                ground.rotation.x = -Math.PI / 2;
+                ground.position.y = 0;
+                ground.receiveShadow = true;
+                scene.add(ground);
+                
+                // Simple grass patches (fewer for performance)
+                for (let i = 0; i < 100; i++) {
+                    const grassGeo = new THREE.ConeGeometry(0.1, 0.3, 4);
+                    const grassMat = new THREE.MeshStandardMaterial({ color: 0x4CAF50 });
+                    const grass = new THREE.Mesh(grassGeo, grassMat);
+                    
+                    const angle = Math.random() * Math.PI * 2;
+                    const radius = 2 + Math.random() * 20;
+                    grass.position.x = Math.cos(angle) * radius;
+                    grass.position.z = Math.sin(angle) * radius;
+                    grass.position.y = 0.15;
+                    grass.castShadow = true;
+                    grass.receiveShadow = true;
+                    scene.add(grass);
+                }
+                
+                // --- FLOWERS (15 of them) ---
+                const flowerColors = [0xFF69B4, 0xFFA500, 0xFF4D4D, 0xFFD700, 0xDA70D6, 0xFF8C69, 0xFFB6C1];
+                const flowerObjects = [];
+                
+                function createSimpleFlower(x, z, color) {
+                    const group = new THREE.Group();
+                    
+                    // Stem
+                    const stemGeo = new THREE.CylinderGeometry(0.1, 0.1, 1.5);
+                    const stemMat = new THREE.MeshStandardMaterial({ color: 0x4CAF50 });
+                    const stem = new THREE.Mesh(stemGeo, stemMat);
+                    stem.position.y = 0.75;
+                    stem.castShadow = true;
+                    group.add(stem);
+                    
+                    // Center
+                    const centerGeo = new THREE.SphereGeometry(0.25, 8);
+                    const centerMat = new THREE.MeshStandardMaterial({ color: 0xFFAA33 });
+                    const center = new THREE.Mesh(centerGeo, centerMat);
+                    center.position.y = 1.5;
+                    center.castShadow = true;
+                    group.add(center);
+                    
+                    // Petals (simplified)
+                    for (let j = 0; j < 5; j++) {
+                        const angle = (j / 5) * Math.PI * 2;
+                        const petalGeo = new THREE.ConeGeometry(0.2, 0.4, 6);
+                        const petalMat = new THREE.MeshStandardMaterial({ color: color });
+                        const petal = new THREE.Mesh(petalGeo, petalMat);
+                        petal.position.set(Math.cos(angle)*0.4, 1.55, Math.sin(angle)*0.4);
+                        petal.rotation.x = 0.3;
+                        petal.rotation.y = angle;
+                        petal.castShadow = true;
+                        group.add(petal);
+                    }
+                    
+                    group.position.set(x, 0, z);
+                    return group;
+                }
+                
+                // Place flowers in a visible circle
+                for (let i = 0; i < 15; i++) {
+                    const angle = (i / 15) * Math.PI * 2;
+                    const radius = 8; // Keep them visible
+                    const x = Math.cos(angle) * radius;
+                    const z = Math.sin(angle) * radius;
+                    
+                    const flower = createSimpleFlower(x, z, flowerColors[i % flowerColors.length]);
+                    scene.add(flower);
+                    flowerObjects.push({
+                        mesh: flower,
+                        pollinated: false,
+                        pos: new THREE.Vector3(x, 1.2, z)
+                    });
+                }
+                
+                // Add a few trees in background
+                function createSimpleTree(x, z) {
+                    const group = new THREE.Group();
+                    
+                    const trunkGeo = new THREE.CylinderGeometry(0.4, 0.5, 2);
+                    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8B5A2B });
+                    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+                    trunk.position.y = 1;
+                    trunk.castShadow = true;
+                    group.add(trunk);
+                    
+                    const leafGeo = new THREE.ConeGeometry(1, 1.5, 6);
+                    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3B7A3B });
+                    const leaf = new THREE.Mesh(leafGeo, leafMat);
+                    leaf.position.y = 2;
+                    leaf.castShadow = true;
+                    group.add(leaf);
+                    
+                    group.position.set(x, 0, z);
+                    return group;
+                }
+                
+                // Add trees around
+                const treePositions = [[-15, -15], [15, -15], [-15, 15], [15, 15], [-20, 0], [20, 0], [0, -20], [0, 20]];
+                treePositions.forEach(pos => scene.add(createSimpleTree(pos[0], pos[1])));
+                
+                // --- BEE (camera) with simple physics ---
+                const beeVelocity = new THREE.Vector3(0, 0, 0);
+                const baseSpeed = 0.03;
+                const maxSpeed = 0.1;
+                const throttle = { value: 0.2 };
+                
+                // Mouse look
+                let yaw = 0;
+                let pitch = 0;
+                const mouseSensitivity = 0.002;
+                
+                // UI Elements
+                const reticle = document.getElementById('reticle');
+                const scoreBox = document.getElementById('score-box');
+                const messageArea = document.getElementById('message-area');
+                const resetBtn = document.getElementById('reset-btn');
+                const altIndicator = document.getElementById('altitude-indicator');
+                
+                // Game state
+                let pollinatedCount = 0;
+                const totalFlowers = 15;
+                let gameActive = true;
+                let currentTargetFlower = null;
+                
+                // Keyboard state
+                const keyState = {
+                    pitchUp: false, pitchDown: false,
+                    rollLeft: false, rollRight: false,
+                    throttleUp: false, throttleDown: false
+                };
+                
+                // Event listeners
+                renderer.domElement.addEventListener('click', () => {
+                    renderer.domElement.requestPointerLock();
+                });
+                
+                document.addEventListener('mousemove', (e) => {
+                    if (document.pointerLockElement === renderer.domElement) {
+                        yaw -= e.movementX * mouseSensitivity;
+                        pitch -= e.movementY * mouseSensitivity;
+                        pitch = Math.max(-Math.PI/3, Math.min(Math.PI/3, pitch));
+                    }
+                });
+                
+                window.addEventListener('keydown', (e) => {
+                    switch(e.code) {
+                        case 'KeyW': keyState.pitchDown = true; e.preventDefault(); break;
+                        case 'KeyS': keyState.pitchUp = true; e.preventDefault(); break;
+                        case 'KeyA': keyState.rollLeft = true; e.preventDefault(); break;
+                        case 'KeyD': keyState.rollRight = true; e.preventDefault(); break;
+                        case 'ArrowUp': keyState.throttleUp = true; e.preventDefault(); break;
+                        case 'ArrowDown': keyState.throttleDown = true; e.preventDefault(); break;
+                        case 'Space':
+                            e.preventDefault();
+                            attemptPollination();
+                            break;
+                    }
+                });
+                
+                window.addEventListener('keyup', (e) => {
+                    switch(e.code) {
+                        case 'KeyW': keyState.pitchDown = false; e.preventDefault(); break;
+                        case 'KeyS': keyState.pitchUp = false; e.preventDefault(); break;
+                        case 'KeyA': keyState.rollLeft = false; e.preventDefault(); break;
+                        case 'KeyD': keyState.rollRight = false; e.preventDefault(); break;
+                        case 'ArrowUp': keyState.throttleUp = false; e.preventDefault(); break;
+                        case 'ArrowDown': keyState.throttleDown = false; e.preventDefault(); break;
+                    }
+                });
+                
+                function updateScore() {
+                    scoreBox.innerHTML = `🌼 ${pollinatedCount} / ${totalFlowers}`;
+                    if (pollinatedCount >= totalFlowers) {
+                        gameActive = false;
+                        messageArea.style.display = 'block';
+                        document.exitPointerLock();
+                    }
+                }
+                
+                // Raycaster for aiming
+                const raycaster = new THREE.Raycaster();
+                const aimingDir = new THREE.Vector3();
+                
+                function updateAiming() {
+                    if (!gameActive) return;
+                    
+                    camera.getWorldDirection(aimingDir);
+                    raycaster.set(camera.position, aimingDir);
+                    
+                    let bestTarget = null;
+                    let bestDistance = Infinity;
+                    
+                    flowerObjects.forEach(flower => {
+                        if (flower.pollinated) return;
+                        
+                        const distance = camera.position.distanceTo(flower.mesh.position);
+                        if (distance > 12) return;
+                        
+                        const toFlower = new THREE.Vector3().subVectors(flower.mesh.position, camera.position).normalize();
+                        const dot = aimingDir.dot(toFlower);
+                        
+                        if (dot > 0.9) { // About 25 degree cone
+                            if (distance < bestDistance) {
+                                bestDistance = distance;
+                                bestTarget = flower;
+                            }
+                        }
+                    });
+                    
+                    if (bestTarget) {
+                        reticle.classList.add('lock-on');
+                        currentTargetFlower = bestTarget;
+                    } else {
+                        reticle.classList.remove('lock-on');
+                        currentTargetFlower = null;
+                    }
+                }
+                
+                function attemptPollination() {
+                    if (!gameActive || !currentTargetFlower) return;
+                    
+                    const target = currentTargetFlower;
+                    
+                    // Stop and snap to flower
+                    beeVelocity.set(0, 0, 0);
+                    
+                    const dirToFlower = new THREE.Vector3().subVectors(target.mesh.position, camera.position).normalize();
+                    camera.position.copy(target.mesh.position.clone().addScaledVector(dirToFlower, -2));
+                    camera.lookAt(target.mesh.position);
+                    
+                    // Update look angles
+                    const euler = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+                    yaw = euler.y;
+                    pitch = euler.x;
+                    
+                    // Mark pollinated
+                    target.pollinated = true;
+                    pollinatedCount++;
+                    
+                    // Visual feedback
+                    target.mesh.scale.set(1.5, 1.5, 1.5);
+                    setTimeout(() => target.mesh.scale.set(1, 1, 1), 300);
+                    
+                    // Change center color
+                    target.mesh.children.forEach(child => {
+                        if (child.material && child.material.color && child.material.color.getHex() === 0xFFAA33) {
+                            child.material.color.setHex(0xFFD700);
+                        }
+                    });
+                    
+                    reticle.classList.add('success');
+                    setTimeout(() => reticle.classList.remove('success'), 300);
+                    
+                    updateScore();
+                    currentTargetFlower = null;
+                    reticle.classList.remove('lock-on');
+                }
+                
+                resetBtn.addEventListener('click', () => {
+                    pollinatedCount = 0;
+                    gameActive = true;
+                    messageArea.style.display = 'none';
+                    
+                    flowerObjects.forEach(f => {
+                        f.pollinated = false;
+                        f.mesh.scale.set(1, 1, 1);
+                        f.mesh.children.forEach(child => {
+                            if (child.material && child.material.color && child.material.color.getHex() === 0xFFD700) {
+                                child.material.color.setHex(0xFFAA33);
+                            }
+                        });
+                    });
+                    
+                    camera.position.set(0, 4, 5);
+                    camera.rotation.set(0, 0, 0);
+                    yaw = 0;
+                    pitch = 0;
+                    beeVelocity.set(0, 0, 0);
+                    throttle.value = 0.2;
+                    
+                    updateScore();
+                });
+                
+                // Animation loop
+                function animate() {
+                    requestAnimationFrame(animate);
+                    
+                    if (gameActive && document.pointerLockElement === renderer.domElement) {
+                        // Throttle control
+                        if (keyState.throttleUp) throttle.value = Math.min(1, throttle.value + 0.005);
+                        if (keyState.throttleDown) throttle.value = Math.max(0.1, throttle.value - 0.005);
+                        
+                        // Pitch from keys
+                        if (keyState.pitchDown) pitch += 0.01;
+                        if (keyState.pitchUp) pitch -= 0.01;
+                        pitch = Math.max(-Math.PI/3, Math.min(Math.PI/3, pitch));
+                        
+                        // Build rotation
+                        const quaternion = new THREE.Quaternion()
+                            .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw))
+                            .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), pitch));
+                        
+                        camera.quaternion.copy(quaternion);
+                        
+                        // Forward movement
+                        const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+                        beeVelocity.addScaledVector(forward, baseSpeed * throttle.value);
+                        
+                        // Speed limit
+                        if (beeVelocity.length() > maxSpeed) {
+                            beeVelocity.normalize().multiplyScalar(maxSpeed);
+                        }
+                        
+                        camera.position.add(beeVelocity);
+                        beeVelocity.multiplyScalar(0.95); // Drag
+                        
+                        // Keep in bounds
+                        camera.position.y = Math.max(1.5, Math.min(20, camera.position.y));
+                        camera.position.x = Math.max(-25, Math.min(25, camera.position.x));
+                        camera.position.z = Math.max(-25, Math.min(25, camera.position.z));
+                        
+                        altIndicator.innerHTML = `ALT: ${camera.position.y.toFixed(1)} m`;
+                    }
+                    
+                    updateAiming();
+                    renderer.render(scene, camera);
+                }
+                
+                animate();
+                
+                // Handle resize
+                window.addEventListener('resize', () => {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+                
+                // Prevent right-click menu
+                window.addEventListener('contextmenu', e => e.preventDefault());
+                
+            } catch (error) {
+                console.error('Game error:', error);
+                document.getElementById('loading').style.display = 'none';
+                const errorDiv = document.getElementById('error-message');
+                errorDiv.style.display = 'block';
+                errorDiv.innerHTML = `Failed to start game: ${error.message}<br>Please refresh the page.`;
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🦅 Eagle Surf | Fly the Wave</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', 'Arial', sans-serif; background: #0a2a4a; }
+    canvas { display: block; }
+    #overlay {
+        position: absolute; inset: 0; background: rgba(0, 20, 40, 0.92);
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        z-index: 100; text-align: center; color: white; padding: 20px;
+    }
+    #overlay.hidden { display: none; }
+    #overlay h1 {
+        font-size: 64px;
+        background: linear-gradient(180deg, #fff, #7ec8e0, #3a6ea5);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+        letter-spacing: 4px; margin-bottom: 10px;
+    }
+    #overlay .sub { font-size: 20px; color: #a8d8f0; margin-bottom: 30px; letter-spacing: 2px; }
+    #overlay .controls {
+        background: rgba(255,255,255,0.08); border: 1px solid rgba(126,200,224,0.3);
+        border-radius: 16px; padding: 20px 30px; margin-bottom: 30px;
+        font-size: 16px; line-height: 2; color: #cce8f5;
+    }
+    #overlay .controls kbd {
+        background: #1a4a72; padding: 3px 10px; border-radius: 6px;
+        border: 1px solid #4a8ab5; color: #7ec8e0; font-family: monospace; font-weight: bold;
+    }
+    #overlay button {
+        padding: 16px 60px; font-size: 22px; font-family: inherit; font-weight: bold;
+        letter-spacing: 3px; background: linear-gradient(135deg, #7ec8e0, #3a6ea5);
+        color: #001a2e; border: none; border-radius: 50px; cursor: pointer;
+    }
+    #overlay button:hover { transform: scale(1.05); }
+    #hud { position: absolute; top: 20px; left: 20px; color: white; z-index: 10; pointer-events: none; }
+    #hud .score { font-size: 32px; font-weight: bold; color: #ffe066; }
+    #hud .sub-stat { font-size: 15px; color: #a8d8f0; margin-top: 5px; }
+    #best-score { position: absolute; top: 20px; right: 20px; color: #a8d8f0; font-size: 16px; text-align: right; z-index: 10; pointer-events: none; }
+    #best-score .val { color: #ffe066; font-size: 22px; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div id="hud">
+    <div class="score" id="score-display">0</div>
+    <div class="sub-stat" id="speed-display">SPEED 1.0x</div>
+</div>
+<div id="best-score">BEST<br><span class="val" id="best-display">0</span></div>
+
+<div id="overlay">
+    <h1>🦅 EAGLE SURF</h1>
+    <div class="sub">Ride the endless waves of the Pacific</div>
+    <div class="controls">
+        <kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd> — Steer<br>
+        <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>W</kbd> <kbd>S</kbd> — Speed<br>
+        <kbd>SPACE</kbd> — Soar over obstacles<br>
+        Avoid islands, rocks & logs. Collect fish! 🐟
+    </div>
+    <button id="start-btn">TAKE FLIGHT</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+"use strict";
+
+// ==================== CANVAS ====================
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d', { alpha: false });
+let W = 0, H = 0, DPR = 1;
+let skyCanvas = null, oceanCanvas = null;
+
+function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    buildStaticLayers();
+}
+window.addEventListener('resize', resize);
+
+// ==================== PRECOMPUTED LAYERS ====================
+function buildStaticLayers() {
+    skyCanvas = document.createElement('canvas');
+    skyCanvas.width = W;
+    skyCanvas.height = H;
+    const s = skyCanvas.getContext('2d');
+
+    const skyGrad = s.createLinearGradient(0, 0, 0, H * 0.55);
+    skyGrad.addColorStop(0, '#0a2a4a');
+    skyGrad.addColorStop(0.5, '#1a6d8c');
+    skyGrad.addColorStop(1, '#4aa8c5');
+    s.fillStyle = skyGrad;
+    s.fillRect(0, 0, W, H * 0.55);
+
+    const sunX = W * 0.72, sunY = H * 0.18;
+    const sunGrad = s.createRadialGradient(sunX, sunY, 0, sunX, sunY, H * 0.35);
+    sunGrad.addColorStop(0, 'rgba(255, 240, 200, 0.9)');
+    sunGrad.addColorStop(0.3, 'rgba(255, 200, 100, 0.35)');
+    sunGrad.addColorStop(1, 'rgba(255, 200, 100, 0)');
+    s.fillStyle = sunGrad;
+    s.fillRect(0, 0, W, H * 0.55);
+
+    s.globalAlpha = 0.25;
+    s.fillStyle = '#e8f4ff';
+    drawCloud(s, W * 0.15, H * 0.14, 1.2);
+    drawCloud(s, W * 0.85, H * 0.10, 0.9);
+    drawCloud(s, W * 0.5, H * 0.06, 1.5);
+    s.globalAlpha = 1;
+
+    oceanCanvas = document.createElement('canvas');
+    oceanCanvas.width = W;
+    oceanCanvas.height = H;
+    const o = oceanCanvas.getContext('2d');
+    const horizonY = H * 0.28;
+    const oceanGrad = o.createLinearGradient(0, horizonY, 0, H);
+    oceanGrad.addColorStop(0, '#1a6d8c');
+    oceanGrad.addColorStop(0.35, '#0f4b6e');
+    oceanGrad.addColorStop(0.7, '#0a3550');
+    oceanGrad.addColorStop(1, '#062538');
+    o.fillStyle = oceanGrad;
+    o.fillRect(0, horizonY, W, H - horizonY);
+
+    o.fillStyle = 'rgba(126, 200, 224, 0.15)';
+    o.fillRect(0, horizonY - 2, W, 4);
+
+    const refGrad = o.createLinearGradient(W * 0.72, horizonY, W * 0.72, H);
+    refGrad.addColorStop(0, 'rgba(255, 220, 150, 0.35)');
+    refGrad.addColorStop(0.6, 'rgba(255, 200, 100, 0.08)');
+    refGrad.addColorStop(1, 'rgba(255, 200, 100, 0)');
+    o.fillStyle = refGrad;
+    o.beginPath();
+    o.moveTo(W * 0.72 - 20, horizonY);
+    o.lineTo(W * 0.72 + 20, horizonY);
+    o.lineTo(W * 0.72 + 180, H);
+    o.lineTo(W * 0.72 - 180, H);
+    o.closePath();
+    o.fill();
+}
+
+function drawCloud(c, x, y, scale) {
+    c.beginPath();
+    c.ellipse(x, y, 90 * scale, 22 * scale, 0, 0, Math.PI * 2);
+    c.ellipse(x - 40 * scale, y + 6 * scale, 55 * scale, 16 * scale, 0, 0, Math.PI * 2);
+    c.ellipse(x + 50 * scale, y + 5 * scale, 60 * scale, 18 * scale, 0, 0, Math.PI * 2);
+    c.fill();
+}
+
+// ==================== AUDIO ====================
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function tone(freq, dur, type = 'sine', vol = 0.06, slide = 0) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+const SFX = {
+    jump:  () => tone(520, 0.15, 'sine', 0.07, 300),
+    land:  () => tone(180, 0.08, 'sine', 0.04),
+    fish:  () => { tone(700, 0.08, 'square', 0.05); setTimeout(() => tone(950, 0.08, 'square', 0.05), 60); },
+    crash: () => { tone(200, 0.25, 'sawtooth', 0.1, -150); tone(90, 0.35, 'square', 0.08); },
+};
+
+// ==================== STATE ====================
+const STATE = { MENU: 0, PLAYING: 1, GAMEOVER: 2 };
+let gameState = STATE.MENU;
+
+let score = 0;
+let bestScore = parseInt(localStorage.getItem('eagleSurfBest') || '0', 10);
+let speed = 1;
+const BASE_SPEED = 350;
+let distance = 0;
+let time = 0;
+
+const player = {
+    lateralX: 0.5,
+    height: 0,
+    vHeight: 0,
+    onWave: true,
+    tilt: 0,
+    flapPhase: 0,
+    invuln: 0,
+    alive: true,
+};
+
+let obstacles = [];
+let collectibles = [];
+let particles = [];
+let floats = [];
+
+// ==================== INPUT ====================
+const keys = {};
+document.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'Space') {
+        e.preventDefault();
+        if (gameState === STATE.PLAYING) tryJump();
+    }
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+
+function tryJump() {
+    if (!player.alive) return;
+    if (player.height <= 2 && player.vHeight <= 0) {
+        player.vHeight = 620;
+        player.onWave = false;
+        SFX.jump();
+    }
+}
+
+// ==================== SPAWNING ====================
+let spawnTimer = 0;
+const SPAWN_INTERVAL = 0.85;
+
+function spawnObstacle() {
+    const lane = Math.floor(Math.random() * 5);
+    const roll = Math.random();
+    let type, w, h;
+    if (roll < 0.55) { type='rock'; w=55; h=40; }
+    else if (roll < 0.75) { type='island'; w=90; h=60; }
+    else { type='log'; w=80; h=30; }
+
+    obstacles.push({
+        lane,
+        progress: 0,
+        x: Math.random(),
+        type, w, h,
+        passed: false,
+        wobble: Math.random() * Math.PI * 2,
+    });
+}
+
+function spawnFish() {
+    collectibles.push({
+        lane: Math.floor(Math.random() * 5),
+        progress: 0,
+        x: 0.2 + Math.random() * 0.6,
+        wobble: Math.random() * Math.PI * 2,
+        collected: false,
+    });
+}
+
+// ==================== FX ====================
+function addSplash(x, y, color) {
+    for (let i = 0; i < 10; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = 40 + Math.random() * 90;
+        particles.push({
+            x, y,
+            vx: Math.cos(a) * s,
+            vy: Math.sin(a) * s - 40,
+            life: 0.5 + Math.random() * 0.3,
+            maxLife: 0.8,
+            color: color || '#7ec8e0',
+            size: 2 + Math.random() * 4,
+        });
+    }
+}
+
+function addFloat(text, x, y, color) {
+    floats.push({ text, x, y, vy: -60, life: 1, color: color || '#ffe066' });
+}
+
+// ==================== PROJECTION ====================
+let _horizonY = 0, _spreadNear = 0, _spreadFar = 0, _halfW = 0;
+function updateProjectionConstants() {
+    _horizonY = H * 0.28;
+    _spreadNear = W * 0.7;
+    _spreadFar = W * 0.18;
+    _halfW = W * 0.5;
+}
+
+const PLAYER_ROW_Y_FRAC = 0.85; // screen Y fraction at progress = 1.0
+const REMOVE_PROGRESS = 1.5;    // objects removed only after flying well past
+
+function projectEntity(lane, progress, xNorm, out) {
+    const laneDepth = (lane + 0.5) / 5;
+    const farRowY = _horizonY + (1 - laneDepth) * (H * 0.08);
+    const nearRowY = H * PLAYER_ROW_Y_FRAC - (1 - laneDepth) * (H * 0.14);
+    const t = progress;
+    out.y = farRowY + (nearRowY - farRowY) * t;
+    const spread = _spreadFar + (_spreadNear - _spreadFar) * t;
+    out.x = _halfW + (xNorm - 0.5) * spread;
+    out.scale = 0.35 + t * 0.9;
+    out.alpha = progress < 0.2 ? progress / 0.2 : 1;
+    return out;
+}
+
+// ==================== PLAYER SCREEN POS ====================
+let _playerScreen = { x: 0, y: 0 };
+function getPlayerScreenPos() {
+    const baseY = H * PLAYER_ROW_Y_FRAC - player.height * 0.9;
+    _playerScreen.x = _halfW + (player.lateralX - 0.5) * W * 0.55;
+    _playerScreen.y = baseY;
+    return _playerScreen;
+}
+
+// ==================== EAGLE HITBOX (in world/screen units) ====================
+// These are the eagle's "touchable" bounds for collision. Excluding wings (too generous).
+const EAGLE_HIT_RX = 24;  // half-width in screen px
+const EAGLE_HIT_RY = 40;  // half-height in screen px
+
+// ==================== UPDATE ====================
+let lastTime = 0;
+let hudAccum = 0;
+
+function update(dt) {
+    if (gameState !== STATE.PLAYING) return;
+    time += dt;
+
+    distance += BASE_SPEED * speed * dt;
+    score = (distance / 10) | 0;
+
+    let steer = 0;
+    if (keys['ArrowLeft'] || keys['KeyA']) steer -= 1;
+    if (keys['ArrowRight'] || keys['KeyD']) steer += 1;
+    player.lateralX += steer * dt * 0.9;
+    if (player.lateralX < 0.06) player.lateralX = 0.06;
+    else if (player.lateralX > 0.94) player.lateralX = 0.94;
+
+    const targetTilt = steer * 0.5;
+    player.tilt += (targetTilt - player.tilt) * Math.min(1, dt * 8);
+
+    player.flapPhase += dt * 6;
+
+    if (!player.onWave) {
+        player.vHeight -= 1800 * dt;
+        player.height += player.vHeight * dt;
+        if (player.height <= 0) {
+            player.height = 0;
+            player.vHeight = 0;
+            player.onWave = true;
+            SFX.land();
+            const p = getPlayerScreenPos();
+            addSplash(p.x, p.y, '#a8d8f0');
+        }
+    }
+
+    let targetBoost = 1;
+    if (keys['ArrowUp'] || keys['KeyW']) targetBoost = 1.6;
+    else if (keys['ArrowDown'] || keys['KeyS']) targetBoost = 0.55;
+    speed += (targetBoost - speed) * Math.min(1, dt * 2.5);
+    const worldSpeed = BASE_SPEED * speed;
+    const moveAmount = (worldSpeed / (H * 1.4)) * dt;
+
+    // Move obstacles
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        const o = obstacles[i];
+        o.progress += moveAmount;
+        o.wobble += dt * 2;
+        if (o.progress > REMOVE_PROGRESS) obstacles.splice(i, 1);
+    }
+    // Move collectibles
+    for (let i = collectibles.length - 1; i >= 0; i--) {
+        const c = collectibles[i];
+        c.progress += moveAmount;
+        c.wobble += dt * 3;
+        if (c.progress > REMOVE_PROGRESS) collectibles.splice(i, 1);
+    }
+
+    // ==================== COLLISION: OBSTACLES (crash) ====================
+    const pScreen = getPlayerScreenPos();
+    // Eagle's vertical bob offset — match the visual rendering exactly:
+    const eagleBob = Math.sin(time * 3) * 3;
+    const eagleCX = pScreen.x;
+    const eagleCY = pScreen.y + eagleBob;
+
+    // Skip collision detection during invulnerability (post-crash grace).
+    if (player.invuln <= 0 && player.alive) {
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            const o = obstacles[i];
+            if (o.passed) continue;
+            // Only test obstacles that are actually near the player's progress
+            // to save CPU — anything far away cannot be touching the eagle.
+            if (o.progress < 0.85 || o.progress > 1.15) continue;
+
+            const oScreen = projectEntity(o.lane, o.progress, o.x, _proj);
+
+            // Obstacle visual half-extents in pixels, based on scale
+            let obsRX, obsRY;
+            if (o.type === 'island') { obsRX = 48 * oScreen.scale; obsRY = 38 * oScreen.scale; }
+            else if (o.type === 'rock')  { obsRX = 30 * oScreen.scale; obsRY = 24 * oScreen.scale; }
+            else                         { obsRX = 42 * oScreen.scale; obsRY = 16 * oScreen.scale; }
+
+            const dx = Math.abs(oScreen.x - eagleCX);
+            const dy = Math.abs(oScreen.y - eagleCY);
+
+            if (dx < EAGLE_HIT_RX + obsRX && dy < EAGLE_HIT_RY + obsRY) {
+                // Only crash if not jumping above it
+                if (player.height > o.h + 20) continue;
+
+                o.passed = true;
+                player.invuln = 1.5;
+                player.alive = false;
+                SFX.crash();
+                addSplash(pScreen.x, pScreen.y, '#ff6a6a');
+                addFloat('CRASH!', pScreen.x, pScreen.y - 40, '#ff5555');
+                setTimeout(() => { if (gameState === STATE.PLAYING) endGame(); }, 350);
+                break;
+            }
+        }
+    }
+
+    // ==================== COLLECTION: FISH (touch-based) ====================
+    // Fish are collected whenever ANY part of the fish touches the eagle's hitbox.
+    // We test EVERY fish, every frame — no narrow progress window.
+    // Once collected, the fish is immediately removed so it can't be collected twice.
+    for (let i = collectibles.length - 1; i >= 0; i--) {
+        const c = collectibles[i];
+        if (c.collected) continue;
+
+        const cScreen = projectEntity(c.lane, c.progress, c.x, _proj);
+
+        // Fish's visual half-extents (the fish body is around 18*s wide, 9*s tall)
+        const fishRX = 22 * cScreen.scale;
+        const fishRY = 12 * cScreen.scale;
+        // Fish is drawn 15*scale above its projected point (see drawFishShape caller)
+        const fishY = cScreen.y - 15 * cScreen.scale;
+
+        const dx = Math.abs(cScreen.x - eagleCX);
+        const dy = Math.abs(fishY - eagleCY);
+
+        if (dx < EAGLE_HIT_RX + fishRX && dy < EAGLE_HIT_RY + fishRY) {
+            c.collected = true;
+            score += 50;
+            distance += 500;
+            SFX.fish();
+            addFloat('+50 🐟', pScreen.x, pScreen.y - 40, '#7ec8e0');
+            addSplash(cScreen.x, fishY, '#7ec8e0');
+            collectibles.splice(i, 1);
+        }
+    }
+
+    // Spawner
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+        spawnTimer = SPAWN_INTERVAL / Math.min(speed, 2);
+        spawnObstacle();
+        if (Math.random() < 0.35) spawnFish();
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 400 * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floats.length - 1; i >= 0; i--) {
+        const f = floats[i];
+        f.y += f.vy * dt;
+        f.life -= dt;
+        if (f.life <= 0) floats.splice(i, 1);
+    }
+
+    hudAccum += dt;
+    if (hudAccum > 0.1) {
+        hudAccum = 0;
+        document.getElementById('score-display').textContent = score;
+        document.getElementById('speed-display').textContent = 'SPEED ' + speed.toFixed(1) + 'x';
+    }
+}
+
+// ==================== RENDER ====================
+const _proj = { x: 0, y: 0, scale: 0, alpha: 1 };
+
+function drawOceanWaves() {
+    const horizonY = _horizonY;
+    const bottomY = H;
+    const t = time;
+    const numRows = 18;
+    ctx.strokeStyle = 'rgba(150, 220, 255, 0.1)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 1; i < numRows; i++) {
+        const p = i / numRows;
+        const y = horizonY + (bottomY - horizonY) * Math.pow(p, 1.7);
+        const amp = 2 + p * 10;
+        const freq = 0.012;
+        const phase = t * 1.4 + i * 0.3;
+        for (let x = 0; x <= W; x += 20) {
+            const wy = y + Math.sin(x * freq + phase) * amp;
+            if (x === 0) ctx.moveTo(x, wy);
+            else ctx.lineTo(x, wy);
+        }
+    }
+    ctx.stroke();
+}
+
+function drawObstacleShape(type, x, y, s, wobble) {
+    if (type === 'island') {
+        const w = 90 * s, h = 60 * s;
+        ctx.fillStyle = '#e8d8a8';
+        ctx.beginPath();
+        ctx.ellipse(x, y, w * 0.55, h * 0.35, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#2d7a3e';
+        ctx.beginPath();
+        ctx.ellipse(x - w * 0.1, y - h * 0.15, w * 0.4, h * 0.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#3a9a4e';
+        ctx.beginPath();
+        ctx.ellipse(x + w * 0.15, y - h * 0.25, w * 0.3, h * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#6b4423';
+        ctx.lineWidth = Math.max(1, 3 * s);
+        ctx.beginPath();
+        ctx.moveTo(x + w * 0.05, y - h * 0.2);
+        ctx.lineTo(x + w * 0.1, y - h * 0.9);
+        ctx.stroke();
+        ctx.fillStyle = '#2d7a3e';
+        for (let i = 0; i < 4; i++) {
+            const a = (i / 4) * Math.PI * 2 + wobble * 0.1;
+            ctx.beginPath();
+            ctx.ellipse(x + w * 0.1 + Math.cos(a) * w * 0.15, y - h * 0.9 + Math.sin(a) * h * 0.1, w * 0.2, h * 0.08, a, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    } else if (type === 'rock') {
+        ctx.fillStyle = '#5a5a6a';
+        ctx.beginPath();
+        ctx.moveTo(x - 25 * s, y + 15 * s);
+        ctx.lineTo(x - 30 * s, y - 5 * s);
+        ctx.lineTo(x - 10 * s, y - 25 * s);
+        ctx.lineTo(x + 15 * s, y - 20 * s);
+        ctx.lineTo(x + 28 * s, y - 2 * s);
+        ctx.lineTo(x + 20 * s, y + 18 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#7a7a8a';
+        ctx.beginPath();
+        ctx.moveTo(x - 10 * s, y - 25 * s);
+        ctx.lineTo(x + 15 * s, y - 20 * s);
+        ctx.lineTo(x + 5 * s, y - 8 * s);
+        ctx.closePath();
+        ctx.fill();
+    } else {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(-0.15 + Math.sin(wobble) * 0.05);
+        ctx.fillStyle = '#8b5a2b';
+        ctx.beginPath();
+        ctx.roundRect(-40 * s, -12 * s, 80 * s, 24 * s, 10 * s);
+        ctx.fill();
+        ctx.fillStyle = '#a0703a';
+        ctx.beginPath();
+        ctx.roundRect(-35 * s, -8 * s, 70 * s, 6 * s, 3 * s);
+        ctx.fill();
+        ctx.fillStyle = '#6b4423';
+        ctx.beginPath();
+        ctx.ellipse(-40 * s, 0, 6 * s, 12 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+function drawFishShape(x, y, s, wobble) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(wobble) * 0.2);
+    ctx.fillStyle = '#4aa8c5';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 18 * s, 9 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-16 * s, 0);
+    ctx.lineTo(-26 * s, -8 * s);
+    ctx.lineTo(-26 * s, 8 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(8 * s, -2 * s, 3 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(9 * s, -2 * s, 1.5 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+}
+
+function drawEagle(t) {
+    const p = getPlayerScreenPos();
+    const bob = Math.sin(t * 3) * 3;
+    const bank = player.tilt * 0.5;
+
+    ctx.save();
+    ctx.translate(p.x, p.y + bob);
+    ctx.rotate(bank);
+
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(0, 45, 32, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    const flap = Math.sin(player.flapPhase) * 0.4;
+
+    // Left wing
+    ctx.save();
+    ctx.translate(-14, -4);
+    ctx.rotate(flap * 0.6);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-30, -18 + flap * 10, -55, -6 + flap * 8);
+    ctx.quadraticCurveTo(-50, 6 + flap * 6, -35, 10);
+    ctx.quadraticCurveTo(-20, 8, -8, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Right wing
+    ctx.save();
+    ctx.translate(14, -4);
+    ctx.rotate(-flap * 0.6);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(30, -18 + flap * 10, 55, -6 + flap * 8);
+    ctx.quadraticCurveTo(50, 6 + flap * 6, 35, 10);
+    ctx.quadraticCurveTo(20, 8, 8, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Body
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#c0c8d0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 16, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Head
+    ctx.beginPath();
+    ctx.arc(0, -24, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Beak
+    ctx.fillStyle = '#ffb300';
+    ctx.beginPath();
+    ctx.moveTo(-3, -22);
+    ctx.lineTo(0, -16);
+    ctx.lineTo(3, -22);
+    ctx.closePath();
+    ctx.fill();
+
+    // Eyes
+    ctx.fillStyle = '#ffcc33';
+    ctx.beginPath();
+    ctx.arc(-4, -28, 2, 0, Math.PI * 2);
+    ctx.arc(4, -28, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.beginPath();
+    ctx.arc(-4, -28, 1, 0, Math.PI * 2);
+    ctx.arc(4, -28, 1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tail
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#c0c8d0';
+    ctx.beginPath();
+    ctx.moveTo(-8, 22);
+    ctx.lineTo(-14, 34);
+    ctx.lineTo(-4, 30);
+    ctx.lineTo(0, 36);
+    ctx.lineTo(4, 30);
+    ctx.lineTo(14, 34);
+    ctx.lineTo(8, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+
+    if (player.invuln > 0 && Math.floor(player.invuln * 10) % 2 === 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.4;
+        ctx.fillStyle = '#ff0000';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+function render() {
+    ctx.drawImage(skyCanvas, 0, 0);
+    ctx.drawImage(oceanCanvas, 0, 0);
+    drawOceanWaves();
+
+    const drawOrder = [];
+    for (let i = 0; i < obstacles.length; i++) drawOrder.push({ kind: 0, ref: obstacles[i], lane: obstacles[i].lane });
+    for (let i = 0; i < collectibles.length; i++) drawOrder.push({ kind: 1, ref: collectibles[i], lane: collectibles[i].lane });
+    drawOrder.sort((a, b) => a.lane - b.lane);
+
+    for (let i = 0; i < drawOrder.length; i++) {
+        const item = drawOrder[i];
+        const ref = item.ref;
+        projectEntity(item.lane, ref.progress, ref.x, _proj);
+        ctx.globalAlpha = _proj.alpha;
+        if (item.kind === 0) {
+            drawObstacleShape(ref.type, _proj.x, _proj.y, _proj.scale, ref.wobble);
+        } else {
+            drawFishShape(_proj.x, _proj.y - 15 * _proj.scale, _proj.scale, ref.wobble);
+        }
+    }
+    ctx.globalAlpha = 1;
+
+    if (gameState === STATE.PLAYING || gameState === STATE.MENU) {
+        drawEagle(time);
+    }
+
+    for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const a = p.life / p.maxLife;
+        ctx.globalAlpha = a;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * a, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (floats.length) {
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 20px "Segoe UI", sans-serif';
+        for (let i = 0; i < floats.length; i++) {
+            const f = floats[i];
+            ctx.globalAlpha = Math.min(1, f.life * 2);
+            ctx.fillStyle = f.color;
+            ctx.fillText(f.text, f.x, f.y);
+        }
+        ctx.globalAlpha = 1;
+        ctx.textAlign = 'left';
+    }
+}
+
+// ==================== FLOW ====================
+function startGame() {
+    gameState = STATE.PLAYING;
+    score = 0;
+    speed = 1;
+    distance = 0;
+    time = 0;
+    obstacles = [];
+    collectibles = [];
+    particles = [];
+    floats = [];
+    spawnTimer = 0;
+
+    player.lateralX = 0.5;
+    player.height = 0;
+    player.vHeight = 0;
+    player.onWave = true;
+    player.alive = true;
+    player.invuln = 0;
+    player.tilt = 0;
+    player.flapPhase = 0;
+
+    document.getElementById('overlay').classList.add('hidden');
+    document.getElementById('score-display').textContent = '0';
+    document.getElementById('speed-display').textContent = 'SPEED 1.0x';
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function endGame() {
+    gameState = STATE.GAMEOVER;
+    player.alive = false;
+    if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem('eagleSurfBest', String(bestScore));
+    }
+    document.getElementById('best-display').textContent = bestScore;
+
+    const overlay = document.getElementById('overlay');
+    overlay.classList.remove('hidden');
+    overlay.innerHTML = `
+        <h1 style="background: linear-gradient(180deg,#fff,#ff8080,#a53a3a); -webkit-background-clip:text; background-clip:text; color:transparent;">WRECKED!</h1>
+        <div class="sub">The wave got the better of you</div>
+        <div style="font-size:48px;color:#ffe066;font-weight:bold;margin:20px 0;">${score}</div>
+        <div style="color:#a8d8f0;margin-bottom:20px;">BEST: ${bestScore}</div>
+        <button id="restart-btn">SURF AGAIN</button>
+    `;
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+}
+
+// ==================== LOOP ====================
+function loop(now) {
+    if (!lastTime) lastTime = now;
+    let dt = (now - lastTime) / 1000;
+    lastTime = now;
+    if (dt > 0.05) dt = 0.05;
+
+    updateProjectionConstants();
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+}
+
+resize();
+lastTime = performance.now();
+document.getElementById('best-display').textContent = bestScore;
+document.getElementById('start-btn').addEventListener('click', startGame);
+
+requestAnimationFrame(loop);
+
+window.addEventListener('keydown', e => {
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+}, { passive: false });
+
+</script>
+</body>
+</html>

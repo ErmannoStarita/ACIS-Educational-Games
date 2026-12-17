@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>2D open ocean · EAT & GROW | fish ecosystem</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: linear-gradient(145deg, #02111f 0%, #052c3f 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Courier New', 'Segoe UI', monospace;
+            padding: 20px;
+        }
+        .game-wrapper {
+            background: rgba(2, 30, 40, 0.85);
+            border-radius: 48px;
+            padding: 20px;
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255,255,255,0.1);
+            backdrop-filter: blur(2px);
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 28px;
+            box-shadow: 0 0 0 3px #7bc4d4, 0 18px 32px rgba(0,0,0,0.4);
+            cursor: none;
+        }
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 18px;
+            gap: 12px;
+            flex-wrap: wrap;
+            color: #dcf5ff;
+            font-weight: bold;
+            font-size: 1.2rem;
+            text-shadow: 2px 2px 0 #043546;
+            background: #073a4e70;
+            padding: 8px 20px;
+            border-radius: 60px;
+            backdrop-filter: blur(4px);
+        }
+        .stats {
+            display: flex;
+            gap: 18px;
+            background: #0a3344;
+            padding: 6px 18px;
+            border-radius: 40px;
+            box-shadow: inset 0 1px 3px #2e7a96, 0 4px 8px rgba(0,0,0,0.3);
+        }
+        .stats span {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #104c64;
+            padding: 5px 18px;
+            border-radius: 32px;
+            border-left: 2px solid #9ee2ff;
+            box-shadow: 0 2px 6px #00000040;
+        }
+        .hint {
+            background: #0e4057;
+            padding: 6px 20px;
+            border-radius: 40px;
+            letter-spacing: 0.5px;
+            font-weight: bold;
+            backdrop-filter: blur(2px);
+            box-shadow: inset 0 0 8px #84cbe6, 0 2px 4px black;
+        }
+        button {
+            background: #ffddb0;
+            border: none;
+            border-radius: 60px;
+            padding: 7px 24px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: #022f3f;
+            font-family: monospace;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 4px 0 #9b6e42;
+            transform: translateY(-2px);
+        }
+        button:hover {
+            background: #fff0cf;
+            transform: translateY(-3px);
+            box-shadow: 0 5px 0 #9b6e42;
+        }
+        button:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #9b6e42;
+        }
+        @media (max-width: 1050px) {
+            .status-bar { font-size: 1rem; gap: 8px; }
+            .stats span { padding: 4px 12px; }
+            .hint { font-size: 0.8rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-wrapper">
+    <canvas id="gameCanvas" width="1000" height="550"></canvas>
+    <div class="status-bar">
+        <div class="stats">
+            <span>🌿 <span id="seaweedCount">0</span></span>
+            <span>⚡ <span id="speedMult">1.0</span>x</span>
+            <span>🐟 <span id="fishSize">1.0</span>x</span>
+            <span>🎨 <span id="fishColorPreview">🐠</span></span>
+        </div>
+        <div class="hint">⬆️⬇️⬅️➡️  •  [C] cave  •  [R] reef  •  🐠 eat smaller = GROW!</div>
+        <button id="resetBtn">🌊 NEW VOYAGE</button>
+    </div>
+</div>
+
+<script>
+(function(){
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // ---- WORLD: massive seamless ocean ----
+    const WORLD_W = 3500;
+    const WORLD_H = 1600;
+    
+    // ---- camera ----
+    let camera = { x: 0, y: 0 };
+    
+    // ========== PLAYER FISH (grows by eating) ==========
+    let player = {
+        x: 1750,
+        y: 800,
+        vx: 0,
+        vy: 0,
+        baseRadius: 18,      // base size at scale 1.0
+        sizeScale: 1.0,      // grows when eating small fish (max 2.5)
+        color: '#FFD966',
+        finAnim: 0,
+        invincibleTimer: 0,
+        seaweed: 0,
+        direction: 1,
+        trail: []
+    };
+    
+    // get actual radius (visual and collision)
+    function getPlayerRadius() {
+        return player.baseRadius * player.sizeScale;
+    }
+    
+    // ---- upgrades (cave shop) ----
+    let speedMultiplier = 1.0;      // max 2.2
+    let doubleSeaweed = false;
+    
+    // ---- customization (coral reef) ----
+    const FISH_PALETTE = ['#FFD966', '#F78E69', '#6EC8C6', '#FFB7B2', '#C77DFF', '#7ED957'];
+    const COLOR_NAMES = ['🌞 Gold', '🍊 Coral', '💎 Teal', '🌸 Salmon', '💜 Lavender', '🍀 Lime'];
+    let currentColorIdx = 0;
+    
+    // ========== OTHER FISH (ecosystem: bigger ones eat you, you eat smaller ones) ==========
+    let otherFish = [];
+    
+    // Fish types: size category determines who eats whom
+    // SMALL (radius 12-16) -> player can eat them to grow
+    // MEDIUM (radius 22-30) -> dangerous, eats player if player smaller, but player can eat them when big enough (sizeScale > 1.6)
+    // LARGE (radius 35-48) -> apex predators, will eat player unless player is huge (sizeScale > 2.2)
+    class WildFish {
+        constructor(x, y, type) {
+            this.x = x;
+            this.y = y;
+            this.vx = (Math.random() - 0.5) * 1.2;
+            this.vy = (Math.random() - 0.5) * 1.2;
+            this.type = type; // 'small', 'medium', 'large'
+            this.radius = this.getRadiusByType();
+            this.color = this.getColorByType();
+            this.direction = Math.random() > 0.5 ? 1 : -1;
+            this.wanderAngle = Math.random() * Math.PI * 2;
+            this.finAnim = Math.random() * Math.PI * 2;
+        }
+        
+        getRadiusByType() {
+            if(this.type === 'small') return 11 + Math.random() * 5;
+            if(this.type === 'medium') return 22 + Math.random() * 9;
+            return 34 + Math.random() * 14; // large
+        }
+        
+        getColorByType() {
+            if(this.type === 'small') return ['#A8D5BA', '#8FC7A8', '#B8E0C2'][Math.floor(Math.random()*3)];
+            if(this.type === 'medium') return ['#E89F6A', '#E58C5A', '#DC7F4A'][Math.floor(Math.random()*3)];
+            return ['#5D6D7E', '#4A5A6A', '#6C7A89', '#A55D5D'][Math.floor(Math.random()*4)];
+        }
+        
+        update() {
+            // simple wander AI
+            this.wanderAngle += (Math.random() - 0.5) * 0.3;
+            let speed = this.type === 'small' ? 0.9 : (this.type === 'medium' ? 0.7 : 0.55);
+            this.vx += Math.cos(this.wanderAngle) * 0.08;
+            this.vy += Math.sin(this.wanderAngle) * 0.08;
+            let maxSp = speed;
+            let spd = Math.hypot(this.vx, this.vy);
+            if(spd > maxSp) {
+                this.vx = (this.vx / spd) * maxSp;
+                this.vy = (this.vy / spd) * maxSp;
+            }
+            this.x += this.vx;
+            this.y += this.vy;
+            // boundary wrap (seamless ocean)
+            if(this.x < 0) this.x = WORLD_W;
+            if(this.x > WORLD_W) this.x = 0;
+            if(this.y < 0) this.y = WORLD_H;
+            if(this.y > WORLD_H) this.y = 0;
+            
+            if(this.vx > 0) this.direction = 1;
+            else if(this.vx < 0) this.direction = -1;
+            this.finAnim = (this.finAnim + 0.08) % (Math.PI * 2);
+        }
+        
+        draw(ctx, cameraX, cameraY) {
+            let sx = this.x - cameraX;
+            let sy = this.y - cameraY;
+            if(sx < -100 || sx > canvas.width+100 || sy < -100 || sy > canvas.height+100) return;
+            ctx.save();
+            ctx.translate(sx, sy);
+            if(this.direction === -1) ctx.scale(-1, 1);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, this.radius * 0.9, this.radius * 0.7, 0, 0, Math.PI*2);
+            ctx.fillStyle = this.color;
+            ctx.shadowBlur = 8;
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(this.radius * 0.4, -this.radius * 0.2, this.radius * 0.18, 0, 2*Math.PI);
+            ctx.fillStyle = 'white';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(this.radius * 0.45, -this.radius * 0.25, this.radius * 0.09, 0, 2*Math.PI);
+            ctx.fillStyle = '#0a0a1a';
+            ctx.fill();
+            // fin
+            let wing = Math.sin(this.finAnim) * (this.radius * 0.25);
+            ctx.beginPath();
+            ctx.moveTo(-this.radius * 0.6, -this.radius * 0.2);
+            ctx.lineTo(-this.radius * 1.1, -this.radius * 0.4 + wing);
+            ctx.lineTo(-this.radius * 0.6, this.radius * 0.1);
+            ctx.fillStyle = this.type === 'large' ? '#4A3A3A' : '#B76E3E';
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+    
+    // ---- dynamic objects (seaweed + trash) ----
+    let seaweeds = [];
+    let trashItems = [];
+    const MIN_SEAWEED = 48;
+    const MIN_TRASH = 30;
+    
+    // ---- special interactive zones ----
+    const CAVE_ZONE = { x: 280, y: 240, w: 210, h: 150 };
+    const REEF_ZONE = { x: 2850, y: 1050, w: 280, h: 170 };
+    
+    // ---- UI messaging ----
+    let activeMessage = { text: '', timer: 0, isCave: true };
+    
+    // ========== spawn helpers ==========
+    function spawnSeaweed() {
+        seaweeds.push({
+            x: Math.random() * WORLD_W,
+            y: Math.random() * WORLD_H,
+            height: 22 + Math.random() * 32,
+            phase: Math.random() * Math.PI * 2,
+            swaySpeed: 0.004 + Math.random() * 0.005
+        });
+    }
+    
+    function spawnTrash() {
+        const types = ['bottle', 'can', 'bag', 'cup', 'net'];
+        trashItems.push({
+            x: Math.random() * WORLD_W,
+            y: Math.random() * WORLD_H,
+            type: types[Math.floor(Math.random() * types.length)],
+            scale: 0.65 + Math.random() * 0.9,
+            angle: Math.random() * Math.PI * 2,
+            floatOffset: Math.random() * 100
+        });
+    }
+    
+    function spawnWildFish(amount = 1) {
+        for(let i=0; i<amount; i++) {
+            let r = Math.random();
+            let type;
+            if(r < 0.5) type = 'small';
+            else if(r < 0.75) type = 'medium';
+            else type = 'large';
+            let x = Math.random() * WORLD_W;
+            let y = Math.random() * WORLD_H;
+            otherFish.push(new WildFish(x, y, type));
+        }
+    }
+    
+    function initWorld() {
+        seaweeds = [];
+        trashItems = [];
+        otherFish = [];
+        for(let i=0; i<MIN_SEAWEED; i++) spawnSeaweed();
+        for(let i=0; i<MIN_TRASH; i++) spawnTrash();
+        // spawn 25-30 fish in ecosystem
+        let fishCount = 28 + Math.floor(Math.random() * 8);
+        spawnWildFish(fishCount);
+    }
+    
+    // ---- reset full game ----
+    function resetGame() {
+        player = {
+            x: 1750, y: 800, vx: 0, vy: 0, baseRadius: 18, sizeScale: 1.0,
+            color: FISH_PALETTE[0], finAnim: 0, invincibleTimer: 0,
+            seaweed: 0, direction: 1, trail: []
+        };
+        speedMultiplier = 1.0;
+        doubleSeaweed = false;
+        currentColorIdx = 0;
+        player.color = FISH_PALETTE[0];
+        activeMessage = { text: '', timer: 0, isCave: true };
+        initWorld();
+        camera.x = Math.max(0, Math.min(player.x - canvas.width/2, WORLD_W - canvas.width));
+        camera.y = Math.max(0, Math.min(player.y - canvas.height/2, WORLD_H - canvas.height));
+    }
+    
+    // ---- zone interactions ----
+    function tryCaveShop() {
+        const inCave = (player.x > CAVE_ZONE.x && player.x < CAVE_ZONE.x + CAVE_ZONE.w &&
+                        player.y > CAVE_ZONE.y && player.y < CAVE_ZONE.y + CAVE_ZONE.h);
+        if (!inCave) {
+            activeMessage = { text: '🐚 Get inside the CAVE first!', timer: 85, isCave: true };
+            return;
+        }
+        if (player.seaweed >= 10) {
+            player.seaweed -= 10;
+            if (speedMultiplier < 2.2) {
+                speedMultiplier = Math.min(2.2, speedMultiplier + 0.3);
+                activeMessage = { text: `⚡ SPEED UP!  (${speedMultiplier.toFixed(1)}x)`, timer: 110, isCave: true };
+            } else if (!doubleSeaweed) {
+                doubleSeaweed = true;
+                activeMessage = { text: '🍃 DOUBLE SEAWEED harvest!', timer: 110, isCave: true };
+            } else {
+                player.seaweed += 5;
+                activeMessage = { text: '✨ FULLY UPGRADED +5 gift', timer: 100, isCave: true };
+            }
+        } else {
+            activeMessage = { text: '❌ Need 10 seaweed for upgrade', timer: 90, isCave: true };
+        }
+    }
+    
+    function tryReefCustomize() {
+        const inReef = (player.x > REEF_ZONE.x && player.x < REEF_ZONE.x + REEF_ZONE.w &&
+                        player.y > REEF_ZONE.y && player.y < REEF_ZONE.y + REEF_ZONE.h);
+        if (!inReef) {
+            activeMessage = { text: '🌊 Swim to the CORAL REEF to dye!', timer: 85, isCave: false };
+            return;
+        }
+        currentColorIdx = (currentColorIdx + 1) % FISH_PALETTE.length;
+        player.color = FISH_PALETTE[currentColorIdx];
+        activeMessage = { text: `🎨 ${COLOR_NAMES[currentColorIdx]} style!`, timer: 100, isCave: false };
+    }
+    
+    // ---- input handling ----
+    const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+    window.addEventListener('keydown', (e) => {
+        if (e.key.startsWith('Arrow')) {
+            e.preventDefault();
+            keys[e.key] = true;
+        }
+        if (e.key === 'c' || e.key === 'C') { e.preventDefault(); tryCaveShop(); }
+        if (e.key === 'r' || e.key === 'R') { e.preventDefault(); tryReefCustomize(); }
+    });
+    window.addEventListener('keyup', (e) => {
+        if (e.key.startsWith('Arrow')) keys[e.key] = false;
+    });
+    
+    // ---- movement & physics ----
+    const ACC_FORCE = 0.72;
+    const FRICTION_AIR = 0.89;
+    const BASE_SPEED = 3.7;
+    
+    function updatePlayerMovement() {
+        let ax = 0, ay = 0;
+        if (keys.ArrowUp) ay -= ACC_FORCE;
+        if (keys.ArrowDown) ay += ACC_FORCE;
+        if (keys.ArrowLeft) { ax -= ACC_FORCE; player.direction = -1; }
+        if (keys.ArrowRight) { ax += ACC_FORCE; player.direction = 1; }
+        
+        let maxSpeed = BASE_SPEED * speedMultiplier * (1 / Math.sqrt(player.sizeScale * 0.8 + 0.3));
+        maxSpeed = Math.max(2.2, Math.min(6.5, maxSpeed));
+        player.vx += ax * 0.6;
+        player.vy += ay * 0.6;
+        let spd = Math.hypot(player.vx, player.vy);
+        if (spd > maxSpeed) {
+            player.vx = (player.vx / spd) * maxSpeed;
+            player.vy = (player.vy / spd) * maxSpeed;
+        }
+        player.vx *= FRICTION_AIR;
+        player.vy *= FRICTION_AIR;
+        
+        player.x += player.vx;
+        player.y += player.vy;
+        
+        // world boundaries
+        player.x = Math.min(WORLD_W - getPlayerRadius() - 2, Math.max(getPlayerRadius() + 2, player.x));
+        player.y = Math.min(WORLD_H - getPlayerRadius() - 2, Math.max(getPlayerRadius() + 2, player.y));
+        
+        player.trail.unshift({x: player.x, y: player.y, life: 8});
+        if(player.trail.length > 6) player.trail.pop();
+        player.trail = player.trail.filter(p => p.life > 0);
+        player.finAnim = (player.finAnim + 0.12) % (Math.PI * 2);
+        if (player.invincibleTimer > 0) player.invincibleTimer--;
+    }
+    
+    // ---- EATING MECHANICS: player eats smaller fish, bigger fish eat player ----
+    function updateFishEcosystem() {
+        let playerRad = getPlayerRadius();
+        // iterate other fish
+        for(let i=0; i<otherFish.length; i++) {
+            const f = otherFish[i];
+            const dx = player.x - f.x, dy = player.y - f.y;
+            const dist = Math.hypot(dx, dy);
+            const collisionDist = playerRad + f.radius;
+            
+            if(dist < collisionDist) {
+                // Determine who eats whom
+                let playerEats = false;
+                let fishEatsPlayer = false;
+                
+                if(f.type === 'small') {
+                    // player ALWAYS eats small fish
+                    playerEats = true;
+                } 
+                else if(f.type === 'medium') {
+                    // player can eat medium if sizeScale >= 1.6
+                    if(player.sizeScale >= 1.6) {
+                        playerEats = true;
+                    } else {
+                        fishEatsPlayer = true;
+                    }
+                }
+                else if(f.type === 'large') {
+                    // player can eat large if sizeScale >= 2.2 (very big)
+                    if(player.sizeScale >= 2.2) {
+                        playerEats = true;
+                    } else {
+                        fishEatsPlayer = true;
+                    }
+                }
+                
+                if(playerEats && player.invincibleTimer <= 0) {
+                    // EAT the fish: grow bigger!
+                    let growth = (f.type === 'small') ? 0.08 : (f.type === 'medium' ? 0.15 : 0.22);
+                    player.sizeScale = Math.min(2.8, player.sizeScale + growth);
+                    // also gain a bit of seaweed as nutrient
+                    player.seaweed += (f.type === 'small' ? 1 : (f.type === 'medium' ? 2 : 4));
+                    activeMessage = { text: `🍽️ ate ${f.type} fish! +${Math.floor(growth*100)}% size`, timer: 55, isCave: false };
+                    otherFish.splice(i,1);
+                    i--;
+                    // respawn a fish (maintain ecosystem)
+                    let newType = Math.random() < 0.5 ? 'small' : (Math.random() < 0.6 ? 'medium' : 'large');
+                    let newX = (player.x + (Math.random() - 0.5) * 400 + WORLD_W) % WORLD_W;
+                    let newY = (player.y + (Math.random() - 0.5) * 400 + WORLD_H) % WORLD_H;
+                    otherFish.push(new WildFish(newX, newY, newType));
+                }
+                else if(fishEatsPlayer && player.invincibleTimer <= 0) {
+                    // Player gets bitten: lose size and seaweed, knockback
+                    let shrink = (f.type === 'medium') ? 0.2 : 0.35;
+                    player.sizeScale = Math.max(0.7, player.sizeScale - shrink);
+                    player.seaweed = Math.max(0, player.seaweed - 4);
+                    player.invincibleTimer = 55;
+                    let angle = Math.atan2(dy, dx);
+                    player.vx += Math.cos(angle) * 7;
+                    player.vy += Math.sin(angle) * 7;
+                    activeMessage = { text: `💀 attacked by ${f.type} fish!`, timer: 65, isCave: false };
+                    // knockback doesn't remove fish, just push player away
+                }
+            }
+        }
+        
+        // update AI movement for all wild fish
+        for(let i=0; i<otherFish.length; i++) {
+            otherFish[i].update();
+        }
+        
+        // maintain fish population (between 22 and 38)
+        if(otherFish.length < 22) {
+            let needed = 24 - otherFish.length;
+            for(let i=0; i<needed; i++) {
+                let r = Math.random();
+                let type = r < 0.5 ? 'small' : (r < 0.75 ? 'medium' : 'large');
+                otherFish.push(new WildFish(Math.random() * WORLD_W, Math.random() * WORLD_H, type));
+            }
+        } else if(otherFish.length > 42) {
+            otherFish = otherFish.slice(0, 40);
+        }
+    }
+    
+    // ---- collect seaweed & hazards ----
+    function updateCollectiblesAndHazards() {
+        // seaweed
+        for (let i=seaweeds.length-1; i>=0; i--) {
+            const w = seaweeds[i];
+            const dx = player.x - w.x, dy = player.y - w.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < getPlayerRadius() + w.height/2.5) {
+                const gain = doubleSeaweed ? 2 : 1;
+                player.seaweed += gain;
+                seaweeds.splice(i,1);
+                spawnSeaweed();
+            }
+        }
+        // trash hazards
+        for (let i=trashItems.length-1; i>=0; i--) {
+            const t = trashItems[i];
+            const dx = player.x - t.x, dy = player.y - t.y;
+            let colSize = 16 * t.scale;
+            if (t.type === 'net') colSize = 22 * t.scale;
+            const dist = Math.hypot(dx, dy);
+            if (dist < getPlayerRadius() + colSize) {
+                if (player.invincibleTimer <= 0) {
+                    player.seaweed = Math.max(0, player.seaweed - 2);
+                    player.invincibleTimer = 45;
+                    const angle = Math.atan2(dy, dx);
+                    player.vx += Math.cos(angle) * 5.5;
+                    player.vy += Math.sin(angle) * 5.5;
+                    activeMessage = { text: '💢 trash hurts! -2 seaweed', timer: 48, isCave: false };
+                }
+                trashItems.splice(i,1);
+                spawnTrash();
+            }
+        }
+        while(seaweeds.length < MIN_SEAWEED) spawnSeaweed();
+        while(trashItems.length < MIN_TRASH) spawnTrash();
+    }
+    
+    function updateCamera() {
+        let targetX = player.x - canvas.width/2;
+        let targetY = player.y - canvas.height/2;
+        targetX = Math.min(WORLD_W - canvas.width, Math.max(0, targetX));
+        targetY = Math.min(WORLD_H - canvas.height, Math.max(0, targetY));
+        camera.x = targetX;
+        camera.y = targetY;
+    }
+    
+    function refreshUI() {
+        document.getElementById('seaweedCount').innerText = player.seaweed;
+        document.getElementById('speedMult').innerText = speedMultiplier.toFixed(1);
+        document.getElementById('fishSize').innerText = player.sizeScale.toFixed(1);
+        const colorEmoji = {
+            '#FFD966':'🌞', '#F78E69':'🍊', '#6EC8C6':'💎', '#FFB7B2':'🌸', '#C77DFF':'🪸', '#7ED957':'🍃'
+        }[player.color] || '🐟';
+        document.getElementById('fishColorPreview').innerHTML = colorEmoji;
+    }
+    
+    // ==========  D R A W   S C E N E  ==========
+    function drawOceanBackground() {
+        const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, '#6fc6e6');
+        grad.addColorStop(0.25, '#4dacce');
+        grad.addColorStop(0.55, '#2682aa');
+        grad.addColorStop(0.8, '#0f5a7a');
+        grad.addColorStop(1, '#0a3e57');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        ctx.globalAlpha = 0.1;
+        for (let i=0;i<12;i++) {
+            ctx.beginPath();
+            ctx.moveTo(70 + i*110, -10);
+            ctx.lineTo(300 + i*130, canvas.height+40);
+            ctx.lineTo(40 + i*80, canvas.height+40);
+            ctx.fillStyle = '#fffbe3';
+            ctx.fill();
+        }
+        ctx.restore();
+        ctx.fillStyle = '#dbb272';
+        ctx.globalAlpha = 0.5;
+        ctx.fillRect(0, canvas.height-68, canvas.width, 78);
+        ctx.fillStyle = '#c29654';
+        for(let s=0; s<70; s++) {
+            let sx = (camera.x * 0.2 + s * 37) % canvas.width;
+            let sy = canvas.height - 48 + Math.sin(s*0.7) * 8;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 2 + Math.random()*5, 0, Math.PI*2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+    }
+    
+    function drawZones() {
+        // Cave
+        let cx = CAVE_ZONE.x - camera.x, cy = CAVE_ZONE.y - camera.y;
+        if (cx + CAVE_ZONE.w > 0 && cx < canvas.width) {
+            ctx.fillStyle = '#2f2c24cc';
+            ctx.beginPath();
+            ctx.ellipse(cx + CAVE_ZONE.w/2, cy + 20, 105, 48, 0, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = '#201e18cc';
+            ctx.fillRect(cx, cy, CAVE_ZONE.w, CAVE_ZONE.h);
+            ctx.fillStyle = '#ffcd94';
+            ctx.font = 'bold 21px monospace';
+            ctx.fillText('🏺 SHOP', cx+35, cy+70);
+        }
+        // Reef
+        let rx = REEF_ZONE.x - camera.x, ry = REEF_ZONE.y - camera.y;
+        if (rx + REEF_ZONE.w > 0 && rx < canvas.width) {
+            ctx.fillStyle = '#cfaa77aa';
+            ctx.fillRect(rx, ry, REEF_ZONE.w, REEF_ZONE.h);
+            ctx.fillStyle = '#fffbc2';
+            ctx.font = 'bold 20px monospace';
+            ctx.fillText('🎨 REEF DYE', rx+45, ry+95);
+        }
+    }
+    
+    function drawSeaweedAndTrash() {
+        for(let w of seaweeds) {
+            let sx = w.x - camera.x, sy = w.y - camera.y;
+            if(sx < -80) continue;
+            let swayX = Math.sin(Date.now() * w.swaySpeed + w.phase) * 5;
+            ctx.beginPath();
+            ctx.moveTo(sx + swayX*0.3, sy);
+            ctx.lineTo(sx + swayX*0.7, sy + w.height);
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = '#3da33d';
+            ctx.stroke();
+            ctx.fillStyle = '#4acf4a';
+            for(let leaf=0; leaf<3; leaf++) {
+                ctx.beginPath();
+                ctx.ellipse(sx - 5 + swayX, sy + leaf * w.height/3, 6, 10, -0.3, 0, Math.PI*2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(sx + 5 + swayX, sy + leaf * w.height/3, 6, 10, 0.3, 0, Math.PI*2);
+                ctx.fill();
+            }
+        }
+        for(let t of trashItems) {
+            let sx = t.x - camera.x, sy = t.y - camera.y;
+            if(sx < -60) continue;
+            ctx.fillStyle = '#eef4ffcc';
+            ctx.beginPath();
+            ctx.ellipse(sx, sy, 10 * t.scale, 12 * t.scale, 0, 0, Math.PI*2);
+            ctx.fill();
+        }
+    }
+    
+    function drawPlayer() {
+        let screenX = player.x - camera.x, screenY = player.y - camera.y;
+        let rad = getPlayerRadius();
+        if(player.invincibleTimer > 0 && (Math.floor(Date.now()/100) % 2 === 0)) ctx.globalAlpha = 0.6;
+        ctx.save();
+        ctx.translate(screenX, screenY);
+        if(player.direction === -1) ctx.scale(-1,1);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rad*1.05, rad*0.78, 0, 0, Math.PI*2);
+        ctx.fillStyle = player.color;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(rad*0.45, -rad*0.22, rad*0.18, 0, 2*Math.PI);
+        ctx.fillStyle = 'white';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(rad*0.52, -rad*0.27, rad*0.09, 0, 2*Math.PI);
+        ctx.fillStyle = '#050f1a';
+        ctx.fill();
+        let wing = Math.sin(player.finAnim) * rad*0.3;
+        ctx.beginPath();
+        ctx.moveTo(-rad*0.65, -rad*0.15);
+        ctx.lineTo(-rad*1.2, -rad*0.35 + wing);
+        ctx.lineTo(-rad*0.65, rad*0.1);
+        ctx.fillStyle = '#cd5c2c';
+        ctx.fill();
+        ctx.restore();
+        ctx.globalAlpha = 1;
+    }
+    
+    function drawMessagesAndHUD() {
+        if (activeMessage.timer > 0) {
+            ctx.font = 'bold 26px monospace';
+            ctx.fillStyle = '#fffbdd';
+            ctx.shadowBlur = 6;
+            ctx.fillText(activeMessage.text, 45, 85);
+            activeMessage.timer--;
+            if(activeMessage.timer <= 0) activeMessage.text = '';
+        }
+        ctx.font = 'bold 14px monospace';
+        ctx.fillStyle = '#bdf2ff';
+        ctx.fillText('[C] cave upgrade    [R] reef recolor    🐟 eat smaller fish to GROW!', 25, canvas.height-24);
+    }
+    
+    function gameUpdate() {
+        updatePlayerMovement();
+        updateFishEcosystem();
+        updateCollectiblesAndHazards();
+        updateCamera();
+        refreshUI();
+    }
+    
+    function render() {
+        drawOceanBackground();
+        drawZones();
+        drawSeaweedAndTrash();
+        for(let f of otherFish) f.draw(ctx, camera.x, camera.y);
+        drawPlayer();
+        drawMessagesAndHUD();
+    }
+    
+    function animate() {
+        gameUpdate();
+        render();
+        requestAnimationFrame(animate);
+    }
+    
+    document.getElementById('resetBtn').addEventListener('click', () => resetGame());
+    resetGame();
+    animate();
+    
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'c' || e.key === 'C' || e.key === 'r' || e.key === 'R') {
+            e.preventDefault();
+        }
+    });
+})();
+</script>
+</body>
+</html>

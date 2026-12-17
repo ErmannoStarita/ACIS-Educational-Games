@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>Pixel Platformer - Ultimate</title>
+<style>
+html,body{
+  margin:0;
+  padding:0;
+  background:#000;
+  height:100%;
+}
+body{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+canvas{
+  background:#5c94fc;
+  image-rendering: pixelated;
+  border:4px solid #000;
+}
+</style>
+</head>
+<body>
+
+<canvas id="game" width="960" height="480"></canvas>
+
+<script>
+/* =========================================================
+   基础设置
+========================================================= */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const TILE = 16;
+const SCALE = 3;
+const GRAVITY = 0.55;
+const WORLD_WIDTH = 15000;
+
+/* =========================================================
+   输入系统
+========================================================= */
+const keys = {};
+addEventListener("keydown", e => keys[e.key] = true);
+addEventListener("keyup",   e => keys[e.key] = false);
+
+/* =========================================================
+   摄像机
+========================================================= */
+const camera = {
+  x:0,
+  update(target){
+    this.x = Math.max(0, target.x - canvas.width/2);
+  }
+};
+
+/* =========================================================
+   像素绘制工具
+========================================================= */
+function drawPixelSprite(sprite, palette, x, y, scale){
+  sprite.forEach((row,i)=>{
+    [...row].forEach((p,j)=>{
+      if(p!==" "){
+        ctx.fillStyle = palette[p];
+        ctx.fillRect(
+          x + j*scale,
+          y + i*scale,
+          scale,
+          scale
+        );
+      }
+    });
+  });
+}
+
+/* =========================================================
+   调色板
+========================================================= */
+const COLORS = {
+  R:"#e53935",
+  B:"#1e88e5",
+  S:"#ffcc80",
+  K:"#000000",
+  Y:"#fdd835",
+  G:"#43a047",
+  O:"#8d5524",
+  D:"#5d4037"
+};
+
+/* =========================================================
+   玩家精灵（完整动画）
+========================================================= */
+const PLAYER_SPRITES = {
+  idle:[
+    "   RRRRR    ",
+    "  RRRRRRR   ",
+    "  RRRRRRR   ",
+    "    SSSK    ",
+    "   SSSSSK   ",
+    "   SSSSS    ",
+    "    BBBB    ",
+    "  BBBBBBB   ",
+    "  BBBBBBB   ",
+    "    BBBB    ",
+    "    B  B    ",
+    "   BB  BB   "
+  ],
+  walk1:[
+    "   RRRRR    ",
+    "  RRRRRRR   ",
+    "  RRRRRRR   ",
+    "    SSSK    ",
+    "   SSSSSK   ",
+    "   SSSSS    ",
+    "    BBBB    ",
+    "  BBBBBBB   ",
+    "  BBBBBBB   ",
+    "    BBBB    ",
+    "   BB   B   ",
+    "     BB     "
+  ],
+  walk2:[
+    "   RRRRR    ",
+    "  RRRRRRR   ",
+    "  RRRRRRR   ",
+    "    SSSK    ",
+    "   SSSSSK   ",
+    "   SSSSS    ",
+    "    BBBB    ",
+    "  BBBBBBB   ",
+    "  BBBBBBB   ",
+    "    BBBB    ",
+    "    B   BB  ",
+    "     BB     "
+  ],
+  jump:[
+    "   RRRRR    ",
+    "  RRRRRRR   ",
+    "  RRRRRRR   ",
+    "    SSSK    ",
+    "   SSSSSK   ",
+    "   SSSSS    ",
+    "    BBBB    ",
+    "  BBBBBBB   ",
+    "   BBBBBB   ",
+    "     BB     ",
+    "    BB BB   ",
+    "            "
+  ]
+};
+
+/* =========================================================
+   玩家
+========================================================= */
+const player = {
+  x:100, y:0,
+  w:16*SCALE*2,
+  h:32*SCALE*2,
+  vx:0, vy:0,
+  speed:3.2,
+  jump:13,
+  onGround:false,
+  coyote:0,
+  buffer:0,
+  frame:0,
+  update(){
+    this.vx = 0;
+    if(keys["ArrowLeft"])  this.vx = -this.speed;
+    if(keys["ArrowRight"]) this.vx =  this.speed;
+    if(keys[" "]) this.buffer = 6;
+
+    this.buffer--;
+    this.coyote--;
+
+    if(this.buffer>0 && this.coyote>0){
+      this.vy = -this.jump;
+      this.buffer = 0;
+      this.coyote = 0;
+    }
+
+    this.vy += GRAVITY;
+    this.x += this.vx;
+    this.y += this.vy;
+
+    this.onGround = false;
+  },
+  draw(){
+    let sprite = PLAYER_SPRITES.idle;
+    if(!this.onGround) sprite = PLAYER_SPRITES.jump;
+    else if(Math.abs(this.vx)>0)
+      sprite = this.frame%20<10 ? PLAYER_SPRITES.walk1 : PLAYER_SPRITES.walk2;
+
+    drawPixelSprite(
+      sprite, COLORS,
+      this.x - camera.x,
+      this.y,
+      SCALE*2
+    );
+    this.frame++;
+  }
+};
+
+/* =========================================================
+   世界元素
+========================================================= */
+const solids = [];
+const coins = [];
+const enemies = [];
+
+/* 地面 */
+for(let x=0;x<WORLD_WIDTH;x+=TILE*SCALE*2){
+  solids.push({
+    x,y:432,
+    w:TILE*SCALE*2,
+    h:TILE*SCALE*2,
+    draw(){
+      ctx.fillStyle = COLORS.O;
+      ctx.fillRect(this.x-camera.x,this.y,this.w,this.h);
+      ctx.fillStyle = COLORS.D;
+      ctx.fillRect(this.x-camera.x,this.y+this.h-4,this.w,4);
+    }
+  });
+}
+
+/* 平台 & 节奏设计 */
+for(let i=600;i<14000;i+=320){
+  solids.push({
+    x:i,
+    y:Math.random()>0.5?320:288,
+    w:Math.floor(Math.random()*3+3)*TILE*SCALE,
+    h:12,
+    draw(){
+      ctx.fillStyle="#a66a2c";
+      ctx.fillRect(this.x-camera.x,this.y,this.w,this.h);
+    }
+  });
+}
+
+/* 金币 */
+for(let i=500;i<14500;i+=240){
+  coins.push({
+    x:i,y:220,r:6,t:false,
+    draw(){
+      if(this.t) return;
+      ctx.fillStyle=COLORS.Y;
+      ctx.beginPath();
+      ctx.arc(this.x-camera.x,this.y,this.r,0,Math.PI*2);
+      ctx.fill();
+    }
+  });
+}
+
+/* 敌人 */
+for(let i=1200;i<14000;i+=900){
+  enemies.push({
+    x:i,y:400,
+    w:24,h:24,
+    vx:Math.random()>0.5?1:-1,
+    alive:true,
+    update(){
+      if(!this.alive) return;
+      this.x+=this.vx;
+    },
+    draw(){
+      if(!this.alive) return;
+      ctx.fillStyle=COLORS.G;
+      ctx.fillRect(this.x-camera.x,this.y,this.w,this.h);
+    }
+  });
+}
+
+/* =========================================================
+   碰撞
+========================================================= */
+function rect(a,b){
+  return a.x<a.x+a.w &&
+         a.x+a.w>b.x &&
+         a.y<b.y+b.h &&
+         a.y+a.h>b.y;
+}
+
+/* =========================================================
+   主循环
+========================================================= */
+function loop(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  player.update();
+
+  [...solids].forEach(s=>{
+    if(player.x+player.w>s.x &&
+       player.x<s.x+s.w &&
+       player.y+player.h>s.y &&
+       player.y+player.h-player.vy<=s.y){
+        player.y=s.y-player.h;
+        player.vy=0;
+        player.onGround=true;
+        player.coyote=6;
+    }
+    s.draw();
+  });
+
+  coins.forEach(c=>{
+    if(!c.t &&
+       player.x<c.x+c.r &&
+       player.x+player.w>c.x-c.r &&
+       player.y<c.y+c.r &&
+       player.y+player.h>c.y-c.r){
+         c.t=true;
+    }
+    c.draw();
+  });
+
+  enemies.forEach(e=>{
+    e.update();
+    e.draw();
+  });
+
+  camera.update(player);
+  player.draw();
+
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+
+</body>
+</html>

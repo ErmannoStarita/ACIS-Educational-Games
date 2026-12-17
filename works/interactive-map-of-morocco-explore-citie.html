@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Interactive Map of Morocco - Explore Cities & Landmarks</title>
+    <!-- Leaflet CSS (OpenStreetMap base) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Optional: Leaflet Marker Cluster for better grouping if many markers (not needed here, but adds extra style) -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #2b2b2b;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .map-container {
+            position: relative;
+            width: 1200px;
+            max-width: 95vw;
+            height: 85vh;
+            min-height: 550px;
+            border-radius: 28px;
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+            background: #1e2a32;
+        }
+
+        #moroccoMap {
+            width: 100%;
+            height: 100%;
+            background: #cde1e9; /* fallback for ocean */
+        }
+
+        /* custom info panel */
+        .info-panel {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(8px);
+            border-radius: 20px;
+            padding: 12px 20px;
+            color: white;
+            font-size: 14px;
+            font-weight: 500;
+            pointer-events: none;
+            z-index: 1000;
+            border-left: 4px solid #e8b12c;
+            font-family: monospace;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            transition: 0.2s;
+        }
+
+        .info-panel span {
+            color: #ffd966;
+            font-weight: bold;
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(5px);
+            border-radius: 16px;
+            padding: 8px 14px;
+            color: #f0f0f0;
+            font-size: 12px;
+            font-family: 'Segoe UI', sans-serif;
+            z-index: 1000;
+            pointer-events: none;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            border: 1px solid rgba(255,215,0,0.3);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-color {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #e63946;
+        }
+        .legend-color.city {
+            background: #ff4d4d;
+            border: 1px solid white;
+        }
+        .legend-color.capital {
+            background: #ffb347;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 1px solid gold;
+        }
+        .legend-marker {
+            width: 0;
+            height: 0;
+            border-left: 6px solid transparent;
+            border-right: 6px solid transparent;
+            border-bottom: 12px solid #2a9d8f;
+        }
+
+        h3 {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        /* custom popup style */
+        .custom-popup .leaflet-popup-content-wrapper {
+            background: #1e2f3c;
+            color: #efefef;
+            border-radius: 16px;
+            border-left: 5px solid #e8b12c;
+        }
+        .custom-popup .leaflet-popup-tip {
+            background: #1e2f3c;
+        }
+        a.leaflet-popup-close-button {
+            color: #ffc857;
+        }
+
+        @media (max-width: 650px) {
+            .legend { font-size: 9px; padding: 5px 10px; gap: 8px; }
+            .info-panel { font-size: 10px; bottom: 10px; right: 10px; }
+        }
+    </style>
+</head>
+<body>
+<div class="map-container">
+    <div id="moroccoMap"></div>
+    <div class="info-panel">
+        📍 <span>Interactive Map of Morocco</span> | 🇲🇦 Click on any city marker
+    </div>
+    <div class="legend">
+        <div class="legend-item"><div class="legend-color city"></div> <span>Major City</span></div>
+        <div class="legend-item"><div class="legend-color capital"></div> <span>Capital (Rabat)</span></div>
+        <div class="legend-item"><div style="background:#2a9d8f; width:14px; height:14px; border-radius:2px;"></div> <span>Landmark / Region</span></div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // --- INIT MAP centered on Morocco ---
+        // Coordinates: Latitude ~31.5, Longitude -7.5 gives good overview of Morocco
+        const map = L.map('moroccoMap').setView([31.5, -7.5], 6.2);
+
+        // --- Base Map (OpenStreetMap with beautiful styling) ---
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CartoDB',
+            subdomains: 'abcd',
+            maxZoom: 12,
+            minZoom: 5,
+            className: 'map-tiles'
+        }).addTo(map);
+
+        // Optional: add another subtle terrain/outdoor layer for context? but simple is elegant.
+        // add scale control
+        L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);
+
+        // --- Data: Major Cities, Capitals, and Points of Interest in Morocco ---
+        // Format: { name, lat, lng, type, description, region }
+        const locations = [
+            // CAPITAL
+            { name: "Rabat", lat: 34.0209, lng: -6.8416, type: "capital", description: "Capital of Morocco, located on the Atlantic coast. Home to the Royal Palace and Hassan Tower.", region: "Rabat-Salé-Kénitra" },
+            // Major Imperial Cities & Big urban centers
+            { name: "Casablanca", lat: 33.5731, lng: -7.5898, type: "city", description: "Economic powerhouse and largest city, famous for Hassan II Mosque, one of the world's largest mosques.", region: "Casablanca-Settat" },
+            { name: "Marrakech", lat: 31.6295, lng: -7.9811, type: "city", description: "Vibrant cultural hub known for Jemaa el-Fnaa square, souks, and stunning palaces.", region: "Marrakech-Safi" },
+            { name: "Fes", lat: 34.0333, lng: -5.0, type: "city", description: "Spiritual and cultural heart, home to one of the oldest universities (Al Quaraouiyine) and medieval medina.", region: "Fès-Meknès" },
+            { name: "Tangier", lat: 35.7595, lng: -5.8340, type: "city", description: "Gateway to Europe, vibrant port city with Mediterranean and Atlantic views.", region: "Tanger-Tétouan-Al Hoceïma" },
+            { name: "Agadir", lat: 30.4278, lng: -9.5981, type: "city", description: "Coastal resort town known for its beaches, modern architecture, and relaxed vibe.", region: "Souss-Massa" },
+            { name: "Meknes", lat: 33.8935, lng: -5.5547, type: "city", description: "Imperial city with monumental gates and vast historical granaries.", region: "Fès-Meknès" },
+            { name: "Oujda", lat: 34.6861, lng: -1.9114, type: "city", description: "Major city near the Algerian border, known for its vibrant nightlife and Lalla Aicha Park.", region: "Oriental" },
+            { name: "Kenitra", lat: 34.2610, lng: -6.5802, type: "city", description: "Important river port on Sebou River, industrial and agricultural center.", region: "Rabat-Salé-Kénitra" },
+            { name: "Tetouan", lat: 35.5785, lng: -5.3704, type: "city", description: "Andalusian-influenced city with whitewashed buildings, UNESCO medina.", region: "Tanger-Tétouan-Al Hoceïma" },
+            { name: "Essaouira", lat: 31.5085, lng: -9.7595, type: "city", description: "Windy coastal gem with Portuguese fortifications, vibrant art scene.", region: "Marrakech-Safi" },
+            { name: "Laayoune", lat: 27.1536, lng: -13.2031, type: "city", description: "Largest city in the disputed Western Sahara region, modern and administrative center.", region: "Laâyoune-Sakia El Hamra" },
+            // Additional points of interest / natural landmarks
+            { name: "Chefchaouen", lat: 35.1716, lng: -5.2697, type: "landmark", description: "The famous 'Blue City' nestled in the Rif Mountains, stunning blue-washed streets.", region: "Tanger-Tétouan-Al Hoceïma" },
+            { name: "Merzouga (Erg Chebbi)", lat: 31.0993, lng: -4.0125, type: "landmark", description: "Iconic Saharan dunes, golden sands and camel trekking paradise.", region: "Drâa-Tafilalet" },
+            { name: "High Atlas (Toubkal)", lat: 31.0647, lng: -7.9158, type: "landmark", description: "Mount Toubkal, highest peak in North Africa (4167m), trekking hub.", region: "Marrakech-Safi" },
+            { name: "Ouarzazate", lat: 30.9335, lng: -6.9062, type: "city", description: "Gateway to the Sahara, famous for Atlas Film Studios and Aït Benhaddou.", region: "Drâa-Tafilalet" },
+            { name: "Dakhla", lat: 23.6848, lng: -15.9573, type: "city", description: "Atlantic peninsula known for kitesurfing, lagoons and desert meeting ocean.", region: "Dakhla-Oued Ed-Dahab" }
+        ];
+
+        // custom marker icon for capital: gold star look
+        const capitalIcon = L.divIcon({
+            className: 'custom-capital-icon',
+            html: '<div style="background-color: #ffb347; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid #FFD966; box-shadow: 0 2px 8px black;"><span style="font-size:14px;">⭐</span></div>',
+            iconSize: [28, 28],
+            popupAnchor: [0, -12]
+        });
+
+        // city icon: modern red dot with shadow
+        const cityIcon = L.divIcon({
+            className: 'custom-city-icon',
+            html: '<div style="background: #e63946; width: 22px; height: 22px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.5);"></div>',
+            iconSize: [22, 22],
+            popupAnchor: [0, -10]
+        });
+
+        // landmark icon: teal diamond/mountain-like
+        const landmarkIcon = L.divIcon({
+            className: 'custom-landmark-icon',
+            html: '<div style="background: #2a9d8f; width: 24px; height: 24px; transform: rotate(45deg); border-radius: 4px 12px 4px 12px; border: 1px solid #e9c46a; box-shadow: 0 2px 6px black;"></div>',
+            iconSize: [24, 24],
+            popupAnchor: [0, -12]
+        });
+
+        // function to get icon based on type
+        function getMarkerIcon(type) {
+            if (type === 'capital') return capitalIcon;
+            if (type === 'city') return cityIcon;
+            return landmarkIcon;
+        }
+
+        // Add all markers to map with nice popups
+        locations.forEach(loc => {
+            const icon = getMarkerIcon(loc.type);
+            let popupContent = `
+                <div style="font-family: 'Segoe UI', sans-serif; min-width: 180px;">
+                    <h2 style="margin:0 0 5px; color:#ffcf4a; border-bottom: 1px solid #ffb347;">${loc.name}</h2>
+                    <p style="margin: 8px 0 4px; font-size: 13px; line-height:1.4;"><strong>📍 Region:</strong> ${loc.region}</p>
+                    <p style="margin: 0 0 8px; font-size: 13px;">${loc.description}</p>
+                    <small style="color:#bbb;">✨ Click to explore</small>
+                </div>
+            `;
+            // optional: for capital, add special emoji tag
+            if (loc.type === 'capital') {
+                popupContent = `<div style="font-family: 'Segoe UI', sans-serif;"><span style="background:#ffb347; padding:2px 8px; border-radius:20px; font-size:10px; font-weight:bold;">🇲🇦 CAPITAL</span>${popupContent.slice(popupContent.indexOf('<h2'))}</div>`;
+            }
+
+            const marker = L.marker([loc.lat, loc.lng], { icon: icon })
+                .bindPopup(popupContent, { className: 'custom-popup', maxWidth: 260 })
+                .addTo(map);
+            
+            // Add a subtle hover effect or tooltip on mouseover?
+            marker.bindTooltip(loc.name, { sticky: true, offset: [0, -15], direction: 'top', className: 'marker-tooltip' });
+        });
+
+        // Additional layer: add a geographic boundary? Not needed but we add a few polygons to highlight mountain ranges optionally? 
+        // Instead, we'll add a nicer 'welcome' overlay with a custom message and show main regions highlight using circles?
+        // For extra interactivity: Add a click listener on map to show coordinates (optional)
+        map.on('click', function(e) {
+            // subtle interaction: show lat/lng in console but not intrusive
+            // you could also show a temporary tooltip, but we keep minimal.
+        });
+
+        // Add an outline of Morocco? Well, we can fetch GeoJSON? Hard without external file but we can add a nice semi-transparent circle for Sahara region or something
+        // Let's add a decorative circle for Atlas mountains approximate area to indicate mountain region (fun)
+        const atlasGroup = L.layerGroup().addTo(map);
+        const atlasCircle = L.circle([31.5, -7.2], {
+            color: '#8e9e6b',
+            weight: 1,
+            fillColor: '#b7b97e',
+            fillOpacity: 0.08,
+            radius: 180000   // ~180km radius
+        }).bindPopup('🏔️ <b>High Atlas Mountains</b><br>Stunning peaks, valleys and traditional Berber villages.').addTo(atlasGroup);
+        
+        // Add a marker for Sahara dunes: decorative area circle near Merzouga
+        const saharaCircle = L.circle([31.0, -4.0], {
+            color: '#e9b35f',
+            weight: 1,
+            fillColor: '#ebc27a',
+            fillOpacity: 0.07,
+            radius: 110000
+        }).bindPopup('🏜️ <b>Erg Chebbi Dunes</b><br>Iconic Sahara landscape, camel treks and starlit skies.').addTo(map);
+        
+        // add a subtle line for Draa Valley area? maybe just circle
+        const draaCircle = L.circle([30.2, -6.5], {
+            color: '#bc9a6c',
+            weight: 1,
+            fillColor: '#dbb879',
+            fillOpacity: 0.05,
+            radius: 80000
+        }).bindPopup('🌴 <b>Draa Valley</b><br>Lush palm oases and ancient kasbahs.').addTo(map);
+
+        // Add another historic site marker: Volubilis (Roman ruins) but let's add as custom marker
+        const volubilis = { name: "Volubilis", lat: 34.0718, lng: -5.5544, desc: "Remarkably preserved Roman ruins, UNESCO site near Meknes.", type: "landmark", region: "Fès-Meknès" };
+        const voluIcon = landmarkIcon;
+        L.marker([volubilis.lat, volubilis.lng], { icon: voluIcon })
+            .bindPopup(`<div style="font-family:inherit"><h3 style="color:#ffcf4a;">🏛️ ${volubilis.name}</h3><p>${volubilis.desc}<br><strong>Region:</strong> ${volubilis.region}</p></div>`, { className: 'custom-popup' })
+            .addTo(map)
+            .bindTooltip(volubilis.name, { sticky: true });
+
+        // Add a coastal marker for Cap Spartel (Tangier area) for extra charm
+        const capSpartel = { name: "Cap Spartel", lat: 35.7905, lng: -5.9211, desc: "Dramatic cliffs where Atlantic meets Mediterranean, iconic lighthouse.", region: "Tanger-Tétouan-Al Hoceïma" };
+        L.marker([capSpartel.lat, capSpartel.lng], { icon: landmarkIcon })
+            .bindPopup(`<div><strong>🌊 ${capSpartel.name}</strong><br>${capSpartel.desc}<br>📌 ${capSpartel.region}</div>`, { className: 'custom-popup' })
+            .addTo(map)
+            .bindTooltip(capSpartel.name);
+        
+        // OPTIONAL: Control to show/hide "Natural Highlights" group (just for fun, add layer control)
+        const overlayMaps = {
+            "🏞️ Atlas Mountains Highlight": atlasCircle,
+            "🏜️ Sahara Dunes Area": saharaCircle,
+            "🌾 Draa Valley Zone": draaCircle
+        };
+        L.control.layers(null, overlayMaps, { collapsed: true, position: 'topright' }).addTo(map);
+        
+        // Adding a nice minimal compass/scale control? already added scale.
+        
+        // FIX: Map container resize robustness
+        window.addEventListener('resize', () => {
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 100);
+        });
+        
+        // Small welcome message modal? Instead just show a small toast via console friendly
+        console.log("Interactive Map of Morocco loaded | 🇲🇦 Marhaba!");
+        
+        // Also, highlight the capital with a slightly animated pulse? optional and small
+        // We'll create a pulse marker using a circle around Rabat to guide attention
+        const pulseCircle = L.circle([34.0209, -6.8416], {
+            color: '#ffcc66',
+            weight: 2,
+            fillColor: '#ffaa33',
+            fillOpacity: 0.15,
+            radius: 15000,
+            className: 'pulse-ring'
+        }).addTo(map);
+        // animate? just style but simple is fine.
+    })();
+</script>
+</body>
+</html>

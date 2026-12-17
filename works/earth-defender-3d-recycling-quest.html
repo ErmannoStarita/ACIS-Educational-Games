@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌍 EARTH DEFENDER - 3D RECYCLING QUEST 🌱</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; }
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; }
+        #ui {
+            position: absolute; top: 20px; left: 20px; background: rgba(10, 30, 20, 0.95);
+            color: #e5ffd9; padding: 20px 30px; border-radius: 30px; backdrop-filter: blur(6px);
+            border: 4px solid #7ec850; box-shadow: 0 10px 30px #000000aa; z-index: 20;
+            font-weight: bold; display: flex; flex-direction: column; gap: 10px; font-size: 24px;
+        }
+        #ui div { display: flex; align-items: center; gap: 12px; }
+        .coin { color: #ffd966; font-size: 36px; filter: drop-shadow(0 0 8px gold); }
+        #inventory-button {
+            position: absolute; bottom: 30px; right: 30px; width: 100px; height: 100px;
+            background: #3a5e3a; color: #ffdb8e; border-radius: 50%; border: 6px solid #f0b000;
+            font-size: 60px; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; box-shadow: 0 0 30px #ffb347, 0 10px 20px black; z-index: 30;
+            transition: 0.2s;
+        }
+        #inventory-button:hover { transform: scale(1.1) rotate(8deg); background: #4f7a4f; }
+        #inventory-panel {
+            position: absolute; bottom: 150px; right: 30px; width: 380px; background: #2b4f2b;
+            border: 6px solid #c9a44b; border-radius: 40px; padding: 25px; color: #fef7d6;
+            backdrop-filter: blur(16px); box-shadow: 0 20px 40px black; z-index: 40;
+            display: none; flex-direction: column; gap: 15px; font-size: 24px;
+        }
+        #inventory-panel h2 { margin: 0 0 5px; text-align: center; color: #ffe484; font-size: 36px; text-shadow: 3px 3px 0 #3a5e00; }
+        .inventory-row { display: flex; justify-content: space-between; background: #3e6b3e; padding: 12px 25px; border-radius: 50px; border: 3px solid #e5b842; align-items: center; font-size: 28px; }
+        #shop-panel {
+            position: absolute; top: 20px; right: 20px; background: #23502e; color: #fff8e0; padding: 20px;
+            border-radius: 40px; border: 5px solid #ffb347; backdrop-filter: blur(10px); width: 270px;
+            box-shadow: 0 15px 30px #000000; z-index: 25; font-size: 22px;
+        }
+        .shop-item {
+            background: #1f472a; border-radius: 60px; padding: 12px 20px; margin-bottom: 12px;
+            display: flex; justify-content: space-between; align-items: center; border: 3px solid #c9943a;
+            cursor: pointer; transition: 0.2s; font-weight: bold;
+        }
+        .shop-item:hover { background: #3b6e3b; border-color: #ffdb8e; transform: translateX(-6px); box-shadow: 0 5px 20px gold; }
+        .price { background: #173017; padding: 6px 18px; border-radius: 40px; color: #ffd966; font-size: 20px; }
+        #message {
+            position: absolute; top: 110px; left: 50%; transform: translateX(-50%);
+            background: #163a1e; color: #f9f3c5; padding: 15px 40px; border-radius: 80px; font-size: 28px;
+            border: 4px solid #f9b83c; z-index: 30; white-space: nowrap; box-shadow: 0 8px 30px black;
+            font-weight: bold; pointer-events: none; text-shadow: 2px 2px 0 #1e4a1e;
+        }
+        #controls-hint {
+            position: absolute; bottom: 20px; left: 20px; background: #0e2f1eec; color: #b6ffb6;
+            padding: 14px 28px; border-radius: 60px; font-size: 20px; border: 3px solid #6fda6f;
+            z-index: 15; backdrop-filter: blur(4px); font-weight: bold;
+        }
+        #zoom-hint {
+            position: absolute; bottom: 90px; left: 20px; background: #0e2f1eec; color: #ffb84d;
+            padding: 8px 24px; border-radius: 40px; font-size: 18px; border: 2px solid #ffb347; z-index: 15;
+        }
+        #freeze-hint {
+            position: absolute; top: 180px; left: 50%; transform: translateX(-50%);
+            background: #5e2a2a; color: #ffbaba; padding: 12px 35px; border-radius: 50px;
+            font-size: 26px; border: 4px solid #ff5e5e; z-index: 35; font-weight: bold; display: none;
+            box-shadow: 0 0 40px red;
+        }
+        #action-hint {
+            position: absolute; bottom: 150px; left: 20px; background: #1f592f; color: #fff9cf;
+            padding: 15px 30px; border-radius: 60px; font-size: 24px; border: 4px solid #ffbc3b;
+            z-index: 25; font-weight: bold; animation: pulse 1.3s infinite; box-shadow: 0 0 30px gold;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); background: #1f592f; }
+            50% { transform: scale(1.06); background: #3b823b; box-shadow: 0 0 50px #ffdb73; }
+        }
+        #debug { position: absolute; top: 200px; left: 20px; background: black; color: lime; padding: 8px; z-index: 100; display: none; }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div><span class="coin">🪙</span> <span id="coin-display">25</span></div>
+        <div><span>🗑️</span> Raw: <span id="inv-raw">0</span></div>
+    </div>
+    <div id="inventory-button">🎒</div>
+    <div id="inventory-panel">
+        <h2>♻️ STORAGE</h2>
+        <div class="inventory-row"><span>🥫 Metal</span> <span id="inv-metal">0</span></div>
+        <div class="inventory-row"><span>🍾 Glass</span> <span id="inv-glass">0</span></div>
+        <div class="inventory-row"><span>📦 Paper</span> <span id="inv-paper">0</span></div>
+        <div class="inventory-row"><span>🍂 Organic</span> <span id="inv-organic">0</span></div>
+        <div style="text-align:center; margin-top:5px; color:#aae0aa;">♻️ E at recycler = sort all</div>
+    </div>
+    <div id="shop-panel">
+        <h3 style="text-align:center; font-size:28px; margin:0 0 15px;">🌿 PLANT SHOP</h3>
+        <div class="shop-item" data-plant="sunflower" data-price="10"><span>🌻 Sunflower</span><span class="price">10🪙</span></div>
+        <div class="shop-item" data-plant="rose" data-price="15"><span>🌹 Rose</span><span class="price">15🪙</span></div>
+        <div class="shop-item" data-plant="cactus" data-price="20"><span>🌵 Cactus</span><span class="price">20🪙</span></div>
+        <div class="shop-item" data-plant="berry" data-price="25"><span>🍓 Berry</span><span class="price">25🪙</span></div>
+        <div class="shop-item" data-plant="tree" data-price="40"><span>🍊 Tree</span><span class="price">40🪙</span></div>
+    </div>
+    
+    <div id="controls-hint">✅ WASD = MOVE | F = freeze | G = unfreeze | E = recycle</div>
+    <div id="zoom-hint">🔍 SCROLL WHEEL = zoom</div>
+    <div id="freeze-hint">❄️ FROZEN (press G to resume) ❄️</div>
+    <div id="action-hint">✨ STAND NEAR RECYCLER & PRESS E ✨</div>
+    <div id="message">🌎 CLICK GAME & USE WASD – SAVE THE EARTH! 🌎</div>
+    
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // ----- SCENE SETUP -----
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xa0d8ef); // soft sky
+        scene.fog = new THREE.Fog(0xa0d8ef, 15, 45);
+
+        const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 500);
+        camera.position.set(12, 7, 15);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // ----- LIGHTS -----
+        const sunLight = new THREE.DirectionalLight(0xfff5d1, 1.8);
+        sunLight.position.set(30, 40, 20);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 0.5;
+        sunLight.shadow.camera.far = 60;
+        sunLight.shadow.camera.left = -20;
+        sunLight.shadow.camera.right = 20;
+        sunLight.shadow.camera.top = 20;
+        sunLight.shadow.camera.bottom = -20;
+        scene.add(sunLight);
+        scene.add(new THREE.AmbientLight(0x404c60));
+
+        // ----- GROUND & DECOR -----
+        const groundGeo = new THREE.CircleGeometry(40, 64);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x6a9e6a });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = 0;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // grass patches
+        for (let i = -12; i <= 12; i += 4) {
+            for (let j = -12; j <= 12; j += 4) {
+                const patch = new THREE.Mesh(new THREE.CircleGeometry(1.8, 6), new THREE.MeshStandardMaterial({ color: 0x4f8a4f }));
+                patch.rotation.x = -Math.PI/2;
+                patch.position.set(i + (Math.random()-0.5)*2, 0.01, j + (Math.random()-0.5)*2);
+                patch.receiveShadow = true;
+                scene.add(patch);
+            }
+        }
+
+        // ----- PLAYER CHARACTER (GARDENER) -----
+        const playerGroup = new THREE.Group();
+        // body
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.8, 8), new THREE.MeshStandardMaterial({ color: 0x44aa88, emissive: 0x113322 }));
+        body.position.y = 0.9; body.castShadow = true; body.receiveShadow = true; playerGroup.add(body);
+        // head
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16), new THREE.MeshStandardMaterial({ color: 0xffccaa }));
+        head.position.y = 1.9; head.castShadow = true; playerGroup.add(head);
+        // hat
+        const hatBase = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.7, 0.2, 8), new THREE.MeshStandardMaterial({ color: 0x8b4513 }));
+        hatBase.position.y = 2.2; hatBase.castShadow = true; playerGroup.add(hatBase);
+        const hatCone = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.6, 8), new THREE.MeshStandardMaterial({ color: 0xc67939 }));
+        hatCone.position.y = 2.6; hatCone.castShadow = true; playerGroup.add(hatCone);
+        // arms
+        const armGeo = new THREE.CylinderGeometry(0.2, 0.2, 1.2);
+        const armMat = new THREE.MeshStandardMaterial({ color: 0x339966 });
+        const leftArm = new THREE.Mesh(armGeo, armMat); leftArm.position.set(-0.9, 1.4, 0); leftArm.rotation.z = 0.2; leftArm.castShadow = true; playerGroup.add(leftArm);
+        const rightArm = new THREE.Mesh(armGeo, armMat); rightArm.position.set(0.9, 1.4, 0); rightArm.rotation.z = -0.2; rightArm.castShadow = true; playerGroup.add(rightArm);
+        // legs
+        const legGeo = new THREE.CylinderGeometry(0.25, 0.25, 1.2);
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x226644 });
+        const leftLeg = new THREE.Mesh(legGeo, legMat); leftLeg.position.set(-0.35, 0.4, 0); leftLeg.castShadow = true; playerGroup.add(leftLeg);
+        const rightLeg = new THREE.Mesh(legGeo, legMat); rightLeg.position.set(0.35, 0.4, 0); rightLeg.castShadow = true; playerGroup.add(rightLeg);
+        // backpack (holds trash)
+        const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 0.5), new THREE.MeshStandardMaterial({ color: 0x5d3a1a }));
+        backpack.position.set(0, 1.2, -0.6); backpack.castShadow = true; playerGroup.add(backpack);
+        scene.add(playerGroup);
+        playerGroup.position.set(3, 0, 2);
+
+        // ----- ORBIT CONTROLS (ZOOM, FOLLOW) -----
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.target.copy(playerGroup.position.clone().add(new THREE.Vector3(0, 1.5, 0)));
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI / 2.2;
+        controls.minDistance = 4;
+        controls.maxDistance = 22;
+        controls.enablePan = false;
+
+        // ----- MOVEMENT STATE -----
+        const moveState = { forward: false, backward: false, left: false, right: false };
+        let isFrozen = false;
+        const moveSpeed = 0.18;
+        const freezeHint = document.getElementById('freeze-hint');
+        const messageDiv = document.getElementById('message');
+
+        // ----- KEYBOARD (DIRECT, FOOLPROOF) -----
+        window.addEventListener('keydown', (e) => {
+            if (['KeyW','KeyA','KeyS','KeyD','KeyF','KeyG','KeyE','Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+            // F = freeze
+            if (e.code === 'KeyF') {
+                isFrozen = true;
+                freezeHint.style.display = 'block';
+                messageDiv.textContent = '❄️ FROZEN – press G to move ❄️';
+                return;
+            }
+            // G = unfreeze
+            if (e.code === 'KeyG') {
+                isFrozen = false;
+                freezeHint.style.display = 'none';
+                messageDiv.textContent = '✅ MOVEMENT ACTIVE – WASD';
+                return;
+            }
+            if (!isFrozen) {
+                switch(e.code) {
+                    case 'KeyW': moveState.forward = true; break;
+                    case 'KeyS': moveState.backward = true; break;
+                    case 'KeyA': moveState.left = true; break;
+                    case 'KeyD': moveState.right = true; break;
+                }
+            }
+            // E = recycle
+            if (e.code === 'KeyE') {
+                const playerPos = playerGroup.position;
+                const recyclerPos = new THREE.Vector3(0, 1, 0);
+                const dist = playerPos.distanceTo(recyclerPos);
+                if (dist < 6 && inventory.raw > 0) {
+                    const total = inventory.raw;
+                    for (let i=0; i<total; i++) {
+                        const r = Math.random();
+                        if (r < 0.25) inventory.metal++;
+                        else if (r < 0.5) inventory.glass++;
+                        else if (r < 0.75) inventory.paper++;
+                        else inventory.organic++;
+                    }
+                    inventory.coins += total * 6; // reward
+                    inventory.raw = 0;
+                    updateUI();
+                    messageDiv.textContent = `♻️ RECYCLED ${total} TRASH! +${total*6}🪙`;
+                } else if (dist >= 6) {
+                    messageDiv.textContent = '📣 Move closer to recycler!';
+                } else {
+                    messageDiv.textContent = '🗑️ No raw trash to sort.';
+                }
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            switch(e.code) {
+                case 'KeyW': moveState.forward = false; break;
+                case 'KeyS': moveState.backward = false; break;
+                case 'KeyA': moveState.left = false; break;
+                case 'KeyD': moveState.right = false; break;
+            }
+        });
+        renderer.domElement.addEventListener('click', () => renderer.domElement.focus());
+
+        // ----- INVENTORY & UI -----
+        const inventory = { raw: 0, metal: 0, glass: 0, paper: 0, organic: 0, coins: 25 };
+        const coinSpan = document.getElementById('coin-display');
+        const rawSpan = document.getElementById('inv-raw');
+        const metalSpan = document.getElementById('inv-metal');
+        const glassSpan = document.getElementById('inv-glass');
+        const paperSpan = document.getElementById('inv-paper');
+        const organicSpan = document.getElementById('inv-organic');
+        function updateUI() {
+            coinSpan.textContent = inventory.coins;
+            rawSpan.textContent = inventory.raw;
+            metalSpan.textContent = inventory.metal;
+            glassSpan.textContent = inventory.glass;
+            paperSpan.textContent = inventory.paper;
+            organicSpan.textContent = inventory.organic;
+        }
+        updateUI();
+
+        // ----- TRASH SYSTEM (EARTH DAY POLLUTION CLEANUP) -----
+        const trashItems = [];
+        function createTrash(type, pos) {
+            const group = new THREE.Group();
+            let color, emoji;
+            if (type === 'metal') { color = 0xaaaaaa; emoji = '🥫';
+                const can = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,0.8), new THREE.MeshStandardMaterial({color}));
+                can.position.y = 0.4; can.castShadow = true; group.add(can);
+            } else if (type === 'glass') { color = 0x88dd88; emoji = '🍾';
+                const bottle = new THREE.Mesh(new THREE.ConeGeometry(0.4,0.9,6), new THREE.MeshStandardMaterial({color}));
+                bottle.position.y = 0.45; bottle.castShadow = true; group.add(bottle);
+            } else if (type === 'paper') { color = 0xd2b48c; emoji = '📦';
+                const box = new THREE.Mesh(new THREE.BoxGeometry(0.7,0.5,0.5), new THREE.MeshStandardMaterial({color}));
+                box.position.y = 0.25; box.castShadow = true; group.add(box);
+            } else { color = 0x8b5a2b; emoji = '🍌';
+                const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.4), new THREE.MeshStandardMaterial({color}));
+                sphere.position.y = 0.4; sphere.castShadow = true; group.add(sphere);
+            }
+            group.position.copy(pos);
+            group.userData = { type, emoji, collected: false };
+            return group;
+        }
+        function spawnTrash() {
+            if (trashItems.length > 30) return;
+            const types = ['metal','glass','paper','organic'];
+            const type = types[Math.floor(Math.random()*types.length)];
+            const angle = Math.random() * Math.PI*2;
+            const radius = 6 + Math.random()*14;
+            const x = Math.cos(angle)*radius;
+            const z = Math.sin(angle)*radius;
+            const pos = new THREE.Vector3(x, 0.3, z);
+            const trash = createTrash(type, pos);
+            scene.add(trash);
+            trashItems.push(trash);
+        }
+        for (let i=0; i<22; i++) spawnTrash();
+
+        // ----- AUTO COLLECT TRASH (walk over) -----
+        function collectTrash() {
+            const playerPos = playerGroup.position;
+            const collectDist = 2.2;
+            for (let i=trashItems.length-1; i>=0; i--) {
+                const t = trashItems[i];
+                if (playerPos.distanceTo(t.position) < collectDist && !t.userData.collected) {
+                    t.userData.collected = true;
+                    scene.remove(t);
+                    trashItems.splice(i,1);
+                    inventory.raw++;
+                    updateUI();
+                    messageDiv.textContent = `✨ +1 raw (${t.userData.emoji})`;
+                    spawnTrash(); // keep world populated
+                }
+            }
+        }
+
+        // ----- RECYCLER MACHINE (center) -----
+        const recyclerGroup = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(3,3,1.5,16), new THREE.MeshStandardMaterial({color:0x3a6b9f, emissive:0x112233}));
+        base.position.y = 0.75; base.castShadow = true; base.receiveShadow = true; recyclerGroup.add(base);
+        const mid = new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.8,2,8), new THREE.MeshStandardMaterial({color:0x4e7eb3}));
+        mid.position.y = 2.1; mid.castShadow = true; recyclerGroup.add(mid);
+        const top = new THREE.Mesh(new THREE.ConeGeometry(2.3,1.7,8), new THREE.MeshStandardMaterial({color:0xffaa33, emissive:0x442200}));
+        top.position.y = 3.3; top.castShadow = true; recyclerGroup.add(top);
+        const pointLight = new THREE.PointLight(0xffaa33, 1.2, 8);
+        pointLight.position.set(0,4,0); recyclerGroup.add(pointLight);
+        recyclerGroup.position.set(0,0,0);
+        scene.add(recyclerGroup);
+
+        const recyclerDiv = document.createElement('div');
+        recyclerDiv.textContent = '♻️ RECYCLER (E) ♻️';
+        recyclerDiv.style.color = '#fff'; recyclerDiv.style.background = '#1f4a7a'; recyclerDiv.style.padding = '12px 28px';
+        recyclerDiv.style.borderRadius = '60px'; recyclerDiv.style.fontSize = '24px'; recyclerDiv.style.fontWeight = 'bold';
+        recyclerDiv.style.border = '4px solid #f0b823'; recyclerDiv.style.boxShadow = '0 0 30px gold';
+        const recyclerLabel = new CSS2DObject(recyclerDiv);
+        recyclerLabel.position.set(0, 5, 0);
+        scene.add(recyclerLabel);
+
+        // ----- PLANT SHOP (BUY & PLANT) -----
+        document.querySelectorAll('.shop-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const plant = item.dataset.plant;
+                const price = parseInt(item.dataset.price);
+                if (inventory.coins < price) {
+                    messageDiv.textContent = '❌ Not enough coins!';
+                    return;
+                }
+                inventory.coins -= price;
+                const plantGroup = new THREE.Group();
+
+                if (plant === 'sunflower') {
+                    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.2,1.2), new THREE.MeshStandardMaterial({color:0x5e8c3a})); stem.position.y=0.6; stem.castShadow=true; plantGroup.add(stem);
+                    const flower = new THREE.Mesh(new THREE.SphereGeometry(0.4), new THREE.MeshStandardMaterial({color:0xffaa33})); flower.position.y=1.3; flower.castShadow=true; plantGroup.add(flower);
+                } else if (plant === 'rose') {
+                    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.12,1), new THREE.MeshStandardMaterial({color:0x3f7040})); stem.position.y=0.5; stem.castShadow=true; plantGroup.add(stem);
+                    const flower = new THREE.Mesh(new THREE.SphereGeometry(0.3), new THREE.MeshStandardMaterial({color:0xcc3366})); flower.position.y=1.1; flower.castShadow=true; plantGroup.add(flower);
+                } else if (plant === 'cactus') {
+                    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.35,1.5), new THREE.MeshStandardMaterial({color:0x3d9970})); body.position.y=0.75; body.castShadow=true; plantGroup.add(body);
+                } else if (plant === 'berry') {
+                    const bush = new THREE.Mesh(new THREE.SphereGeometry(0.6), new THREE.MeshStandardMaterial({color:0x2e7d32})); bush.position.y=0.6; bush.castShadow=true; plantGroup.add(bush);
+                    for (let i=0; i<4; i++) {
+                        const berry = new THREE.Mesh(new THREE.SphereGeometry(0.12), new THREE.MeshStandardMaterial({color:0xff3333})); berry.position.set(0.3 + i*0.1, 0.9, 0.2); berry.castShadow=true; plantGroup.add(berry);
+                    }
+                } else { // tree
+                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.5,2.5), new THREE.MeshStandardMaterial({color:0x8b5a2b})); trunk.position.y=1.25; trunk.castShadow=true; plantGroup.add(trunk);
+                    const leaves = new THREE.Mesh(new THREE.ConeGeometry(1,1.5,8), new THREE.MeshStandardMaterial({color:0x2e8b57})); leaves.position.y=2.7; leaves.castShadow=true; plantGroup.add(leaves);
+                }
+                // place in front of player
+                const forward = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+                forward.y = 0; forward.normalize();
+                plantGroup.position.copy(playerGroup.position.clone().add(forward.multiplyScalar(3.5)));
+                plantGroup.position.y = 0.2;
+                scene.add(plantGroup);
+                updateUI();
+                messageDiv.textContent = `🌱 Planted a ${plant}! Earth thanks you.`;
+            });
+        });
+
+        // ----- INVENTORY TOGGLE -----
+        document.getElementById('inventory-button').addEventListener('click', () => {
+            const panel = document.getElementById('inventory-panel');
+            panel.style.display = panel.style.display === 'flex' ? 'none' : 'flex';
+        });
+
+        // ----- ANIMATION LOOP -----
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (!isFrozen) {
+                const cameraDir = new THREE.Vector3();
+                camera.getWorldDirection(cameraDir);
+                cameraDir.y = 0; cameraDir.normalize();
+                const cameraRight = new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0), cameraDir).normalize();
+
+                if (moveState.forward) { playerGroup.position.x += cameraDir.x * moveSpeed; playerGroup.position.z += cameraDir.z * moveSpeed; }
+                if (moveState.backward) { playerGroup.position.x -= cameraDir.x * moveSpeed; playerGroup.position.z -= cameraDir.z * moveSpeed; }
+                if (moveState.left) { playerGroup.position.x -= cameraRight.x * moveSpeed; playerGroup.position.z -= cameraRight.z * moveSpeed; }
+                if (moveState.right) { playerGroup.position.x += cameraRight.x * moveSpeed; playerGroup.position.z += cameraRight.z * moveSpeed; }
+                
+                // rotate player towards movement direction (simple)
+                if (moveState.forward || moveState.backward || moveState.left || moveState.right) {
+                    if (moveState.forward) playerGroup.rotation.y = Math.atan2(cameraDir.x, cameraDir.z);
+                    else if (moveState.backward) playerGroup.rotation.y = Math.atan2(-cameraDir.x, -cameraDir.z);
+                    else if (moveState.left) playerGroup.rotation.y = Math.atan2(-cameraRight.x, -cameraRight.z);
+                    else if (moveState.right) playerGroup.rotation.y = Math.atan2(cameraRight.x, cameraRight.z);
+                }
+            }
+
+            // update controls target to follow player
+            controls.target.copy(playerGroup.position.clone().add(new THREE.Vector3(0, 1.8, 0)));
+
+            collectTrash();
+
+            // animate trash (float and spin)
+            trashItems.forEach((item, idx) => {
+                item.position.y = 0.4 + Math.sin(Date.now() * 0.003 + idx) * 0.2;
+                item.rotation.y += 0.02;
+            });
+
+            controls.update();
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // periodic trash spawn
+        setInterval(spawnTrash, 5000);
+    </script>
+</body>
+</html>

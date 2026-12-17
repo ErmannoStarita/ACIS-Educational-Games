@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PBL · Earth Day game collection</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0b3b2c 0%, #1b6e4f 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            padding: 16px;
+            margin: 0;
+        }
+
+        .collection {
+            max-width: 1100px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(4px);
+            border-radius: 56px 56px 48px 48px;
+            box-shadow: 0 20px 40px rgba(0, 20, 10, 0.7), inset 0 0 0 2px #d4ed7a;
+            padding: 24px 24px 32px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 20px;
+            padding: 0 16px;
+        }
+
+        .earth-icon {
+            font-size: 48px;
+            filter: drop-shadow(0 4px 4px #1e3b2a);
+        }
+
+        .title h1 {
+            font-size: 2.4rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            color: #feffcd;
+            text-shadow: 3px 3px 0 #2a7445, 5px 5px 0 #1f4d33;
+            line-height: 1.1;
+        }
+
+        .title p {
+            font-size: 1.2rem;
+            color: #ddfc9b;
+            font-weight: 500;
+            margin-top: 4px;
+        }
+
+        .game-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 24px;
+            justify-content: center;
+        }
+
+        .game-card {
+            background: #f6fbe9;
+            border-radius: 42px;
+            padding: 24px 20px 20px;
+            flex: 1 1 280px;
+            max-width: 320px;
+            box-shadow: 0 16px 0 #28633e, 0 20px 20px -8px black;
+            border: 2px solid #b6e358;
+            transition: transform 0.1s ease;
+        }
+
+        .game-card:hover {
+            transform: translateY(-4px);
+        }
+
+        .game-badge {
+            background: #feda7a;
+            color: #1f4d2b;
+            font-weight: 700;
+            font-size: 1.1rem;
+            padding: 6px 18px;
+            border-radius: 60px;
+            display: inline-block;
+            margin-bottom: 12px;
+            border: 2px solid #9bbe4b;
+            box-shadow: inset 0 -2px 0 #7a9f3a;
+        }
+
+        .game-area {
+            background: #d9e6b2;
+            border-radius: 36px;
+            padding: 20px 16px 18px;
+            border: 3px solid #558b2f;
+            box-shadow: inset 0 -4px 0 #3b5e25;
+        }
+
+        .score-row {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 700;
+            color: #1d4e2b;
+            background: #fdffcb;
+            padding: 8px 16px;
+            border-radius: 50px;
+            margin-bottom: 16px;
+            border: 2px solid #7dad40;
+            font-size: 1.2rem;
+        }
+
+        /* mini games specifics */
+        .drag-container, .click-container, .memory-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+            margin: 16px 0 12px;
+        }
+
+        .waste-item {
+            background: white;
+            width: 65px;
+            height: 65px;
+            border-radius: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            box-shadow: 0 6px 0 #7b7b7b, 0 8px 8px rgba(0,0,0,0.2);
+            cursor: grab;
+            border: 2px solid #4f7a2b;
+            transition: 0.05s linear;
+        }
+
+        .waste-item.dragging {
+            opacity: 0.5;
+            cursor: grabbing;
+        }
+
+        .bin-area {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin: 8px 0;
+        }
+
+        .bin {
+            background: #558b2f;
+            color: white;
+            font-weight: bold;
+            padding: 8px 10px;
+            border-radius: 30px;
+            font-size: 1.2rem;
+            border: 3px solid #fecb69;
+            box-shadow: 0 5px 0 #2d521c;
+            width: 80px;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        .btn-icon {
+            background: #f5ffcf;
+            border: none;
+            font-size: 1.5rem;
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-weight: 700;
+            color: #1d5727;
+            border: 2px solid #82b74d;
+            box-shadow: 0 5px 0 #508d2b;
+            cursor: pointer;
+            transition: 0.04s linear;
+            margin: 8px 4px 0;
+        }
+
+        .btn-icon:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #508d2b;
+        }
+
+        .memory-card {
+            width: 55px;
+            height: 55px;
+            background: #2b6e4e;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            box-shadow: 0 6px 0 #1f452e;
+            color: white;
+            cursor: pointer;
+            border: 2px solid #b9e064;
+            transition: 0.1s;
+        }
+
+        .memory-card.flipped {
+            background: #feffcf;
+            color: #2a7a4b;
+            box-shadow: 0 3px 0 #aaa;
+        }
+
+        .memory-card.matched {
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .click-box {
+            background: #efb3ff;
+            width: 70px;
+            height: 70px;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.4rem;
+            box-shadow: 0 8px 0 #915da3;
+            border: 3px solid #fefb9e;
+            cursor: pointer;
+            transition: 0.05s;
+            margin: 10px auto;
+        }
+
+        .click-box:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #915da3;
+        }
+
+        .footer-credit {
+            text-align: center;
+            margin-top: 28px;
+            color: #dbf5a5;
+            font-weight: 600;
+            font-size: 1.2rem;
+            text-shadow: 2px 2px 0 #296b3a;
+        }
+    </style>
+</head>
+<body>
+<div class="collection">
+    <div class="header">
+        <span class="earth-icon">🌍🌱</span>
+        <div class="title">
+            <h1>EARTH DAY · PBL</h1>
+            <p>play · learn · protect</p>
+        </div>
+    </div>
+
+    <div class="game-grid">
+        <!-- GAME 1 – RECYCLE SORT (drag & drop) -->
+        <div class="game-card">
+            <div class="game-badge">🚮 SORT & RECYCLE</div>
+            <div class="game-area" id="game1-area">
+                <div class="score-row">
+                    <span>⭐ <span id="sort-score">0</span></span>
+                    <span>♻️</span>
+                </div>
+                <div class="drag-container" id="dragContainer">
+                    <!-- items injected via JS -->
+                </div>
+                <div class="bin-area">
+                    <div class="bin" data-bin="paper">📄 PAPER</div>
+                    <div class="bin" data-bin="plastic">🧴 PLASTIC</div>
+                    <div class="bin" data-bin="organic">🍌 ORGANIC</div>
+                </div>
+                <button class="btn-icon" id="resetSort">🔄 new items</button>
+            </div>
+        </div>
+
+        <!-- GAME 2 – WATER SAVER (click power) -->
+        <div class="game-card">
+            <div class="game-badge">💧 SAVE WATER</div>
+            <div class="game-area">
+                <div class="score-row">
+                    <span>💧 <span id="water-score">0</span></span>
+                    <span>🚰</span>
+                </div>
+                <div class="click-box" id="waterDrop">💧</div>
+                <p style="text-align: center; font-weight:600; color:#1b4f2b;">collect drops</p>
+                <button class="btn-icon" id="resetWater">⟲ reset</button>
+            </div>
+        </div>
+
+        <!-- GAME 3 – MEMORY MATCH (eco pairs) -->
+        <div class="game-card">
+            <div class="game-badge">🌿 PAIRS MEMORY</div>
+            <div class="game-area">
+                <div class="score-row">
+                    <span>🐞 <span id="memory-score">0</span></span>
+                    <span>🧠</span>
+                </div>
+                <div class="memory-grid" id="memoryGrid"></div>
+                <button class="btn-icon" id="resetMemory">🔄 new game</button>
+            </div>
+        </div>
+    </div>
+    <div class="footer-credit">♻️ every action counts – happy earth day 2026</div>
+</div>
+
+<script>
+    (function() {
+        // ---------- GAME 1: SORTING (drag & drop like) ----------
+        let sortItems = [];
+        let sortScore = 0;
+        const sortScoreSpan = document.getElementById('sort-score');
+        const dragContainer = document.getElementById('dragContainer');
+
+        const itemPool = [
+            { emoji: '📰', bin: 'paper' },
+            { emoji: '📦', bin: 'paper' },
+            { emoji: '🧃', bin: 'plastic' },
+            { emoji: '🧴', bin: 'plastic' },
+            { emoji: '🍌', bin: 'organic' },
+            { emoji: '🥕', bin: 'organic' },
+            { emoji: '🍎', bin: 'organic' },
+            { emoji: '🥤', bin: 'plastic' },
+            { emoji: '📋', bin: 'paper' }
+        ];
+
+        function shuffleArray(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function renderSortItems() {
+            dragContainer.innerHTML = '';
+            sortItems.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = 'waste-item';
+                div.setAttribute('draggable', 'true');
+                div.setAttribute('data-index', index);
+                div.setAttribute('data-bin', item.bin);
+                div.textContent = item.emoji;
+                div.ondragstart = (e) => {
+                    e.dataTransfer.setData('text/plain', index);
+                    div.classList.add('dragging');
+                };
+                div.ondragend = (e) => {
+                    div.classList.remove('dragging');
+                };
+                dragContainer.appendChild(div);
+            });
+        }
+
+        function resetSortGame() {
+            sortItems = shuffleArray([...itemPool]).slice(0, 5); // 5 random items
+            sortScore = 0;
+            sortScoreSpan.innerText = sortScore;
+            renderSortItems();
+        }
+
+        // drag & drop Bins
+        document.querySelectorAll('.bin').forEach(bin => {
+            bin.addEventListener('dragover', (e) => e.preventDefault());
+            bin.addEventListener('drop', (e) => {
+                e.preventDefault();
+                const dragIndex = e.dataTransfer.getData('text/plain');
+                if (!dragIndex) return;
+                const itemElement = document.querySelector(`.waste-item[data-index="${dragIndex}"]`);
+                if (!itemElement) return;
+
+                const itemBin = itemElement.getAttribute('data-bin');
+                const targetBin = bin.getAttribute('data-bin');
+
+                if (itemBin === targetBin) {
+                    // correct bin
+                    sortScore += 10;
+                    sortScoreSpan.innerText = sortScore;
+                    // remove item
+                    sortItems = sortItems.filter((_, idx) => idx != dragIndex);
+                    renderSortItems();
+                    // if all sorted, show a lil reward
+                    if (sortItems.length === 0) {
+                        setTimeout(() => {
+                            alert('🌍 perfect sort! + bonus');
+                            sortScore += 20;
+                            sortScoreSpan.innerText = sortScore;
+                            resetSortGame(); // fresh round
+                        }, 50);
+                    }
+                } else {
+                    // wrong bin: small penalty
+                    sortScore = Math.max(0, sortScore - 5);
+                    sortScoreSpan.innerText = sortScore;
+                }
+            });
+        });
+
+        document.getElementById('resetSort').addEventListener('click', resetSortGame);
+
+        // ---------- GAME 2: WATER SAVER (click) ----------
+        let waterScore = 0;
+        const waterSpan = document.getElementById('water-score');
+        const waterDrop = document.getElementById('waterDrop');
+        let waterInterval = null;
+
+        function updateWaterScore(change) {
+            waterScore = Math.max(0, waterScore + change);
+            waterSpan.innerText = waterScore;
+        }
+
+        function spawnWaterMove() {
+            // randomly move the drop
+            const container = waterDrop.parentElement;
+            const maxX = 160;
+            const maxY = 60;
+            const randomX = Math.floor(Math.random() * maxX) - 30;
+            const randomY = Math.floor(Math.random() * maxY) - 20;
+            waterDrop.style.transform = `translate(${randomX}px, ${randomY}px)`;
+        }
+
+        waterDrop.addEventListener('click', (e) => {
+            e.stopPropagation();
+            updateWaterScore(5);
+            spawnWaterMove();
+        });
+
+        document.getElementById('resetWater').addEventListener('click', () => {
+            waterScore = 0;
+            waterSpan.innerText = waterScore;
+            waterDrop.style.transform = `translate(0px, 0px)`;
+        });
+
+        // bonus: random drop movement every 2 seconds (simulate water flowing)
+        setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                spawnWaterMove();
+            }
+        }, 2000);
+
+        // ---------- GAME 3: MEMORY ECO PAIRS ----------
+        const memoryGrid = document.getElementById('memoryGrid');
+        const memoryScoreSpan = document.getElementById('memory-score');
+
+        let memoryCards = [];
+        let flippedIndexes = [];
+        let matchedCount = 0;
+        let memoryScore = 0;
+        let lockBoard = false;
+        let timeoutHandle = null;
+
+        const memoryEmojis = ['🌲','🌳','🌿','🐞','🦋','🐝','🌻','🍃']; // 8 pairs = 16 cards
+
+        function initMemoryBoard() {
+            // create 16 cards (8 pairs)
+            let doubled = [...memoryEmojis, ...memoryEmojis];
+            doubled = shuffleArray(doubled);
+            memoryCards = doubled.map((emoji, idx) => ({
+                id: idx,
+                emoji: emoji,
+                matched: false,
+                flipped: false,
+            }));
+            matchedCount = 0;
+            memoryScore = 0;
+            flippedIndexes = [];
+            memoryScoreSpan.innerText = memoryScore;
+            renderMemoryBoard();
+        }
+
+        function renderMemoryBoard() {
+            memoryGrid.innerHTML = '';
+            memoryCards.forEach((card, index) => {
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'memory-card';
+                if (card.matched) {
+                    cardDiv.classList.add('matched');
+                } else if (card.flipped) {
+                    cardDiv.classList.add('flipped');
+                    cardDiv.textContent = card.emoji;
+                } else {
+                    cardDiv.textContent = '?';
+                }
+                cardDiv.dataset.index = index;
+
+                cardDiv.addEventListener('click', () => handleMemoryClick(index));
+                memoryGrid.appendChild(cardDiv);
+            });
+        }
+
+        function handleMemoryClick(index) {
+            if (lockBoard) return;
+            const card = memoryCards[index];
+            if (card.matched || card.flipped) return;
+
+            // prevent clicking same card twice
+            card.flipped = true;
+            renderMemoryBoard();
+
+            // add to flipped array
+            flippedIndexes.push(index);
+
+            if (flippedIndexes.length === 2) {
+                lockBoard = true;
+                const idx1 = flippedIndexes[0];
+                const idx2 = flippedIndexes[1];
+                const card1 = memoryCards[idx1];
+                const card2 = memoryCards[idx2];
+
+                if (card1.emoji === card2.emoji) {
+                    // match
+                    card1.matched = true;
+                    card2.matched = true;
+                    matchedCount += 2;
+                    memoryScore += 20;
+                    memoryScoreSpan.innerText = memoryScore;
+
+                    // reset flipped indexes without lock
+                    flippedIndexes = [];
+                    memoryCards[idx1].flipped = false;
+                    memoryCards[idx2].flipped = false;
+                    lockBoard = false;
+                    renderMemoryBoard();
+
+                    if (matchedCount === memoryCards.length) {
+                        setTimeout(() => {
+                            alert('🌸 you saved the habitat! +30');
+                            memoryScore += 30;
+                            memoryScoreSpan.innerText = memoryScore;
+                            initMemoryBoard();
+                        }, 200);
+                    }
+                } else {
+                    // mismatch, flip back after short delay
+                    timeoutHandle = setTimeout(() => {
+                        memoryCards[idx1].flipped = false;
+                        memoryCards[idx2].flipped = false;
+                        flippedIndexes = [];
+                        lockBoard = false;
+                        renderMemoryBoard();
+                        if (timeoutHandle) clearTimeout(timeoutHandle);
+                    }, 700);
+                }
+                // small penalty for opening non-match (optional)
+                memoryScore = Math.max(0, memoryScore - 1);
+                memoryScoreSpan.innerText = memoryScore;
+            }
+        }
+
+        document.getElementById('resetMemory').addEventListener('click', () => {
+            if (timeoutHandle) clearTimeout(timeoutHandle);
+            lockBoard = false;
+            flippedIndexes = [];
+            initMemoryBoard();
+        });
+
+        // ---------- init all games ----------
+        resetSortGame();
+        initMemoryBoard();
+        waterScore = 0; waterSpan.innerText = '0';
+        waterDrop.style.transform = 'translate(0px, 0px)';
+
+        // Disable actual drag image default
+        document.querySelectorAll('.waste-item').forEach(el => {
+            el.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setDragImage(new Image(), 0, 0);
+            });
+        });
+
+        // extra: prevent default drag on bins
+        window.addEventListener('dragover', (e) => e.preventDefault());
+        window.addEventListener('drop', (e) => e.preventDefault());
+
+        // small tweak for dynamic items: re-attach dragstart listener after resetSort
+        const observer = new MutationObserver(() => {
+            document.querySelectorAll('.waste-item').forEach(el => {
+                el.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setDragImage(new Image(), 0, 0);
+                }, { once: false });
+            });
+        });
+        observer.observe(dragContainer, { childList: true, subtree: true });
+    })();
+</script>
+</body>
+</html>

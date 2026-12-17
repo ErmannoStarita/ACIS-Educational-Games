@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>EcoCity Simulator Pro</title>
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #0f172a;
+    color: white;
+    text-align: center;
+}
+
+h1 {
+    margin: 10px;
+    color: #4ade80;
+}
+
+#dashboard {
+    display: flex;
+    justify-content: space-around;
+    padding: 10px;
+    background: #1e293b;
+}
+
+.stat {
+    font-size: 14px;
+}
+
+#grid {
+    display: grid;
+    grid-template-columns: repeat(8, 60px);
+    grid-template-rows: repeat(8, 60px);
+    gap: 4px;
+    justify-content: center;
+    margin: 20px;
+}
+
+.tile {
+    width: 60px;
+    height: 60px;
+    background: #334155;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    transition: 0.2s;
+}
+
+.tile:hover {
+    background: #475569;
+}
+
+button {
+    margin: 5px;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.energy { background: #facc15; }
+.green { background: #22c55e; }
+.industry { background: #ef4444; }
+
+#eventLog {
+    height: 40px;
+    margin-top: 10px;
+    color: #facc15;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🌍 EcoCity Simulator Pro</h1>
+
+<div id="dashboard">
+    <div class="stat">💰 Budget: $<span id="money"></span></div>
+    <div class="stat">⚡ Energy: <span id="energy"></span></div>
+    <div class="stat">🌿 Sustainability: <span id="sustainability"></span>%</div>
+    <div class="stat">🌍 Carbon: <span id="carbon"></span>%</div>
+    <div class="stat">⏳ Year: <span id="year"></span></div>
+</div>
+
+<div>
+    <button class="green" onclick="selectBuilding('solar')">☀ Solar Farm ($50)</button>
+    <button class="green" onclick="selectBuilding('forest')">🌲 Forest ($30)</button>
+    <button class="industry" onclick="selectBuilding('factory')">🏭 Factory (+Revenue)</button>
+</div>
+
+<div id="grid"></div>
+
+<div id="eventLog"></div>
+
+<script>
+const gridSize = 8;
+let selectedBuilding = null;
+
+let state = {
+    money: 200,
+    energy: 50,
+    sustainability: 70,
+    carbon: 40,
+    year: 2025
+};
+
+function updateDashboard() {
+    document.getElementById("money").innerText = state.money;
+    document.getElementById("energy").innerText = state.energy;
+    document.getElementById("sustainability").innerText = state.sustainability;
+    document.getElementById("carbon").innerText = state.carbon;
+    document.getElementById("year").innerText = state.year;
+}
+
+function selectBuilding(type) {
+    selectedBuilding = type;
+}
+
+function createGrid() {
+    const grid = document.getElementById("grid");
+    for (let i = 0; i < gridSize * gridSize; i++) {
+        const tile = document.createElement("div");
+        tile.classList.add("tile");
+        tile.addEventListener("click", () => placeBuilding(tile));
+        grid.appendChild(tile);
+    }
+}
+
+function placeBuilding(tile) {
+    if (!selectedBuilding || tile.innerHTML !== "") return;
+
+    if (selectedBuilding === "solar" && state.money >= 50) {
+        tile.innerHTML = "☀";
+        state.money -= 50;
+        state.energy += 15;
+        state.carbon -= 5;
+    }
+
+    if (selectedBuilding === "forest" && state.money >= 30) {
+        tile.innerHTML = "🌲";
+        state.money -= 30;
+        state.sustainability += 5;
+        state.carbon -= 8;
+    }
+
+    if (selectedBuilding === "factory") {
+        tile.innerHTML = "🏭";
+        state.money += 40;
+        state.carbon += 10;
+        state.sustainability -= 5;
+    }
+
+    balanceSystem();
+    updateDashboard();
+}
+
+function balanceSystem() {
+    state.carbon += 1;
+    if (state.carbon < 0) state.carbon = 0;
+    if (state.carbon > 100) state.carbon = 100;
+
+    if (state.sustainability > 100) state.sustainability = 100;
+    if (state.sustainability < 0) state.sustainability = 0;
+}
+
+function randomEvent() {
+    const events = [
+        "🔥 Heatwave increases carbon!",
+        "🌧 Green innovation reduces emissions!",
+        "💰 Economic boom boosts budget!",
+        "🌪 Climate disaster damages sustainability!"
+    ];
+
+    let r = Math.floor(Math.random() * events.length);
+    document.getElementById("eventLog").innerText = events[r];
+
+    if (r === 0) state.carbon += 10;
+    if (r === 1) state.carbon -= 10;
+    if (r === 2) state.money += 50;
+    if (r === 3) state.sustainability -= 10;
+
+    updateDashboard();
+}
+
+function gameLoop() {
+    state.year++;
+    state.carbon += 2;
+
+    if (state.year % 3 === 0) randomEvent();
+
+    if (state.year >= 2050) endGame();
+    updateDashboard();
+}
+
+function endGame() {
+    clearInterval(loop);
+
+    if (state.sustainability > 75 && state.carbon < 40) {
+        alert("🏆 Net-Zero Achieved! Your city is a global sustainability leader.");
+    } else if (state.sustainability > 40) {
+        alert("🙂 Moderate Success. The city survived but needs improvement.");
+    } else {
+        alert("💀 Climate Collapse. Economic growth destroyed the ecosystem.");
+    }
+}
+
+createGrid();
+updateDashboard();
+let loop = setInterval(gameLoop, 2000);
+</script>
+
+</body>
+</html>

@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Nigeria Flight · Mountain Border · Collision</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    #start-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #0b3d0b, #1a5c1a, #2e7d32);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 20;
+      color: white;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
+      transition: opacity 0.8s ease;
+    }
+    #start-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #start-screen h1 {
+      font-size: 5rem;
+      margin: 0;
+      letter-spacing: 8px;
+      text-transform: uppercase;
+      background: rgba(0,0,0,0.4);
+      padding: 1rem 3rem;
+      border-radius: 60px;
+      backdrop-filter: blur(8px);
+    }
+    #start-screen p {
+      font-size: 1.4rem;
+      margin: 1.2rem 0 2.5rem;
+      color: #f0f0d0;
+      background: rgba(0,0,0,0.3);
+      padding: 0.5rem 2rem;
+      border-radius: 30px;
+    }
+    #start-button {
+      padding: 1.2rem 4rem;
+      font-size: 2.2rem;
+      font-weight: bold;
+      background: #ffb300;
+      color: #1e3b1e;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      transition: transform 0.2s, background 0.2s;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      border: 2px solid #ffd54f;
+    }
+    #start-button:hover {
+      transform: scale(1.08);
+      background: #ffa000;
+    }
+    .instruction {
+      position: absolute;
+      bottom: 30px;
+      left: 30px;
+      color: white;
+      background: rgba(0,0,0,0.7);
+      padding: 12px 24px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      backdrop-filter: blur(5px);
+      z-index: 10;
+      pointer-events: none;
+      line-height: 1.6;
+    }
+    .speed-indicator {
+      position: absolute;
+      bottom: 30px;
+      right: 30px;
+      color: white;
+      background: rgba(0,0,0,0.7);
+      padding: 8px 20px;
+      border-radius: 25px;
+      font-size: 1.2rem;
+      font-weight: bold;
+      backdrop-filter: blur(5px);
+      z-index: 10;
+    }
+    .collision-warning {
+      position: absolute;
+      top: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #ff4444;
+      background: rgba(0,0,0,0.8);
+      padding: 8px 25px;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 1.1rem;
+      display: none;
+      z-index: 15;
+    }
+    @media (max-width: 700px) {
+      #start-screen h1 { font-size: 3rem; letter-spacing: 3px; }
+      #start-button { font-size: 1.5rem; padding: 0.8rem 2.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <div id="start-screen">
+    <h1>🇳🇬 NIGERIA FLIGHT</h1>
+    <p>Mountain Border · Towns · Collision</p>
+    <button id="start-button">▶ START FLYING</button>
+    <div style="margin-top: 2rem; color: #ddd; font-size: 0.95rem;">WASD = Move · ↑↓ = Altitude · SHIFT = Boost</div>
+  </div>
+
+  <div class="instruction">
+    🕹️ <strong>WASD</strong> : Forward / Back / Left / Right<br>
+    ⬆️⬇️ <strong>Arrow Keys</strong> : Climb / Descend<br>
+    🚀 <strong>SHIFT</strong> : Speed Boost<br>
+    🖱️ <strong>Mouse</strong> : Look around
+  </div>
+  <div class="speed-indicator" id="speed-display">⚡ 180 knots</div>
+  <div class="collision-warning" id="collision-warning">⚠️ COLLISION ⚠️</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+    // ---------- GAME STATE ----------
+    const game = {
+      active: false,
+      speed: 0.55,
+      minSpeed: 0.15,
+      maxSpeed: 1.3,
+      boostMultiplier: 1.8,
+      verticalSpeed: 0,
+      maxVerticalSpeed: 0.65,
+      climbRate: 0.18,
+      gravity: 0.12,
+    };
+
+    const collisionObjects = [];
+    
+    // ---------- SCENE SETUP ----------
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87CEEB);
+    scene.fog = new THREE.Fog(0x87CEEB, 280, 800);
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 1, 1500);
+    camera.position.set(0, 28, -32);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    labelRenderer.domElement.style.position = 'absolute';
+    labelRenderer.domElement.style.top = '0px';
+    labelRenderer.domElement.style.left = '0px';
+    labelRenderer.domElement.style.pointerEvents = 'none';
+    document.body.appendChild(labelRenderer.domElement);
+
+    // ---------- LIGHTING ----------
+    const ambientLight = new THREE.AmbientLight(0x4a4a6a);
+    scene.add(ambientLight);
+    const sunLight = new THREE.DirectionalLight(0xffeedd, 1.3);
+    sunLight.position.set(180, 240, 120);
+    sunLight.castShadow = true;
+    sunLight.receiveShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 900;
+    sunLight.shadow.camera.left = -280;
+    sunLight.shadow.camera.right = 280;
+    sunLight.shadow.camera.top = 280;
+    sunLight.shadow.camera.bottom = -140;
+    scene.add(sunLight);
+    
+    const fillLight = new THREE.DirectionalLight(0xaaccff, 0.65);
+    fillLight.position.set(-60, 50, -50);
+    scene.add(fillLight);
+
+    // ---------- PLANE MODEL ----------
+    const planeGroup = new THREE.Group();
+    planeGroup.scale.set(0.9, 0.9, 0.9);
+    
+    const bodyGeo = new THREE.CylinderGeometry(0.7, 0.9, 3.2, 8);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2c5f2d, roughness: 0.3, metalness: 0.1 });
+    const fuselage = new THREE.Mesh(bodyGeo, bodyMat);
+    fuselage.rotation.x = Math.PI/2;
+    fuselage.castShadow = true;
+    fuselage.receiveShadow = true;
+    planeGroup.add(fuselage);
+    
+    const noseGeo = new THREE.SphereGeometry(0.7, 16, 16);
+    const nose = new THREE.Mesh(noseGeo, new THREE.MeshStandardMaterial({ color: 0x1e4620, roughness: 0.2 }));
+    nose.position.z = 1.7;
+    nose.castShadow = true;
+    nose.receiveShadow = true;
+    planeGroup.add(nose);
+    
+    const tailGeo = new THREE.ConeGeometry(0.55, 1.2, 8);
+    const tail = new THREE.Mesh(tailGeo, new THREE.MeshStandardMaterial({ color: 0x1e4620, roughness: 0.3 }));
+    tail.position.z = -1.9;
+    tail.rotation.x = Math.PI/2;
+    tail.castShadow = true;
+    tail.receiveShadow = true;
+    planeGroup.add(tail);
+    
+    const wingGeo = new THREE.BoxGeometry(3.8, 0.15, 1.0);
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0x3d7a3d, roughness: 0.4 });
+    const wings = new THREE.Mesh(wingGeo, wingMat);
+    wings.position.set(0, -0.1, 0.1);
+    wings.castShadow = true;
+    wings.receiveShadow = true;
+    planeGroup.add(wings);
+    
+    const tailWingGeo = new THREE.BoxGeometry(1.6, 0.1, 0.45);
+    const tailWings = new THREE.Mesh(tailWingGeo, wingMat);
+    tailWings.position.set(0, -0.1, -1.65);
+    tailWings.castShadow = true;
+    tailWings.receiveShadow = true;
+    planeGroup.add(tailWings);
+    
+    const vertStab = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.9, 0.7), new THREE.MeshStandardMaterial({ color: 0x2c5f2d, roughness: 0.5 }));
+    vertStab.position.set(0, 0.5, -1.6);
+    vertStab.castShadow = true;
+    vertStab.receiveShadow = true;
+    planeGroup.add(vertStab);
+    
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.2, 8), new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.2, metalness: 0.8 }));
+    hub.position.set(0, 0, 2.15);
+    hub.rotation.x = Math.PI/2;
+    hub.castShadow = true;
+    hub.receiveShadow = true;
+    planeGroup.add(hub);
+    
+    const bladeGeo = new THREE.BoxGeometry(0.8, 0.08, 0.15);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xdddddd, roughness: 0.2, metalness: 0.7 });
+    const blade1 = new THREE.Mesh(bladeGeo, bladeMat);
+    blade1.position.set(0, 0.35, 2.18);
+    blade1.castShadow = true;
+    blade1.receiveShadow = true;
+    planeGroup.add(blade1);
+    const blade2 = new THREE.Mesh(bladeGeo, bladeMat);
+    blade2.position.set(0, -0.35, 2.18);
+    blade2.castShadow = true;
+    blade2.receiveShadow = true;
+    planeGroup.add(blade2);
+    
+    planeGroup.position.set(0, 32, 0);
+    scene.add(planeGroup);
+
+    function addCollidable(mesh) {
+      collisionObjects.push(mesh);
+      scene.add(mesh);
+    }
+
+    // ---------- TERRAIN ----------
+    function createGround() {
+      const groundGeometry = new THREE.CircleGeometry(480, 128);
+      const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x5a8f4a, roughness: 0.9 });
+      const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.3;
+      ground.receiveShadow = true;
+      scene.add(ground);
+      
+      for (let i = 0; i < 250; i++) {
+        const size = 6 + Math.random() * 18;
+        const fieldGeo = new THREE.CircleGeometry(size, 6);
+        const shade = 0.4 + Math.random() * 0.5;
+        const fieldMat = new THREE.MeshStandardMaterial({ 
+          color: new THREE.Color(0.2 + shade*0.3, 0.55 + shade*0.3, 0.15 + shade*0.2),
+          roughness: 0.9
+        });
+        const field = new THREE.Mesh(fieldGeo, fieldMat);
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 30 + Math.random() * 440;
+        field.rotation.x = -Math.PI/2;
+        field.position.x = Math.cos(angle) * radius;
+        field.position.z = Math.sin(angle) * radius;
+        field.position.y = 0;
+        field.receiveShadow = true;
+        scene.add(field);
+      }
+    }
+    
+    function createRoads() {
+      const roadMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.9 });
+      for (let i = 0; i < 55; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 60 + Math.random() * 400;
+        const x = Math.cos(angle) * dist;
+        const z = Math.sin(angle) * dist;
+        const length = 18 + Math.random() * 40;
+        const roadGeo = new THREE.BoxGeometry(3.2, 0.2, length);
+        const road = new THREE.Mesh(roadGeo, roadMat);
+        road.position.set(x, 0.1, z);
+        road.rotation.y = Math.random() * Math.PI;
+        road.receiveShadow = true;
+        scene.add(road);
+        
+        const carColors = [0xff3333, 0x3366ff, 0x33cc33, 0xffff33, 0xff9933, 0xffffff, 0x666666];
+        for (let c = 0; c < 3; c++) {
+          const carGroup = new THREE.Group();
+          const bodyGeo = new THREE.BoxGeometry(0.8, 0.5, 1.8);
+          const bodyMat = new THREE.MeshStandardMaterial({ color: carColors[Math.floor(Math.random()*carColors.length)], roughness: 0.4 });
+          const carBody = new THREE.Mesh(bodyGeo, bodyMat);
+          carBody.position.y = 0.4;
+          carBody.castShadow = true;
+          carBody.receiveShadow = true;
+          carGroup.add(carBody);
+          
+          const roofGeo = new THREE.BoxGeometry(0.6, 0.35, 0.9);
+          const roof = new THREE.Mesh(roofGeo, new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.5 }));
+          roof.position.y = 0.8;
+          roof.position.z = -0.2;
+          roof.castShadow = true;
+          roof.receiveShadow = true;
+          carGroup.add(roof);
+          
+          carGroup.position.set(
+            x + (Math.random() - 0.5) * (length - 3),
+            0.35,
+            z + (Math.random() - 0.5) * 2.5
+          );
+          carGroup.rotation.y = road.rotation.y + (Math.random() > 0.5 ? 0 : Math.PI);
+          scene.add(carGroup);
+        }
+      }
+    }
+    
+    function createTownsAndBuildings() {
+      const buildingColors = [0xc49a6c, 0xd4b48c, 0xb08b5c, 0x9c7a4a, 0xccaa76, 0xbfa07a, 0xd9c4a1, 0xe0d0b0, 0xffffff, 0xe8e8e8, 0xd0d0d0, 0xb0b0b0, 0x909090, 0xf5f5f5];
+      
+      for (let town = 0; town < 20; town++) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 70 + Math.random() * 370;
+        const townX = Math.cos(angle) * dist;
+        const townZ = Math.sin(angle) * dist;
+        
+        for (let b = 0; b < 40; b++) {
+          const offsetX = (Math.random() - 0.5) * 24;
+          const offsetZ = (Math.random() - 0.5) * 24;
+          const x = townX + offsetX;
+          const z = townZ + offsetZ;
+          const height = 2.5 + Math.random() * 18;
+          const width = 1.5 + Math.random() * 4.5;
+          const depth = 1.5 + Math.random() * 4.5;
+          const geo = new THREE.BoxGeometry(width, height, depth);
+          const color = buildingColors[Math.floor(Math.random() * buildingColors.length)];
+          const mat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.55 });
+          const building = new THREE.Mesh(geo, mat);
+          building.position.set(x, height/2, z);
+          building.castShadow = true;
+          building.receiveShadow = true;
+          addCollidable(building);
+          
+          if (Math.random() > 0.4 && height > 4) {
+            const windowMat = new THREE.MeshStandardMaterial({ color: 0xadd8e6, roughness: 0.3, emissive: new THREE.Color(0x111122) });
+            for (let wy = 1; wy < height-1.5; wy+=2.2) {
+              const windowGeo = new THREE.BoxGeometry(0.4, 0.7, 0.15);
+              const windowLeft = new THREE.Mesh(windowGeo, windowMat);
+              windowLeft.position.set(x - width/2 - 0.08, wy, z);
+              windowLeft.castShadow = true;
+              scene.add(windowLeft);
+              const windowRight = new THREE.Mesh(windowGeo, windowMat);
+              windowRight.position.set(x + width/2 + 0.08, wy, z);
+              windowRight.castShadow = true;
+              scene.add(windowRight);
+            }
+          }
+          
+          if (Math.random() > 0.55) {
+            const roofGeo = new THREE.ConeGeometry(width*0.75, 1.4, 8);
+            const roof = new THREE.Mesh(roofGeo, new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.7 }));
+            roof.position.set(x, height/2 + 0.7, z);
+            roof.castShadow = true;
+            roof.receiveShadow = true;
+            addCollidable(roof);
+          }
+        }
+      }
+      
+      for (let i = 0; i < 150; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 50 + Math.random() * 420;
+        const x = Math.cos(angle) * dist;
+        const z = Math.sin(angle) * dist;
+        const height = 2 + Math.random() * 13;
+        const width = 1.2 + Math.random() * 3.5;
+        const depth = 1.2 + Math.random() * 3.5;
+        const geo = new THREE.BoxGeometry(width, height, depth);
+        const color = buildingColors[Math.floor(Math.random() * buildingColors.length)];
+        const building = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: color, roughness: 0.6 }));
+        building.position.set(x, height/2, z);
+        building.castShadow = true;
+        building.receiveShadow = true;
+        addCollidable(building);
+      }
+    }
+    
+    function createTreesAndOasis() {
+      for (let i = 0; i < 650; i++) {
+        const angle = Math.random() * Math.PI*2;
+        const dist = 25 + Math.random() * 440;
+        const x = Math.cos(angle) * dist;
+        const z = Math.sin(angle) * dist;
+        const trunkHeight = 1.8 + Math.random() * 3.5;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, trunkHeight, 6), new THREE.MeshStandardMaterial({ color: 0x6b4c3b, roughness: 0.8 }));
+        trunk.position.set(x, trunkHeight/2, z);
+        trunk.castShadow = true;
+        trunk.receiveShadow = true;
+        scene.add(trunk);
+        const foliage = new THREE.Mesh(new THREE.ConeGeometry(1.1 + Math.random()*1.2, 2.0 + Math.random()*2.2, 8), new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.5 }));
+        foliage.position.set(x, trunkHeight + 0.7, z);
+        foliage.castShadow = true;
+        foliage.receiveShadow = true;
+        addCollidable(foliage);
+      }
+      
+      for (let o = 0; o < 16; o++) {
+        const angle = Math.random() * Math.PI*2;
+        const dist = 70 + Math.random() * 340;
+        const ox = Math.cos(angle) * dist;
+        const oz = Math.sin(angle) * dist;
+        const pond = new THREE.Mesh(new THREE.CircleGeometry(2.8 + Math.random()*4, 12), new THREE.MeshStandardMaterial({ color: 0x2c6e91, roughness: 0.2, emissive: new THREE.Color(0x04202b) }));
+        pond.rotation.x = -Math.PI/2;
+        pond.position.set(ox, -0.2, oz);
+        pond.receiveShadow = true;
+        scene.add(pond);
+        for (let p = 0; p < 5; p++) {
+          const palmTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 4.2), new THREE.MeshStandardMaterial({color: 0x8b5a2b}));
+          palmTrunk.position.set(ox + (Math.random()-0.5)*5, 2.1, oz + (Math.random()-0.5)*5);
+          palmTrunk.castShadow = true;
+          scene.add(palmTrunk);
+          const palmTop = new THREE.Mesh(new THREE.ConeGeometry(1.3, 1.9, 8), new THREE.MeshStandardMaterial({color: 0x3c6b2f}));
+          palmTop.position.set(palmTrunk.position.x, 4.8, palmTrunk.position.z);
+          palmTop.castShadow = true;
+          addCollidable(palmTop);
+        }
+      }
+    }
+    
+    function createMountains() {
+      // Inner scattered mountains
+      for (let i = 0; i < 32; i++) {
+        const angle = Math.random() * Math.PI*2;
+        const dist = 120 + Math.random() * 310;
+        const x = Math.cos(angle) * dist;
+        const z = Math.sin(angle) * dist;
+        const height = 20 + Math.random() * 55;
+        const radius = 10 + Math.random() * 28;
+        const mountain = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 14), new THREE.MeshStandardMaterial({ color: 0x7d8c6b, roughness: 0.8 }));
+        mountain.position.set(x, height/2 - 1.5, z);
+        mountain.castShadow = true;
+        mountain.receiveShadow = true;
+        addCollidable(mountain);
+      }
+      
+      // Dense border mountains completely surrounding the map
+      const borderRadius = 460;
+      const mountainCount = 80;
+      for (let i = 0; i < mountainCount; i++) {
+        const angle = (i / mountainCount) * Math.PI * 2;
+        const x = Math.cos(angle) * borderRadius;
+        const z = Math.sin(angle) * borderRadius;
+        const height = 40 + Math.random() * 80;
+        const radius = 18 + Math.random() * 38;
+        const colorChoice = Math.random();
+        const color = colorChoice < 0.5 ? 0x8b7d5c : 0x5d6b3c;
+        const mountain = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 16), new THREE.MeshStandardMaterial({ color: color, roughness: 0.85 }));
+        mountain.position.set(x, height/2 - 3, z);
+        mountain.castShadow = true;
+        mountain.receiveShadow = true;
+        addCollidable(mountain);
+      }
+      
+      // Second inner ring for density
+      const innerRadius = 440;
+      for (let i = 0; i < 60; i++) {
+        const angle = (i / 60) * Math.PI * 2 + 0.15;
+        const x = Math.cos(angle) * innerRadius;
+        const z = Math.sin(angle) * innerRadius;
+        const height = 30 + Math.random() * 60;
+        const radius = 14 + Math.random() * 30;
+        const colorChoice = Math.random();
+        const color = colorChoice < 0.5 ? 0x9b8d6c : 0x6d7b4c;
+        const mountain = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 14), new THREE.MeshStandardMaterial({ color: color, roughness: 0.8 }));
+        mountain.position.set(x, height/2 - 2, z);
+        mountain.castShadow = true;
+        mountain.receiveShadow = true;
+        addCollidable(mountain);
+      }
+    }
+    
+    createGround();
+    createRoads();
+    createTownsAndBuildings();
+    createTreesAndOasis();
+    createMountains();
+    
+    function addCityLabel(text, x, y, z) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      div.style.color = '#fff3d4';
+      div.style.fontWeight = 'bold';
+      div.style.fontSize = '18px';
+      div.style.textShadow = '2px 2px 4px black';
+      const label = new CSS2DObject(div);
+      label.position.set(x, y, z);
+      scene.add(label);
+    }
+    addCityLabel('Abuja', 65, 16, 85);
+    addCityLabel('Lagos', -110, 14, -80);
+    addCityLabel('Kano', 140, 12, -100);
+    addCityLabel('Port Harcourt', -150, 13, 120);
+    addCityLabel('Enugu', 40, 15, -140);
+    
+    // ---------- COLLISION DETECTION ----------
+    const planeBoundingBox = new THREE.Box3();
+    const collisionWarning = document.getElementById('collision-warning');
+    
+    function checkCollisions() {
+      planeBoundingBox.setFromObject(planeGroup);
+      
+      for (let obj of collisionObjects) {
+        const objBox = new THREE.Box3().setFromObject(obj);
+        if (planeBoundingBox.intersectsBox(objBox)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    
+    // ---------- CONTROLS ----------
+    const keys = { w: false, s: false, a: false, d: false, arrowup: false, arrowdown: false, shift: false };
+    
+    window.addEventListener('keydown', (e) => {
+      if (!game.active) return;
+      switch(e.key.toLowerCase()) {
+        case 'w': keys.w = true; e.preventDefault(); break;
+        case 's': keys.s = true; e.preventDefault(); break;
+        case 'a': keys.a = true; e.preventDefault(); break;
+        case 'd': keys.d = true; e.preventDefault(); break;
+        case 'arrowup': keys.arrowup = true; e.preventDefault(); break;
+        case 'arrowdown': keys.arrowdown = true; e.preventDefault(); break;
+        case 'shift': keys.shift = true; e.preventDefault(); break;
+      }
+    });
+    
+    window.addEventListener('keyup', (e) => {
+      if (!game.active) return;
+      switch(e.key.toLowerCase()) {
+        case 'w': keys.w = false; e.preventDefault(); break;
+        case 's': keys.s = false; e.preventDefault(); break;
+        case 'a': keys.a = false; e.preventDefault(); break;
+        case 'd': keys.d = false; e.preventDefault(); break;
+        case 'arrowup': keys.arrowup = false; e.preventDefault(); break;
+        case 'arrowdown': keys.arrowdown = false; e.preventDefault(); break;
+        case 'shift': keys.shift = false; e.preventDefault(); break;
+      }
+    });
+    
+    let mouseX = 0, mouseY = 0;
+    window.addEventListener('mousemove', (e) => {
+      if (!game.active) return;
+      mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseY = (e.clientY / window.innerHeight) * 2 - 1;
+    });
+    
+    document.getElementById('start-button').addEventListener('click', () => {
+      document.getElementById('start-screen').classList.add('hidden');
+      game.active = true;
+      renderer.domElement.requestPointerLock();
+    });
+    
+    // ---------- GAME LOOP ----------
+    let clock = new THREE.Clock();
+    
+    function animate() {
+      const delta = clock.getDelta();
+      const dt = Math.min(delta, 0.15);
+      
+      if (game.active) {
+        const baseSpeed = 0.55;
+        let currentMax = game.maxSpeed;
+        if (keys.shift) currentMax = game.maxSpeed * game.boostMultiplier;
+        
+        if (keys.w) game.speed = Math.min(currentMax, game.speed + 0.25 * dt);
+        if (keys.s) game.speed = Math.max(game.minSpeed, game.speed - 0.3 * dt);
+        if (!keys.w && !keys.s) game.speed += (baseSpeed - game.speed) * 0.5 * dt;
+        
+        if (keys.arrowup) {
+          game.verticalSpeed = Math.min(game.maxVerticalSpeed, game.verticalSpeed + game.climbRate * dt * 8);
+        } else if (keys.arrowdown) {
+          game.verticalSpeed = Math.max(-game.maxVerticalSpeed * 0.8, game.verticalSpeed - game.climbRate * dt * 8);
+        } else {
+          game.verticalSpeed += (0 - game.verticalSpeed) * 0.15;
+        }
+        
+        const prevPosition = planeGroup.position.clone();
+        
+        planeGroup.position.y += game.verticalSpeed * dt * 18;
+        
+        const turnAmount = 1.5 * dt;
+        if (keys.a) planeGroup.rotation.y += turnAmount;
+        if (keys.d) planeGroup.rotation.y -= turnAmount;
+        
+        if (document.pointerLockElement === renderer.domElement) {
+          planeGroup.rotation.y -= mouseX * 0.03;
+        }
+        
+        const forward = new THREE.Vector3(0, 0, 1);
+        forward.applyQuaternion(planeGroup.quaternion);
+        planeGroup.position.add(forward.multiplyScalar(game.speed * dt * 45));
+        
+        if (checkCollisions()) {
+          planeGroup.position.copy(prevPosition);
+          collisionWarning.style.display = 'block';
+          setTimeout(() => { collisionWarning.style.display = 'none'; }, 300);
+        }
+        
+        const pos = planeGroup.position;
+        if (pos.y < 5.5) { pos.y = 5.5; game.verticalSpeed = Math.max(0, game.verticalSpeed); }
+        if (pos.y > 130) { pos.y = 130; game.verticalSpeed = Math.min(0, game.verticalSpeed); }
+        
+        const camOffset = new THREE.Vector3(0, 7.5, -19);
+        camOffset.applyQuaternion(planeGroup.quaternion);
+        const targetCamPos = planeGroup.position.clone().add(camOffset);
+        camera.position.lerp(targetCamPos, 0.1);
+        camera.lookAt(planeGroup.position.x, planeGroup.position.y + 3.2, planeGroup.position.z);
+        
+        const displaySpeed = keys.shift ? Math.floor(game.speed * 280) : Math.floor(game.speed * 200);
+        document.getElementById('speed-display').textContent = `⚡ ${displaySpeed} knots`;
+        
+        planeGroup.children.forEach(child => {
+          if (child.geometry && child.geometry.type === 'BoxGeometry' && child.position.z > 2.1) {
+            child.rotation.z += 0.55;
+          }
+        });
+      }
+      
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+    
+    animate();
+    
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

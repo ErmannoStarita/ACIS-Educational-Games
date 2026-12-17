@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Global Travel Explorer</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+body{
+margin:0;
+font-family:Segoe UI,Arial;
+background:#f6f8fb;
+}
+
+header{
+background:white;
+padding:15px 30px;
+display:flex;
+justify-content:space-between;
+box-shadow:0 2px 10px rgba(0,0,0,.1);
+}
+
+.logo{
+font-size:22px;
+font-weight:bold;
+color:#2c7be5;
+}
+
+.hero{
+background:linear-gradient(120deg,#2c7be5,#00c6ff);
+color:white;
+text-align:center;
+padding:90px 20px;
+}
+
+.hero h1{
+font-size:42px;
+}
+
+.search{
+margin-top:20px;
+}
+
+.search input{
+padding:12px;
+width:280px;
+border:none;
+border-radius:6px;
+}
+
+.results{
+width:280px;
+background:white;
+margin:auto;
+box-shadow:0 4px 10px rgba(0,0,0,.1);
+}
+
+.results div{
+padding:8px;
+cursor:pointer;
+}
+
+.results div:hover{
+background:#eee;
+}
+
+.map{
+text-align:center;
+padding:30px;
+}
+
+.popup{
+position:fixed;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+background:white;
+padding:25px;
+border-radius:12px;
+box-shadow:0 10px 30px rgba(0,0,0,.2);
+display:none;
+width:320px;
+}
+
+.dashboard{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+gap:20px;
+padding:30px;
+}
+
+.card{
+background:white;
+padding:20px;
+border-radius:12px;
+box-shadow:0 4px 10px rgba(0,0,0,.1);
+}
+
+.xpBar{
+background:#ddd;
+height:20px;
+border-radius:10px;
+overflow:hidden;
+}
+
+.xpFill{
+background:#2c7be5;
+height:100%;
+width:0%;
+}
+
+footer{
+background:#2c3e50;
+color:white;
+text-align:center;
+padding:20px;
+margin-top:40px;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+<div class="logo">🌍 Global Travel Explorer</div>
+</header>
+
+<section class="hero">
+
+<h1>Explore The World</h1>
+
+<div class="search">
+<input id="searchBox" placeholder="Search country">
+<div id="results" class="results"></div>
+</div>
+
+</section>
+
+<section class="map">
+
+<object
+type="image/svg+xml"
+data="world.svg"
+width="900">
+</object>
+
+</section>
+
+<div class="popup" id="popup">
+
+<h2 id="title"></h2>
+
+<p id="greeting"></p>
+<p id="landmark"></p>
+
+<button onclick="gainXP()">Explore +10 XP</button>
+
+<button onclick="popup.style.display='none'">Close</button>
+
+</div>
+
+<section class="dashboard">
+
+<div class="card">
+
+<h3>🏆 Top Countries</h3>
+<ol id="ranking"></ol>
+
+</div>
+
+<div class="card">
+
+<h3>🎮 Explorer Level</h3>
+
+<div class="xpBar">
+<div class="xpFill" id="xpFill"></div>
+</div>
+
+<p id="xpText">XP: 0</p>
+
+</div>
+
+<div class="card">
+
+<h3>⭐ Country Ratings</h3>
+
+<canvas id="chart"></canvas>
+
+</div>
+
+</section>
+
+<footer>
+Travel Explorer Student Project
+</footer>
+
+<script>
+
+const countryData={
+US:{name:"United States",greeting:"Hello",landmark:"Statue of Liberty",rating:4.6},
+JP:{name:"Japan",greeting:"こんにちは",landmark:"Mount Fuji",rating:4.9},
+FR:{name:"France",greeting:"Bonjour",landmark:"Eiffel Tower",rating:4.7},
+TH:{name:"Thailand",greeting:"สวัสดี",landmark:"Grand Palace",rating:4.8}
+}
+
+searchBox.oninput=function(){
+
+let q=this.value.toLowerCase()
+
+results.innerHTML=""
+
+for(let c in countryData){
+
+if(countryData[c].name.toLowerCase().includes(q)){
+
+let d=document.createElement("div")
+d.innerText=countryData[c].name
+d.onclick=()=>openCountry(c)
+
+results.appendChild(d)
+
+}
+
+}
+
+}
+
+function openCountry(code){
+
+let c=countryData[code]
+
+if(!c)return
+
+title.innerText=c.name
+greeting.innerText="Greeting: "+c.greeting
+landmark.innerText="Landmark: "+c.landmark
+
+popup.style.display="block"
+
+}
+
+let xp=0
+
+function gainXP(){
+
+xp+=10
+
+xpText.innerText="XP: "+xp
+xpFill.style.width=(xp%100)+"%"
+
+}
+
+function updateRanking(){
+
+let arr=Object.entries(countryData)
+
+arr.sort((a,b)=>b[1].rating-a[1].rating)
+
+ranking.innerHTML=""
+
+arr.forEach(c=>{
+let li=document.createElement("li")
+li.innerText=c[1].name+" ⭐"+c[1].rating
+ranking.appendChild(li)
+})
+
+}
+
+updateRanking()
+
+new Chart(document.getElementById("chart"),{
+
+type:"bar",
+
+data:{
+labels:Object.values(countryData).map(c=>c.name),
+datasets:[{
+data:Object.values(countryData).map(c=>c.rating),
+backgroundColor:"#2c7be5"
+}]
+}
+
+})
+
+</script>
+
+</body>
+</html>
