@@ -24,6 +24,22 @@ window.HOUSES_MAP={"ambiguous":["Isaac","Isaac T.","Pordee","Andy"],
   }
  },
  "games": {
+  "148": {"by": "Louis", "makers": [{"name": "Louis", "house": "Flames"}]},
+  "149": {"by": "Tatar", "makers": [{"name": "Tatar", "house": "Grove"}]},
+  "150": {"by": "Akoon", "makers": [{"name": "Akoon", "house": "Grove"}]},
+  "151": {"by": "Andy", "makers": [{"name": "Andy", "house": "Terra"}]},
+  "152": {"by": "Mark", "makers": [{"name": "Mark", "house": "Grove"}]},
+  "153": {"by": "John", "makers": [{"name": "John", "house": "Aqua"}]},
+  "154": {"by": "Nemo", "makers": [{"name": "Nemo", "house": "Terra"}]},
+  "155": {"by": "Rodeny", "makers": [{"name": "Rodeny", "house": "Terra"}]},
+  "156": {"by": "Gareth", "makers": [{"name": "Gareth", "house": "Flames"}]},
+  "157": {"by": "Louis", "makers": [{"name": "Louis", "house": "Flames"}]},
+  "158": {"by": "Erin", "makers": [{"name": "Erin", "house": "Terra"}]},
+  "159": {"by": "Angela", "makers": [{"name": "Angela", "house": "Aqua"}]},
+  "161": {"by": "Sarah", "makers": [{"name": "Sarah", "house": "Flames"}]},
+  "162": {"by": "Jasper", "makers": [{"name": "Jasper", "house": "Terra"}]},
+  "163": {"by": "Mikky", "makers": [{"name": "Mikky", "house": "Terra"}]},
+  "164": {"by": "Weijing", "makers": [{"name": "Weijing", "house": "Grove"}]},
   "01": {
    "by": "Gareth",
    "makers": [
