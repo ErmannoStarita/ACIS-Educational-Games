@@ -34,6 +34,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null,{headers:CORS});
     const url = new URL(req.url);
     if (url.pathname === "/teacher" || url.pathname === "/teacher/") return new Response(TEACHER_PAGE,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY"}});
+    if (url.pathname === "/creations" || url.pathname === "/creations/" || url.pathname === "/creations.html") return Response.redirect(new URL("/", url), 302);
     if (!url.pathname.startsWith("/reviews")) return env.ASSETS ? env.ASSETS.fetch(req) : json({ok:true,service:"ACIS games reviews"});
     if (!env.DB) return json({error:"Database not connected"},500);
     await setup(env.DB);
