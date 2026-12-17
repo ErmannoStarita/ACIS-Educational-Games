@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Super Platformer 1990</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #202028;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+        }
+        canvas {
+            border: 4px solid #000;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            background-color: #5C94FC; /* NES/SNES Blue Sky */
+            image-rendering: pixelated; /* Sharp pixels */
+        }
+        #instructions {
+            position: absolute;
+            top: 10px;
+            color: white;
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-radius: 5px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="instructions">ARROW KEYS to Move | SPACE to Jump</div>
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // --- GAME CONSTANTS (The "Feel") ---
+    const GRAVITY = 0.5;
+    const FRICTION = 0.8;      // 0.8 = slippery, 0.9 = sticky
+    const ACCELERATION = 1.5;  // How fast you get up to speed
+    const MAX_SPEED = 8;       // Max run speed
+    const JUMP_FORCE = -14;    // Jump height
+    const BOUNCE_FORCE = -8;   // Enemy bounce
+
+    // --- COLORS (1990 Style) ---
+    const C_SKY = "#5C94FC";
+    const C_GROUND = "#C84C0C"; // Burnt orange/brown ground
+    const C_BRICK = "#B23218";  // Brick red
+    const C_PIPE = "#00AA00";   // Classic green
+    const C_PIPE_L = "#00D600"; // Pipe Highlight
+    const C_QBLOCK = "#F8B800"; // Gold block
+    const C_MARIO = "#F00000";  // Red
+    const C_SKIN = "#FFAA86";   // Skin tone
+
+    // --- INPUT HANDLING ---
+    const keys = {
+        right: false,
+        left: false,
+        up: false
+    };
+
+    document.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowRight') keys.right = true;
+        if (e.code === 'ArrowLeft') keys.left = true;
+        if (e.code === 'Space' || e.code === 'ArrowUp') {
+            if (!keys.up) player.jump(); // Only jump on fresh press
+            keys.up = true;
+        }
+    });
+
+    document.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowRight') keys.right = false;
+        if (e.code === 'ArrowLeft') keys.left = false;
+        if (e.code === 'Space' || e.code === 'ArrowUp') {
+            keys.up = false;
+            if (player.velY < -3) player.velY = -3; // Variable jump height (let go to fall)
+        }
+    });
+
+    // --- GAME OBJECTS ---
+    
+    // The Level Map (0=Sky, 1=Ground, 2=Brick, 3=Question, 4=PipeBody, 5=PipeTop)
+    // We generate this procedurally to save space
+    const platforms = [];
+    const decorations = []; // Clouds, hills
+
+    function createPlatform(x, y, w, h, type) {
+        platforms.push({ x, y, w, h, type });
+    }
+
+    // Generate Level
+    function initLevel() {
+        // Floor
+        createPlatform(0, 550, 3000, 50, 'ground'); // Long ground
+        
+        // Gap
+        createPlatform(3200, 550, 1000, 50, 'ground');
+
+        // Structures
+        createPlatform(400, 400, 150, 40, 'brick');
+        createPlatform(500, 250, 40, 40, 'qblock');
+        
+        // Pipe 1
+        createPlatform(700, 490, 60, 60, 'pipe');
+        
+        // Pipe 2 (Tall)
+        createPlatform(900, 430, 60, 120, 'pipe');
+
+        // Stairs
+        for(let i=0; i<5; i++) {
+            createPlatform(1300 + (i*40), 550 - (i*40) - 40, 40, 40, 'brick');
+        }
+
+        // Floating Bricks
+        createPlatform(1600, 350, 200, 40, 'brick');
+    }
+
+    const player = {
+        x: 100,
+        y: 400,
+        w: 40,
+        h: 40, // Small Mario size
+        velX: 0,
+        velY: 0,
+        grounded: false,
+        facingRight: true,
+
+        update: function() {
+            // Physics: Acceleration
+            if (keys.right) {
+                if (this.velX < MAX_SPEED) this.velX += ACCELERATION;
+                this.facingRight = true;
+            }
+            if (keys.left) {
+                if (this.velX > -MAX_SPEED) this.velX -= ACCELERATION;
+                this.facingRight = false;
+            }
+
+            // Physics: Friction
+            this.velX *= FRICTION;
+
+            // Physics: Gravity
+            this.velY += GRAVITY;
+
+            // Apply Velocity
+            this.x += this.velX;
+            this.checkCollisions('x'); // Check horizontal walls
+
+            this.y += this.velY;
+            this.checkCollisions('y'); // Check floor/ceiling
+
+            // Boundaries
+            if (this.y > 800) { // Fell in pit
+                this.respawn();
+            }
+            if (this.x < 0) this.x = 0;
+        },
+
+        jump: function() {
+            if (this.grounded) {
+                this.velY = JUMP_FORCE;
+                this.grounded = false;
+            }
+        },
+
+        checkCollisions: function(axis) {
+            // Iterate through all platforms
+            for (let i = 0; i < platforms.length; i++) {
+                let p = platforms[i];
+                
+                // AABB Collision Detection
+                if (this.x < p.x + p.w &&
+                    this.x + this.w > p.x &&
+                    this.y < p.y + p.h &&
+                    this.y + this.h > p.y) {
+
+                    if (axis === 'x') {
+                        // Horizontal Collision
+                        if (this.velX > 0) { // Moving Right
+                            this.x = p.x - this.w;
+                        } else { // Moving Left
+                            this.x = p.x + p.w;
+                        }
+                        this.velX = 0;
+                    } else {
+                        // Vertical Collision
+                        if (this.velY > 0) { // Falling Down
+                            this.y = p.y - this.h;
+                            this.grounded = true;
+                            this.velY = 0;
+                        } else { // Jumping Up (Head hit)
+                            this.y = p.y + p.h;
+                            this.velY = 0;
+                        }
+                    }
+                }
+            }
+        },
+
+        respawn: function() {
+            this.x = 100;
+            this.y = 100;
+            this.velX = 0;
+            this.velY = 0;
+        },
+
+        draw: function(offset_x) {
+            // Simple Procedural Mario Sprite
+            let drawX = this.x - offset_x;
+            let drawY = this.y;
+
+            // Hat
+            ctx.fillStyle = C_MARIO;
+            ctx.fillRect(drawX, drawY, this.w, 10);
+            
+            // Face
+            ctx.fillStyle = C_SKIN;
+            ctx.fillRect(drawX + 5, drawY + 10, this.w - 10, 10);
+            
+            // Mustache (Directional)
+            ctx.fillStyle = "black";
+            if(this.facingRight) {
+                ctx.fillRect(drawX + 25, drawY + 15, 10, 5);
+            } else {
+                ctx.fillRect(drawX + 5, drawY + 15, 10, 5);
+            }
+
+            // Shirt
+            ctx.fillStyle = C_MARIO;
+            ctx.fillRect(drawX + 5, drawY + 20, this.w - 10, 15);
+
+            // Overalls
+            ctx.fillStyle = "blue";
+            ctx.fillRect(drawX + 5, drawY + 30, this.w - 10, 10);
+        }
+    };
+
+    // --- RENDER LOOP ---
+    
+    // Camera
+    let cameraX = 0;
+
+    function draw() {
+        // Update Logic
+        player.update();
+
+        // Camera Follow Logic (Keep player in middle)
+        let targetCamX = player.x - 300;
+        if (targetCamX < 0) targetCamX = 0;
+        if (targetCamX > 2500) targetCamX = 2500; // End of level
+        
+        // Smooth camera panning
+        cameraX += (targetCamX - cameraX) * 0.1;
+
+        // Clear Screen
+        ctx.fillStyle = C_SKY;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Clouds (Parallax effect - moves slower than camera)
+        ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
+        for(let i=0; i<10; i++) {
+            let cloudX = (i * 400) - (cameraX * 0.5); 
+            ctx.fillRect(cloudX, 100 + (i%3)*50, 100, 40);
+        }
+
+        // Draw Platforms relative to Camera
+        for (let p of platforms) {
+            let screenX = p.x - cameraX;
+            if (screenX > -100 && screenX < canvas.width + 100) { // Only draw visible
+                
+                // Draw based on type
+                if (p.type === 'ground') {
+                    ctx.fillStyle = C_GROUND;
+                    ctx.fillRect(screenX, p.y, p.w, p.h);
+                    // Green grass top
+                    ctx.fillStyle = "#00AA00";
+                    ctx.fillRect(screenX, p.y, p.w, 5);
+                } 
+                else if (p.type === 'pipe') {
+                    ctx.fillStyle = C_PIPE;
+                    ctx.fillRect(screenX, p.y, p.w, p.h);
+                    ctx.fillStyle = C_PIPE_L; // Highlight
+                    ctx.fillRect(screenX + 5, p.y, 5, p.h);
+                    // Pipe rim
+                    ctx.fillStyle = C_PIPE;
+                    ctx.fillRect(screenX - 5, p.y, p.w + 10, 30);
+                } 
+                else if (p.type === 'brick') {
+                    ctx.fillStyle = C_BRICK;
+                    ctx.fillRect(screenX, p.y, p.w, p.h);
+                    // Brick mortar lines
+                    ctx.strokeStyle = "black";
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(screenX, p.y, p.w, p.h);
+                }
+                else if (p.type === 'qblock') {
+                    ctx.fillStyle = C_QBLOCK;
+                    ctx.fillRect(screenX, p.y, p.w, p.h);
+                    ctx.fillStyle = "black";
+                    ctx.font = "20px Arial";
+                    ctx.fillText("?", screenX + 13, p.y + 27);
+                }
+            }
+        }
+
+        // Draw Player
+        player.draw(cameraX);
+
+        requestAnimationFrame(draw);
+    }
+
+    // Start Game
+    initLevel();
+    draw();
+
+</script>
+</body>
+</html>

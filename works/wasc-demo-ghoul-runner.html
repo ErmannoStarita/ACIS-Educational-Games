@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>WASC Demo: Ghoul Runner</title>
+    <style>
+        body, html { margin: 0; padding: 0; overflow: hidden; background: #2c3e50; font-family: 'Htoo Animate Sans', Courier, monospace; }
+        canvas { display: block; }
+        #overlay {
+            position: absolute; top: 20px; left: 20px;
+            background: rgba(0, 0, 0, 0.7); padding: 15px;
+            border-radius: 5px; border: 2px solid #ecf0f1;
+            color: #ecf0f1;
+        }
+        .key-hint { position: absolute; bottom: 80px; width: 100%; text-align: center; font-size: 24px; color: #bdc3c7; text-shadow: 2px 2px #000; }
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <div style="font-size: 20px; font-weight: bold; color: #9b59b6;">GHOSTLY LAB</div>
+        <div>SOULS COLLECTED: <span id="score">0</span></div>
+    </div>
+
+    <div class="key-hint">Press <b>SPACE</b> to Jump | Avoid the <b>Ghouls</b>!</div>
+
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Game Constants
+    let groundY = canvas.height * 0.8;
+    let playerX = 100;
+    let playerY = groundY - 60;
+    let playerV = 0;
+    let isJumping = false;
+    let score = 0;
+    let frameCount = 0;
+
+    // Ghoul (The Danger)
+    let ghoulX = canvas.width;
+    let ghoulHover = 0;
+    
+    // Platform
+    let platX = canvas.width + 400;
+    let platY = groundY - 180;
+    let platW = 150;
+
+    const GRAVITY = 0.5;
+    const SPEED = 6;
+    const JUMP_FORCE = -15;
+
+    function draw() {
+        frameCount++;
+        // 1. BACKGROUND (Night Sky)
+        ctx.fillStyle = "#1a1a2e";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw a Moon
+        ctx.fillStyle = "#f1c40f";
+        ctx.beginPath();
+        ctx.arc(canvas.width - 100, 100, 40, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. MOVEMENT Logic
+        ghoulX -= SPEED;
+        platX -= SPEED;
+        
+        // Ghoul "Floating" animation
+        ghoulHover = Math.sin(frameCount * 0.1) * 10;
+
+        if (ghoulX < -60) {
+            ghoulX = canvas.width + Math.random() * 300;
+            score++;
+            document.getElementById('score').innerText = score;
+        }
+        if (platX < -platW) platX = canvas.width + 500;
+
+        // 3. GRAVITY & PLATFORM COLLISION
+        playerV += GRAVITY;
+        playerY += playerV;
+
+        let onPlatform = false;
+        if (playerV >= 0 && 
+            playerX + 40 > platX && 
+            playerX < platX + platW && 
+            playerY + 60 >= platY && 
+            playerY + 60 <= platY + 20) {
+                playerY = platY - 60;
+                playerV = 0;
+                isJumping = false;
+                onPlatform = true;
+        }
+
+        if (!onPlatform && playerY > groundY - 60) {
+            playerY = groundY - 60;
+            playerV = 0;
+            isJumping = false;
+        }
+
+        // 4. GHOUL COLLISION (Hitbox)
+        // Adjusting the hit box to be slightly smaller for fairness
+        if (ghoulX > playerX - 30 && ghoulX < playerX + 30 && 
+            playerY + 60 > (groundY - 70 + ghoulHover) && 
+            playerY < (groundY - 10 + ghoulHover)) {
+            ghoulX = canvas.width;
+            score = 0;
+            document.getElementById('score').innerText = score;
+        }
+
+        // 5. RENDERING ASSETS
+        
+        // Ground (Cobblestone style)
+        ctx.fillStyle = "#34495e";
+        ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+        ctx.fillStyle = "#2c3e50";
+        for(let i=0; i<canvas.width; i+=60) {
+            ctx.fillRect(i, groundY + 5, 50, 20);
+        }
+
+        // Platform (Stone slab)
+        ctx.fillStyle = "#7f8c8d";
+        ctx.fillRect(platX, platY, platW, 30);
+        ctx.strokeStyle = "#95a5a6";
+        ctx.strokeRect(platX, platY, platW, 30);
+
+        // DRAW GHOUL
+        ctx.fillStyle = "rgba(236, 240, 241, 0.8)"; // Ghostly White
+        // Head/Body
+        ctx.beginPath();
+        ctx.arc(ghoulX + 25, groundY - 60 + ghoulHover, 25, Math.PI, 0);
+        ctx.lineTo(ghoulX + 50, groundY - 20 + ghoulHover);
+        // Spooky tail/wisps
+        ctx.lineTo(ghoulX + 37, groundY - 30 + ghoulHover);
+        ctx.lineTo(ghoulX + 25, groundY - 20 + ghoulHover);
+        ctx.lineTo(ghoulX + 13, groundY - 30 + ghoulHover);
+        ctx.lineTo(ghoulX, groundY - 20 + ghoulHover);
+        ctx.closePath();
+        ctx.fill();
+        
+        // Ghoul Eyes
+        ctx.fillStyle = "#000";
+        ctx.fillRect(ghoulX + 15, groundY - 65 + ghoulHover, 6, 6);
+        ctx.fillRect(ghoulX + 35, groundY - 65 + ghoulHover, 6, 6);
+
+        // Player (Red Plumber)
+        ctx.fillStyle = "#E74C3C";
+        ctx.fillRect(playerX, playerY, 40, 60);
+        ctx.fillStyle = "#2980B9";
+        ctx.fillRect(playerX, playerY + 30, 40, 20);
+        ctx.fillStyle = "#F5CBA7";
+        ctx.fillRect(playerX + 20, playerY + 5, 20, 20);
+
+        requestAnimationFrame(draw);
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.code === "Space" && !isJumping) {
+            playerV = JUMP_FORCE;
+            isJumping = true;
+        }
+    });
+
+    draw();
+</script>
+</body>
+</html>

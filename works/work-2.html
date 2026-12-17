@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>斐济之翼 - 极致慢速巡航 | 自由上下 | 可换视角</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Poppins', 'Arial', sans-serif;
+        }
+
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+            color: white;
+            background: rgba(0,0,0,0.65);
+            backdrop-filter: blur(8px);
+            padding: 8px 20px;
+            border-radius: 40px;
+            pointer-events: none;
+            font-weight: bold;
+            letter-spacing: 1px;
+            border-left: 4px solid #ffaa44;
+            font-size: 14px;
+        }
+
+        #score-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            color: #ffefc0;
+            background: rgba(0, 20, 30, 0.85);
+            backdrop-filter: blur(8px);
+            padding: 10px 24px;
+            border-radius: 60px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            font-family: monospace;
+            pointer-events: none;
+            border: 1px solid #ffbb66;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        #score-panel span {
+            color: #ffcc77;
+            font-size: 1.6rem;
+            margin-right: 6px;
+        }
+
+        #controls-tip {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 100;
+            color: #ddd;
+            background: rgba(0,0,0,0.75);
+            padding: 8px 18px;
+            border-radius: 30px;
+            font-size: 14px;
+            font-weight: 500;
+            pointer-events: none;
+            font-family: monospace;
+            backdrop-filter: blur(5px);
+        }
+
+        #restart-btn {
+            position: absolute;
+            bottom: 25px;
+            right: 25px;
+            z-index: 200;
+            background: #f4a261;
+            border: none;
+            color: #2d1f0c;
+            font-weight: bold;
+            font-size: 1rem;
+            padding: 8px 22px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: 0.08s linear;
+            box-shadow: 0 4px 0 #9b4a1a;
+            transform: translateY(-2px);
+            letter-spacing: 1px;
+        }
+
+        #restart-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #9b4a1a;
+        }
+
+        .instruction {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.6);
+            color: #ffdd99;
+            padding: 5px 16px;
+            border-radius: 30px;
+            font-size: 13px;
+            white-space: nowrap;
+            pointer-events: none;
+            font-weight: bold;
+            backdrop-filter: blur(5px);
+            z-index: 100;
+        }
+
+        .view-toggle {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.65);
+            backdrop-filter: blur(8px);
+            padding: 6px 18px;
+            border-radius: 40px;
+            color: #ffdd99;
+            font-size: 12px;
+            font-weight: bold;
+            font-family: monospace;
+            pointer-events: none;
+            z-index: 100;
+            letter-spacing: 1px;
+            border: 1px solid #ffaa66;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 600px) {
+            #score-panel { font-size: 1.2rem; padding: 6px 16px; top: 12px; right: 12px;}
+            #info { font-size: 10px; top: 12px; left: 12px; }
+            #controls-tip { font-size: 10px; bottom: 12px; left: 12px; }
+            .instruction { font-size: 9px; white-space: nowrap; bottom: 12px; }
+            .view-toggle { font-size: 9px; top: 12px; padding: 4px 12px; white-space: nowrap;}
+            #restart-btn { padding: 5px 16px; font-size: 0.8rem; bottom: 18px; right: 18px; }
+        }
+        
+        /* 简单闪光提示 */
+        .flash-effect {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(255,200,100,0.25) 0%, rgba(255,255,200,0) 80%);
+            pointer-events: none;
+            z-index: 200;
+            animation: gentleFlash 0.3s ease-out forwards;
+        }
+        @keyframes gentleFlash {
+            0% { opacity: 0.8; }
+            100% { opacity: 0; }
+        }
+        
+        .v-hint {
+            position: absolute;
+            bottom: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #000000aa;
+            color: #ffcc88;
+            padding: 4px 12px;
+            border-radius: 24px;
+            font-size: 11px;
+            font-family: monospace;
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 100;
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body>
+    <div id="info">🇫🇯 斐济群岛 · 水上飞机极致慢速巡航 ✈️ 自由上下探索</div>
+    <div id="score-panel"><span>💎</span> <span id="scoreValue">0</span></div>
+    <div id="controls-tip">🕹️ ← ↑ ↓ → 控制方向 | PageUp / PageDown 上下升降 | V 键切换视角</div>
+    <div class="instruction">🐢 比漫步更慢 · 可升空俯览天堂</div>
+    <div class="view-toggle">🎥 按 V 切换视角 (第三人称/第一人称)</div>
+    <button id="restart-btn">🌺 重新起飞</button>
+    <div class="v-hint">✨ 云朵碰撞减分但有短暂无敌 | 上下自由移动✨</div>
+
+    <!-- 引入Three.js核心库 -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- 初始化场景、相机、渲染器 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x071a3b);
+        scene.fog = new THREE.FogExp2(0x071a3b, 0.0010);
+        
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+        
+        // CSS2渲染文字 (保留)
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+        
+        // --- 光照系统 (柔美热带光)---
+        const ambientLight = new THREE.AmbientLight(0x555575);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xfff5d1, 1.0);
+        dirLight.position.set(10, 22, 5);
+        dirLight.castShadow = true;
+        dirLight.receiveShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 0.5;
+        dirLight.shadow.camera.far = 70;
+        dirLight.shadow.camera.left = -18;
+        dirLight.shadow.camera.right = 18;
+        dirLight.shadow.camera.top = 18;
+        dirLight.shadow.camera.bottom = -18;
+        scene.add(dirLight);
+        const backLight = new THREE.PointLight(0xffaa77, 0.45);
+        backLight.position.set(-6, 7, -10);
+        scene.add(backLight);
+        const fillLight = new THREE.PointLight(0x88aaff, 0.38);
+        fillLight.position.set(3, 5, 3);
+        scene.add(fillLight);
+        const waterGlow = new THREE.PointLight(0x3a9cda, 0.5);
+        waterGlow.position.set(0, -0.5, 0);
+        scene.add(waterGlow);
+        
+        // 海洋主体平面
+        const waterGeometry = new THREE.PlaneGeometry(280, 280);
+        const waterMaterial = new THREE.MeshStandardMaterial({ color: 0x3e8fbb, roughness: 0.38, metalness: 0.68, transparent: true, opacity: 0.94 });
+        const waterPlane = new THREE.Mesh(waterGeometry, waterMaterial);
+        waterPlane.rotation.x = -Math.PI / 2;
+        waterPlane.position.y = -1.3;
+        waterPlane.receiveShadow = true;
+        scene.add(waterPlane);
+        
+        // 海洋波光粒子
+        const wavePoints = [];
+        for (let i = 0; i < 800; i++) {
+            const geom = new THREE.SphereGeometry(0.06, 4, 4);
+            const mat = new THREE.MeshStandardMaterial({ color: 0x7ad4ff, emissive: 0x3388aa, emissiveIntensity: 0.3 });
+            const drop = new THREE.Mesh(geom, mat);
+            drop.position.x = (Math.random() - 0.5) * 270;
+            drop.position.z = (Math.random() - 0.5) * 270;
+            drop.position.y = -1.0 + Math.random() * 0.7;
+            scene.add(drop);
+            wavePoints.push(drop);
+        }
+        
+        // --- 斐济岛屿群 (丰富)---
+        function addIsland(x, z, size, colorTop, colorSide, hasPalm = true) {
+            const group = new THREE.Group();
+            const baseGeo = new THREE.CylinderGeometry(size * 0.85, size * 1.25, 0.9, 14);
+            const baseMat = new THREE.MeshStandardMaterial({ color: colorSide, roughness: 0.75, metalness: 0.1 });
+            const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+            baseMesh.position.y = -0.45;
+            baseMesh.castShadow = true;
+            baseMesh.receiveShadow = true;
+            group.add(baseMesh);
+            
+            const topGeo = new THREE.CylinderGeometry(size * 0.65, size * 0.88, 0.7, 14);
+            const topMat = new THREE.MeshStandardMaterial({ color: colorTop, roughness: 0.55 });
+            const topMesh = new THREE.Mesh(topGeo, topMat);
+            topMesh.position.y = 0.12;
+            topMesh.castShadow = true;
+            group.add(topMesh);
+            
+            if (hasPalm) {
+                const trunkMat = new THREE.MeshStandardMaterial({ color: 0xaa7a55 });
+                const foliageMat = new THREE.MeshStandardMaterial({ color: 0x5a9e3e });
+                for (let i = 0; i < 4; i++) {
+                    const angle = (i / 4) * Math.PI * 2;
+                    const rad = size * 0.55;
+                    const trunkX = Math.cos(angle) * rad;
+                    const trunkZ = Math.sin(angle) * rad;
+                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.32, 0.85, 6), trunkMat);
+                    trunk.position.set(trunkX, 0.48, trunkZ);
+                    trunk.castShadow = true;
+                    group.add(trunk);
+                    const foliage = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.85, 7), foliageMat);
+                    foliage.position.set(trunkX, 0.95, trunkZ);
+                    foliage.castShadow = true;
+                    group.add(foliage);
+                }
+            }
+            group.position.set(x, -1.0, z);
+            scene.add(group);
+        }
+        
+        // 丰富岛屿
+        addIsland(-30, -22, 2.4, 0xc0aa6a, 0x8b5a2b, true);
+        addIsland(24, -26, 2.6, 0xc4b36a, 0x7d5530, true);
+        addIsland(40, 8, 2.1, 0xbcaa62, 0x8b6040, true);
+        addIsland(-20, 34, 2.9, 0xc9b270, 0x9b6e3a, true);
+        addIsland(-44, 16, 2.3, 0xbaa25e, 0x7a4f2a, true);
+        addIsland(14, -46, 2.2, 0xc2b06a, 0x8b5d38, true);
+        addIsland(50, -14, 2.0, 0xb89855, 0x704a28, true);
+        addIsland(-48, -34, 2.5, 0xc7ae68, 0x8b6235, true);
+        addIsland(2, 52, 2.8, 0xd1b978, 0x9c6e3c, true);
+        addIsland(34, 36, 2.1, 0xb8a15c, 0x81592e, true);
+        addIsland(-18, -50, 2.3, 0xc5b06a, 0x8b5d32, true);
+        addIsland(54, 29, 1.9, 0xbfaa62, 0x7a542c, true);
+        addIsland(-37, 44, 2.2, 0xc4b06a, 0x8e6435, true);
+        addIsland(44, -40, 2.3, 0xc0b46c, 0x7a5830, true);
+        addIsland(-58, -6, 2.1, 0xc1a560, 0x865f34, true);
+        addIsland(20, 58, 2.4, 0xcdb772, 0x92693a, true);
+        addIsland(-12, -62, 2.2, 0xc7b066, 0x8b5e2e, true);
+        addIsland(63, 17, 2.1, 0xc2aa5e, 0x7e552c, true);
+        addIsland(-64, 30, 2.1, 0xc7ae62, 0x8a6032, true);
+        addIsland(42, -52, 2.4, 0xc2b068, 0x7a542c, true);
+        addIsland(-10, 18, 2.0, 0xb39a54, 0x8a623a, true);
+        addIsland(68, -18, 2.0, 0xbea85c, 0x855e34, true);
+        addIsland(-65, -38, 2.2, 0xc2ae64, 0x8a6432, true);
+        
+        // 飘浮云朵
+        const cloudGroup = [];
+        for (let i = 0; i < 150; i++) {
+            const cloudMat = new THREE.MeshStandardMaterial({ color: 0xeef4ff, emissive: 0x557799, emissiveIntensity: 0.12, transparent: true, opacity: 0.55 });
+            const cloudPiece = new THREE.Mesh(new THREE.SphereGeometry(0.55 + Math.random()*0.9, 6), cloudMat);
+            cloudPiece.position.set((Math.random() - 0.5) * 240, 1.2 + Math.random() * 15, (Math.random() - 0.5) * 230);
+            cloudPiece.castShadow = false;
+            scene.add(cloudPiece);
+            cloudGroup.push(cloudPiece);
+        }
+        
+        // --- 玩家飞机模型 (水上飞机精致)---
+        const planeGroup = new THREE.Group();
+        const bodyGeo = new THREE.CylinderGeometry(0.58, 0.68, 1.68, 14);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe8b55a, metalness: 0.72, roughness: 0.28 });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.rotation.x = Math.PI / 2;
+        body.castShadow = true;
+        planeGroup.add(body);
+        
+        const wingGeo = new THREE.BoxGeometry(2.0, 0.12, 0.75);
+        const wingMat = new THREE.MeshStandardMaterial({ color: 0xd3a247 });
+        const wing = new THREE.Mesh(wingGeo, wingMat);
+        wing.position.set(0, 0.12, 0);
+        wing.castShadow = true;
+        planeGroup.add(wing);
+        
+        const tailGeo = new THREE.ConeGeometry(0.45, 0.68, 6);
+        const tailMat = new THREE.MeshStandardMaterial({ color: 0xc98f38 });
+        const tail = new THREE.Mesh(tailGeo, tailMat);
+        tail.position.set(0, 0.45, -0.85);
+        tail.rotation.x = 0.18;
+        planeGroup.add(tail);
+        
+        const propellerGeo = new THREE.BoxGeometry(0.2, 1.1, 0.12);
+        const propMat = new THREE.MeshStandardMaterial({ color: 0xbbaa88, metalness: 0.5 });
+        const propeller = new THREE.Mesh(propellerGeo, propMat);
+        propeller.position.set(0, 0.08, 1.02);
+        planeGroup.add(propeller);
+        
+        const floatGeo = new THREE.CylinderGeometry(0.22, 0.28, 1.08, 8);
+        const floatMat = new THREE.MeshStandardMaterial({ color: 0xc8a87a });
+        const leftFloat = new THREE.Mesh(floatGeo, floatMat);
+        leftFloat.position.set(-0.78, -0.32, 0.15);
+        const rightFloat = new THREE.Mesh(floatGeo, floatMat);
+        rightFloat.position.set(0.78, -0.32, 0.15);
+        planeGroup.add(leftFloat);
+        planeGroup.add(rightFloat);
+        
+        const cockpit = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.28, 0.45), new THREE.MeshStandardMaterial({ color: 0x88aacc, metalness: 0.85 }));
+        cockpit.position.set(0, 0.28, 0.68);
+        planeGroup.add(cockpit);
+        
+        scene.add(planeGroup);
+        
+        // 尾迹粒子
+        const trailParticles = [];
+        for (let i = 0; i < 32; i++) {
+            const trailPoint = new THREE.Mesh(new THREE.SphereGeometry(0.07, 4), new THREE.MeshStandardMaterial({ color: 0xffbb77, emissive: 0x663300, emissiveIntensity: 0.4 }));
+            scene.add(trailPoint);
+            trailParticles.push(trailPoint);
+        }
+        
+        // --- 游戏逻辑 ---
+        let score = 0;
+        const scoreElement = document.getElementById('scoreValue');
+        let gameActive = true;
+        let gemItems = [];
+        let cloudObstacles = [];
+        
+        // 键盘控制：箭头键 + PageUp / PageDown (上下升降)
+        const keyState = {
+            ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false,
+            PageUp: false, PageDown: false
+        };
+        
+        // 物理参数：水平移动极致慢速 + 垂直独立速度
+        let planeVelocity = { x: 0, z: 0, y: 0 };
+        const ACC_H = 0.0042;      // 水平加速度
+        const DAMP_H = 0.986;      // 水平阻尼
+        const MAX_SPEED_H = 0.62;   // 最大水平速度
+        
+        // 垂直参数: 轻盈上下
+        const ACC_Y = 0.018;        // 垂直加速度适中，让升降感觉明显但柔和
+        const DAMP_Y = 0.96;        // 阻尼稍高，让升降有漂浮感
+        const MAX_SPEED_Y = 0.85;    // 最大垂直速度
+        const Y_LIMIT_LOW = 0.6;     // 最低高度 (几乎贴海)
+        const Y_LIMIT_HIGH = 4.5;    // 最高高度 (俯瞰群岛)
+        
+        const BOUNDS = 78;
+        
+        let isFirstPerson = false;
+        
+        // 生成宝石
+        function spawnGem() {
+            const gemGroup = new THREE.Group();
+            const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.44, 0), new THREE.MeshStandardMaterial({ color: 0xffaa55, emissive: 0xdd8822, emissiveIntensity: 0.7, metalness: 0.3 }));
+            gemGroup.add(core);
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.07, 18, 40), new THREE.MeshStandardMaterial({ color: 0xffcc88, emissive: 0xffaa44 }));
+            ring.rotation.x = Math.PI / 2;
+            gemGroup.add(ring);
+            let x = (Math.random() - 0.5) * 150;
+            let z = (Math.random() - 0.5) * 140;
+            let y = 0.65 + Math.random() * 3.6;
+            gemGroup.position.set(x, y, z);
+            gemGroup.userData = { type: 'gem' };
+            scene.add(gemGroup);
+            gemItems.push(gemGroup);
+        }
+        
+        // 生成云朵障碍
+        function spawnCloudObstacle() {
+            const cloudMesh = new THREE.Group();
+            const cloudMat = new THREE.MeshStandardMaterial({ color: 0x8a9ab0, emissive: 0x445566, transparent: true, opacity: 0.85 });
+            const part1 = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8), cloudMat);
+            const part2 = new THREE.Mesh(new THREE.SphereGeometry(0.72, 8), cloudMat);
+            part2.position.set(0.85, -0.2, 0.5);
+            const part3 = new THREE.Mesh(new THREE.SphereGeometry(0.74, 8), cloudMat);
+            part3.position.set(-0.78, -0.1, 0.45);
+            const part4 = new THREE.Mesh(new THREE.SphereGeometry(0.68, 8), cloudMat);
+            part4.position.set(0.15, 0.55, -0.7);
+            const part5 = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8), cloudMat);
+            part5.position.set(-0.2, 0.45, -0.85);
+            cloudMesh.add(part1, part2, part3, part4, part5);
+            let x = (Math.random() - 0.5) * 155;
+            let z = (Math.random() - 0.5) * 145;
+            let y = 0.9 + Math.random() * 4.2;
+            cloudMesh.position.set(x, y, z);
+            cloudMesh.userData = { type: 'cloud' };
+            scene.add(cloudMesh);
+            cloudObstacles.push(cloudMesh);
+        }
+        
+        for (let i = 0; i < 45; i++) spawnGem();
+        for (let i = 0; i < 25; i++) spawnCloudObstacle();
+        
+        let invincibleTimer = 0;
+        function addScreenFlash() {
+            const flashDiv = document.createElement('div');
+            flashDiv.classList.add('flash-effect');
+            document.body.appendChild(flashDiv);
+            setTimeout(() => { if(flashDiv && flashDiv.remove) flashDiv.remove(); }, 300);
+        }
+        
+        function updateGameplay() {
+            if (!gameActive) return;
+            const planePos = planeGroup.position;
+            // 宝石收集
+            for (let i = 0; i < gemItems.length; i++) {
+                const gem = gemItems[i];
+                if (planePos.distanceTo(gem.position) < 1.25) {
+                    scene.remove(gem);
+                    gemItems.splice(i, 1);
+                    i--;
+                    score++;
+                    scoreElement.innerText = score;
+                    const sparkMat = new THREE.MeshStandardMaterial({ color: 0xffaa66, emissive: 0xff7700 });
+                    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.32, 6), sparkMat);
+                    spark.position.copy(gem.position);
+                    scene.add(spark);
+                    setTimeout(() => scene.remove(spark), 200);
+                }
+            }
+            // 云朵碰撞
+            for (let i = 0; i < cloudObstacles.length; i++) {
+                const cloud = cloudObstacles[i];
+                const dist = planePos.distanceTo(cloud.position);
+                if (dist < 1.55 && invincibleTimer <= 0 && gameActive) {
+                    score = Math.max(0, score - 1);
+                    scoreElement.innerText = score;
+                    invincibleTimer = 55;
+                    addScreenFlash();
+                    const dir = new THREE.Vector3().subVectors(planePos, cloud.position).normalize();
+                    planeGroup.position.x += dir.x * 0.7;
+                    planeGroup.position.z += dir.z * 0.7;
+                    const impact = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6), new THREE.MeshStandardMaterial({ color: 0xaaccff, emissive: 0x2288aa }));
+                    impact.position.copy(cloud.position);
+                    scene.add(impact);
+                    setTimeout(() => scene.remove(impact), 180);
+                } else if (dist < 1.55 && invincibleTimer > 0) {
+                    const dir = new THREE.Vector3().subVectors(planePos, cloud.position).normalize();
+                    planeGroup.position.x += dir.x * 0.15;
+                    planeGroup.position.z += dir.z * 0.15;
+                }
+            }
+            if (invincibleTimer > 0) {
+                invincibleTimer--;
+                if (Math.floor(Date.now() / 60) % 3 === 0) planeGroup.children.forEach(c => c.material && (c.material.emissiveIntensity = 0.5));
+                else planeGroup.children.forEach(c => c.material && (c.material.emissiveIntensity = 0));
+            } else {
+                planeGroup.children.forEach(c => c.material && (c.material.emissiveIntensity = 0));
+            }
+            // 边界限制
+            planeGroup.position.x = Math.min(BOUNDS, Math.max(-BOUNDS, planeGroup.position.x));
+            planeGroup.position.z = Math.min(BOUNDS, Math.max(-BOUNDS, planeGroup.position.z));
+            planeGroup.position.y = Math.min(Y_LIMIT_HIGH, Math.max(Y_LIMIT_LOW, planeGroup.position.y));
+        }
+        
+        // 键盘事件增加上下
+        window.addEventListener('keydown', (e) => {
+            const key = e.key;
+            if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
+                e.preventDefault();
+                if (keyState.hasOwnProperty(key)) keyState[key] = true;
+            }
+            if (key === 'PageUp') {
+                e.preventDefault();
+                keyState.PageUp = true;
+            }
+            if (key === 'PageDown') {
+                e.preventDefault();
+                keyState.PageDown = true;
+            }
+            if (key === 'v' || key === 'V') {
+                e.preventDefault();
+                isFirstPerson = !isFirstPerson;
+                if (!isFirstPerson) {
+                    camera.position.set(planeGroup.position.x, planeGroup.position.y + 2.5, planeGroup.position.z + 9.5);
+                }
+                const toggleDiv = document.querySelector('.view-toggle');
+                if(toggleDiv) toggleDiv.style.background = isFirstPerson ? 'rgba(50,80,100,0.85)' : 'rgba(0,0,0,0.65)';
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            const key = e.key;
+            if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
+                if (keyState.hasOwnProperty(key)) keyState[key] = false;
+            }
+            if (key === 'PageUp') keyState.PageUp = false;
+            if (key === 'PageDown') keyState.PageDown = false;
+        });
+        
+        // 移动逻辑：水平和垂直分开
+        function updatePlaneMovement() {
+            // 水平方向
+            let accX = 0, accZ = 0;
+            if (keyState.ArrowUp) accZ -= 1;
+            if (keyState.ArrowDown) accZ += 1;
+            if (keyState.ArrowLeft) accX -= 1;
+            if (keyState.ArrowRight) accX += 1;
+            if (accX !== 0 || accZ !== 0) {
+                const len = Math.hypot(accX, accZ);
+                accX /= len;
+                accZ /= len;
+            }
+            planeVelocity.x += accX * ACC_H;
+            planeVelocity.z += accZ * ACC_H;
+            const spdHor = Math.hypot(planeVelocity.x, planeVelocity.z);
+            if (spdHor > MAX_SPEED_H) {
+                planeVelocity.x = (planeVelocity.x / spdHor) * MAX_SPEED_H;
+                planeVelocity.z = (planeVelocity.z / spdHor) * MAX_SPEED_H;
+            }
+            planeVelocity.x *= DAMP_H;
+            planeVelocity.z *= DAMP_H;
+            
+            let newX = planeGroup.position.x + planeVelocity.x;
+            let newZ = planeGroup.position.z + planeVelocity.z;
+            newX = Math.min(BOUNDS, Math.max(-BOUNDS, newX));
+            newZ = Math.min(BOUNDS, Math.max(-BOUNDS, newZ));
+            planeGroup.position.x = newX;
+            planeGroup.position.z = newZ;
+            
+            // 垂直移动: PageUp 上升，PageDown 下降
+            let accY = 0;
+            if (keyState.PageUp) accY = 1;
+            if (keyState.PageDown) accY = -1;
+            planeVelocity.y += accY * ACC_Y;
+            if (Math.abs(planeVelocity.y) > MAX_SPEED_Y) planeVelocity.y = Math.sign(planeVelocity.y) * MAX_SPEED_Y;
+            planeVelocity.y *= DAMP_Y;
+            let newY = planeGroup.position.y + planeVelocity.y;
+            newY = Math.min(Y_LIMIT_HIGH, Math.max(Y_LIMIT_LOW, newY));
+            planeGroup.position.y = newY;
+            
+            // 飞机姿态与速度联动: 水平速度影响滚转，垂直速度轻微影响俯仰
+            const bank = planeVelocity.x * 0.28;
+            planeGroup.rotation.z = Math.min(0.25, Math.max(-0.25, bank));
+            const pitchHor = -planeVelocity.z * 0.22;
+            const pitchVert = planeVelocity.y * 0.08;
+            planeGroup.rotation.x = Math.min(0.22, Math.max(-0.22, pitchHor + pitchVert));
+            propeller.rotation.x += 0.28;
+            // 轻微高度波动模拟漂浮 (不影响输入)
+            const speedVal = Math.min(0.55, Math.abs(planeVelocity.x) + Math.abs(planeVelocity.z));
+            planeGroup.position.y += Math.sin(Date.now() * 0.007) * 0.008;
+            planeGroup.position.y = Math.min(Y_LIMIT_HIGH, Math.max(Y_LIMIT_LOW, planeGroup.position.y));
+        }
+        
+        function updateCamera() {
+            const targetPos = planeGroup.position;
+            if (isFirstPerson) {
+                const cockpitOffset = new THREE.Vector3(0, 0.38, 0.72);
+                const worldCockpit = cockpitOffset.clone().applyQuaternion(planeGroup.quaternion);
+                const desiredPos = targetPos.clone().add(worldCockpit);
+                camera.position.lerp(desiredPos, 0.12);
+                const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(planeGroup.quaternion);
+                camera.lookAt(targetPos.clone().add(forward.multiplyScalar(8)));
+            } else {
+                const idealX = targetPos.x;
+                const idealY = targetPos.y + 2.4;
+                const idealZ = targetPos.z + 10.2;
+                camera.position.x += (idealX - camera.position.x) * 0.058;
+                camera.position.y += (idealY - camera.position.y) * 0.058;
+                camera.position.z += (idealZ - camera.position.z) * 0.058;
+                camera.lookAt(targetPos);
+            }
+        }
+        
+        function updateTrail() {
+            const pos = planeGroup.position.clone();
+            for (let i = trailParticles.length-1; i > 0; i--) {
+                trailParticles[i].position.copy(trailParticles[i-1].position);
+            }
+            trailParticles[0].position.copy(pos.clone().add(new THREE.Vector3(0, -0.25, -1.6)));
+            trailParticles.forEach((p, idx) => {
+                if(idx>0) p.material.emissiveIntensity = 0.25 * (1 - idx/trailParticles.length);
+            });
+        }
+        
+        let time = 0;
+        function animateObjects() {
+            time += 0.012;
+            gemItems.forEach(gem => {
+                gem.rotation.y += 0.016;
+                gem.rotation.x = Math.sin(time) * 0.12;
+                gem.position.y += Math.sin(time * 2.5) * 0.0025;
+            });
+            cloudObstacles.forEach(cloud => {
+                cloud.position.y += Math.sin(time * 0.7) * 0.001;
+                cloud.rotation.y += 0.008;
+            });
+            cloudGroup.forEach(c => {
+                c.position.x += Math.sin(time * 0.12) * 0.002;
+                c.position.z += Math.cos(time * 0.1) * 0.002;
+            });
+            wavePoints.forEach((wp, idx) => {
+                wp.position.y = -0.92 + Math.sin(time * 1.3 + idx) * 0.085;
+            });
+            waterPlane.position.y = -1.3 + Math.sin(time * 0.68) * 0.025;
+            waterGlow.intensity = 0.48 + Math.sin(time * 0.9) * 0.1;
+        }
+        
+        setInterval(() => {
+            if (gameActive && gemItems.length < 58) spawnGem();
+            if (gameActive && cloudObstacles.length < 32) spawnCloudObstacle();
+        }, 5600);
+        
+        function restartGame() {
+            score = 0;
+            scoreElement.innerText = "0";
+            gameActive = true;
+            planeGroup.position.set(0, 1.2, 0);
+            planeVelocity = { x: 0, z: 0, y: 0 };
+            invincibleTimer = 0;
+            gemItems.forEach(g => scene.remove(g));
+            cloudObstacles.forEach(c => scene.remove(c));
+            gemItems = [];
+            cloudObstacles = [];
+            for (let i = 0; i < 45; i++) spawnGem();
+            for (let i = 0; i < 25; i++) spawnCloudObstacle();
+            camera.position.set(0, 5, 14);
+            isFirstPerson = false;
+            document.querySelector('.view-toggle').style.background = 'rgba(0,0,0,0.65)';
+        }
+        document.getElementById('restart-btn').addEventListener('click', () => restartGame());
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            if (gameActive) {
+                updatePlaneMovement();
+                updateGameplay();
+                updateCamera();
+                updateTrail();
+                animateObjects();
+            }
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        animate();
+        
+        planeGroup.position.set(0, 1.2, 0);
+        camera.position.set(0, 4.2, 13);
+        console.log('🇫🇯 斐济之翼 | 自由上下升降 | PageUp/PageDown 键优雅爬升与下降');
+    </script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>WASC Dino: 回血机制增强版</title>
+    <style>
+        body, html { margin: 0; padding: 0; overflow: hidden; background: #fdfdfd; font-family: 'Arial', sans-serif; }
+        canvas { display: block; }
+        #overlay {
+            position: absolute; top: 20px; left: 20px;
+            background: rgba(255,255,255,0.85); padding: 15px;
+            border-radius: 10px; border: 2px solid #3498db;
+        }
+        #high-score-board {
+            position: absolute; top: 20px; right: 20px;
+            background: rgba(255,255,255,0.85); padding: 15px;
+            border-radius: 10px; border: 2px solid #f1c40f;
+            text-align: right;
+        }
+        .key-hint { position: absolute; bottom: 30px; width: 100%; text-align: center; font-size: 24px; color: #34495e; }
+        .stat-value { font-size: 18px; font-weight: bold; color: #2c3e50; }
+        #heal-toast { 
+            position: absolute; top: 100px; left: 50%; transform: translateX(-50%);
+            color: #2ecc71; font-weight: bold; font-size: 30px; 
+            opacity: 0; transition: opacity 0.5s; pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <div style="font-size: 20px; font-weight: bold; margin-bottom: 5px;">WASC Coding Lab</div>
+        <div>Distance / 米数: <span id="score" class="stat-value">0</span> m</div>
+        <div style="color: #e74c3c; font-weight: bold; margin-top: 5px;">Lives / 生命: <span id="lives">3</span> ❤️</div>
+    </div>
+
+    <div id="high-score-board">
+        <div style="font-size: 14px; color: #7f8c8d;">High Score / 最高记录</div>
+        <div style="font-size: 24px; font-weight: bold; color: #f39c12;"><span id="high-score">0</span> 米</div>
+        <div style="font-size: 14px; color: #7f8c8d; margin-top: 5px;">Total Deaths / 累计失败</div>
+        <div style="font-size: 16px; font-weight: bold; color: #95a5a6;"><span id="death-count">0</span> 次</div>
+    </div>
+
+    <div id="heal-toast">+1 LIFE ❤️</div>
+    <div class="key-hint">每 1000 米奖励 1 生命 | 按 <b>空格</b> 跳跃</div>
+
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // 游戏变量
+    let groundY = canvas.height * 0.7;
+    let dinoY = groundY - 60;
+    let dinoV = 0;
+    let cactusX = canvas.width;
+    let distance = 0;
+    let lives = 3;
+    let isJumping = false;
+    let isGameOver = false;
+    let nextLifeDistance = 1; // 1代表第一个1000米
+
+    // 持久化数据
+    let highScore = parseInt(localStorage.getItem('wascDinoHighScore')) || 0;
+    let totalDeaths = parseInt(localStorage.getItem('wascDinoDeaths')) || 0;
+    document.getElementById('high-score').innerText = highScore;
+    document.getElementById('death-count').innerText = totalDeaths;
+
+    const GAME_GRAVITY = 0.6;
+    const JUMP_FORCE = -15;
+    const INITIAL_GAME_SPEED = 8;
+    let GAME_SPEED = INITIAL_GAME_SPEED;
+    
+    // 视觉
+    let visualH = 60;
+    const BASE_W = 50;
+    const BASE_H = 60;
+    let currentVisualW = BASE_W;
+    let particles = [];
+
+    function createDust(x, y) {
+        for (let i = 0; i < 8; i++) {
+            particles.push({
+                x: x, y: y,
+                vx: (Math.random() - 0.5) * 5,
+                vy: (Math.random() * -3) - 1,
+                size: Math.random() * 5 + 2,
+                alpha: 0.8,
+                decay: Math.random() * 0.03 + 0.02
+            });
+        }
+    }
+
+    function showHealToast() {
+        const toast = document.getElementById('heal-toast');
+        toast.style.opacity = '1';
+        setTimeout(() => { toast.style.opacity = '0'; }, 1500);
+    }
+
+    function draw() {
+        if (isGameOver) {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#e74c3c";
+            ctx.font = "bold 60px Arial";
+            ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 30);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "24px Arial";
+            ctx.fillText(`Final Distance: ${Math.floor(distance)}m`, canvas.width / 2, canvas.height / 2 + 20);
+            ctx.fillText("Press SPACE to Restart", canvas.width / 2, canvas.height / 2 + 70);
+            return;
+        }
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 速度逻辑
+        GAME_SPEED += 0.002;
+        cactusX -= GAME_SPEED;
+        if (cactusX < -50) cactusX = canvas.width;
+
+        // 距离逻辑
+        distance += GAME_SPEED * 0.02;
+        let currentDistInt = Math.floor(distance);
+        document.getElementById('score').innerText = currentDistInt;
+
+        // --- 加血逻辑检查 ---
+        if (Math.floor(currentDistInt / 1000) >= nextLifeDistance) {
+            lives++;
+            nextLifeDistance++;
+            document.getElementById('lives').innerText = lives;
+            showHealToast(); // 弹出加血提示
+        }
+
+        // 物理逻辑
+        dinoV += GAME_GRAVITY;
+        dinoY += dinoV;
+        if (dinoY > groundY - BASE_H) {
+            if (isJumping) createDust(60 + currentVisualW / 2, groundY);
+            dinoY = groundY - BASE_H;
+            dinoV = 0;
+            isJumping = false;
+        }
+
+        // 挤压拉伸
+        let targetH = isJumping ? BASE_H + Math.abs(dinoV) * 1.5 : BASE_H;
+        visualH += (targetH - visualH) * 0.2;
+        currentVisualW = (BASE_W * BASE_H) / visualH;
+
+        // 碰撞检测
+        if (cactusX > 50 && cactusX < 60 + currentVisualW && dinoY > groundY - 100) {
+            cactusX = canvas.width + Math.random() * 200;
+            lives--;
+            document.getElementById('lives').innerText = lives;
+            if (lives <= 0) {
+                isGameOver = true;
+                totalDeaths++;
+                localStorage.setItem('wascDinoDeaths', totalDeaths);
+                document.getElementById('death-count').innerText = totalDeaths;
+                if (currentDistInt > highScore) {
+                    highScore = currentDistInt;
+                    localStorage.setItem('wascDinoHighScore', highScore);
+                    document.getElementById('high-score').innerText = highScore;
+                }
+            }
+        }
+
+        // 绘制粒子
+        for (let i = particles.length - 1; i >= 0; i--) {
+            let p = particles[i];
+            p.x += p.vx; p.y += p.vy; p.alpha -= p.decay;
+            if (p.alpha <= 0) { particles.splice(i, 1); }
+            else {
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = '#95a5a6';
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+            }
+        }
+        ctx.globalAlpha = 1.0;
+
+        // 绘制场景
+        ctx.strokeStyle = "#2c3e50";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(canvas.width, groundY); ctx.stroke();
+
+        ctx.fillStyle = "#3498db";
+        ctx.fillRect(60, dinoY + (BASE_H - visualH), currentVisualW, visualH);
+
+        ctx.fillStyle = "#e74c3c";
+        ctx.fillRect(cactusX, groundY - 50, 40, 50);
+
+        requestAnimationFrame(draw);
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.code === "Space") {
+            if (isGameOver) {
+                isGameOver = false;
+                distance = 0; lives = 3;
+                nextLifeDistance = 1;
+                document.getElementById('lives').innerText = lives;
+                cactusX = canvas.width;
+                GAME_SPEED = INITIAL_GAME_SPEED;
+                particles = [];
+                draw();
+            } else if (!isJumping) {
+                dinoV = JUMP_FORCE;
+                isJumping = true;
+                visualH = BASE_H * 0.6;
+            }
+        }
+    });
+
+    draw();
+</script>
+</body>
+</html>

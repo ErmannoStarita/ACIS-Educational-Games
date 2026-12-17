@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>WASC Demo: Snappy Dino</title>
+    <style>
+        body, html { margin: 0; padding: 0; overflow: hidden; background: #fdfdfd; font-family: 'Arial', sans-serif; }
+        canvas { display: block; }
+        #overlay {
+            position: absolute; top: 20px; left: 20px;
+            background: rgba(255,255,255,0.8); padding: 15px;
+            border-radius: 10px; border: 2px solid #3498db;
+        }
+        .key-hint { position: absolute; bottom: 30px; width: 100%; text-align: center; font-size: 24px; color: #34495e; }
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <div style="font-size: 20px; font-weight: bold;">WASC Coding Lab</div>
+        <div>Score / 分数: <span id="score">0</span></div>
+    </div>
+
+    <div class="key-hint">Press <b>SPACE</b> to Jump | 按 <b>空格键</b> 跳跃</div>
+
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // 1. FULL SCREEN SETUP
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        // 确保调整窗口大小时，地面和恐龙位置正确
+        groundY = canvas.height * 0.7;
+        if (!isJumping) dinoY = groundY - 60; 
+    }
+    window.addEventListener('resize', resize);
+
+    // 2. THE BIG THREE VARIABLES / 三大核心变量
+    let groundY = window.innerHeight * 0.7;
+    let dinoY = groundY - 60;
+    let dinoV = 0;           // Vertical Velocity (Gravity)
+    let cactusX = window.innerWidth;
+    let score = 0;
+    let isJumping = false;
+    let isGameOver = false;  // 新增：游戏结束状态
+
+    // --- FASTER SETTINGS / 更快的设定 ---
+    const GRAVITY = 0.8;       // 重力加大，下落更快 (原为 0.1)
+    const SPEED = 15;          // 障碍物移动速度 
+    const JUMP_FORCE = -16;    // 跳跃爆发力加大，抵消大重力 (原为 -10)
+
+    resize();
+
+    function draw() {
+        if (isGameOver) return; // 如果游戏结束，停止渲染下一帧
+
+        // Clear background
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // --- PILLAR 1: MOVEMENT (X-AXIS) ---
+        cactusX -= SPEED;
+        if (cactusX < -50) {
+            cactusX = canvas.width;
+            score++;
+            document.getElementById('score').innerText = score;
+        }
+
+        // --- PILLAR 2: GRAVITY (Y-AXIS) ---
+        dinoV += GRAVITY;
+        dinoY += dinoV;
+
+        if (dinoY > groundY - 60) {
+            dinoY = groundY - 60;
+            dinoV = 0;
+            isJumping = false;
+        }
+
+        // --- PILLAR 3: COLLISION (碰撞检测) ---
+        // 如果 Cactus 进入玩家区域，并且 Dino 比较低
+        if (cactusX > 50 && cactusX < 110 && dinoY > groundY - 100) {
+            isGameOver = true; // 触发死亡状态
+            
+            // 绘制最后死亡的画面（把方块变成灰色表示死亡）
+            ctx.fillStyle = "#7f8c8d";
+            ctx.fillRect(60, dinoY, 50, 60);
+            ctx.fillStyle = "#e74c3c";
+            ctx.fillRect(cactusX, groundY - 50, 40, 50);
+            
+            // 延迟一点弹出提示，让玩家看清是怎么死的
+            setTimeout(() => {
+                alert("Game Over! 游戏结束！\n你的最终得分是: " + score);
+                location.reload(); // 点击确定后刷新页面重新开始
+            }, 50);
+            return; 
+        }
+
+        // DRAWING EVERYTHING
+        // Ground line
+        ctx.strokeStyle = "#2c3e50";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        ctx.lineTo(canvas.width, groundY);
+        ctx.stroke();  
+
+        // Dino (Player)
+        ctx.fillStyle = "#3498db";
+        ctx.fillRect(60, dinoY, 50, 60);
+
+        // Cactus (Obstacle)
+        ctx.fillStyle = "#e74c3c";
+        ctx.fillRect(cactusX, groundY - 50, 40, 50);
+
+        requestAnimationFrame(draw);
+    }
+
+    // Input Control
+    window.addEventListener('keydown', (e) => {
+        if (e.code === "Space" && !isJumping && !isGameOver) {
+            dinoV = JUMP_FORCE;
+            isJumping = true;
+        }
+    });
+
+    // 防止在重新开始前多次触发
+    window.addEventListener('mousedown', () => {
+         if (!isJumping && !isGameOver) {
+            dinoV = JUMP_FORCE;
+            isJumping = true;
+        }
+    });
+
+    draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>UFO Invasion - Aileen's Harvest | Realistic Village</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Arial', sans-serif;
+        }
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(8px);
+            padding: 12px 24px;
+            border-radius: 16px;
+            color: white;
+            font-weight: bold;
+            font-family: monospace;
+            z-index: 100;
+            pointer-events: none;
+            border-left: 4px solid #0f0;
+            letter-spacing: 1px;
+        }
+        #score-box { font-size: 26px; margin-bottom: 5px; }
+        #score { color: #ffaa44; }
+        #cooldown-box { font-size: 14px; margin-top: 8px; }
+        #cooldown-bar-container { width: 220px; height: 6px; background: #333; border-radius: 4px; margin-top: 4px; overflow: hidden; }
+        #cooldown-bar { width: 100%; height: 100%; background: #ff6600; transition: width 0.1s linear; }
+        #target-count {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.75);
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #ffaa88;
+            backdrop-filter: blur(4px);
+            pointer-events: none;
+            font-family: monospace;
+        }
+        #message {
+            position: absolute;
+            bottom: 25%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.85);
+            color: #ffaa44;
+            padding: 12px 28px;
+            border-radius: 60px;
+            font-size: 22px;
+            font-weight: bold;
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 200;
+            font-family: monospace;
+            transition: opacity 0.3s;
+            opacity: 0;
+            border: 1px solid #ffaa44;
+            backdrop-filter: blur(8px);
+        }
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.6);
+            padding: 8px 15px;
+            border-radius: 12px;
+            font-size: 13px;
+            color: #ddd;
+            font-family: monospace;
+            pointer-events: none;
+            z-index: 100;
+        }
+        .building-label {
+            position: absolute;
+            background: rgba(0,0,0,0.6);
+            color: #ffdd99;
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 12px;
+            white-space: nowrap;
+            font-weight: bold;
+            pointer-events: none;
+            font-family: monospace;
+            transform: translate(-50%, -50%);
+            z-index: 50;
+        }
+        @media (max-width: 700px) {
+            #ui { font-size: 12px; padding: 8px 12px; }
+            #score-box { font-size: 18px; }
+            #message { font-size: 16px; white-space: nowrap; }
+        }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div id="score-box">👽 ABDUCTIONS: <span id="score">0</span> / 15</div>
+        <div id="cooldown-box">⚡ TRACTOR BEAM</div>
+        <div id="cooldown-bar-container"><div id="cooldown-bar"></div></div>
+        <div id="beam-status" style="font-size:12px; margin-top:5px;">🟢 READY</div>
+    </div>
+    <div id="target-count">
+        🎯 TARGETS: <span id="human-count">0</span> citizens & <span id="animal-count">0</span> animals
+    </div>
+    <div id="message">🌀 BEAM ACTIVE! CATCH THEM! 🌀</div>
+    <div id="controls">
+        🕹️ WASD / ARROWS: Move UFO &nbsp;&nbsp;|&nbsp;&nbsp; 🔫 LEFT CLICK: Activate Tractor Beam (6s) &nbsp;&nbsp;|&nbsp;&nbsp; 💥 Beam destroys buildings/cars
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- Setup Scene: Deep Night Atmosphere ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x030617);
+        scene.fog = new THREE.FogExp2(0x030617, 0.0045);
+        
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 200);
+        const ufoGroup = new THREE.Group();
+        scene.add(ufoGroup);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+        
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+        
+        // --- Lighting ---
+        const ambientLight = new THREE.AmbientLight(0x111a2a, 0.55);
+        scene.add(ambientLight);
+        const moonLight = new THREE.DirectionalLight(0xb8ceff, 1.0);
+        moonLight.position.set(12, 18, -8);
+        moonLight.castShadow = true;
+        moonLight.receiveShadow = true;
+        moonLight.shadow.mapSize.width = 1024;
+        moonLight.shadow.mapSize.height = 1024;
+        scene.add(moonLight);
+        const fillLight = new THREE.PointLight(0x2266aa, 0.4);
+        fillLight.position.set(0, -2, 0);
+        scene.add(fillLight);
+        
+        // UFO glow
+        const ufoGlow = new THREE.PointLight(0x44ccff, 0.9, 28);
+        ufoGlow.position.set(0, 0.4, 0);
+        ufoGroup.add(ufoGlow);
+        
+        // Stars
+        const starGeometry = new THREE.BufferGeometry();
+        const starCount = 4000;
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+            starPositions[i*3] = (Math.random() - 0.5) * 500;
+            starPositions[i*3+1] = (Math.random() - 0.5) * 100 + 12;
+            starPositions[i*3+2] = (Math.random() - 0.5) * 200 - 80;
+        }
+        starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({ color: 0xffffff, size: 0.13, transparent: true, opacity: 0.7 }));
+        scene.add(stars);
+        
+        // --- Ground ---
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x2c4a2a, roughness: 0.9, metalness: 0.05 });
+        const groundPlane = new THREE.Mesh(new THREE.PlaneGeometry(190, 190), groundMat);
+        groundPlane.rotation.x = -Math.PI / 2;
+        groundPlane.position.y = -0.7;
+        groundPlane.receiveShadow = true;
+        scene.add(groundPlane);
+        
+        // Main road
+        const roadMat = new THREE.MeshStandardMaterial({ color: 0x2a2e35, roughness: 0.7 });
+        const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(7, 180), roadMat);
+        mainRoad.rotation.x = -Math.PI / 2;
+        mainRoad.position.set(0, -0.65, 0);
+        mainRoad.receiveShadow = true;
+        scene.add(mainRoad);
+        
+        // Road lines
+        const lineMat = new THREE.MeshStandardMaterial({ color: 0xffdd99, emissive: 0x442200 });
+        for (let z = -70; z <= 70; z += 4) {
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 1.5), lineMat);
+            stripe.position.set(0, -0.6, z);
+            stripe.castShadow = true;
+            scene.add(stripe);
+        }
+        
+        // Sidewalks
+        const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x7a7a7a });
+        for (let side = -1; side <= 1; side+=2) {
+            const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.15, 180), sidewalkMat);
+            sidewalk.position.set(side * 4.2, -0.55, 0);
+            sidewalk.receiveShadow = true;
+            scene.add(sidewalk);
+        }
+        
+        // --- Helper: Building with CSS2D text label ---
+        const buildingLabels = [];
+        
+        function addBuildingLabel(x, z, text, color = '#ffdd99') {
+            const div = document.createElement('div');
+            div.textContent = text;
+            div.style.color = color;
+            div.style.fontSize = '14px';
+            div.style.fontWeight = 'bold';
+            div.style.background = 'rgba(0,0,0,0.65)';
+            div.style.padding = '2px 8px';
+            div.style.borderRadius = '20px';
+            div.style.borderLeft = `3px solid ${color}`;
+            div.style.fontFamily = 'monospace';
+            div.style.backdropFilter = 'blur(4px)';
+            const label = new CSS2DObject(div);
+            label.position.set(x, 1.2, z);
+            scene.add(label);
+            buildingLabels.push(label);
+        }
+        
+        // --- Detailed Buildings with unique identities ---
+        function createHouse(x, z, type) {
+            const group = new THREE.Group();
+            let width, depth, height, color, roofColor, details = [];
+            switch(type) {
+                case 'house': width=1.7; depth=1.7; height=1.5; color=0xcfb284; roofColor=0xad5a3a; break;
+                case 'mansion': width=2.4; depth=2.4; height=2.0; color=0xcd9a6b; roofColor=0xbd6a4a; break;
+                case 'farm': width=2.2; depth=2.5; height=1.4; color=0xb87c4f; roofColor=0xac5a3a; break;
+                case 'market': width=2.5; depth=2.2; height=1.6; color=0xaa8e62; roofColor=0x8a6a4a; break;
+                case 'gasstation': width=2.2; depth=2.0; height=1.3; color=0x8c9a7a; roofColor=0x7a8a6a; break;
+                case 'trainstation': width=3.2; depth=2.5; height=2.1; color=0x9e7e5e; roofColor=0x8a5a3a; break;
+                default: width=1.6; depth=1.6; height=1.4; color=0xcfb284; roofColor=0xad5a3a;
+            }
+            const walls = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), new THREE.MeshStandardMaterial({ color: color, roughness: 0.4 }));
+            walls.position.y = height/2;
+            walls.castShadow = true;
+            group.add(walls);
+            
+            // Roof styling
+            if (type === 'house' || type === 'mansion') {
+                const roof = new THREE.Mesh(new THREE.ConeGeometry(width*0.9, height*0.6, 8), new THREE.MeshStandardMaterial({ color: roofColor }));
+                roof.position.y = height + 0.05;
+                roof.castShadow = true;
+                group.add(roof);
+                const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.8, 0.4), new THREE.MeshStandardMaterial({ color: 0xaa7a55 }));
+                chimney.position.set(width*0.45, height + 0.25, depth*0.4);
+                chimney.castShadow = true;
+                group.add(chimney);
+            } else if (type === 'farm') {
+                const roof = new THREE.Mesh(new THREE.CylinderGeometry(width*0.85, width*0.85, height*0.55, 4), new THREE.MeshStandardMaterial({ color: roofColor }));
+                roof.position.y = height + 0.05;
+                roof.castShadow = true;
+                group.add(roof);
+                // hay bale
+                const hay = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.6), new THREE.MeshStandardMaterial({ color: 0xddbb77 }));
+                hay.position.set(width*0.5, 0.2, depth*0.6);
+                group.add(hay);
+            } else if (type === 'market') {
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(width+0.2, 0.25, depth+0.2), new THREE.MeshStandardMaterial({ color: roofColor }));
+                roof.position.y = height + 0.1;
+                roof.castShadow = true;
+                group.add(roof);
+                const sign = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.05), new THREE.MeshStandardMaterial({ color: 0xffaa66 }));
+                sign.position.set(0, height*0.7, depth/2 + 0.05);
+                group.add(sign);
+            } else if (type === 'gasstation') {
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(width+0.3, 0.2, depth+0.3), new THREE.MeshStandardMaterial({ color: roofColor }));
+                roof.position.y = height + 0.05;
+                group.add(roof);
+                const pump = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.5), new THREE.MeshStandardMaterial({ color: 0xcc8866 }));
+                pump.position.set(width*0.6, 0.3, depth*0.4);
+                group.add(pump);
+            } else if (type === 'trainstation') {
+                const roof = new THREE.Mesh(new THREE.CylinderGeometry(width*0.7, width*0.7, height*0.7, 3), new THREE.MeshStandardMaterial({ color: roofColor }));
+                roof.position.y = height + 0.1;
+                group.add(roof);
+                const clock = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffaa55 }));
+                clock.position.set(0, height*0.8, depth/2 + 0.05);
+                group.add(clock);
+            }
+            
+            group.position.set(x, -0.7, z);
+            scene.add(group);
+            return group;
+        }
+        
+        // Define building positions with types and display names
+        const buildingsData = [
+            [-5.5, -14, 'house', '🏠 House'], [5.2, -15, 'house', '🏠 House'], [-4.2, -9, 'house', '🏠 House'],
+            [6.8, -10, 'mansion', '🏛️ Mansion'], [-6.5, -4, 'house', '🏠 House'], [5.5, -3, 'farm', '🚜 Farm'],
+            [-5, 3, 'house', '🏠 House'], [6.2, 2, 'market', '🛒 Market'], [-6.8, 9, 'house', '🏠 House'],
+            [5.5, 10, 'gasstation', '⛽ Gas Station'], [-3.8, 16, 'house', '🏠 House'], [4.8, 15, 'trainstation', '🚂 Train Station'],
+            [-6, 21, 'mansion', '🏛️ Mansion'], [5.2, 22, 'farm', '🚜 Farm'], [0, -23, 'market', '🛒 Market'],
+            [2.8, -27, 'house', '🏠 House'], [-2, 28, 'gasstation', '⛽ Gas Station'], [3.2, 29, 'house', '🏠 House'],
+            [-8.5, -20, 'farm', '🚜 Farm'], [8.2, -22, 'house', '🏠 House'], [-9.5, 26, 'mansion', '🏛️ Mansion'],
+            [8.8, 25, 'house', '🏠 House'], [-11, -9, 'house', '🏠 House'], [10.5, -7, 'farm', '🚜 Farm'],
+            [-11.5, 7, 'trainstation', '🚂 Train Station'], [11.2, 13, 'house', '🏠 House'], [-12.5, 18, 'market', '🛒 Market'],
+            [12.5, 20, 'gasstation', '⛽ Gas Station'], [-14, -15, 'house', '🏠 House'], [14, -12, 'mansion', '🏛️ Mansion']
+        ];
+        
+        const buildings = [];
+        buildingsData.forEach(data => {
+            const group = createHouse(data[0], data[1], data[2]);
+            buildings.push({ obj: group, pos: new THREE.Vector3(data[0], 0, data[1]), health: 120, type: data[2], name: data[3] });
+            addBuildingLabel(data[0], data[1], data[3], '#ffcc88');
+        });
+        
+        // Add extra random houses
+        for (let i = 0; i < 40; i++) {
+            let x = (Math.random() - 0.5) * 75;
+            let z = (Math.random() - 0.5) * 70;
+            if (Math.abs(x) < 7 && Math.abs(z) < 16) continue;
+            const types = ['house', 'house', 'farm', 'house'];
+            const typeSel = types[Math.floor(Math.random()*types.length)];
+            const nameMap = { house: '🏠 House', farm: '🚜 Farm' };
+            const group = createHouse(x, z, typeSel);
+            buildings.push({ obj: group, pos: new THREE.Vector3(x, 0, z), health: 100, type: typeSel, name: nameMap[typeSel] || '🏠 House' });
+            addBuildingLabel(x, z, nameMap[typeSel] || '🏠 House', '#ccaa77');
+        }
+        
+        // Trees
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b });
+        const foliageMat = new THREE.MeshStandardMaterial({ color: 0x4c9a4c });
+        for (let i = 0; i < 350; i++) {
+            let x = (Math.random() - 0.5) * 85;
+            let z = (Math.random() - 0.5) * 80;
+            if (Math.abs(x) < 15 && Math.abs(z) < 25) continue;
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 1.4, 6), trunkMat);
+            trunk.position.set(x, -0.65, z);
+            trunk.castShadow = true;
+            const foliage = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.5, 7), foliageMat);
+            foliage.position.set(x, 0.55, z);
+            foliage.castShadow = true;
+            scene.add(trunk);
+            scene.add(foliage);
+        }
+        
+        // --- Animated Villagers & Animals ---
+        class Villager {
+            constructor(type, pos) {
+                this.type = type;
+                this.group = new THREE.Group();
+                if (type === 'human') {
+                    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xc79a6e });
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, 0.45), bodyMat);
+                    body.position.y = 0.4;
+                    body.castShadow = true;
+                    this.group.add(body);
+                    const headMat = new THREE.MeshStandardMaterial({ color: 0xf5d0a9 });
+                    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 24, 24), headMat);
+                    head.position.y = 0.9;
+                    head.castShadow = true;
+                    this.group.add(head);
+                    this.leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.65, 0.25), bodyMat);
+                    this.leftArm.position.set(-0.5, 0.75, 0);
+                    this.rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.65, 0.25), bodyMat);
+                    this.rightArm.position.set(0.5, 0.75, 0);
+                    this.group.add(this.leftArm);
+                    this.group.add(this.rightArm);
+                } else {
+                    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe0c8a0 });
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.9), bodyMat);
+                    body.position.y = 0.25;
+                    body.castShadow = true;
+                    this.group.add(body);
+                    const headMat = new THREE.MeshStandardMaterial({ color: 0xc0a070 });
+                    const head = new THREE.Mesh(new THREE.SphereGeometry(0.35, 20, 20), headMat);
+                    head.position.set(0.55, 0.45, 0);
+                    head.castShadow = true;
+                    this.group.add(head);
+                }
+                this.group.position.copy(pos);
+                const angle = Math.random() * Math.PI * 2;
+                this.velocity = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+                this.speed = 0.9 + Math.random() * 1.2;
+                this.alive = true;
+                const div = document.createElement('div');
+                div.textContent = type === 'human' ? '🧑' : '🐑';
+                div.style.fontSize = '22px';
+                div.style.fontWeight = 'bold';
+                div.style.textShadow = '1px 1px 0px black';
+                div.style.background = 'rgba(0,0,0,0.5)';
+                div.style.padding = '0px 8px';
+                div.style.borderRadius = '30px';
+                this.label = new CSS2DObject(div);
+                this.group.add(this.label);
+                this.label.position.set(0, 1.1, 0);
+                scene.add(this.group);
+                this.walkCycle = 0;
+            }
+            update(delta, time) {
+                if (!this.alive) return;
+                this.group.position.x += this.velocity.x * this.speed * delta;
+                this.group.position.z += this.velocity.z * this.speed * delta;
+                if (Math.abs(this.group.position.x) > 68) this.velocity.x *= -1;
+                if (Math.abs(this.group.position.z) > 65) this.velocity.z *= -1;
+                this.group.position.x = Math.min(68, Math.max(-68, this.group.position.x));
+                this.group.position.z = Math.min(65, Math.max(-65, this.group.position.z));
+                this.walkCycle += delta * 7;
+                if (this.type === 'human' && this.leftArm) {
+                    const swing = Math.sin(this.walkCycle) * 0.9;
+                    this.leftArm.rotation.z = swing;
+                    this.rightArm.rotation.z = -swing;
+                }
+                this.label.lookAt(camera.position);
+                if (Math.random() < 0.01) {
+                    let ang = Math.random() * Math.PI * 2;
+                    this.velocity.x = Math.cos(ang);
+                    this.velocity.z = Math.sin(ang);
+                }
+            }
+            kill() {
+                if (!this.alive) return;
+                this.alive = false;
+                scene.remove(this.group);
+            }
+        }
+        
+        // Cars
+        class Car {
+            constructor(pos, direction) {
+                this.group = new THREE.Group();
+                const bodyMat = new THREE.MeshStandardMaterial({ color: 0xcc5533, metalness: 0.6 });
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.45, 1.7), bodyMat);
+                body.castShadow = true;
+                this.group.add(body);
+                const roofMat = new THREE.MeshStandardMaterial({ color: 0xaa8866 });
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.35, 1.0), roofMat);
+                roof.position.y = 0.4;
+                roof.castShadow = true;
+                this.group.add(roof);
+                this.group.position.copy(pos);
+                this.direction = direction;
+                this.speed = 3.8;
+                scene.add(this.group);
+                this.alive = true;
+            }
+            update(delta) {
+                if (!this.alive) return;
+                this.group.position.z += this.direction * this.speed * delta;
+                if (this.group.position.z > 62 || this.group.position.z < -62) this.direction *= -1;
+                this.group.position.z = Math.min(62, Math.max(-62, this.group.position.z));
+            }
+            destroy() { if(this.alive) { this.alive=false; scene.remove(this.group); createExplosion(this.group.position); } }
+        }
+        
+        // Populate
+        let humans = [], animals = [], cars = [];
+        for (let i = 0; i < 38; i++) {
+            let pos = new THREE.Vector3((Math.random() - 0.5) * 70, -0.5, (Math.random() - 0.5) * 68);
+            humans.push(new Villager('human', pos));
+        }
+        for (let i = 0; i < 25; i++) {
+            let pos = new THREE.Vector3((Math.random() - 0.5) * 70, -0.6, (Math.random() - 0.5) * 68);
+            animals.push(new Villager('animal', pos));
+        }
+        for (let i = 0; i < 14; i++) {
+            let pos = new THREE.Vector3((Math.random() - 0.5) * 5, -0.4, (Math.random() - 0.5) * 85);
+            let dir = pos.z > 0 ? -1 : 1;
+            cars.push(new Car(pos, dir));
+        }
+        
+        // --- UFO with Aileen ---
+        const ufoBody = new THREE.Mesh(
+            new THREE.SphereGeometry(1.28, 64, 64),
+            new THREE.MeshStandardMaterial({ color: 0x7f9aaa, metalness: 0.9, roughness: 0.2, emissive: 0x226688, emissiveIntensity: 0.3 })
+        );
+        ufoBody.scale.set(1.48, 0.44, 1.48);
+        ufoBody.castShadow = true;
+        ufoGroup.add(ufoBody);
+        
+        // Aileen character
+        const aileenGroup = new THREE.Group();
+        const aileenBody = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.72, 12), new THREE.MeshStandardMaterial({ color: 0xdd8866, metalness: 0.2 }));
+        aileenBody.position.set(0, -0.1, 0);
+        aileenBody.castShadow = true;
+        aileenGroup.add(aileenBody);
+        const aileenHead = new THREE.Mesh(new THREE.SphereGeometry(0.39, 32, 32), new THREE.MeshStandardMaterial({ color: 0xffccaa }));
+        aileenHead.position.set(0, 0.42, 0);
+        aileenHead.castShadow = true;
+        aileenGroup.add(aileenHead);
+        const hair = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.28, 8), new THREE.MeshStandardMaterial({ color: 0xaa6633 }));
+        hair.position.set(0, 0.68, 0);
+        aileenGroup.add(hair);
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 16), eyeMat);
+        leftEye.position.set(-0.15, 0.58, 0.44);
+        const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 16), eyeMat);
+        rightEye.position.set(0.15, 0.58, 0.44);
+        aileenGroup.add(leftEye);
+        aileenGroup.add(rightEye);
+        const pupilMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+        const leftPupil = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), pupilMat);
+        leftPupil.position.set(-0.15, 0.56, 0.5);
+        const rightPupil = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), pupilMat);
+        rightPupil.position.set(0.15, 0.56, 0.5);
+        aileenGroup.add(leftPupil);
+        aileenGroup.add(rightPupil);
+        aileenGroup.position.set(0, 0.22, 0.42);
+        aileenGroup.castShadow = true;
+        ufoGroup.add(aileenGroup);
+        
+        const domeMat = new THREE.MeshStandardMaterial({ color: 0x88ccff, metalness: 0.3, emissive: 0x2288aa, transparent: true, opacity: 0.7 });
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.95, 48, 48), domeMat);
+        dome.position.y = 0.42;
+        dome.castShadow = true;
+        ufoGroup.add(dome);
+        
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.58, 0.12, 32, 120), new THREE.MeshStandardMaterial({ color: 0xccaa77, metalness: 0.85, emissive: 0x552200 }));
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = -0.1;
+        ufoGroup.add(ring);
+        
+        // Beam
+        const beamCylinder = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.7, 1.0, 7.8, 12),
+            new THREE.MeshStandardMaterial({ color: 0x88ffaa, emissive: 0x22ff88, transparent: true, opacity: 0.75 })
+        );
+        beamCylinder.visible = false;
+        beamCylinder.position.set(0, -4.4, 0);
+        ufoGroup.add(beamCylinder);
+        
+        // --- Game Logic ---
+        let abductionCount = 0, beamActive = false, beamRemaining = 0, cooldownRemaining = 0, gameWon = false;
+        const REQUIRED = 15;
+        
+        const scoreSpan = document.getElementById('score');
+        const humanCountSpan = document.getElementById('human-count');
+        const animalCountSpan = document.getElementById('animal-count');
+        const cooldownBar = document.getElementById('cooldown-bar');
+        const beamStatusDiv = document.getElementById('beam-status');
+        const messageDiv = document.getElementById('message');
+        
+        function updateUI() {
+            scoreSpan.innerText = abductionCount;
+            humanCountSpan.innerText = humans.filter(h => h.alive).length;
+            animalCountSpan.innerText = animals.filter(a => a.alive).length;
+            if (cooldownRemaining > 0) {
+                let percent = (cooldownRemaining / 10) * 100;
+                cooldownBar.style.width = `${100 - percent}%`;
+                beamStatusDiv.innerHTML = '⏳ COOLDOWN';
+                beamStatusDiv.style.color = '#ff8844';
+            } else if (beamActive) {
+                cooldownBar.style.width = '100%';
+                beamStatusDiv.innerHTML = '⚡ BEAM ACTIVE';
+                beamStatusDiv.style.color = '#88ffaa';
+            } else {
+                cooldownBar.style.width = '100%';
+                beamStatusDiv.innerHTML = '🟢 READY';
+                beamStatusDiv.style.color = '#aaffaa';
+            }
+        }
+        
+        function showMessage(text, isErr = false) {
+            messageDiv.style.opacity = '1';
+            messageDiv.textContent = text;
+            messageDiv.style.color = isErr ? '#ff8888' : '#aaffaa';
+            setTimeout(() => messageDiv.style.opacity = '0', 1600);
+        }
+        
+        function createExplosion(pos, small = false) {
+            let count = small ? 6 : 14;
+            for (let i = 0; i < count; i++) {
+                const part = new THREE.Mesh(new THREE.SphereGeometry(0.12 + Math.random()*0.1, 5), new THREE.MeshStandardMaterial({ color: 0xff6644, emissive: 0xff4411 }));
+                part.position.copy(pos);
+                part.userData = { vel: new THREE.Vector3((Math.random()-0.5)*3, Math.random()*2.5, (Math.random()-0.5)*3), life: 0.7 };
+                scene.add(part);
+                setTimeout(() => scene.remove(part), 700);
+            }
+        }
+        
+        function activateBeam() {
+            if (gameWon) return;
+            if (cooldownRemaining > 0) { showMessage("⚠️ BEAM RECHARGING...", true); return; }
+            if (beamActive) return;
+            beamActive = true;
+            beamRemaining = 6.0;
+            beamCylinder.visible = true;
+            ufoGlow.intensity = 2.2;
+            showMessage("🌀 TRACTOR BEAM ENGAGED! 6 SECONDS 🌀");
+        }
+        
+        function updateBeam(delta, ufoPos) {
+            if (!beamActive) return;
+            beamRemaining -= delta;
+            if (beamRemaining <= 0) {
+                beamActive = false;
+                beamCylinder.visible = false;
+                cooldownRemaining = 10.0;
+                ufoGlow.intensity = 0.9;
+                showMessage("🔋 BEAM DEPLETED - COOLDOWN");
+                updateUI();
+                return;
+            }
+            beamCylinder.material.emissiveIntensity = 0.6 + Math.sin(Date.now() * 0.025) * 0.3;
+            const beamRadius = 2.7;
+            [...humans, ...animals].forEach(entity => {
+                if (!entity.alive) return;
+                const dx = entity.group.position.x - ufoPos.x;
+                const dz = entity.group.position.z - ufoPos.z;
+                if (Math.hypot(dx, dz) < beamRadius && Math.abs(entity.group.position.y - ufoPos.y) < 5.5) {
+                    entity.kill();
+                    abductionCount++;
+                    createExplosion(entity.group.position, true);
+                    updateUI();
+                    for (let i=0;i<12;i++) {
+                        let p = new THREE.Mesh(new THREE.SphereGeometry(0.08,4), new THREE.MeshStandardMaterial({ color: 0x88ffaa, emissive: 0x22ff66 }));
+                        p.position.copy(entity.group.position);
+                        scene.add(p);
+                        setTimeout(() => scene.remove(p), 400);
+                    }
+                    if (abductionCount >= REQUIRED && !gameWon) {
+                        gameWon = true;
+                        showMessage("✨ VICTORY! EARTH HARVEST COMPLETE! ✨");
+                        setTimeout(() => alert("You win! Aileen is proud. Reload to play again."), 500);
+                    }
+                }
+            });
+            cars.forEach(car => { if(car.alive && Math.hypot(car.group.position.x - ufoPos.x, car.group.position.z - ufoPos.z) < beamRadius) car.destroy(); });
+            buildings.forEach(b => {
+                const dx = b.pos.x - ufoPos.x;
+                const dz = b.pos.z - ufoPos.z;
+                if (Math.hypot(dx, dz) < beamRadius && b.health > 0) {
+                    b.health -= 100;
+                    if (b.health <= 0) { scene.remove(b.obj); createExplosion(b.pos); buildings.splice(buildings.indexOf(b),1); }
+                    else createExplosion(b.pos, true);
+                }
+            });
+        }
+        
+        // Movement
+        const keys = { w: false, s: false, a: false, d: false, ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+        window.addEventListener('keydown', (e) => { if (keys.hasOwnProperty(e.key)) keys[e.key] = true; });
+        window.addEventListener('keyup', (e) => { if (keys.hasOwnProperty(e.key)) keys[e.key] = false; });
+        
+        function moveUFO(delta) {
+            let move = new THREE.Vector3(0,0,0);
+            if (keys.w || keys.ArrowUp) move.z -= 1;
+            if (keys.s || keys.ArrowDown) move.z += 1;
+            if (keys.a || keys.ArrowLeft) move.x -= 1;
+            if (keys.d || keys.ArrowRight) move.x += 1;
+            if (move.length() > 0) move.normalize();
+            const speed = 15.0;
+            ufoGroup.position.x += move.x * speed * delta;
+            ufoGroup.position.z += move.z * speed * delta;
+            ufoGroup.position.x = Math.min(72, Math.max(-72, ufoGroup.position.x));
+            ufoGroup.position.z = Math.min(68, Math.max(-68, ufoGroup.position.z));
+            ufoGroup.position.y = 3.1 + Math.sin(Date.now() * 0.007) * 0.1;
+            ufoGroup.rotation.z = move.x * 0.2;
+            camera.position.x = ufoGroup.position.x;
+            camera.position.z = ufoGroup.position.z + 8.0;
+            camera.position.y = ufoGroup.position.y + 3.8;
+            camera.lookAt(ufoGroup.position);
+        }
+        
+        function updateCooldown(delta) {
+            if (cooldownRemaining > 0) { cooldownRemaining -= delta; if (cooldownRemaining < 0) cooldownRemaining = 0; updateUI(); }
+        }
+        
+        window.addEventListener('click', (e) => { if (e.button === 0) activateBeam(); });
+        
+        let lastTime = performance.now();
+        function animate() {
+            const now = performance.now();
+            let delta = Math.min(0.033, (now - lastTime) / 1000);
+            lastTime = now;
+            if (!gameWon) {
+                moveUFO(delta);
+                updateBeam(delta, ufoGroup.position);
+                updateCooldown(delta);
+                humans.forEach(h => h.update(delta, now));
+                animals.forEach(a => a.update(delta, now));
+                cars.forEach(c => c.update(delta));
+                stars.rotation.y += 0.0003;
+                buildingLabels.forEach(lbl => lbl.lookAt(camera.position));
+            }
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+        
+        updateUI();
+        animate();
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        setTimeout(() => showMessage("ABDUCT 15 HUMANS/ANIMALS using LEFT CLICK! Aileen pilots the UFO"), 800);
+    </script>
+</body>
+</html>

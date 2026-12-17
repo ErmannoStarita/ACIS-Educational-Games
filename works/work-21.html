@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>快跑！母鸡来了！鸡棚大逃亡</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #3b2d24; font-family: 'Microsoft YaHei', sans-serif; }
+        #ui-container {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: center;
+            pointer-events: none; /* 让鼠标事件穿透到 canvas */
+        }
+        #main-menu {
+            text-align: center;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            background: rgba(0,0,0,0.6);
+            padding: 30px;
+            border-radius: 15px;
+            border: 3px solid #8B4513;
+            pointer-events: auto; /* 菜单本身需要接收点击 */
+            cursor: pointer;
+        }
+        h1 { margin: 0 0 10px 0; font-size: 32px; color: #FFD700; }
+        p { margin: 5px; font-size: 18px; }
+        #hud {
+            position: absolute; top: 20px; left: 20px; color: white; font-weight: bold; text-shadow: 1px 1px 2px black; pointer-events: none;
+        }
+        #game-over-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); color: white; display: flex;
+            flex-direction: column; justify-content: center; align-items: center;
+            z-index: 100; display: none;
+        }
+        #game-over-overlay h2 { font-size: 48px; margin-bottom: 20px; }
+        .win { color: #4CAF50; }
+        .lose { color: #FF5722; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div id="ui-container">
+        <div id="main-menu">
+            <h1>🐔 鸡棚大逃亡</h1>
+            <p>母鸡发现了你这个“坏蛋”！</p>
+            <p>快跑到高处的笼子里躲起来！</p>
+            <hr style="border-color: #8B4513;">
+            <p><b>W, A, S, D</b> 移动 | <b>鼠标</b> 旋转视角 | <b>空格</b> 跳跃</p>
+            <p style="color: #FFD700; font-weight: bold; margin-top: 15px;">👉 点击这里开始逃亡 👈</p>
+        </div>
+    </div>
+    <div id="hud">目标：找到笼子！不要被母鸡抓住！</div>
+    
+    <div id="game-over-overlay">
+        <h2 id="game-over-title"></h2>
+        <p>刷新页面重新开始</p>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // ================= 全局变量 =================
+        let scene, camera, renderer, clock;
+        let player, playerMesh, cameraPivot;
+        let hen, cage;
+        let platforms = [];
+        let woodTexture, grassTexture;
+        
+        // 游戏状态
+        let isLocked = false;
+        let gameOver = false;
+        let input = { f: 0, r: 0 }; // f: forward, r: right
+        
+        // 物理变量 (主角)
+        const ACCEL = 0.025;
+        const FRICTION = 0.88;
+        const GRAVITY = 0.03;
+        const JUMP_FORCE = 0.65;
+        let velocity = new THREE.Vector3();
+        let onGround = false;
+
+        // 母鸡变量
+        const HEN_SPEED = 0.18; // 比玩家最大速度略慢
+        const CATCH_DISTANCE = 1.5; // 抓住玩家的距离
+
+        init();
+        animate();
+
+        // ================= 初始化 =================
+        function init() {
+            clock = new THREE.Clock();
+            scene = new THREE.Scene();
+            // 背景色改为深棕色，模拟昏暗的鸡棚内部
+            scene.background = new THREE.Color(0x3b2d24);
+            scene.fog = new THREE.Fog(0x3b2d24, 30, 150);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.body.appendChild(renderer.domElement);
+
+            camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 500);
+
+            // 灯光设置 (室内感：暖光，没那么亮)
+            const hemiLight = new THREE.HemisphereLight(0xffeeb1, 0x080820, 0.5); // 暖黄光
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
+            dirLight.position.set(50, 80, 30);
+            dirLight.castShadow = true;
+            // 扩大阴影范围以适应大地图
+            dirLight.shadow.camera.left = -100; dirLight.shadow.camera.right = 100;
+            dirLight.shadow.camera.top = 100;   dirLight.shadow.camera.bottom = -100;
+            dirLight.shadow.mapSize.set(2048, 2048);
+            scene.add(dirLight);
+
+            // 生成程序化纹理
+            woodTexture = createWoodTexture();
+            grassTexture = createGrassTexture(); // 这里其实用作鸡棚地面的垫草
+            
+            // 构建环境
+            buildCoopEnvironment();
+            
+            // 创建角色
+            createPlayer();
+            // 创建母鸡
+            createHen();
+            
+            // 构建关卡 (平台和笼子)
+            buildLargeLevel();
+
+            // 事件监听
+            setupInputs();
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        // ================= 角色、敌人与环境构建 =================
+        function createPlayer() {
+            player = new THREE.Group();
+            // 初始位置
+            player.position.set(0, 2, 0);
+            scene.add(player);
+
+            const geometry = new THREE.SphereGeometry(0.5, 32, 16);
+            geometry.scale(1, 1.35, 1); 
+            const material = new THREE.MeshStandardMaterial({ 
+                color: 0xfffdd0, roughness: 0.2, metalness: 0.1
+            });
+            playerMesh = new THREE.Mesh(geometry, material);
+            playerMesh.position.y = 0.675; 
+            playerMesh.castShadow = true; playerMesh.receiveShadow = true;
+            player.add(playerMesh);
+
+            cameraPivot = new THREE.Object3D();
+            cameraPivot.position.y = 1.5;
+            player.add(cameraPivot);
+            cameraPivot.add(camera);
+            camera.position.set(0, 0.6, 6); // 镜头稍微拉远一点
+            camera.lookAt(cameraPivot.position);
+        }
+
+        function createHen() {
+            hen = new THREE.Group();
+            // 母鸡出生在离玩家较远的地方
+            hen.position.set(-40, 0, -40);
+            scene.add(hen);
+
+            const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+            const redMat = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+            const beakMat = new THREE.MeshStandardMaterial({ color: 0xffaa00 });
+
+            // 身体 (大球体)
+            const bodyGeo = new THREE.SphereGeometry(2, 16, 16);
+            bodyGeo.scale(1, 1.2, 1.5);
+            const body = new THREE.Mesh(bodyGeo, whiteMat);
+            body.position.y = 2;
+            body.castShadow = true;
+            hen.add(body);
+
+            // 头部 (小球体)
+            const headGeo = new THREE.SphereGeometry(1, 16, 16);
+            const head = new THREE.Mesh(headGeo, whiteMat);
+            head.position.set(0, 3.5, 1.8);
+            head.castShadow = true;
+            hen.add(head);
+
+            // 鸡冠 (红色方块)
+            const combGeo = new THREE.BoxGeometry(0.4, 0.8, 1);
+            const comb = new THREE.Mesh(combGeo, redMat);
+            comb.position.set(0, 4.5, 1.8);
+            hen.add(comb);
+
+            // 嘴巴 (黄色圆锥)
+            const beakGeo = new THREE.ConeGeometry(0.4, 0.8, 8);
+            const beak = new THREE.Mesh(beakGeo, beakMat);
+            beak.rotation.x = Math.PI / 2;
+            beak.position.set(0, 3.5, 2.8);
+            hen.add(beak);
+        }
+
+        function buildCoopEnvironment() {
+            // 巨大的地面 (垫草)
+            const groundGeo = new THREE.PlaneGeometry(1000, 1000);
+            grassTexture.repeat.set(100, 100); // 增加纹理重复
+            const groundMat = new THREE.MeshStandardMaterial({ map: grassTexture, roughness: 1.0 });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            platforms.push({
+                box: new THREE.Box3(new THREE.Vector3(-500, -10, -500), new THREE.Vector3(500, 0, 500))
+            });
+
+            // 四周的巨大木墙 (营造封闭感)
+            const wallMat = new THREE.MeshStandardMaterial({ map: woodTexture, side: THREE.DoubleSide });
+            const wallGeo = new THREE.PlaneGeometry(1000, 300);
+            
+            const backWall = new THREE.Mesh(wallGeo, wallMat);
+            backWall.position.set(0, 150, -500);
+            scene.add(backWall);
+            
+            const frontWall = new THREE.Mesh(wallGeo, wallMat);
+            frontWall.position.set(0, 150, 500);
+            frontWall.rotation.y = Math.PI;
+            scene.add(frontWall);
+
+            const leftWall = new THREE.Mesh(wallGeo, wallMat);
+            leftWall.position.set(-500, 150, 0);
+            leftWall.rotation.y = Math.PI / 2;
+            scene.add(leftWall);
+
+            const rightWall = new THREE.Mesh(wallGeo, wallMat);
+            rightWall.position.set(500, 150, 0);
+            rightWall.rotation.y = -Math.PI / 2;
+            scene.add(rightWall);
+        }
+
+        function buildLargeLevel() {
+            // 起始区域
+            createCrate(0, 0.5, -5, woodTexture);
+            createHayBale(4, 1.5, -8);
+
+            // 螺旋上升的路径
+            let currentX = 10;
+            let currentY = 3;
+            let currentZ = -10;
+            
+            // 生成一个巨大的螺旋关卡
+            for(let i = 0; i < 30; i++) {
+                const angle = i * 0.5; // 旋转角度
+                const radius = 20 + i * 1.5; // 半径越来越大
+                
+                currentX = Math.cos(angle) * radius;
+                currentZ = Math.sin(angle) * radius;
+                currentY += (Math.random() * 1.5 + 0.5); // 高度随机增加
+
+                // 交替生成木箱和干草堆
+                if (i % 3 === 0) {
+                    // 偶尔生成大平台
+                    createBridge(currentX, currentY, currentZ, 6, 6);
+                } else if (i % 2 === 0) {
+                    createCrate(currentX, currentY, currentZ, woodTexture);
+                    // 偶尔在木箱旁边加个跳板
+                    if(Math.random() > 0.5) createBridge(currentX + 3, currentY + 0.5, currentZ, 3, 2);
+                } else {
+                    createHayBale(currentX, currentY, currentZ);
+                }
+            }
+
+            // 终点：高空的笼子
+            const finalPlatformPos = { x: currentX, y: currentY + 2, z: currentZ };
+            createBridge(finalPlatformPos.x, finalPlatformPos.y, finalPlatformPos.z, 8, 8);
+            // 把笼子放在最终平台上
+            createCage(finalPlatformPos.x, finalPlatformPos.y + 0.2, finalPlatformPos.z);
+        }
+
+        function createCage(x, y, z) {
+            // 笼子是一个线框立方体
+            const cageGeo = new THREE.BoxGeometry(5, 5, 5);
+            // 使用 BasicMaterial 并开启 wireframe
+            const cageMat = new THREE.MeshBasicMaterial({ color: 0xAAAAAA, wireframe: true, transparent: true, opacity: 0.6 });
+            cage = new THREE.Mesh(cageGeo, cageMat);
+            cage.position.set(x, y + 2.5, z); // y+2.5 让笼子底部贴地
+            scene.add(cage);
+            
+            // 在笼子里面加个发光的底座，提示这是终点
+            const goalGeo = new THREE.CylinderGeometry(2, 2, 0.2, 16);
+            const goalMat = new THREE.MeshBasicMaterial({ color: 0x00ff00, transparent:true, opacity:0.5 });
+            const goal = new THREE.Mesh(goalGeo, goalMat);
+            goal.position.set(x, y + 0.2, z);
+            scene.add(goal);
+        }
+
+        // ================= 输入与控制 =================
+        function setupInputs() {
+            const menu = document.getElementById('main-menu');
+            const uiContainer = document.getElementById('ui-container');
+
+            menu.addEventListener('click', () => {
+                if (!isLocked && !gameOver) {
+                    document.body.requestPointerLock();
+                }
+            });
+
+            document.addEventListener('pointerlockchange', () => {
+                if (document.pointerLockElement === document.body) {
+                    isLocked = true;
+                    uiContainer.classList.add('hidden');
+                } else {
+                    isLocked = false;
+                    // 只有游戏没结束才显示菜单
+                    if(!gameOver) uiContainer.classList.remove('hidden');
+                    input.f = 0; input.r = 0;
+                }
+            });
+
+            document.addEventListener('mousemove', (event) => {
+                if (!isLocked || gameOver) return;
+                player.rotation.y -= event.movementX * 0.002;
+                cameraPivot.rotation.x -= event.movementY * 0.002;
+                cameraPivot.rotation.x = Math.max(-1.2, Math.min(0.3, cameraPivot.rotation.x));
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (!isLocked || gameOver) return;
+                switch(e.code) {
+                    case 'KeyW': input.f = 1; break;
+                    case 'KeyS': input.f = -1; break;
+                    case 'KeyA': input.r = -1; break;
+                    case 'KeyD': input.r = 1; break;
+                    case 'Space': if(onGround) velocity.y = JUMP_FORCE; break;
+                }
+            });
+            document.addEventListener('keyup', (e) => {
+                if (!isLocked || gameOver) return;
+                switch(e.code) {
+                    case 'KeyW': if(input.f === 1) input.f = 0; break;
+                    case 'KeyS': if(input.f === -1) input.f = 0; break;
+                    case 'KeyA': if(input.r === -1) input.r = 0; break;
+                    case 'KeyD': if(input.r === 1) input.r = 0; break;
+                }
+            });
+        }
+
+        // ================= 游戏循环与逻辑 =================
+        function updatePhysics() {
+            // 玩家移动物理 (与上个版本相同)
+            const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0,1,0), player.rotation.y);
+            const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0,1,0), player.rotation.y);
+            if (input.f !== 0) velocity.add(forward.multiplyScalar(input.f * ACCEL));
+            if (input.r !== 0) velocity.add(right.multiplyScalar(input.r * ACCEL));
+            velocity.x *= FRICTION; velocity.z *= FRICTION;
+            velocity.y -= GRAVITY;
+
+            const nextPos = player.position.clone().add(velocity);
+            const radius = 0.5; onGround = false;
+            for (let p of platforms) {
+                const b = p.box;
+                if (nextPos.x >= b.min.x - radius && nextPos.x <= b.max.x + radius &&
+                    nextPos.z >= b.min.z - radius && nextPos.z <= b.max.z + radius) {
+                    if (player.position.y >= b.max.y && nextPos.y <= b.max.y) {
+                        player.position.y = b.max.y; velocity.y = 0; onGround = true;
+                    }
+                }
+            }
+            if (!onGround) player.position.y += velocity.y;
+            player.position.x += velocity.x; player.position.z += velocity.z;
+            if (player.position.y < -50) { velocity.set(0, 0, 0); player.position.set(0, 2, 0); }
+
+            const speedLen = Math.sqrt(velocity.x**2 + velocity.z**2);
+            if(speedLen > 0.01) {
+                playerMesh.rotation.x += input.f * 0.2; playerMesh.rotation.z -= input.r * 0.2;
+            }
+        }
+
+        function updateHenAI() {
+            // 计算从母鸡到玩家的向量
+            let direction = new THREE.Vector3();
+            direction.subVectors(player.position, hen.position);
+            // 忽略高度差，母鸡只在地面跑
+            direction.y = 0; 
+            
+            // 让母鸡面向玩家
+            if (direction.length() > 0.1) {
+                 // 计算目标朝向的角度
+                 const targetAngle = Math.atan2(direction.x, direction.z);
+                 // 平滑旋转向目标 (简单的线性插值)
+                 hen.rotation.y = targetAngle;
+            }
+
+            // 移动母鸡
+            direction.normalize(); // 标准化向量（长度变为1）
+            hen.position.add(direction.multiplyScalar(HEN_SPEED));
+
+            // 简单的地面碰撞，防止母鸡穿地
+            hen.position.y = Math.max(0, hen.position.y);
+        }
+
+        function checkGameStatus() {
+            // 1. 检查失败条件 (被母鸡抓住)
+            // 计算 2D平面上的距离 (忽略高度，因为母鸡很高大)
+            const distToHen = new THREE.Vector2(player.position.x, player.position.z)
+                             .distanceTo(new THREE.Vector2(hen.position.x, hen.position.z));
+            
+            // 如果距离小于阈值，并且玩家在低处 (防止玩家在高台也被抓住)
+            if (distToHen < CATCH_DISTANCE && player.position.y < 5) {
+                endGame(false);
+                return;
+            }
+
+            // 2. 检查胜利条件 (进入笼子)
+            // 创建一个笼子的包围盒用于检测
+            const cageBox = new THREE.Box3().setFromObject(cage);
+            // 稍微缩小一点判定范围，需要完全进去
+            cageBox.expandByScalar(-0.5); 
+            
+            if (cageBox.containsPoint(player.position)) {
+                endGame(true);
+            }
+        }
+
+        function endGame(win) {
+            gameOver = true;
+            document.exitPointerLock();
+            const overlay = document.getElementById('game-over-overlay');
+            const title = document.getElementById('game-over-title');
+            overlay.style.display = 'flex';
+            if (win) {
+                title.innerText = "🎉 胜利！你安全了！";
+                title.className = "win";
+            } else {
+                title.innerText = "🐔 你被抓住了！";
+                title.className = "lose";
+            }
+        }
+
+        function animate() {
+            if (!gameOver) {
+                requestAnimationFrame(animate);
+                const delta = clock.getDelta(); // 虽然目前物理没用delta，但保留习惯
+                updatePhysics();
+                updateHenAI();
+                checkGameStatus();
+                renderer.render(scene, camera);
+            }
+        }
+
+        // ================= 辅助构建函数 (与之前类似) =================
+        function createCrate(x, y, z, texture) {
+            const geo = new THREE.BoxGeometry(2, 1, 2);
+            const mat = new THREE.MeshStandardMaterial({ map: texture });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true; mesh.receiveShadow = true;
+            scene.add(mesh);
+            addPlatform(mesh);
+        }
+        function createHayBale(x, y, z) {
+            const geo = new THREE.CylinderGeometry(1.5, 1.5, 1.5, 16);
+            const mat = new THREE.MeshStandardMaterial({ color: 0xE4D96F });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true; mesh.receiveShadow = true;
+            scene.add(mesh);
+            platforms.push({ box: new THREE.Box3().setFromObject(mesh) });
+        }
+        function createBridge(x, y, z, w, l) {
+            const geo = new THREE.BoxGeometry(w, 0.3, l);
+            const mat = new THREE.MeshStandardMaterial({ color: 0x6b4423 }); // 深色木桥
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.receiveShadow = true; mesh.castShadow = true;
+            scene.add(mesh);
+            addPlatform(mesh);
+        }
+        function addPlatform(mesh) {
+            platforms.push({ box: new THREE.Box3().setFromObject(mesh) });
+        }
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        // 简化的纹理生成 (为了代码紧凑省略了细节，保留了核心颜色)
+        function createWoodTexture() {
+            const c = document.createElement('canvas'); c.width=64; c.height=64;
+            const ctx = c.getContext('2d'); ctx.fillStyle='#C19A6B'; ctx.fillRect(0,0,64,64);
+            ctx.fillStyle='#8B5A2B'; 
+            for(let i=0;i<10;i++) ctx.fillRect(Math.random()*64,Math.random()*64,Math.random()*64,4);
+            return new THREE.CanvasTexture(c);
+        }
+        function createGrassTexture() {
+            const c = document.createElement('canvas'); c.width=64; c.height=64;
+            const ctx = c.getContext('2d'); ctx.fillStyle='#554433'; ctx.fillRect(0,0,64,64); // 深褐色垫草底
+            ctx.fillStyle='#776644'; for(let i=0;i<200;i++) ctx.fillRect(Math.random()*64,Math.random()*64,2,2);
+            const t = new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; return t;
+        }
+    </script>
+</body>
+</html>

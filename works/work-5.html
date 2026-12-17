@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌊 海洋守护者 · 拯救珊瑚礁</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Arial', sans-serif;
+        }
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 40, 60, 0.9);
+            color: white;
+            padding: 20px 25px;
+            border-radius: 20px;
+            backdrop-filter: blur(8px);
+            border: 3px solid #00d4ff;
+            pointer-events: none;
+            z-index: 100;
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.5);
+        }
+        #info-panel h2 {
+            margin: 0 0 8px 0;
+            color: #7ffbff;
+            text-align: center;
+            font-size: 28px;
+            text-shadow: 0 0 15px #00aaff;
+            letter-spacing: 2px;
+        }
+        #stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .stat-item {
+            text-align: center;
+            padding: 10px;
+            background: rgba(0, 150, 200, 0.2);
+            border-radius: 12px;
+            border-left: 4px solid #00d4ff;
+        }
+        .stat-value {
+            font-size: 26px;
+            font-weight: bold;
+            color: #7ffbff;
+            text-shadow: 0 0 10px #00aaff;
+        }
+        .stat-label {
+            font-size: 13px;
+            opacity: 0.9;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        #controls-panel {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 40, 60, 0.9);
+            color: white;
+            padding: 18px 25px;
+            border-radius: 50px;
+            backdrop-filter: blur(8px);
+            border: 2px solid #00d4ff;
+            display: flex;
+            gap: 20px;
+            z-index: 100;
+            box-shadow: 0 0 40px rgba(0, 180, 255, 0.4);
+        }
+        .control-btn {
+            background: linear-gradient(145deg, #00c9ff, #0099cc);
+            border: none;
+            color: white;
+            padding: 14px 28px;
+            border-radius: 40px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.25s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+        .control-btn:hover {
+            background: linear-gradient(145deg, #00e0ff, #00b3e6);
+            transform: scale(1.07);
+            box-shadow: 0 0 25px #00d4ff;
+        }
+        .control-btn:active {
+            transform: scale(0.97);
+        }
+        #message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 200, 255, 0.9);
+            color: white;
+            padding: 20px 40px;
+            border-radius: 50px;
+            font-size: 28px;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            z-index: 200;
+            text-shadow: 2px 2px 6px #003344;
+            box-shadow: 0 0 50px #00c8ff;
+            border: 3px solid white;
+        }
+        #message.show {
+            opacity: 1;
+        }
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 28px;
+            height: 28px;
+            border: 3px solid #00d4ff;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 150;
+            box-shadow: 0 0 20px #00d4ff;
+        }
+        #crosshair::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 8px;
+            height: 8px;
+            background: #00ffff;
+            border-radius: 50%;
+            box-shadow: 0 0 15px #00ffff;
+        }
+        #theme-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #00b4d8, #0077b6);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-weight: bold;
+            font-size: 20px;
+            z-index: 100;
+            box-shadow: 0 0 30px #00b4d8;
+            animation: pulse 2s infinite;
+            border: 2px solid white;
+            text-shadow: 1px 1px 4px #001d3d;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        #threat-indicator {
+            position: absolute;
+            top: 50%;
+            right: 30px;
+            transform: translateY(-50%);
+            background: rgba(220, 50, 50, 0.95);
+            color: white;
+            padding: 20px 30px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 20px;
+            display: none;
+            z-index: 100;
+            animation: shake 0.5s infinite;
+            border: 3px solid white;
+            box-shadow: 0 0 40px #ff4d4d;
+            text-shadow: 2px 2px 4px black;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateY(-50%) translateX(0); }
+            25% { transform: translateY(-50%) translateX(-12px); }
+            75% { transform: translateY(-50%) translateX(12px); }
+        }
+        #threat-indicator.show {
+            display: block;
+        }
+        .instruction {
+            position: absolute;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            text-shadow: 2px 2px 6px #001d3d;
+            font-size: 18px;
+            white-space: nowrap;
+            background: rgba(0, 30, 50, 0.7);
+            padding: 12px 30px;
+            border-radius: 40px;
+            z-index: 100;
+            border: 2px solid #00d4ff;
+            backdrop-filter: blur(5px);
+            font-weight: bold;
+        }
+        #compass {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            width: 110px;
+            height: 110px;
+            background: rgba(0, 40, 60, 0.85);
+            border-radius: 50%;
+            border: 3px solid #00d4ff;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 26px;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 0 30px #00b4d8;
+        }
+        #compass::after {
+            content: '北';
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ff6b6b;
+            font-weight: bold;
+            font-size: 22px;
+            text-shadow: 0 0 8px red;
+        }
+        #compass div {
+            transition: transform 0.1s;
+            font-size: 42px;
+            filter: drop-shadow(0 0 12px #00d4ff);
+        }
+    </style>
+</head>
+<body>
+    <div id="info-panel">
+        <h2>🐠 海洋守护者</h2>
+        <p style="text-align: center; margin: 5px 0; opacity: 0.9; font-size: 15px;">珊瑚礁保护行动</p>
+        <div id="stats">
+            <div class="stat-item">
+                <div class="stat-value" id="protected-count">0</div>
+                <div class="stat-label">保护物种</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="conservation-score">0</div>
+                <div class="stat-label">守护积分</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="habitat-health">100%</div>
+                <div class="stat-label">珊瑚健康</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="plastic-removed">0</div>
+                <div class="stat-label">清除塑料</div>
+            </div>
+        </div>
+        <div style="margin-top: 15px; height: 14px; background: rgba(255,255,255,0.2); border-radius: 10px; overflow: hidden;">
+            <div id="earth-progress" style="width: 0%; height: 100%; background: linear-gradient(90deg, #ffe066, #00d4ff); border-radius: 10px; box-shadow: 0 0 15px #00aaff;"></div>
+        </div>
+        <p style="text-align: center; margin: 8px 0 0; font-size: 14px; font-weight: bold;">海洋复苏进度</p>
+    </div>
+
+    <div id="theme-badge">
+        🌊 世界海洋日 · 双倍积分！
+    </div>
+
+    <div id="threat-indicator">
+        🚢 非法渔船出现！ 按空格驱逐
+    </div>
+
+    <div id="crosshair"></div>
+    <div id="message">🐢 保护海龟成功！ +60</div>
+
+    <div id="controls-panel">
+        <button class="control-btn" onclick="removePlastic()">🧴 清除塑料</button>
+        <button class="control-btn" onclick="restoreCoral()">🪸 种植珊瑚</button>
+        <button class="control-btn" onclick="createReserve()">🐙 建立保护区</button>
+        <button class="control-btn" onclick="callCoastGuard()">🚁 呼叫海警</button>
+    </div>
+
+    <div class="instruction">
+        🖱️ 按住左键拖拽视角 · 滚轮缩放 · 点击海洋生物保护 · SPACE 驱赶渔船
+    </div>
+
+    <div id="compass">
+        <div>⬆️</div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- 游戏状态 ---
+        const gameState = {
+            protectedSpecies: [],
+            conservationScore: 0,
+            habitatHealth: 100,
+            plasticRemoved: 0,
+            animals: [],
+            threats: [],
+            reserves: []
+        };
+
+        // --- 场景初始化 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x023b5e); // 深海蓝
+        scene.fog = new THREE.FogExp2(0x023b5e, 0.008);
+
+        const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(20, 12, 35);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setClearColor(0x023b5e);
+        document.body.appendChild(renderer.domElement);
+
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2.3;
+        controls.minDistance = 12;
+        controls.maxDistance = 70;
+        controls.target.set(0, 3, 0);
+
+        // --- 光照 (水下氛围) ---
+        const ambientLight = new THREE.AmbientLight(0x88aacc, 0.65);
+        scene.add(ambientLight);
+        
+        const sunLight = new THREE.DirectionalLight(0xd4f1ff, 1.2);
+        sunLight.position.set(25, 35, 20);
+        sunLight.castShadow = true;
+        sunLight.receiveShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 1;
+        sunLight.shadow.camera.far = 80;
+        sunLight.shadow.camera.left = -30;
+        sunLight.shadow.camera.right = 30;
+        sunLight.shadow.camera.top = 30;
+        sunLight.shadow.camera.bottom = -30;
+        scene.add(sunLight);
+        
+        const fillLight1 = new THREE.PointLight(0x66ccff, 0.7);
+        fillLight1.position.set(-15, 15, 15);
+        scene.add(fillLight1);
+        
+        const fillLight2 = new THREE.PointLight(0xaaccff, 0.5);
+        fillLight2.position.set(20, 10, -25);
+        scene.add(fillLight2);
+        
+        const hemiLight = new THREE.HemisphereLight(0x88bbee, 0x224466, 1.0);
+        scene.add(hemiLight);
+
+        // 海底地面 (沙地)
+        const sandGeometry = new THREE.CircleGeometry(200, 64);
+        const sandMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0xc2b280, 
+            roughness: 0.9,
+            emissive: new THREE.Color(0x665544),
+            emissiveIntensity: 0.1
+        });
+        const sand = new THREE.Mesh(sandGeometry, sandMaterial);
+        sand.rotation.x = -Math.PI / 2;
+        sand.position.y = -0.1;
+        sand.receiveShadow = true;
+        scene.add(sand);
+
+        // 随机贝壳/石头点缀
+        for (let i = 0; i < 300; i++) {
+            const stoneGeo = new THREE.DodecahedronGeometry(0.15 + Math.random()*0.2);
+            const stoneMat = new THREE.MeshStandardMaterial({ color: 0xaa9977, roughness: 0.8 });
+            const stone = new THREE.Mesh(stoneGeo, stoneMat);
+            stone.position.x = (Math.random() - 0.5) * 160;
+            stone.position.z = (Math.random() - 0.5) * 160;
+            stone.position.y = 0.02;
+            stone.rotation.y = Math.random() * Math.PI;
+            stone.receiveShadow = true;
+            scene.add(stone);
+        }
+
+        // --- 珊瑚 (多彩) ---
+        function createCoral(x, z, size = 1.0, colorVariant = 0) {
+            const group = new THREE.Group();
+            const hues = [0, 340, 30, 200, 280]; // 红、橙、黄、蓝、紫
+            const mainHue = hues[colorVariant % hues.length];
+            const color = new THREE.Color(`hsl(${mainHue}, 85%, 55%)`);
+            
+            const baseGeo = new THREE.CylinderGeometry(0.6*size, 0.8*size, 1.2*size, 7);
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0xccbbaa, roughness: 0.7 });
+            const base = new THREE.Mesh(baseGeo, baseMat);
+            base.position.y = 0.6*size;
+            base.castShadow = true;
+            base.receiveShadow = true;
+            group.add(base);
+            
+            for (let i = 0; i < 5; i++) {
+                const branchGeo = new THREE.ConeGeometry(0.3*size, 0.8*size, 6);
+                const branchMat = new THREE.MeshStandardMaterial({ color: color, emissive: color.clone().multiplyScalar(0.2) });
+                const branch = new THREE.Mesh(branchGeo, branchMat);
+                branch.position.y = 1.0*size + i*0.15;
+                branch.position.x = Math.sin(i)*0.4;
+                branch.position.z = Math.cos(i*2)*0.3;
+                branch.rotation.z = 0.2;
+                branch.rotation.x = 0.3;
+                branch.castShadow = true;
+                group.add(branch);
+            }
+            group.position.set(x, 0, z);
+            return group;
+        }
+
+        // 生成珊瑚群
+        for (let i = 0; i < 70; i++) {
+            const angle = Math.random() * Math.PI*2;
+            const radius = 12 + Math.random() * 40;
+            const x = Math.cos(angle) * radius;
+            const z = Math.sin(angle) * radius;
+            const coral = createCoral(x, z, 0.7+Math.random()*0.7, i);
+            scene.add(coral);
+        }
+
+        // --- 海草 ---
+        function createSeagrass(x, z) {
+            const group = new THREE.Group();
+            for (let j=0; j<6; j++) {
+                const bladeGeo = new THREE.ConeGeometry(0.08, 0.9+Math.random()*0.5, 4);
+                const bladeMat = new THREE.MeshStandardMaterial({ color: 0x5f9f4f });
+                const blade = new THREE.Mesh(bladeGeo, bladeMat);
+                blade.position.x = (j-2.5)*0.25;
+                blade.position.z = Math.sin(j)*0.2;
+                blade.position.y = 0.5;
+                blade.rotation.z = 0.1;
+                blade.castShadow = true;
+                group.add(blade);
+            }
+            group.position.set(x, 0, z);
+            return group;
+        }
+        for (let i=0; i<180; i++) {
+            const x = (Math.random()-0.5)*120;
+            const z = (Math.random()-0.5)*120;
+            if (Math.sqrt(x*x+z*z) > 8) scene.add(createSeagrass(x,z));
+        }
+
+        // --- 海洋生物定义 ---
+        const animalTypes = [
+            { name: '海龟', color: 0x6b8e23, points: 60 },
+            { name: '小丑鱼', color: 0xff7f50, points: 30 },
+            { name: '海马', color: 0xffd700, points: 40 },
+            { name: '蝠鲼', color: 0x4682b4, points: 70 },
+            { name: '海豚', color: 0x87ceeb, points: 80 },
+            { name: '水母', color: 0xff69b4, points: 35 },
+            { name: '章鱼', color: 0xcd5c5c, points: 45 }
+        ];
+        
+        const animals = [];
+        
+        function createAnimal(typeData, x, z) {
+            const group = new THREE.Group();
+            
+            // 主体
+            const bodyGeo = new THREE.SphereGeometry(0.7, 12);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: typeData.color, roughness: 0.3 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.7;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            group.add(body);
+            
+            // 眼睛
+            const eyeGeo = new THREE.SphereGeometry(0.12, 6);
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const eye1 = new THREE.Mesh(eyeGeo, eyeMat);
+            eye1.position.set(0.5, 0.9, 0.25);
+            group.add(eye1);
+            const eye2 = new THREE.Mesh(eyeGeo, eyeMat);
+            eye2.position.set(0.5, 0.9, -0.25);
+            group.add(eye2);
+            
+            const pupilGeo = new THREE.SphereGeometry(0.06, 4);
+            const pupilMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+            const p1 = new THREE.Mesh(pupilGeo, pupilMat);
+            p1.position.set(0.55, 0.9, 0.25);
+            group.add(p1);
+            const p2 = new THREE.Mesh(pupilGeo, pupilMat);
+            p2.position.set(0.55, 0.9, -0.25);
+            group.add(p2);
+            
+            // 鳍/特征 (简化)
+            if (typeData.name === '海龟') {
+                const shellGeo = new THREE.SphereGeometry(0.8, 8);
+                const shellMat = new THREE.MeshStandardMaterial({ color: 0x556b2f });
+                const shell = new THREE.Mesh(shellGeo, shellMat);
+                shell.position.y = 0.6;
+                shell.scale.set(1.2, 0.5, 1.0);
+                group.add(shell);
+            }
+            
+            group.position.set(x, 0.5, z);
+            
+            // 标签 (修复 pointer-events)
+            const labelDiv = document.createElement('div');
+            labelDiv.textContent = typeData.name;
+            labelDiv.style.color = 'white';
+            labelDiv.style.fontSize = '16px';
+            labelDiv.style.fontWeight = 'bold';
+            labelDiv.style.textShadow = '1px 1px 3px black';
+            labelDiv.style.background = '#0099cc';
+            labelDiv.style.padding = '4px 15px';
+            labelDiv.style.borderRadius = '20px';
+            labelDiv.style.border = '2px solid white';
+            labelDiv.style.pointerEvents = 'none';
+            labelDiv.style.boxShadow = '0 0 12px #00d4ff';
+            
+            const label = new CSS2DObject(labelDiv);
+            label.position.set(0, 1.9, 0);
+            group.add(label);
+            
+            return group;
+        }
+
+        // 生成海洋生物
+        for (let i=0; i<30; i++) {
+            const type = animalTypes[Math.floor(Math.random()*animalTypes.length)];
+            const angle = Math.random()*Math.PI*2;
+            const radius = 10 + Math.random()*35;
+            const x = Math.cos(angle)*radius;
+            const z = Math.sin(angle)*radius;
+            const animal = createAnimal(type, x, z);
+            scene.add(animal);
+            animals.push({
+                mesh: animal,
+                type: type.name,
+                points: type.points,
+                position: { x, z },
+                protected: false,
+                speed: 0.008 + Math.random()*0.015,
+                direction: Math.random()*Math.PI*2
+            });
+        }
+
+        // --- 渔船威胁 ---
+        function createBoat(x, z) {
+            const group = new THREE.Group();
+            const hullGeo = new THREE.BoxGeometry(3.5, 1.2, 2.0);
+            const hullMat = new THREE.MeshStandardMaterial({ color: 0x4a3c31 });
+            const hull = new THREE.Mesh(hullGeo, hullMat);
+            hull.position.y = 0.8;
+            hull.castShadow = true;
+            group.add(hull);
+            
+            const cabinGeo = new THREE.BoxGeometry(1.8, 1.5, 1.5);
+            const cabinMat = new THREE.MeshStandardMaterial({ color: 0x6d5c4b });
+            const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+            cabin.position.y = 1.8;
+            cabin.position.x = 0.5;
+            cabin.castShadow = true;
+            group.add(cabin);
+            
+            // 渔网
+            const netGeo = new THREE.SphereGeometry(0.8, 5);
+            const netMat = new THREE.MeshStandardMaterial({ color: 0x555555, wireframe: true });
+            const net = new THREE.Mesh(netGeo, netMat);
+            net.position.set(-1.2, 1.2, 0.5);
+            group.add(net);
+            
+            group.position.set(x, 0.5, z);
+            return group;
+        }
+
+        // --- 保护区标记 ---
+        function createReserveMarker(x, z) {
+            const group = new THREE.Group();
+            const ringGeo = new THREE.TorusGeometry(6, 0.25, 16, 64);
+            const ringMat = new THREE.MeshStandardMaterial({ color: 0x00ccff, emissive: new THREE.Color(0x0088aa), emissiveIntensity: 0.8 });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = Math.PI/2;
+            ring.position.y = 0.2;
+            group.add(ring);
+            
+            const buoyGeo = new THREE.SphereGeometry(0.5);
+            const buoyMat = new THREE.MeshStandardMaterial({ color: 0xffaa00 });
+            const buoy = new THREE.Mesh(buoyGeo, buoyMat);
+            buoy.position.y = 2.0;
+            group.add(buoy);
+            
+            group.position.set(x, 0, z);
+            return group;
+        }
+
+        // --- 射线点击 ---
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        renderer.domElement.addEventListener('click', (e) => {
+            mouse.x = (e.clientX / window.innerWidth)*2 -1;
+            mouse.y = -(e.clientY / window.innerHeight)*2 +1;
+            raycaster.setFromCamera(mouse, camera);
+            const meshes = animals.map(a => a.mesh);
+            const intersects = raycaster.intersectObjects(meshes, true);
+            if (intersects.length) {
+                const hit = animals.find(a => a.mesh === intersects[0].object || a.mesh.children.includes(intersects[0].object));
+                if (hit && !hit.protected) protectAnimal(hit);
+            }
+        });
+
+        function protectAnimal(animal) {
+            animal.protected = true;
+            const auraGeo = new THREE.SphereGeometry(1.2, 10);
+            const auraMat = new THREE.MeshStandardMaterial({ color: 0x00aaff, transparent: true, opacity: 0.25, emissive: new THREE.Color(0x004466), emissiveIntensity: 0.5 });
+            const aura = new THREE.Mesh(auraGeo, auraMat);
+            aura.position.y = 0.8;
+            animal.mesh.add(aura);
+            
+            gameState.conservationScore += animal.points;
+            gameState.protectedSpecies.push(animal.type);
+            showMessage(`🐠 保护 ${animal.type}！ +${animal.points}`);
+            updateUI();
+        }
+
+        // 全局按钮
+        window.removePlastic = function() {
+            gameState.plasticRemoved++;
+            gameState.habitatHealth = Math.min(100, gameState.habitatHealth+5);
+            gameState.conservationScore += 20;
+            showMessage('🧴 清除塑料垃圾 +20');
+            updateUI();
+        };
+        window.restoreCoral = function() {
+            const x = camera.position.x + (Math.random()-0.5)*20;
+            const z = camera.position.z + (Math.random()-0.5)*20;
+            const coral = createCoral(x, z, 0.8, Math.floor(Math.random()*5));
+            scene.add(coral);
+            gameState.habitatHealth = Math.min(100, gameState.habitatHealth+8);
+            gameState.conservationScore += 25;
+            showMessage('🪸 珊瑚种植成功 +25');
+            updateUI();
+        };
+        window.createReserve = function() {
+            const x = camera.position.x + (Math.random()-0.5)*15;
+            const z = camera.position.z + (Math.random()-0.5)*15;
+            const marker = createReserveMarker(x, z);
+            scene.add(marker);
+            gameState.reserves.push(marker);
+            animals.forEach(a => {
+                const dist = Math.hypot(a.position.x - x, a.position.z - z);
+                if (dist<12 && !a.protected) protectAnimal(a);
+            });
+            gameState.conservationScore += 50;
+            showMessage('🐙 海洋保护区建立 +50');
+            updateUI();
+        };
+        window.callCoastGuard = function() {
+            if (gameState.threats.length) {
+                gameState.threats.forEach(t => scene.remove(t));
+                gameState.threats = [];
+                document.getElementById('threat-indicator').classList.remove('show');
+                gameState.conservationScore += 45;
+                showMessage('🚁 海警驱逐渔船 +45');
+                updateUI();
+            }
+        };
+
+        // 威胁生成
+        setInterval(() => {
+            if (Math.random()>0.65 && gameState.threats.length<2) {
+                const angle = Math.random()*Math.PI*2;
+                const r = 22+Math.random()*25;
+                const x = Math.cos(angle)*r;
+                const z = Math.sin(angle)*r;
+                const boat = createBoat(x, z);
+                scene.add(boat);
+                gameState.threats.push(boat);
+                document.getElementById('threat-indicator').classList.add('show');
+                setTimeout(() => {
+                    if (gameState.threats.includes(boat)) {
+                        scene.remove(boat);
+                        gameState.threats = gameState.threats.filter(b => b!==boat);
+                        if (!gameState.threats.length) document.getElementById('threat-indicator').classList.remove('show');
+                        gameState.habitatHealth = Math.max(0, gameState.habitatHealth-10);
+                        showMessage('⚠️ 渔船破坏珊瑚！ -10% 健康');
+                        updateUI();
+                    }
+                }, 15000);
+            }
+        }, 18000);
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                callCoastGuard();
+            }
+        });
+
+        function showMessage(text) {
+            const el = document.getElementById('message');
+            el.textContent = text;
+            el.classList.add('show');
+            setTimeout(() => el.classList.remove('show'), 2000);
+        }
+        function updateUI() {
+            document.getElementById('protected-count').textContent = gameState.protectedSpecies.length;
+            document.getElementById('conservation-score').textContent = gameState.conservationScore;
+            document.getElementById('habitat-health').textContent = Math.round(gameState.habitatHealth)+'%';
+            document.getElementById('plastic-removed').textContent = gameState.plasticRemoved;
+            const progress = Math.min(100, (gameState.conservationScore/1200)*100);
+            document.getElementById('earth-progress').style.width = progress+'%';
+        }
+
+        // 动物游动
+        function moveAnimals() {
+            animals.forEach(a => {
+                if (!a.protected) {
+                    a.direction += (Math.random()-0.5)*0.08;
+                    a.position.x += Math.cos(a.direction)*a.speed;
+                    a.position.z += Math.sin(a.direction)*a.speed;
+                    if (Math.abs(a.position.x)>55 || Math.abs(a.position.z)>55) a.direction += Math.PI;
+                    a.mesh.position.x = a.position.x;
+                    a.mesh.position.z = a.position.z;
+                    a.mesh.rotation.y = a.direction;
+                }
+            });
+        }
+
+        function updateCompass() {
+            const needle = document.querySelector('#compass div');
+            needle.style.transform = `rotate(${camera.rotation.y * (180/Math.PI)}deg)`;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            moveAnimals();
+            controls.update();
+            updateCompass();
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth/window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        updateUI();
+    </script>
+</body>
+</html>

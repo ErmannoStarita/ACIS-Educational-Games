@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>暗夜领养馆 · 宽敞隔间 · 领养完成提示</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif; }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(30, 30, 40, 0.85);
+            backdrop-filter: blur(12px);
+            padding: 16px 32px;
+            border-radius: 60px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 2px solid #b0a0c0;
+            color: #f0e0d0;
+            font-size: 24px;
+            font-weight: bold;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            letter-spacing: 1px;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+        #info span {
+            background: #5a4a6a;
+            padding: 6px 18px;
+            border-radius: 40px;
+            color: #ffefdf;
+            font-size: 18px;
+            border: 1px solid #a090b0;
+        }
+        #counter {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(30, 30, 40, 0.85);
+            backdrop-filter: blur(12px);
+            padding: 12px 28px;
+            border-radius: 50px;
+            font-size: 18px;
+            color: #f0e0d0;
+            border: 2px solid #b0a0c0;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+            z-index: 20;
+            font-weight: 600;
+        }
+        #instruction {
+            position: absolute;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(40, 35, 45, 0.9);
+            backdrop-filter: blur(12px);
+            padding: 16px 40px;
+            border-radius: 60px;
+            border: 2px solid #c0b0d0;
+            color: #ffe0d0;
+            font-size: 20px;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.6);
+            z-index: 20;
+            white-space: nowrap;
+            font-weight: 500;
+            pointer-events: none;
+            letter-spacing: 1px;
+        }
+        #interaction-panel {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(35, 30, 40, 0.9);
+            backdrop-filter: blur(15px);
+            padding: 18px 45px;
+            border-radius: 70px;
+            border: 2px solid #c0b0d0;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.7);
+            z-index: 30;
+            display: flex;
+            gap: 35px;
+            transition: all 0.3s;
+            pointer-events: auto;
+        }
+        .interaction-btn {
+            background: #4a3a55;
+            border: none;
+            padding: 15px 35px;
+            border-radius: 50px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #f0e0e0;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #2a1f30;
+            transition: all 0.1s ease;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid #a090b0;
+        }
+        .interaction-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 0px 0 #2a1f30;
+        }
+        .interaction-btn:hover {
+            background: #5e4a6a;
+        }
+        #selected-name {
+            font-size: 28px;
+            color: #ffd0b0;
+            margin-right: 15px;
+            min-width: 280px;
+            text-align: center;
+            font-weight: 600;
+            background: #3a3345;
+            padding: 10px 28px;
+            border-radius: 50px;
+            border: 2px solid #b0a0c0;
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.5);
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        #message-toast {
+            position: absolute;
+            top: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(50, 40, 55, 0.95);
+            backdrop-filter: blur(15px);
+            padding: 22px 60px;
+            border-radius: 70px;
+            font-size: 28px;
+            font-weight: bold;
+            color: #ffdab9;
+            border: 3px solid #b090c0;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.7);
+            z-index: 50;
+            display: none;
+            white-space: nowrap;
+            letter-spacing: 2px;
+            animation: toastPop 0.3s ease-out;
+            text-shadow: 0 2px 5px black;
+        }
+        #completion-toast {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(80, 60, 90, 0.98);
+            backdrop-filter: blur(20px);
+            padding: 40px 80px;
+            border-radius: 120px;
+            font-size: 48px;
+            font-weight: bold;
+            color: #ffddaa;
+            border: 6px solid #d0b0e0;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.8), 0 0 50px #a080c0;
+            z-index: 200;
+            display: none;
+            white-space: nowrap;
+            letter-spacing: 4px;
+            animation: completionPop 0.5s ease-out;
+            text-shadow: 0 5px 15px black;
+            pointer-events: none;
+        }
+        @keyframes completionPop {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        @keyframes toastPop {
+            0% { transform: translateX(-50%) scale(0.8); opacity: 0; }
+            100% { transform: translateX(-50%) scale(1); opacity: 1; }
+        }
+        .pet-emoji { font-size: 32px; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.5)); }
+        
+        .floating-heart {
+            position: absolute;
+            pointer-events: none;
+            font-size: 30px;
+            animation: floatUp 2s ease-out forwards;
+            z-index: 100;
+            filter: drop-shadow(0 0 10px #ff88aa);
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-150px) scale(1.5); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div id="info">🌙 宽敞领养馆 · 每间都有大间隔 <span>✨ 细节清晰可见</span></div>
+    <div id="counter">🐕 4只 · 🐈 4只 · 🐇 3只 · 🐦 2只 · 🦔 1只 · 🐖 1只</div>
+    <div id="instruction">✨ 点击小动物选中 | 下方按钮互动 | 所有动物领养后有惊喜 ✨</div>
+    
+    <div id="interaction-panel">
+        <div id="selected-name">💫 点击动物开始</div>
+        <button class="interaction-btn" id="btn-bath"><span class="pet-emoji">🛁</span> 沐浴</button>
+        <button class="interaction-btn" id="btn-view"><span class="pet-emoji">👀</span> 观察</button>
+        <button class="interaction-btn" id="btn-adopt"><span class="pet-emoji">🏡</span> 领养</button>
+    </div>
+
+    <div id="message-toast"></div>
+    <div id="completion-toast">🎉 所有动物都已找到家 🎉</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'https://unpkg.com/three@0.128.0/examples/jsm/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'https://unpkg.com/three@0.128.0/examples/jsm/renderers/CSS2DRenderer.js';
+
+        // --- 初始化场景 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a1a2e); // 深紫色背景
+
+        // --- 初始化相机 ---
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(12, 5, 18);
+        camera.lookAt(0, 1.2, 0);
+
+        // --- 初始化渲染器 ---
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.5;
+        document.body.appendChild(renderer.domElement);
+
+        // --- 初始化CSS2渲染器 ---
+        const css2DRenderer = new CSS2DRenderer();
+        css2DRenderer.setSize(window.innerWidth, window.innerHeight);
+        css2DRenderer.domElement.style.position = 'absolute';
+        css2DRenderer.domElement.style.top = '0px';
+        css2DRenderer.domElement.style.left = '0px';
+        css2DRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(css2DRenderer.domElement);
+
+        // --- 控制器 ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.5;
+        controls.enableZoom = true;
+        controls.target.set(0, 1.2, 0);
+        controls.maxPolarAngle = Math.PI / 2;
+
+        // --- 灯光系统 (大幅增强亮度) ---
+        
+        // 环境光 - 提供基础照明
+        const ambientLight = new THREE.AmbientLight(0x404060, 1.5);
+        scene.add(ambientLight);
+
+        // 主光源 - 方向光1
+        const dirLight1 = new THREE.DirectionalLight(0xffeedd, 2.0);
+        dirLight1.position.set(5, 10, 7);
+        dirLight1.castShadow = true;
+        dirLight1.receiveShadow = true;
+        dirLight1.shadow.mapSize.width = 1024;
+        dirLight1.shadow.mapSize.height = 1024;
+        const d = 15;
+        dirLight1.shadow.camera.left = -d;
+        dirLight1.shadow.camera.right = d;
+        dirLight1.shadow.camera.top = d;
+        dirLight1.shadow.camera.bottom = -d;
+        dirLight1.shadow.camera.near = 1;
+        dirLight1.shadow.camera.far = 25;
+        scene.add(dirLight1);
+
+        // 方向光2 - 从另一侧补充
+        const dirLight2 = new THREE.DirectionalLight(0xffccaa, 1.5);
+        dirLight2.position.set(-5, 8, 10);
+        dirLight2.castShadow = true;
+        dirLight2.receiveShadow = true;
+        scene.add(dirLight2);
+
+        // 背光
+        const backLight = new THREE.DirectionalLight(0xaaccff, 1.2);
+        backLight.position.set(-3, 5, -10);
+        scene.add(backLight);
+
+        // 多个点光源照亮每个区域
+        const pointLight1 = new THREE.PointLight(0xffaa88, 1.2, 20);
+        pointLight1.position.set(4, 3, 4);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0x88aaff, 1.2, 20);
+        pointLight2.position.set(-4, 3, 5);
+        scene.add(pointLight2);
+
+        const pointLight3 = new THREE.PointLight(0xaaffaa, 1.0, 20);
+        pointLight3.position.set(2, 2, -5);
+        scene.add(pointLight3);
+
+        // 添加一个半球光
+        const hemiLight = new THREE.HemisphereLight(0x443366, 0x223344, 1.2);
+        scene.add(hemiLight);
+
+        // --- 地面 ---
+        const floorGeometry = new THREE.CircleGeometry(30, 32);
+        const floorMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x2a2535,
+            roughness: 0.7,
+            emissive: 0x101015
+        });
+        const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = 0;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // 网格辅助线
+        const gridHelper = new THREE.GridHelper(40, 20, 0xa090b0, 0x5a4a60);
+        gridHelper.position.y = 0.01;
+        scene.add(gridHelper);
+
+        // 漂浮粒子
+        const starGeometry = new THREE.BufferGeometry();
+        const starCount = 200;
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount * 3; i += 3) {
+            starPositions[i] = (Math.random() - 0.5) * 50;
+            starPositions[i+1] = Math.random() * 15;
+            starPositions[i+2] = (Math.random() - 0.5) * 50;
+        }
+        starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starMaterial = new THREE.PointsMaterial({ color: 0xa0a0d0, size: 0.1, transparent: true, opacity: 0.3 });
+        const stars = new THREE.Points(starGeometry, starMaterial);
+        scene.add(stars);
+
+        // --- 创建隔间 (大间隔布局) ---
+        const cages = [];
+        const cagePositions = [];
+        
+        // 3行5列，加大间距
+        for (let row = 0; row < 3; row++) {
+            for (let col = 0; col < 5; col++) {
+                // 计算位置，使整体居中
+                const x = (col - 2) * 4.5;
+                const z = (row - 1) * 5.0;
+                cagePositions.push([x, 0, z]);
+            }
+        }
+
+        // 玻璃材质
+        const glassMat = new THREE.MeshStandardMaterial({
+            color: 0x88aacc,
+            transparent: true,
+            opacity: 0.15,
+            side: THREE.DoubleSide
+        });
+
+        cagePositions.forEach((pos, index) => {
+            const cageGroup = new THREE.Group();
+            cageGroup.position.set(pos[0], pos[1] + 0.8, pos[2]);
+            
+            // 底座
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0x5a4a60 });
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.2, 8), baseMat);
+            base.position.y = 0.1;
+            base.castShadow = true;
+            base.receiveShadow = true;
+            cageGroup.add(base);
+            
+            // 立柱
+            const pillarMat = new THREE.MeshStandardMaterial({ color: 0x8a7a90 });
+            for (let i = 0; i < 4; i++) {
+                const angle = (i * Math.PI / 2);
+                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.6, 6), pillarMat);
+                pillar.position.set(Math.cos(angle) * 1.4, 0.9, Math.sin(angle) * 1.4);
+                pillar.castShadow = true;
+                pillar.receiveShadow = true;
+                cageGroup.add(pillar);
+            }
+            
+            // 玻璃围栏
+            const glassGeo = new THREE.CylinderGeometry(1.5, 1.5, 1.5, 16);
+            const glass = new THREE.Mesh(glassGeo, glassMat);
+            glass.position.y = 0.9;
+            glass.castShadow = true;
+            glass.receiveShadow = true;
+            cageGroup.add(glass);
+            
+            // 顶盖
+            const roofMat = new THREE.MeshStandardMaterial({ color: 0x6a5a70 });
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.5, 8), roofMat);
+            roof.position.y = 1.7;
+            roof.castShadow = true;
+            cageGroup.add(roof);
+            
+            scene.add(cageGroup);
+            
+            cages.push({
+                group: cageGroup,
+                position: new THREE.Vector3(pos[0], pos[1] + 0.8, pos[2])
+            });
+        });
+
+        // --- 标签创建函数 ---
+        function createLabel(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            div.style.color = '#f0e0d0';
+            div.style.fontFamily = 'Microsoft YaHei, sans-serif';
+            div.style.fontSize = '20px';
+            div.style.fontWeight = 'bold';
+            div.style.background = '#2a2535';
+            div.style.padding = '6px 20px';
+            div.style.borderRadius = '30px';
+            div.style.border = '2px solid #a090b0';
+            div.style.boxShadow = '0 4px 12px rgba(0,0,0,0.5)';
+            div.style.whiteSpace = 'nowrap';
+            return new CSS2DObject(div);
+        }
+
+        // --- 创建动物 (简化版但保证可见) ---
+        const animals = [];
+        const colors = [0xe0b088, 0xc89a6c, 0x8899aa, 0xaa8866, 0xa57c5c, 0xddbb99, 0x6688aa, 0xeeddcc, 0xddbbaa, 0xccaa99, 0xffeedd, 0x88ccff, 0xffdd88, 0x8b6b4d, 0xffaabb];
+        const names = [
+            '🐕 金毛', '🐕 柯基', '🐕 哈士奇', '🐕 腊肠',
+            '🐈 狸花', '🐈 暹罗', '🐈 英短', '🐈 波斯',
+            '🐇 垂耳', '🐇 雷克斯', '🐇 安哥拉',
+            '🦜 虎皮', '🦜 玄凤',
+            '🦔 刺猬', '🐖 迷你猪'
+        ];
+
+        cages.forEach((cage, index) => {
+            if (index >= names.length) return;
+            
+            const group = new THREE.Group();
+            const pos = cage.position.clone();
+            pos.y += 0.4;
+            group.position.copy(pos);
+            
+            // 身体
+            const bodyMat = new THREE.MeshStandardMaterial({ color: colors[index] });
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16), bodyMat);
+            body.scale.set(1.1, 0.7, 1.2);
+            body.position.y = 0.25;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            group.add(body);
+            
+            // 头
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16), bodyMat);
+            head.position.set(0, 0.5, 0.5);
+            head.castShadow = true;
+            group.add(head);
+            
+            // 眼睛
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+            const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8), eyeMat);
+            eyeL.position.set(-0.12, 0.55, 0.75);
+            group.add(eyeL);
+            
+            const eyeR = eyeL.clone();
+            eyeR.position.set(0.12, 0.55, 0.75);
+            group.add(eyeR);
+            
+            // 耳朵 (简单圆锥)
+            const earMat = new THREE.MeshStandardMaterial({ color: colors[index] });
+            const earL = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 6), earMat);
+            earL.position.set(-0.15, 0.7, 0.45);
+            earL.rotation.z = -0.2;
+            group.add(earL);
+            
+            const earR = earL.clone();
+            earR.position.set(0.15, 0.7, 0.45);
+            earR.rotation.z = 0.2;
+            group.add(earR);
+            
+            scene.add(group);
+            
+            // 标签
+            const label = createLabel(names[index]);
+            label.position.set(pos.x, pos.y + 0.9, pos.z);
+            scene.add(label);
+            
+            animals.push({
+                group: group,
+                label: label,
+                name: names[index],
+                pos: pos.clone(),
+                originalY: pos.y
+            });
+        });
+
+        // --- 互动逻辑 ---
+        const selectedNameEl = document.getElementById('selected-name');
+        const btnBath = document.getElementById('btn-bath');
+        const btnView = document.getElementById('btn-view');
+        const btnAdopt = document.getElementById('btn-adopt');
+        const messageToast = document.getElementById('message-toast');
+        const completionToast = document.getElementById('completion-toast');
+        
+        let selectedAnimal = null;
+
+        function showMessage(text, duration = 2000) {
+            messageToast.style.display = 'block';
+            messageToast.textContent = text;
+            setTimeout(() => {
+                messageToast.style.display = 'none';
+            }, duration);
+        }
+
+        function checkAllAdopted() {
+            if (animals.length === 0) {
+                completionToast.style.display = 'block';
+                setTimeout(() => {
+                    completionToast.style.display = 'none';
+                }, 5000);
+            }
+        }
+
+        // 点击选择
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        renderer.domElement.addEventListener('click', (event) => {
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+
+            const meshes = [];
+            animals.forEach(animal => {
+                animal.group.children.forEach(child => {
+                    if (child.isMesh) meshes.push(child);
+                });
+            });
+
+            const intersects = raycaster.intersectObjects(meshes);
+            
+            if (intersects.length > 0) {
+                const hitMesh = intersects[0].object;
+                let foundAnimal = null;
+                for (let animal of animals) {
+                    if (animal.group.children.includes(hitMesh)) {
+                        foundAnimal = animal;
+                        break;
+                    }
+                }
+                
+                if (foundAnimal) {
+                    selectedAnimal = foundAnimal;
+                    selectedNameEl.textContent = `✨ ${foundAnimal.name}`;
+                    
+                    // 高亮
+                    animals.forEach(a => a.group.scale.set(1, 1, 1));
+                    foundAnimal.group.scale.set(1.1, 1.1, 1.1);
+                    setTimeout(() => {
+                        if (selectedAnimal === foundAnimal) {
+                            foundAnimal.group.scale.set(1, 1, 1);
+                        }
+                    }, 300);
+                    
+                    showMessage(`✨ 选中了 ${foundAnimal.name}`, 1500);
+                }
+            }
+        });
+
+        // 沐浴
+        btnBath.addEventListener('click', () => {
+            if (!selectedAnimal) {
+                showMessage('请先点击一只小动物', 2000);
+                return;
+            }
+            showMessage(`🛁 给 ${selectedAnimal.name} 洗个澡~`, 2000);
+            
+            const animal = selectedAnimal.group;
+            let step = 0;
+            const interval = setInterval(() => {
+                if (!selectedAnimal) {
+                    clearInterval(interval);
+                    return;
+                }
+                if (step < 6) {
+                    animal.position.y = selectedAnimal.originalY + 0.2 * Math.sin(step * 1.5);
+                    animal.rotation.y += 0.3;
+                } else {
+                    animal.position.y = selectedAnimal.originalY;
+                    clearInterval(interval);
+                }
+                step++;
+            }, 150);
+        });
+
+        // 观察
+        btnView.addEventListener('click', () => {
+            if (!selectedAnimal) {
+                showMessage('请先点击一只小动物', 2000);
+                return;
+            }
+            showMessage(`👀 观察 ${selectedAnimal.name}`, 1500);
+            controls.target.copy(selectedAnimal.pos);
+        });
+
+        // 领养
+        btnAdopt.addEventListener('click', () => {
+            if (!selectedAnimal) {
+                showMessage('请先点击一只小动物', 2000);
+                return;
+            }
+            
+            const animal = selectedAnimal;
+            showMessage(`🏡 ${animal.name} 被领养了！`, 2000);
+            
+            // 消失动画
+            let scale = 1.0;
+            const interval = setInterval(() => {
+                scale -= 0.1;
+                animal.group.scale.set(scale, scale, scale);
+                if (scale <= 0) {
+                    clearInterval(interval);
+                    scene.remove(animal.group);
+                    scene.remove(animal.label);
+                    
+                    const index = animals.indexOf(animal);
+                    if (index > -1) animals.splice(index, 1);
+                    
+                    selectedAnimal = null;
+                    selectedNameEl.textContent = '💫 点击动物开始';
+                    
+                    // 更新计数器
+                    document.getElementById('counter').innerHTML = `🐕 ${animals.filter(a => a.name.includes('🐕')).length}只 · 🐈 ${animals.filter(a => a.name.includes('🐈')).length}只 · 🐇 ${animals.filter(a => a.name.includes('🐇')).length}只 · 🐦 ${animals.filter(a => a.name.includes('🦜')).length}只 · 🦔 ${animals.filter(a => a.name.includes('🦔')).length}只 · 🐖 ${animals.filter(a => a.name.includes('🐖')).length}只`;
+                    
+                    checkAllAdopted();
+                }
+            }, 100);
+        });
+
+        // --- 动画循环 ---
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            controls.update();
+            
+            // 星星旋转
+            stars.rotation.y += 0.0005;
+            
+            // 动物呼吸浮动
+            animals.forEach(animal => {
+                if (animal !== selectedAnimal) {
+                    animal.group.position.y = animal.originalY + Math.sin(Date.now() * 0.003) * 0.03;
+                }
+            });
+            
+            renderer.render(scene, camera);
+            css2DRenderer.render(scene, camera);
+        }
+        
+        animate();
+
+        // --- 窗口大小调整 ---
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            css2DRenderer.setSize(window.innerWidth, window.innerHeight);
+        }
+    </script>
+</body>
+</html>

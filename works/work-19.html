@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>精致捡垃圾 · 像素拾荒</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(145deg, #1d3b3a 0%, #2a4a4a 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .game-wrapper {
+            background: #5f4c3b;
+            background-image: radial-gradient(circle at 20% 30%, #7d5e4a 2px, transparent 2px), 
+                              radial-gradient(circle at 80% 70%, #7d5e4a 1px, transparent 2px);
+            background-size: 40px 40px;
+            padding: 24px 24px 32px 24px;
+            border-radius: 60px 60px 40px 40px;
+            box-shadow: 0 20px 0 #3e2e22, 0 25px 30px rgba(0,0,0,0.5);
+            border-bottom: 6px solid #846b54;
+        }
+        .game-panel {
+            background: #a2c5b4;
+            background: linear-gradient(165deg, #b2d3c0 0%, #c8e3d0 100%);
+            border-radius: 40px 40px 30px 30px;
+            padding: 25px 30px 30px 30px;
+            box-shadow: inset 0 -5px 0 #7c9a8a, inset 0 5px 10px #ecffe8, 0 10px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        /* 标题区 */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 18px;
+            padding: 0 5px;
+        }
+        .title {
+            font-size: 28px;
+            font-weight: bold;
+            color: #263f3b;
+            text-shadow: 3px 3px 0 #d4ecd0;
+            letter-spacing: 3px;
+            word-break: keep-all;
+        }
+        .title span {
+            font-size: 22px;
+            display: inline-block;
+            transform: rotate(5deg);
+            filter: drop-shadow(2px 2px 0 #567b6b);
+        }
+        .stats {
+            background: #314f48;
+            padding: 12px 18px;
+            border-radius: 50px;
+            color: #e9ffdb;
+            font-weight: bold;
+            font-size: 20px;
+            box-shadow: inset 0 -3px 0 #1e322b, 0 5px 0 #253b35;
+            display: flex;
+            gap: 25px;
+        }
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .stat img {
+            filter: drop-shadow(0 2px 0 #142520);
+            width: 24px;
+            height: 24px;
+        }
+
+        /* 垃圾场画布 */
+        .canvas-container {
+            background: #5b6e5a;
+            background: linear-gradient(145deg, #4d684b, #2f4d2f);
+            border-radius: 50px;
+            padding: 15px;
+            box-shadow: inset 0 -5px 0 #28422b, inset 0 5px 15px #8bb87b, 0 12px 10px rgba(0, 0, 0, 0.3);
+            margin-bottom: 22px;
+        }
+        canvas {
+            display: block;
+            width: 600px;
+            height: 300px;
+            border-radius: 40px;
+            background: #5b7a5a;
+            background: radial-gradient(circle at 20% 30%, #6f9a6d, #386035);
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="26" height="32" viewBox="0 0 26 32"><polygon points="2,2 22,2 24,22 14,30 2,22" fill="%23d6b57a" stroke="%233d2b1a" stroke-width="2"/><circle cx="8" cy="10" r="2.5" fill="%23443322"/><circle cx="16" cy="10" r="2.5" fill="%23443322"/></svg>') 8 8, auto;
+            box-shadow: 0 5px 0 #3f6035;
+        }
+
+        /* 商店栏 */
+        .shop {
+            background: #ede0c5;
+            border-radius: 40px 40px 25px 25px;
+            padding: 20px 20px 18px;
+            box-shadow: inset 0 -4px 0 #bc9f7e, inset 0 4px 10px #fef7d3, 0 7px 0 #7a6248;
+        }
+        .shop-title {
+            font-size: 19px;
+            font-weight: bold;
+            color: #4b3621;
+            background: #ebcba0;
+            display: inline-block;
+            padding: 5px 25px;
+            border-radius: 40px;
+            margin-top: -40px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 0 #b68f66, inset 0 2px 8px #ffefc0;
+            border: 2px solid #aa7e58;
+        }
+        .items {
+            display: flex;
+            gap: 18px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .item-card {
+            background: #fcf3dd;
+            flex: 1 1 150px;
+            min-width: 140px;
+            border-radius: 35px;
+            padding: 16px 8px 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            box-shadow: inset 0 -6px 0 #cfa776, 0 6px 0 #936f4c, 0 10px 12px rgba(99, 62, 23, 0.3);
+            border: 2px solid #c29562;
+            transition: all 0.07s;
+            cursor: pointer;
+        }
+        .item-card:active {
+            transform: translateY(5px);
+            box-shadow: inset 0 -2px 0 #cfa776, 0 2px 0 #936f4c;
+        }
+        .item-icon {
+            font-size: 40px;
+            filter: drop-shadow(3px 5px 0 #a7794b);
+            margin-top: -10px;
+        }
+        .item-name {
+            font-weight: bold;
+            color: #4a2e18;
+            background: #dcb185;
+            padding: 4px 18px;
+            border-radius: 40px;
+            font-size: 17px;
+            letter-spacing: 1px;
+            box-shadow: inset 0 -2px 0 #b07d50;
+        }
+        .item-desc {
+            font-size: 18px;
+            font-weight: bold;
+            color: #274a37;
+        }
+        .item-price {
+            background: #345b48;
+            color: #f9e3b3;
+            padding: 5px 15px;
+            border-radius: 30px;
+            font-size: 19px;
+            font-weight: bold;
+            box-shadow: inset 0 -2px 0 #1f3f30;
+            margin-top: 4px;
+        }
+
+        .footer-note {
+            text-align: right;
+            margin-top: 10px;
+            color: #294b3b;
+            font-weight: bold;
+            font-size: 14px;
+            letter-spacing: 1px;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+<div class="game-wrapper">
+    <div class="game-panel">
+        <div class="header">
+            <div class="title">
+                🚮 精致·<span>拾荒</span>
+            </div>
+            <div class="stats">
+                <div class="stat"><span style="font-size:24px;">🗑️</span> <span id="trash-count">0</span></div>
+                <div class="stat"><span style="font-size:24px;">🔨</span> <span id="tool-level">1</span></div>
+            </div>
+        </div>
+
+        <div class="canvas-container">
+            <canvas id="gameCanvas" width="600" height="300"></canvas>
+        </div>
+
+        <div class="shop">
+            <div class="shop-title">⚙️ 精致小铺 ⚙️</div>
+            <div class="items">
+                <!-- 卡片1: 普通手套 -->
+                <div class="item-card" id="buyGlove">
+                    <div class="item-icon">🧤</div>
+                    <div class="item-name">棉手套</div>
+                    <div class="item-desc">🔄 +1 垃圾</div>
+                    <div class="item-price" id="glovePrice">15 🗑️</div>
+                </div>
+                <!-- 卡片2: 精致夹子 -->
+                <div class="item-card" id="buyClipper">
+                    <div class="item-icon">🛠️</div>
+                    <div class="item-name">长臂夹</div>
+                    <div class="item-desc">⚡ 双倍概率</div>
+                    <div class="item-price" id="clipperPrice">40 🗑️</div>
+                </div>
+                <!-- 卡片3: 自动分拣机 -->
+                <div class="item-card" id="buyAutosort">
+                    <div class="item-icon">⚙️🤖</div>
+                    <div class="item-name">分拣机</div>
+                    <div class="item-desc">⏲️ 每秒+2</div>
+                    <div class="item-price" id="autoPrice">90 🗑️</div>
+                </div>
+            </div>
+            <div class="footer-note">✧ 戳戳垃圾，发家致富 ✧</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ----- 游戏状态 -----
+        let trash = 50;               // 初始垃圾 (让新手能买点东西)
+        let toolLevel = 1;            // 工具等级 (影响点击收益)
+        let doubleChance = 0;          // 额外双倍概率 (0~1) , 来自长臂夹
+        let autoIncome = 0;            // 每秒自动收入 (来自分拣机)
+
+        // 升级成本定义 (每次购买递增)
+        let gloveCost = 15;            // 棉手套 (工具+1)
+        let clipperCost = 40;          // 长臂夹 (双倍概率+8%)
+        let autoCost = 90;             // 分拣机 (每秒+1)
+
+        // 画布与垃圾坐标
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const trashSpan = document.getElementById('trash-count');
+        const toolSpan = document.getElementById('tool-level');
+        const glovePriceSpan = document.getElementById('glovePrice');
+        const clipperPriceSpan = document.getElementById('clipperPrice');
+        const autoPriceSpan = document.getElementById('autoPrice');
+
+        // 垃圾物品数据 (用于绘制和点击检测)
+        let junkItems = [];
+
+        // 初始化垃圾物品 (一堆破烂)
+        function resetJunkItems() {
+            junkItems = [];
+            const types = [
+                { emoji: '🥫', value: 'can' },   // 易拉罐
+                { emoji: '🍾', value: 'bottle' }, // 瓶子
+                { emoji: '📰', value: 'paper' },  // 报纸
+                { emoji: '🪫', value: 'battery' }, // 电池
+                { emoji: '🧦', value: 'sock' },   // 袜子
+                { emoji: '🧃', value: 'pouch' },  // 饮料包
+                { emoji: '📦', value: 'box' }     // 小纸箱
+            ];
+            for (let i = 0; i < 12; i++) {
+                const type = types[Math.floor(Math.random() * types.length)];
+                junkItems.push({
+                    id: i,
+                    emoji: type.emoji,
+                    x: 40 + Math.random() * 520,      // 避开边缘
+                    y: 40 + Math.random() * 220,
+                    radius: 22,                         // 点击半径
+                    collected: false                     // 未被收集
+                });
+            }
+        }
+        resetJunkItems();
+
+        // 更新UI数字
+        function updateUI() {
+            trashSpan.textContent = trash;
+            toolSpan.textContent = toolLevel;
+            glovePriceSpan.innerHTML = `${gloveCost} 🗑️`;
+            clipperPriceSpan.innerHTML = `${clipperCost} 🗑️`;
+            autoPriceSpan.innerHTML = `${autoCost} 🗑️`;
+        }
+
+        // 绘制垃圾场 (画所有垃圾)
+        function drawJunk() {
+            ctx.clearRect(0, 0, 600, 300);
+            // 绘制阴影/纹理 (破旧感)
+            ctx.fillStyle = '#507d4c';
+            ctx.fillRect(0, 0, 600, 300);
+            // 画一些污渍
+            for (let i=0; i<20; i++) {
+                ctx.beginPath();
+                ctx.arc(30+Math.random()*540, 30+Math.random()*240, 8+Math.random()*15, 0, 2*Math.PI);
+                ctx.fillStyle = '#3a6035';
+                ctx.globalAlpha = 0.25;
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1.0;
+            // 画网格线 (垃圾场铁丝网)
+            ctx.strokeStyle = '#639155';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([8, 16]);
+            for (let i=0; i<600; i+=40) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, 300);
+                ctx.strokeStyle = '#56834b';
+                ctx.stroke();
+            }
+            for (let i=0; i<300; i+=40) {
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(600, i);
+                ctx.strokeStyle = '#56834b';
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+
+            // 绘制所有未被收集的垃圾 (emoji)
+            ctx.font = '44px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Courier New", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            junkItems.forEach(item => {
+                if (!item.collected) {
+                    // 小高光 (立体感)
+                    ctx.shadowColor = '#1e3d1e';
+                    ctx.shadowBlur = 12;
+                    ctx.shadowOffsetY = 4;
+                    ctx.fillText(item.emoji, item.x, item.y-2);
+                    ctx.shadowBlur = 0;
+                    ctx.shadowOffsetY = 0;
+                    // 描边加粗
+                    ctx.fillStyle = '#faffed';
+                    ctx.font = '44px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Courier New", monospace';
+                    ctx.fillText(item.emoji, item.x, item.y-2);
+                }
+            });
+
+            // 画一只路过的小强(装饰)
+            ctx.font = '28px "Segoe UI Emoji"';
+            ctx.fillStyle = '#352b1a';
+            ctx.globalAlpha = 0.5;
+            ctx.fillText('🪳', 550, 280);
+            ctx.globalAlpha = 1.0;
+        }
+
+        // 处理点击canvas捡垃圾
+        function handleCanvasClick(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            const mouseY = (e.clientY - rect.top) * scaleY;
+
+            // 从后往前点击 (上层视觉优先)
+            for (let i = junkItems.length - 1; i >= 0; i--) {
+                const item = junkItems[i];
+                if (item.collected) continue;
+
+                // 检测是否点中 (圆形区域)
+                const dx = mouseX - item.x;
+                const dy = mouseY - item.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist < item.radius) {
+                    // 捡起这个垃圾！
+                    item.collected = true;
+
+                    // 计算基础收益 = 工具等级
+                    let gain = toolLevel;
+
+                    // 双倍几率触发 (长臂夹加成，每次购买增加8%)
+                    if (Math.random() < doubleChance) {
+                        gain *= 2;   // 双倍！
+                    }
+
+                    trash += gain;
+
+                    // 额外精致音效感 (没有声音, 但震动一下画布)
+                    canvas.style.transform = 'scale(0.99)';
+                    setTimeout(() => canvas.style.transform = '', 100);
+
+                    // 移除垃圾后, 如果所有都被捡了, 补一批新的
+                    const remaining = junkItems.filter(item => !item.collected).length;
+                    if (remaining === 0) {
+                        // 刷新垃圾堆
+                        resetJunkItems();
+                    } else {
+                        // 为了保持垃圾总量, 当少于4个时补充两个新的
+                        if (remaining < 4) {
+                            const types = ['🥫','🍾','📰','🪫','🧦','🧃','📦'];
+                            for (let r=0; r<2; r++) {
+                                if (junkItems.length < 18) { // 避免无限增加
+                                    junkItems.push({
+                                        id: Date.now() + r,
+                                        emoji: types[Math.floor(Math.random() * types.length)],
+                                        x: 40 + Math.random() * 520,
+                                        y: 40 + Math.random() * 220,
+                                        radius: 22,
+                                        collected: false
+                                    });
+                                }
+                            }
+                        }
+                    }
+                    updateUI();
+                    drawJunk();
+                    return; // 只捡一个
+                }
+            }
+        }
+
+        // 自动收入 (每秒触发)
+        let autoInterval = setInterval(() => {
+            if (autoIncome > 0) {
+                trash += autoIncome;
+                updateUI();
+                // 显示一个小飘字效果(直接重绘canvas时加个闪光)
+                ctx.save();
+                ctx.font = 'bold 30px "Courier New"';
+                ctx.fillStyle = '#f5e56b';
+                ctx.shadowColor = '#2d5a2d';
+                ctx.shadowBlur = 10;
+                ctx.fillText(`+${autoIncome}`, 40, 60);
+                ctx.restore();
+                // 但很快被重绘覆盖，延迟重绘保留信息
+                setTimeout(() => drawJunk(), 100);
+            }
+            drawJunk(); 
+        }, 1000);
+
+        // ----- 商店购买逻辑 -----
+
+        // 1. 棉手套 (工具等级+1)
+        document.getElementById('buyGlove').addEventListener('click', () => {
+            if (trash >= gloveCost) {
+                trash -= gloveCost;
+                toolLevel += 1;
+                gloveCost = Math.floor(gloveCost * 1.6); // 涨价
+                if (gloveCost > 300) gloveCost = 300;    // 上限
+                updateUI();
+                drawJunk();
+            } else {
+                alert('🗑️ 垃圾不够，再去捡点！');
+            }
+        });
+
+        // 2. 长臂夹 (双倍概率 +0.08, 最多累加到0.9)
+        document.getElementById('buyClipper').addEventListener('click', () => {
+            if (trash >= clipperCost) {
+                trash -= clipperCost;
+                doubleChance = Math.min(0.9, doubleChance + 0.08);
+                clipperCost = Math.floor(clipperCost * 1.65);
+                if (clipperCost > 400) clipperCost = 400;
+                updateUI();
+                drawJunk();
+            } else {
+                alert('🧤 垃圾不够，努力捡！');
+            }
+        });
+
+        // 3. 自动分拣机 (自动收入+1)
+        document.getElementById('buyAutosort').addEventListener('click', () => {
+            if (trash >= autoCost) {
+                trash -= autoCost;
+                autoIncome += 1;
+                autoCost = Math.floor(autoCost * 1.7);
+                if (autoCost > 550) autoCost = 550;
+                updateUI();
+                drawJunk();
+            } else {
+                alert('🤖 还需要更多垃圾！');
+            }
+        });
+
+        // 额外彩蛋: 双击canvas刷新一两个垃圾 (假装神秘)
+        canvas.addEventListener('dblclick', (e) => {
+            const types = ['🪙','💎','🧲']; // 精致垃圾
+            for (let i=0; i<2; i++) {
+                junkItems.push({
+                    id: Date.now() + i,
+                    emoji: types[Math.floor(Math.random() * types.length)],
+                    x: 40 + Math.random() * 520,
+                    y: 40 + Math.random() * 220,
+                    radius: 24,
+                    collected: false
+                });
+            }
+            drawJunk();
+        });
+
+        // 添加点击监听
+        canvas.addEventListener('click', handleCanvasClick);
+
+        // 初始化UI与绘制
+        updateUI();
+        drawJunk();
+
+        // 每帧重绘没有必要, 但为了自动收益时刷新垃圾再生效, 但垃圾再生靠setInterval里的drawJunk。
+        // 另外, 如果垃圾减少到一定数量，重置函数调用后需重绘。
+        // 在resetJunkItems后调用drawJunk。
+        window.resetJunkItems = resetJunkItems; // 备用
+
+        // 但拾取后如果全部捡完，会resetJunkItems并调用drawJunk，没问题。
+        // 避免垃圾太少，再加一个定时补充（每10秒如果垃圾少于5个就加两个）
+        setInterval(() => {
+            const remaining = junkItems.filter(j => !j.collected).length;
+            if (remaining < 5 && junkItems.length < 20) {
+                const types = ['🥫','🍾','📰','🪫','🧦','🧃','📦','🪳'];
+                for (let i=0; i<2; i++) {
+                    junkItems.push({
+                        id: Date.now() + i,
+                        emoji: types[Math.floor(Math.random() * types.length)],
+                        x: 40 + Math.random() * 520,
+                        y: 40 + Math.random() * 220,
+                        radius: 22,
+                        collected: false
+                    });
+                }
+                drawJunk();
+            }
+        }, 8000);
+
+        // 优雅退出
+        window.addEventListener('beforeunload', ()=> clearInterval(autoInterval));
+    })();
+</script>
+</body>
+</html>

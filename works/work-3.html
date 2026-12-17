@@ -1,0 +1,510 @@
+以下是您要求的、使用常规客机模型并优化飞控手感的3D飞行游戏。代码移除了特技战机，换上了更易操控的民航客机，并调整了物理参数，使飞行体验更平稳、仿真。
+```html
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>智利翱翔：民航客机模拟 | 真实飞行体验 & 安第斯风光</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif; }
+        #info {
+            position: absolute; top: 20px; left: 20px; color: white; background: rgba(0,0,0,0.6);
+            padding: 8px 18px; border-radius: 30px; backdrop-filter: blur(8px);
+            pointer-events: none; z-index: 20; font-size: 14px; font-weight: 500;
+            border-left: 4px solid #4cafaa; letter-spacing: 0.5px;
+        }
+        #hud {
+            position: absolute; bottom: 25px; left: 25px; right: 25px;
+            display: flex; justify-content: space-between; pointer-events: none; z-index: 20;
+            font-family: 'Courier New', monospace; font-weight: bold;
+        }
+        .hud-panel {
+            background: rgba(0,0,0,0.65); backdrop-filter: blur(8px);
+            padding: 8px 20px; border-radius: 24px; color: #8cf0ff; font-size: 18px;
+            border: 1px solid rgba(80,200,220,0.4); box-shadow: 0 0 12px rgba(0,180,200,0.2);
+        }
+        .hud-panel span { color: #ffdd99; font-weight: bold; }
+        #controls-guide {
+            position: absolute; bottom: 20px; right: 20px;
+            background: rgba(0,0,0,0.6); backdrop-filter: blur(5px);
+            padding: 8px 15px; border-radius: 20px; font-size: 12px;
+            color: #ddd; font-family: monospace; pointer-events: none;
+            text-align: right; border-right: 3px solid #4cafaa;
+        }
+        @media (max-width: 700px) {
+            .hud-panel { font-size: 12px; padding: 5px 12px; }
+            #controls-guide { font-size: 9px; }
+            #info { font-size: 10px; }
+        }
+        .instruction-note {
+            position: absolute; top: 20px; right: 20px;
+            background: rgba(0,0,0,0.5); border-radius: 20px;
+            padding: 5px 12px; color: #aaf0ff; font-size: 11px;
+            pointer-events: none; font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        ✈️ 智利航空巡航 | 波音737风格客机 | 真实飞行物理 | 安第斯山脉/阿塔卡玛沙漠
+    </div>
+    <div id="hud">
+        <div class="hud-panel">🛩️ 空速: <span id="speedValue">0</span> km/h</div>
+        <div class="hud-panel">📊 高度: <span id="altValue">0</span> m</div>
+        <div class="hud-panel">📐 俯仰角: <span id="pitchValue">0</span>°</div>
+    </div>
+    <div id="controls-guide">
+        🕹️ 标准飞行操控 (仿真响应)<br>
+        <span style="color:#aaffdd;">W/S</span> 俯仰 (升降) &nbsp;|&nbsp; 
+        <span style="color:#aaffdd;">A/D</span> 滚转 (倾斜) &nbsp;|&nbsp;
+        <span style="color:#aaffdd;">Q/E</span> 方向舵 (微调偏航)<br>
+        <span style="color:#ffcc77;">Shift</span> 增加推力 &nbsp;|&nbsp;
+        <span style="color:#ffcc77;">Ctrl</span> 减小推力 &nbsp;|&nbsp;
+        <span style="color:#88ffaa;">R/F</span> 配平微调<br>
+        ✨ 惯性平滑 | 不易失速 | 友好驾驶
+    </div>
+    <div class="instruction-note">
+        🏔️ 智利真实风景 | 无复杂地标 | 专注飞行乐趣
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        
+        // --- 初始化场景 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x09203f); // 安第斯高天蓝
+        scene.fog = new THREE.FogExp2(0x09203f, 0.0004);
+        
+        // 相机: 第三人称动态跟随 (类似经典飞行游戏)
+        const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.5, 20000);
+        camera.position.set(10, 4.5, 16);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+        
+        // --- 光照系统 (真实感) ---
+        const ambientLight = new THREE.AmbientLight(0x3a5468, 0.65);
+        scene.add(ambientLight);
+        const mainLight = new THREE.DirectionalLight(0xfff5e0, 1.2);
+        mainLight.position.set(30, 70, 25);
+        mainLight.castShadow = true;
+        mainLight.receiveShadow = true;
+        mainLight.shadow.mapSize.width = 1024;
+        mainLight.shadow.mapSize.height = 1024;
+        mainLight.shadow.camera.near = 0.5;
+        mainLight.shadow.camera.far = 500;
+        mainLight.shadow.camera.left = -60;
+        mainLight.shadow.camera.right = 60;
+        mainLight.shadow.camera.top = 60;
+        mainLight.shadow.camera.bottom = -60;
+        scene.add(mainLight);
+        
+        const fillLight = new THREE.PointLight(0xccaa88, 0.45);
+        fillLight.position.set(0, 15, 0);
+        scene.add(fillLight);
+        const rimLight = new THREE.PointLight(0x88aadd, 0.5);
+        rimLight.position.set(-15, 20, -30);
+        scene.add(rimLight);
+        
+        // --- 智利真实风景: 辽阔沙漠 + 安第斯山脉 (无建筑，纯净自然)---
+        // 大型地面 (沙漠基底)
+        const groundPlane = new THREE.Mesh(
+            new THREE.PlaneGeometry(2800, 2800),
+            new THREE.MeshStandardMaterial({ color: 0xbc9a6a, roughness: 0.85, metalness: 0.05 })
+        );
+        groundPlane.rotation.x = -Math.PI / 2;
+        groundPlane.position.y = -3.5;
+        groundPlane.receiveShadow = true;
+        scene.add(groundPlane);
+        
+        // 散布小石块 / 苔原草丛 (提升自然感)
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9c825a, roughness: 0.9 });
+        for (let i = 0; i < 1800; i++) {
+            const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + Math.random() * 0.45), stoneMat);
+            const x = (Math.random() - 0.5) * 2200;
+            const z = (Math.random() - 0.5) * 2100;
+            rock.position.set(x, -3.0 + Math.random() * 1.2, z);
+            rock.scale.set(1, Math.random() * 1.2 + 0.5, 1);
+            rock.castShadow = true;
+            scene.add(rock);
+        }
+        
+        // 安第斯山脉群 (柔和山峰)
+        const mountainMat = new THREE.MeshStandardMaterial({ color: 0x8b7a64, roughness: 0.55 });
+        const snowMat = new THREE.MeshStandardMaterial({ color: 0xeef3ff, roughness: 0.3 });
+        const peaks = [
+            [-150, -20, -180], [-80, -24, -230], [10, -18, -200], [85, -28, -160], [150, -32, -110],
+            [-190, -12, -60], [-120, -8, 50], [-40, -5, 130], [40, -2, 180], [110, -10, 120], [180, -18, 40],
+            [240, -28, -30], [-220, -25, 80]
+        ];
+        peaks.forEach(pos => {
+            const h = 6.2 + Math.random() * 7.5;
+            const mountain = new THREE.Mesh(new THREE.ConeGeometry(4.5, h, 32), mountainMat);
+            mountain.position.set(pos[0], pos[1] + h/2, pos[2]);
+            mountain.castShadow = true;
+            scene.add(mountain);
+            const snowCap = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1.9, 24), snowMat);
+            snowCap.position.set(pos[0], pos[1] + h - 0.7, pos[2]);
+            snowCap.castShadow = true;
+            scene.add(snowCap);
+        });
+        
+        // 低矮灌木丛 (智利高原灌木)
+        const bushMat = new THREE.MeshStandardMaterial({ color: 0x769556 });
+        for (let i = 0; i < 1200; i++) {
+            const bush = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.9, 5), bushMat);
+            const x = (Math.random() - 0.5) * 1800;
+            const z = (Math.random() - 0.5) * 1700;
+            bush.position.set(x, -2.8, z);
+            bush.castShadow = true;
+            scene.add(bush);
+        }
+        
+        // 云层系统 (增加沉浸)
+        const cloudMatCloud = new THREE.MeshStandardMaterial({ color: 0xd4eaff, transparent: true, opacity: 0.65 });
+        const cloudGroup = [];
+        for (let i = 0; i < 280; i++) {
+            const c = new THREE.Mesh(new THREE.SphereGeometry(1.1 + Math.random() * 1.8, 7, 7), cloudMatCloud);
+            c.position.set((Math.random() - 0.5) * 800, 50 + Math.random() * 110, (Math.random() - 0.5) * 850);
+            c.castShadow = false;
+            scene.add(c);
+            cloudGroup.push(c);
+        }
+        
+        // ------------------- 标准客机模型 (波音737风格, 简洁流畅) ------------------
+        const aircraft = new THREE.Group();
+        
+        // 机身: 圆柱流线型
+        const bodyGeo = new THREE.CylinderGeometry(0.82, 0.85, 3.2, 40);
+        const bodyMatAir = new THREE.MeshStandardMaterial({ color: 0xe5eef5, metalness: 0.78, roughness: 0.32 });
+        const fuselage = new THREE.Mesh(bodyGeo, bodyMatAir);
+        fuselage.rotation.z = Math.PI / 2;
+        fuselage.castShadow = true;
+        aircraft.add(fuselage);
+        
+        // 机头 (半球)
+        const noseGeo = new THREE.SphereGeometry(0.85, 32, 32);
+        const noseMat = new THREE.MeshStandardMaterial({ color: 0xf0f4fa, metalness: 0.7 });
+        const nose = new THREE.Mesh(noseGeo, noseMat);
+        nose.position.set(1.65, 0.02, 0);
+        nose.scale.set(0.9, 0.85, 0.65);
+        nose.castShadow = true;
+        aircraft.add(nose);
+        
+        // 驾驶舱玻璃
+        const cockpitGlass = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.45, 0.4), new THREE.MeshStandardMaterial({ color: 0x88bbee, metalness: 0.95, roughness: 0.2, emissive: 0x224466 }));
+        cockpitGlass.position.set(1.45, 0.42, 0);
+        aircraft.add(cockpitGlass);
+        
+        // 主翼 (平直翼民航风格)
+        const wingGeo = new THREE.BoxGeometry(4.2, 0.12, 1.3);
+        const wingMatAir = new THREE.MeshStandardMaterial({ color: 0xd0dae5, metalness: 0.72 });
+        const mainWing = new THREE.Mesh(wingGeo, wingMatAir);
+        mainWing.position.set(0, 0.08, 0);
+        mainWing.castShadow = true;
+        aircraft.add(mainWing);
+        
+        // 翼梢小翼
+        const wingletGeo = new THREE.BoxGeometry(0.18, 0.55, 0.45);
+        const leftWinglet = new THREE.Mesh(wingletGeo, wingMatAir);
+        leftWinglet.position.set(2.18, 0.32, 0.08);
+        aircraft.add(leftWinglet);
+        const rightWinglet = new THREE.Mesh(wingletGeo, wingMatAir);
+        rightWinglet.position.set(-2.18, 0.32, 0.08);
+        aircraft.add(rightWinglet);
+        
+        // 水平尾翼
+        const tailHorGeo = new THREE.BoxGeometry(2.0, 0.12, 0.9);
+        const tailHor = new THREE.Mesh(tailHorGeo, wingMatAir);
+        tailHor.position.set(-1.55, 0.12, 0);
+        aircraft.add(tailHor);
+        
+        // 垂直尾翼
+        const finGeo = new THREE.ConeGeometry(0.68, 1.25, 16);
+        const finMat = new THREE.MeshStandardMaterial({ color: 0xcad2e0, metalness: 0.65 });
+        const vertFin = new THREE.Mesh(finGeo, finMat);
+        vertFin.position.set(-1.55, 0.78, 0);
+        aircraft.add(vertFin);
+        
+        // 发动机 (两台翼下吊舱)
+        const engineGeo = new THREE.CylinderGeometry(0.55, 0.62, 1.1, 24);
+        const engineMat = new THREE.MeshStandardMaterial({ color: 0xccccdd, metalness: 0.85, roughness: 0.4 });
+        const leftEngine = new THREE.Mesh(engineGeo, engineMat);
+        leftEngine.position.set(1.15, -0.35, 1.28);
+        leftEngine.rotation.z = 0.1;
+        aircraft.add(leftEngine);
+        const rightEngine = new THREE.Mesh(engineGeo, engineMat);
+        rightEngine.position.set(1.15, -0.35, -1.28);
+        rightEngine.rotation.z = 0.1;
+        aircraft.add(rightEngine);
+        
+        // 引擎风扇装饰
+        const fanMatEng = new THREE.MeshStandardMaterial({ color: 0xbb9966, metalness: 0.9 });
+        const leftFan = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 12), fanMatEng);
+        leftFan.position.set(1.74, -0.32, 1.28);
+        aircraft.add(leftFan);
+        const rightFan = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 12), fanMatEng);
+        rightFan.position.set(1.74, -0.32, -1.28);
+        aircraft.add(rightFan);
+        
+        // 简单起落架装饰 (不参与物理)
+        const tireMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
+        const gearLeg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.35, 0.15), tireMat);
+        gearLeg.position.set(0.4, -0.72, 0.65);
+        aircraft.add(gearLeg);
+        const gearLeg2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.35, 0.15), tireMat);
+        gearLeg2.position.set(0.4, -0.72, -0.65);
+        aircraft.add(gearLeg2);
+        
+        scene.add(aircraft);
+        
+        // 发动机尾焰粒子 (轻度)
+        const exhaustParticles = [];
+        const flameMat = new THREE.MeshStandardMaterial({ color: 0xff8844, emissive: 0xff4422 });
+        
+        function addEngineExhaust() {
+            // 左右引擎后方加粒子
+            const leftPos = aircraft.position.clone();
+            const rightPos = aircraft.position.clone();
+            const backward = new THREE.Vector3(0, 0, -1).applyQuaternion(aircraft.quaternion);
+            leftPos.add(backward.clone().multiplyScalar(1.6));
+            rightPos.add(backward.clone().multiplyScalar(1.6));
+            leftPos.y -= 0.25; leftPos.x += 0.85;
+            rightPos.y -= 0.25; rightPos.x -= 0.85;
+            const particle1 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 5, 5), flameMat);
+            particle1.position.copy(leftPos);
+            const particle2 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 5, 5), flameMat);
+            particle2.position.copy(rightPos);
+            scene.add(particle1);
+            scene.add(particle2);
+            exhaustParticles.push({ mesh: particle1, life: 0.5 });
+            exhaustParticles.push({ mesh: particle2, life: 0.5 });
+        }
+        
+        // ---------- 真实飞行物理参数 (稳定易操控，类似民航机) ----------
+        let velocity = 82.0;          // m/s ≈ 295 km/h
+        let targetSpeed = 82.0;
+        const MAX_SPEED = 185.0;      // 666 km/h 上限
+        const MIN_SPEED = 58.0;       // 失速警告边界，但不易进入
+        
+        let altitude = 110.0;
+        let pitch = 0.08;             // 轻微仰角
+        let roll = 0.0;
+        let yaw = 0.0;
+        
+        // 角速率 (惯性和阻尼更柔和)
+        let pitchRate = 0, rollRate = 0, yawRate = 0;
+        const CTRL_SENS = 1.45;       // 较低灵敏度，模拟民航稳重感
+        const DAMP = 0.94;
+        
+        // 配平辅助
+        let trimPitch = 0.0;
+        
+        // 键位状态
+        const keyState = {
+            KeyW: false, KeyS: false, KeyA: false, KeyD: false,
+            KeyQ: false, KeyE: false, ShiftLeft: false, ControlLeft: false,
+            KeyR: false, KeyF: false
+        };
+        
+        window.addEventListener('keydown', (e) => {
+            const code = e.code;
+            if (keyState.hasOwnProperty(code)) {
+                keyState[code] = true;
+                e.preventDefault();
+            }
+            if (code === 'Space') e.preventDefault();
+        });
+        window.addEventListener('keyup', (e) => {
+            const code = e.code;
+            if (keyState.hasOwnProperty(code)) keyState[code] = false;
+        });
+        
+        // HUD元素
+        const speedSpan = document.getElementById('speedValue');
+        const altSpan = document.getElementById('altValue');
+        const pitchSpan = document.getElementById('pitchValue');
+        
+        // 相机平滑跟随
+        let cameraLag = 0.1;
+        
+        // 更新飞行物理 (仿真、稳定)
+        let lastTime = performance.now();
+        
+        function updateFlight(deltaTime) {
+            if (deltaTime > 0.033) deltaTime = 0.033;
+            const dt = deltaTime;
+            
+            // 推力控制 (更平滑)
+            if (keyState.ShiftLeft) {
+                targetSpeed += 28.0 * dt;
+                if (targetSpeed > MAX_SPEED) targetSpeed = MAX_SPEED;
+                if (Math.random() < 0.3) addEngineExhaust();
+            } else if (keyState.ControlLeft) {
+                targetSpeed -= 35.0 * dt;
+                if (targetSpeed < MIN_SPEED) targetSpeed = MIN_SPEED;
+            } else {
+                targetSpeed += (78.0 - targetSpeed) * 0.65 * dt;
+            }
+            // 速度惯性
+            velocity += (targetSpeed - velocity) * 2.2 * dt;
+            
+            // 俯仰/滚转/偏航 输入 (普通民航操纵感)
+            let pitchInput = 0, rollInput = 0, yawInput = 0;
+            if (keyState.KeyW) pitchInput = -0.85;
+            if (keyState.KeyS) pitchInput = 0.85;
+            if (keyState.KeyA) rollInput = 0.9;
+            if (keyState.KeyD) rollInput = -0.9;
+            if (keyState.KeyQ) yawInput = -0.7;
+            if (keyState.KeyE) yawInput = 0.7;
+            
+            // 配平调整
+            if (keyState.KeyR) trimPitch += 0.45 * dt;
+            if (keyState.KeyF) trimPitch -= 0.45 * dt;
+            trimPitch = Math.min(0.28, Math.max(-0.28, trimPitch));
+            
+            // 角加速度 (低灵敏度+速度因子适中)
+            const speedFactor = Math.min(1.2, velocity / 90.0);
+            pitchRate += (pitchInput * CTRL_SENS * 0.9 * dt + trimPitch * 0.7 * dt);
+            rollRate += (rollInput * CTRL_SENS * 1.1 * speedFactor * dt);
+            yawRate += (yawInput * CTRL_SENS * 0.85 * dt);
+            
+            // 阻尼
+            pitchRate *= DAMP;
+            rollRate *= DAMP;
+            yawRate *= DAMP;
+            pitchRate = Math.min(1.1, Math.max(-1.1, pitchRate));
+            rollRate = Math.min(1.6, Math.max(-1.6, rollRate));
+            yawRate = Math.min(0.9, Math.max(-0.9, yawRate));
+            
+            pitch += pitchRate * dt;
+            roll += rollRate * dt;
+            yaw += yawRate * dt;
+            
+            // 俯仰限制 (±25度) 更真实客机姿态
+            pitch = Math.min(0.48, Math.max(-0.38, pitch));
+            // 滚转限制 (±55度)
+            roll = Math.min(1.05, Math.max(-1.05, roll));
+            
+            // 空气动力学升力模型 (稳定爬升下降)
+            const lift = (Math.cos(pitch) * (velocity / 78.0) * 1.15) + (Math.sin(pitch) * velocity * 0.32);
+            let verticalSpeed = lift * 1.8 + trimPitch * 2.2;
+            // 增加高度阻尼
+            altitude += verticalSpeed * dt;
+            if (altitude < 8.0) altitude = 8.0;
+            if (altitude > 620) altitude = 620;
+            
+            // 俯仰角显示 (度数)
+            const pitchDeg = (pitch * 57.3).toFixed(1);
+            pitchSpan.innerText = pitchDeg;
+            speedSpan.innerText = Math.floor(velocity * 3.6);
+            altSpan.innerText = Math.floor(altitude);
+            
+            // 飞机方向
+            const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ'));
+            const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(quat);
+            aircraft.position.x += forward.x * velocity * dt;
+            aircraft.position.z += forward.z * velocity * dt;
+            aircraft.position.y = altitude;
+            
+            // 世界范围 (巨大的安第斯区域)
+            aircraft.position.x = Math.min(720, Math.max(-720, aircraft.position.x));
+            aircraft.position.z = Math.min(800, Math.max(-780, aircraft.position.z));
+            
+            aircraft.quaternion.copy(quat);
+            
+            // 引擎风扇旋转效果 (动态)
+            const spin = (velocity / 95) * 7;
+            leftFan.rotation.z += spin * dt;
+            rightFan.rotation.z += spin * dt;
+            
+            // 动态尾焰基于推力
+            if (keyState.ShiftLeft && velocity > 25) {
+                if (Math.random() < 0.4) addEngineExhaust();
+            } else if (velocity > 70 && Math.random() < 0.12) {
+                addEngineExhaust();
+            }
+            
+            // 相机跟随 (第三人称稳定，视角略带弹性)
+            const cameraOffset = new THREE.Vector3(-6.2, 2.5, 10.5);
+            const targetCamPos = aircraft.position.clone().add(cameraOffset.clone().applyQuaternion(quat));
+            // 滚转相机轻微偏移
+            const rollCamOffset = roll * 0.8;
+            targetCamPos.x += rollCamOffset * 1.2;
+            camera.position.lerp(targetCamPos, cameraLag);
+            camera.lookAt(aircraft.position.clone().add(new THREE.Vector3(0, 0.6, 0)));
+        }
+        
+        // 粒子更新
+        function updateParticles(dt) {
+            for (let i = exhaustParticles.length-1; i >= 0; i--) {
+                const p = exhaustParticles[i];
+                p.life -= dt;
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    exhaustParticles.splice(i,1);
+                } else {
+                    p.mesh.scale.multiplyScalar(0.92);
+                    p.mesh.material.emissiveIntensity = p.life * 1.1;
+                }
+            }
+        }
+        
+        // 云层缓慢漂浮
+        let cloudTime = 0;
+        
+        // 设置初始位置 (视野开阔)
+        aircraft.position.set(0, 132, 45);
+        altitude = 132;
+        velocity = 84;
+        targetSpeed = 84;
+        pitch = 0.05;
+        
+        // 动画主循环
+        let previousTime = performance.now();
+        function animate() {
+            const now = performance.now();
+            let dt = Math.min(0.033, (now - previousTime) / 1000);
+            if (dt < 0.008) dt = 0.016;
+            previousTime = now;
+            
+            updateFlight(dt);
+            updateParticles(dt);
+            
+            // 云层动效
+            cloudTime += dt * 0.06;
+            cloudGroup.forEach((cloud, idx) => {
+                cloud.position.x += Math.sin(cloudTime + idx) * 0.003;
+                cloud.position.z += Math.cos(cloudTime * 0.6 + idx) * 0.002;
+            });
+            
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+        
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        console.log('✈️ 智利民航客机模拟已启动 | 标准操控模型 | 真实飞行物理');
+    </script>
+</body>
+</html>
+```

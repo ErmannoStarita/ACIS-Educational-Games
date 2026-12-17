@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SUB CLEAN · save the ocean</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(145deg, #0a1f3b 0%, #1b4a6f 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+        }
+        .game-wrapper {
+            background: #0a2c44;
+            border-radius: 2.5rem 2.5rem 2rem 2rem;
+            padding: 1.5rem 2rem 2rem 2rem;
+            box-shadow: 0 30px 35px -10px rgba(0,0,0,0.7), inset 0 -3px 8px #3d7ea1;
+            border: 2px solid #7fc3e0;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            width: 900px;
+            height: 500px;
+            border-radius: 28px;
+            background: radial-gradient(circle at 20% 30%, #2894c0, #07334e);
+            box-shadow: inset 0 0 35px #a0d5ff, 0 15px 18px black;
+            border: 3px solid #9edbff;
+            outline: none; /* Remove focus outline */
+        }
+        .stats-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.8rem 1rem 0.3rem 1rem;
+            color: #eef9ff;
+            text-shadow: 2px 2px 0 #043347;
+            font-weight: bold;
+            font-size: 1.3rem;
+        }
+        .stats-panel div {
+            background: #0e3852;
+            padding: 0.4rem 1.4rem;
+            border-radius: 40px;
+            box-shadow: inset 0 3px 5px #021622, 0 5px 0 #042436;
+            border: 1px solid #64b5dc;
+            backdrop-filter: blur(2px);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .stats-panel span {
+            color: #feffb0;
+            font-size: 1.8rem;
+            min-width: 3rem;
+            text-align: center;
+        }
+        .title {
+            font-size: 1.7rem;
+            margin-right: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        button {
+            background: #f6d65e;
+            border: none;
+            font-weight: bold;
+            font-size: 1.3rem;
+            padding: 0.5rem 2rem;
+            border-radius: 3rem;
+            color: #022c41;
+            box-shadow: 0 6px 0 #a57c1a, 0 8px 12px black;
+            cursor: pointer;
+            transition: 0.05s linear;
+            border: 1px solid #ffecb0;
+            letter-spacing: 1px;
+        }
+        button:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #a57c1a, 0 5px 12px black;
+        }
+        .footer {
+            color: #b2daf5;
+            display: flex;
+            justify-content: center;
+            gap: 2.5rem;
+            margin-top: 0.5rem;
+            font-size: 1rem;
+            font-weight: 500;
+        }
+        .footer kbd {
+            background: #132c3f;
+            border-radius: 30px;
+            padding: 0.2rem 1rem;
+            color: #ddf2ff;
+            border: 1px solid #4790bb;
+        }
+        .movement-hint {
+            background: #ffd966;
+            color: #022c41;
+            padding: 0.3rem 1rem;
+            border-radius: 30px;
+            font-weight: bold;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 0.7; }
+            50% { opacity: 1; }
+            100% { opacity: 0.7; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-wrapper">
+    <div class="stats-panel">
+        <div class="title">
+            <span>🌊🚤 SUB CLEAN</span>
+        </div>
+        <div>🗑️ TRASH <span id="trash-count">0</span></div>
+        <div>🐢 ANIMALS <span id="animal-count">0</span></div>
+        <button id="restartBtn">↻ RESTART</button>
+    </div>
+
+    <canvas id="gameCanvas" width="900" height="500" tabindex="0"></canvas>
+
+    <div class="footer">
+        <kbd>←↑↓→  MOVE</kbd>
+        <span class="movement-hint">⭐ CLICK CANVAS FIRST to move</span>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI elements
+        const trashSpan = document.getElementById('trash-count');
+        const animalSpan = document.getElementById('animal-count');
+
+        // ==========  GAME CONFIG  ==========
+        const SUB_RADIUS = 22;
+        const ANIMAL_RADIUS = 18;
+        const TRASH_RADIUS = 15;
+
+        // submarine position
+        let subX = 300, subY = 250;
+
+        // entities
+        let trashItems = [];
+        let animals = [];
+
+        // scores
+        let trashCollected = 0;
+        let animalsSaved = 0;
+
+        // movement flags
+        const keys = {
+            ArrowUp: false, 
+            ArrowDown: false, 
+            ArrowLeft: false, 
+            ArrowRight: false
+        };
+
+        // ==========  FOCUS MANAGEMENT ==========
+        // Ensure canvas can receive keyboard events
+        canvas.setAttribute('tabindex', '0');
+        canvas.focus();
+        
+        // Add click handler to refocus canvas
+        canvas.addEventListener('click', () => {
+            canvas.focus();
+        });
+
+        // ==========  HELPER: RESPAWN ITEMS ==========
+        function getRandomPosition(radius, attempts = 50) {
+            let x, y, safe;
+            for (let i = 0; i < attempts; i++) {
+                x = 60 + Math.random() * (canvas.width - 120);
+                y = 60 + Math.random() * (canvas.height - 120);
+                
+                // check distance from submarine
+                const dx = x - subX;
+                const dy = y - subY;
+                const dist = Math.hypot(dx, dy);
+                
+                if (dist > radius + SUB_RADIUS + 30) {
+                    safe = true;
+                    // check vs other trash
+                    for (let t of trashItems) {
+                        if (Math.hypot(x - t.x, y - t.y) < radius + TRASH_RADIUS + 15) {
+                            safe = false;
+                            break;
+                        }
+                    }
+                    if (safe) {
+                        for (let a of animals) {
+                            if (Math.hypot(x - a.x, y - a.y) < radius + ANIMAL_RADIUS + 15) {
+                                safe = false;
+                                break;
+                            }
+                        }
+                    }
+                    if (safe) return { x, y };
+                }
+            }
+            return { x: 120 + Math.random() * (canvas.width - 240), y: 80 + Math.random() * (canvas.height - 160) };
+        }
+
+        // ==========  INIT / RESPAWN  ==========
+        function resetGame() {
+            subX = 300;
+            subY = 250;
+            trashCollected = 0;
+            animalsSaved = 0;
+            updateScoreUI();
+
+            // generate items
+            trashItems = [];
+            animals = [];
+
+            for (let i = 0; i < 7; i++) {
+                let pos = getRandomPosition(TRASH_RADIUS, 100);
+                trashItems.push({
+                    x: pos.x,
+                    y: pos.y,
+                    type: Math.floor(Math.random() * 3)
+                });
+            }
+            for (let i = 0; i < 5; i++) {
+                let pos = getRandomPosition(ANIMAL_RADIUS, 100);
+                animals.push({
+                    x: pos.x,
+                    y: pos.y,
+                    type: Math.floor(Math.random() * 3)
+                });
+            }
+            
+            // Refocus canvas after restart
+            canvas.focus();
+        }
+
+        // update score display
+        function updateScoreUI() {
+            trashSpan.textContent = trashCollected;
+            animalSpan.textContent = animalsSaved;
+        }
+
+        // ==========  COLLISION & COLLECT  ==========
+        function checkCollections() {
+            // --- TRASH collection ---
+            for (let i = trashItems.length - 1; i >= 0; i--) {
+                const t = trashItems[i];
+                const dx = t.x - subX;
+                const dy = t.y - subY;
+                const dist = Math.hypot(dx, dy);
+                if (dist < SUB_RADIUS + TRASH_RADIUS - 2) {
+                    trashCollected++;
+                    trashItems.splice(i, 1);
+                    let newPos = getRandomPosition(TRASH_RADIUS, 70);
+                    trashItems.push({
+                        x: newPos.x,
+                        y: newPos.y,
+                        type: Math.floor(Math.random() * 3)
+                    });
+                }
+            }
+
+            // --- ANIMAL rescue ---
+            for (let i = animals.length - 1; i >= 0; i--) {
+                const a = animals[i];
+                const dx = a.x - subX;
+                const dy = a.y - subY;
+                const dist = Math.hypot(dx, dy);
+                if (dist < SUB_RADIUS + ANIMAL_RADIUS - 2) {
+                    animalsSaved++;
+                    animals.splice(i, 1);
+                    let newPos = getRandomPosition(ANIMAL_RADIUS, 70);
+                    animals.push({
+                        x: newPos.x,
+                        y: newPos.y,
+                        type: Math.floor(Math.random() * 3)
+                    });
+                }
+            }
+
+            updateScoreUI();
+        }
+
+        // ==========  MOVEMENT  ==========
+        function moveSubmarine() {
+            let moveX = 0, moveY = 0;
+            if (keys.ArrowUp) moveY -= 5;
+            if (keys.ArrowDown) moveY += 5;
+            if (keys.ArrowLeft) moveX -= 5;
+            if (keys.ArrowRight) moveX += 5;
+
+            if (moveX !== 0 || moveY !== 0) {
+                // normalize diagonal speed
+                if (moveX !== 0 && moveY !== 0) {
+                    moveX *= 0.71;
+                    moveY *= 0.71;
+                }
+                
+                let newX = subX + moveX;
+                let newY = subY + moveY;
+
+                // keep sub inside canvas
+                newX = Math.min(Math.max(newX, SUB_RADIUS + 6), canvas.width - SUB_RADIUS - 6);
+                newY = Math.min(Math.max(newY, SUB_RADIUS + 8), canvas.height - SUB_RADIUS - 8);
+
+                subX = newX;
+                subY = newY;
+            }
+        }
+
+        // ==========  DRAWING  ==========
+        function drawBackground() {
+            // water
+            ctx.fillStyle = '#07334e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // light shafts
+            ctx.save();
+            ctx.globalAlpha = 0.1;
+            for (let i = 0; i < 6; i++) {
+                ctx.beginPath();
+                ctx.moveTo(100 + i * 150, 0);
+                ctx.lineTo(30 + i * 140, canvas.height);
+                ctx.lineTo(250 + i * 150, canvas.height);
+                ctx.fillStyle = '#f0f9ff';
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // bubbles
+            ctx.fillStyle = '#ddf4ff';
+            for (let b = 0; b < 12; b++) {
+                let x = (b * 77 + Date.now() * 0.03) % (canvas.width + 50) - 25;
+                let y = (b * 43) % canvas.height;
+                ctx.beginPath();
+                ctx.arc(x, y, 4 + b % 3, 0, Math.PI * 2);
+                ctx.globalAlpha = 0.5 + 0.2 * Math.sin(b + Date.now() * 0.005);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1.0;
+        }
+
+        function drawSubmarine(x, y) {
+            ctx.save();
+            ctx.shadowColor = '#001122';
+            ctx.shadowBlur = 20;
+            ctx.shadowOffsetY = 4;
+
+            // hull
+            ctx.beginPath();
+            ctx.ellipse(x, y, 32, 22, 0, 0, Math.PI * 2);
+            ctx.fillStyle = '#3e7a9e';
+            ctx.fill();
+            ctx.strokeStyle = '#b3e2ff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // cockpit
+            ctx.beginPath();
+            ctx.ellipse(x + 12, y - 8, 12, 10, 0, 0, Math.PI * 2);
+            ctx.fillStyle = '#a0d0f0';
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // periscope
+            ctx.fillStyle = '#5a4a3a';
+            ctx.fillRect(x + 22, y - 22, 8, 14);
+            ctx.fillStyle = '#2c1e10';
+            ctx.beginPath();
+            ctx.arc(x + 26, y - 26, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // propeller
+            ctx.fillStyle = '#987654';
+            ctx.beginPath();
+            ctx.ellipse(x - 30, y, 8, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // window reflection
+            ctx.beginPath();
+            ctx.arc(x + 16, y - 12, 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#ebfaff';
+            ctx.globalAlpha = 0.5;
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.restore();
+        }
+
+        function drawTrash(item) {
+            const { x, y, type } = item;
+            ctx.save();
+            ctx.shadowColor = '#052b38';
+            ctx.shadowBlur = 12;
+            ctx.shadowOffsetY = 2;
+
+            if (type === 0) {  // bottle
+                ctx.fillStyle = '#65b891';
+                ctx.fillRect(x-8, y-10, 6, 18);
+                ctx.fillStyle = '#4f934a';
+                ctx.beginPath();
+                ctx.ellipse(x-5, y-14, 5, 3, 0, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = '#acd87c';
+                ctx.beginPath();
+                ctx.arc(x-5, y+5, 5, 0, Math.PI*2);
+                ctx.fill();
+            } else if (type === 1) {  // can
+                ctx.fillStyle = '#c93e3e';
+                ctx.beginPath();
+                ctx.ellipse(x, y, 8, 11, 0, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = '#e09b32';
+                ctx.fillRect(x-5, y-8, 10, 4);
+            } else {  // plastic bag
+                ctx.fillStyle = '#c9b6a0';
+                ctx.globalAlpha = 0.8;
+                ctx.beginPath();
+                ctx.ellipse(x+2, y-2, 12, 7, 0.2, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = '#ac8e68';
+                ctx.globalAlpha = 1;
+                ctx.beginPath();
+                ctx.ellipse(x-2, y+2, 6, 9, -0.1, 0, Math.PI*2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawAnimal(animal) {
+            const { x, y, type } = animal;
+            ctx.save();
+            ctx.shadowColor = '#0f2640';
+            ctx.shadowBlur = 12;
+            ctx.shadowOffsetY = 2;
+
+            if (type === 0) {  // turtle
+                ctx.fillStyle = '#5f8746';
+                ctx.beginPath();
+                ctx.ellipse(x, y, 16, 12, 0, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = '#386b2b';
+                ctx.beginPath();
+                ctx.ellipse(x-5, y-4, 5, 4, 0, 0, Math.PI*2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(x+5, y-4, 5, 4, 0, 0, Math.PI*2);
+                ctx.fill();
+                // eyes
+                ctx.fillStyle = 'white';
+                ctx.beginPath();
+                ctx.arc(x-8, y-7, 3, 0, 2*Math.PI);
+                ctx.arc(x+8, y-7, 3, 0, 2*Math.PI);
+                ctx.fill();
+                ctx.fillStyle = '#021624';
+                ctx.beginPath();
+                ctx.arc(x-8, y-7, 1.5, 0, 2*Math.PI);
+                ctx.arc(x+8, y-7, 1.5, 0, 2*Math.PI);
+                ctx.fill();
+            } else if (type === 1) {  // dolphin
+                ctx.fillStyle = '#698ba0';
+                ctx.beginPath();
+                ctx.ellipse(x, y, 18, 9, 0.1, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = '#bfdaf0';
+                ctx.beginPath();
+                ctx.ellipse(x-15, y-4, 6, 4, 0, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = '#021624';
+                ctx.beginPath();
+                ctx.arc(x-19, y-6, 2, 0, 2*Math.PI);
+                ctx.fill();
+            } else {  // fish
+                ctx.fillStyle = '#f09b42';
+                ctx.beginPath();
+                ctx.ellipse(x, y, 14, 8, 0, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = '#e6741e';
+                ctx.beginPath();
+                ctx.moveTo(x+12, y-2);
+                ctx.lineTo(x+22, y-8);
+                ctx.lineTo(x+22, y+6);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#021624';
+                ctx.beginPath();
+                ctx.arc(x-7, y-2, 2, 0, 2*Math.PI);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        // ==========  GAME LOOP  ==========
+        function gameLoop() {
+            moveSubmarine();
+            checkCollections();
+
+            // draw everything
+            drawBackground();
+
+            // draw trash and animals
+            for (let t of trashItems) drawTrash(t);
+            for (let a of animals) drawAnimal(a);
+            
+            // draw submarine
+            drawSubmarine(subX, subY);
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========  EVENT LISTENERS  ==========
+        // Keyboard events on window (as backup)
+        window.addEventListener('keydown', (e) => {
+            if (e.key.startsWith('Arrow')) {
+                e.preventDefault();
+                if (keys.hasOwnProperty(e.key)) {
+                    keys[e.key] = true;
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key.startsWith('Arrow')) {
+                e.preventDefault();
+                if (keys.hasOwnProperty(e.key)) {
+                    keys[e.key] = false;
+                }
+            }
+        });
+
+        // Also listen on canvas directly
+        canvas.addEventListener('keydown', (e) => {
+            if (e.key.startsWith('Arrow')) {
+                e.preventDefault();
+                if (keys.hasOwnProperty(e.key)) {
+                    keys[e.key] = true;
+                }
+            }
+        });
+
+        canvas.addEventListener('keyup', (e) => {
+            if (e.key.startsWith('Arrow')) {
+                e.preventDefault();
+                if (keys.hasOwnProperty(e.key)) {
+                    keys[e.key] = false;
+                }
+            }
+        });
+
+        // Prevent page scrolling with arrows
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault();
+            }
+        }, {passive: false});
+
+        // Restart button
+        document.getElementById('restartBtn').addEventListener('click', () => {
+            resetGame();
+        });
+
+        // Focus canvas on page load
+        window.addEventListener('load', () => {
+            canvas.focus();
+        });
+
+        // Click anywhere on wrapper to focus canvas
+        document.querySelector('.game-wrapper').addEventListener('click', () => {
+            canvas.focus();
+        });
+
+        // Start everything
+        resetGame();
+        gameLoop();
+    })();
+</script>
+</body>
+</html>

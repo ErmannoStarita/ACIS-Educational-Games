@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>✈️ ULTIMATE FLIGHT SIMULATOR | Inside Earth | USA → Myanmar | Premium Airliner</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', 'Arial', sans-serif; }
+        #hud {
+            position: absolute; top: 20px; left: 20px;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(10px);
+            padding: 12px 20px; border-radius: 12px;
+            color: #0f0; font-family: monospace; font-weight: bold;
+            pointer-events: none; z-index: 100;
+            border-left: 4px solid #ffaa44;
+            font-size: 14px;
+        }
+        #controls {
+            position: absolute; bottom: 20px; left: 20px;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(10px);
+            padding: 10px 18px; border-radius: 12px;
+            color: white; font-family: monospace;
+            pointer-events: none; z-index: 100;
+            font-size: 13px;
+        }
+        #status {
+            position: absolute; bottom: 20px; right: 20px;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(10px);
+            padding: 10px 18px; border-radius: 12px;
+            color: #ffcc88; font-family: monospace;
+            pointer-events: none; z-index: 100;
+            text-align: right;
+            font-size: 13px;
+        }
+        .instruction {
+            position: absolute; top: 20px; right: 20px;
+            background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
+            padding: 8px 15px; border-radius: 20px;
+            color: #ccc; font-size: 11px; font-family: monospace;
+            pointer-events: none;
+        }
+        @keyframes pulse {
+            0% { opacity: 0.5; transform: scale(1); }
+            100% { opacity: 1; transform: scale(1.05); }
+        }
+    </style>
+</head>
+<body>
+    <div id="hud">
+        ✈️ PREMIUM FLIGHT SIMULATOR | 🌍 INSIDE EARTH | 📍 <span id="location">USA (New York)</span><br>
+        🚀 SPEED: <span id="speed">0</span> km/h | 📊 ALT: <span id="altitude">0</span> m
+    </div>
+    <div id="controls">
+        🎮 <strong style="color:#ffaa44;">W/S</strong> = Throttle | <strong style="color:#ffaa44;">A/D</strong> = Yaw | <strong style="color:#ffaa44;">↑/↓</strong> = Pitch | 🖱️ Mouse = Look
+    </div>
+    <div id="status">
+        🎯 DESTINATION: <strong style="color:#ffaa44;">🇲🇲 MYANMAR</strong> (orange marker)
+    </div>
+    <div class="instruction">
+        🌏 Press <strong style="color:#ffaa44;">W</strong> to fly | Find the orange destination marker in Myanmar
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ========== SCENE SETUP - INSIDE EARTH ATMOSPHERE ==========
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.FogExp2(0x87CEEB, 0.0015);
+
+        const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // ========== PHOTOREALISTIC GROUND MAP (Enhanced) ==========
+        const canvas = document.createElement('canvas');
+        canvas.width = 4096;
+        canvas.height = 2048;
+        const ctx = canvas.getContext('2d');
+        
+        // Ocean with gradient
+        const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+        grad.addColorStop(0, '#1a5d8c');
+        grad.addColorStop(1, '#2a7dac');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        // Ocean waves
+        for (let i = 0; i < 15000; i++) {
+            ctx.fillStyle = `rgba(100, 170, 230, ${Math.random() * 0.25})`;
+            ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 6, 6);
+        }
+        
+        // === NORTH AMERICA (USA) ===
+        ctx.fillStyle = '#4cae4c';
+        ctx.beginPath();
+        ctx.ellipse(canvas.width * 0.25, canvas.height * 0.38, canvas.width * 0.18, canvas.height * 0.22, 0, 0, Math.PI*2);
+        ctx.fill();
+        
+        // USA detail
+        ctx.fillStyle = '#3a8c3a';
+        ctx.beginPath();
+        ctx.ellipse(canvas.width * 0.24, canvas.height * 0.37, canvas.width * 0.12, canvas.height * 0.15, 0, 0, Math.PI*2);
+        ctx.fill();
+        
+        // Mountains (Rockies)
+        ctx.fillStyle = '#c4ad7a';
+        for (let i = 0; i < 300; i++) {
+            const x = canvas.width * (0.22 + Math.random() * 0.08);
+            const y = canvas.height * (0.35 + Math.random() * 0.06);
+            ctx.fillRect(x, y, 4, 4);
+        }
+        
+        // === ASIA ===
+        ctx.fillStyle = '#5aac5a';
+        ctx.beginPath();
+        ctx.ellipse(canvas.width * 0.58, canvas.height * 0.45, canvas.width * 0.35, canvas.height * 0.3, 0, 0, Math.PI*2);
+        ctx.fill();
+        
+        // China detail
+        ctx.fillStyle = '#4c9c4c';
+        ctx.beginPath();
+        ctx.ellipse(canvas.width * 0.55, canvas.height * 0.43, canvas.width * 0.2, canvas.height * 0.18, 0, 0, Math.PI*2);
+        ctx.fill();
+        
+        // Himalayas
+        ctx.fillStyle = '#d4bd8a';
+        for (let i = 0; i < 800; i++) {
+            const x = canvas.width * (0.48 + Math.random() * 0.12);
+            const y = canvas.height * (0.44 + Math.random() * 0.1);
+            ctx.fillRect(x, y, 5, 5);
+        }
+        
+        // Forests (darker green)
+        ctx.fillStyle = '#3a8c3a';
+        for (let i = 0; i < 2000; i++) {
+            const x = canvas.width * (0.5 + Math.random() * 0.2);
+            const y = canvas.height * (0.4 + Math.random() * 0.15);
+            ctx.fillRect(x, y, 4, 4);
+        }
+        
+        // === MYANMAR (DESTINATION - vibrant orange) ===
+        ctx.fillStyle = '#e8853a';
+        ctx.beginPath();
+        ctx.ellipse(canvas.width * 0.48, canvas.height * 0.53, canvas.width * 0.09, canvas.height * 0.11, 0, 0, Math.PI*2);
+        ctx.fill();
+        
+        // Myanmar border glow
+        ctx.strokeStyle = '#ffaa66';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.ellipse(canvas.width * 0.48, canvas.height * 0.53, canvas.width * 0.088, canvas.height * 0.108, 0, 0, Math.PI*2);
+        ctx.stroke();
+        
+        // === INDIA ===
+        ctx.fillStyle = '#6ab04c';
+        ctx.beginPath();
+        ctx.ellipse(canvas.width * 0.44, canvas.height * 0.5, canvas.width * 0.12, canvas.height * 0.15, 0, 0, Math.PI*2);
+        ctx.fill();
+        
+        // === THAILAND ===
+        ctx.fillStyle = '#7ed957';
+        ctx.beginPath();
+        ctx.ellipse(canvas.width * 0.53, canvas.height * 0.59, canvas.width * 0.08, canvas.height * 0.1, 0, 0, Math.PI*2);
+        ctx.fill();
+        
+        // === JAPAN ===
+        ctx.fillStyle = '#4cae4c';
+        ctx.beginPath();
+        ctx.ellipse(canvas.width * 0.7, canvas.height * 0.38, canvas.width * 0.05, canvas.height * 0.08, 0, 0, Math.PI*2);
+        ctx.fill();
+        
+        // === EUROPE ===
+        ctx.fillStyle = '#6ac46c';
+        ctx.beginPath();
+        ctx.ellipse(canvas.width * 0.38, canvas.height * 0.35, canvas.width * 0.14, canvas.height * 0.12, 0, 0, Math.PI*2);
+        ctx.fill();
+        
+        // === COUNTRY LABELS ===
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${Math.floor(canvas.width * 0.022)}px Arial`;
+        ctx.shadowColor = 'black';
+        ctx.shadowBlur = 8;
+        
+        ctx.fillStyle = '#ffffaa';
+        ctx.fillText("🇺🇸 USA", canvas.width * 0.23, canvas.height * 0.36);
+        ctx.fillStyle = '#ffaa66';
+        ctx.fillText("🇲🇲 MYANMAR", canvas.width * 0.46, canvas.height * 0.52);
+        ctx.fillStyle = '#aaffaa';
+        ctx.fillText("🇮🇳 INDIA", canvas.width * 0.43, canvas.height * 0.49);
+        ctx.fillText("🇹🇭 THAILAND", canvas.width * 0.52, canvas.height * 0.58);
+        ctx.fillText("🇯🇵 JAPAN", canvas.width * 0.69, canvas.height * 0.37);
+        ctx.fillText("🇪🇺 EUROPE", canvas.width * 0.37, canvas.height * 0.34);
+        ctx.fillText("🇨🇳 CHINA", canvas.width * 0.58, canvas.height * 0.44);
+        
+        // City markers
+        ctx.fillStyle = '#ff6666';
+        ctx.beginPath();
+        ctx.arc(canvas.width * 0.24, canvas.height * 0.37, canvas.width * 0.007, 0, Math.PI*2);
+        ctx.fill();
+        ctx.font = `bold ${Math.floor(canvas.width * 0.013)}px Arial`;
+        ctx.fillText("New York", canvas.width * 0.23, canvas.height * 0.36);
+        
+        ctx.fillStyle = '#44ffaa';
+        ctx.beginPath();
+        ctx.arc(canvas.width * 0.48, canvas.height * 0.535, canvas.width * 0.009, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillText("Yangon", canvas.width * 0.47, canvas.height * 0.53);
+        
+        const groundTexture = new THREE.CanvasTexture(canvas);
+        groundTexture.wrapS = THREE.RepeatWrapping;
+        groundTexture.wrapT = THREE.RepeatWrapping;
+        groundTexture.repeat.set(2.8, 2.8);
+        
+        const groundPlane = new THREE.Mesh(
+            new THREE.PlaneGeometry(420, 420),
+            new THREE.MeshStandardMaterial({ map: groundTexture, roughness: 0.7, metalness: 0.05 })
+        );
+        groundPlane.rotation.x = -Math.PI / 2;
+        groundPlane.position.y = -2.5;
+        groundPlane.receiveShadow = true;
+        scene.add(groundPlane);
+        
+        // Grid helper for depth
+        const gridHelper = new THREE.GridHelper(400, 30, 0x88aaff, 0x4488aa);
+        gridHelper.position.y = -2.4;
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.12;
+        scene.add(gridHelper);
+        
+        // Trees
+        for (let i = 0; i < 2000; i++) {
+            const tree = new THREE.Mesh(
+                new THREE.ConeGeometry(0.15, 0.6, 5),
+                new THREE.MeshStandardMaterial({ color: 0x5aac5a })
+            );
+            tree.position.x = (Math.random() - 0.5) * 320;
+            tree.position.z = (Math.random() - 0.5) * 320;
+            tree.position.y = -2.25;
+            tree.castShadow = true;
+            if (Math.abs(tree.position.x) < 80 && Math.abs(tree.position.z) < 80) continue;
+            scene.add(tree);
+        }
+        
+        // ========== SKY AND CLOUDS ==========
+        const cloudGeo = new THREE.BufferGeometry();
+        const cloudCount = 3500;
+        const cloudPositions = new Float32Array(cloudCount * 3);
+        for (let i = 0; i < cloudCount; i++) {
+            cloudPositions[i*3] = (Math.random() - 0.5) * 340;
+            cloudPositions[i*3+1] = Math.random() * 20 + 4;
+            cloudPositions[i*3+2] = (Math.random() - 0.5) * 340;
+        }
+        cloudGeo.setAttribute('position', new THREE.BufferAttribute(cloudPositions, 3));
+        const clouds = new THREE.Points(cloudGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.6, transparent: true, opacity: 0.65 }));
+        scene.add(clouds);
+        
+        // ========== LIGHTING ==========
+        const ambientLight = new THREE.AmbientLight(0x606060, 0.7);
+        scene.add(ambientLight);
+        const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.5);
+        sunLight.position.set(20, 40, 10);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        scene.add(sunLight);
+        const fillLight = new THREE.PointLight(0x88aacc, 0.5);
+        fillLight.position.set(-8, 12, 6);
+        scene.add(fillLight);
+        
+        // ========== PREMIUM AIRLINER MODEL (Highly Detailed) ==========
+        const airplane = new THREE.Group();
+        
+        // Fuselage (sleek)
+        const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 2.4, 48), new THREE.MeshStandardMaterial({ color: 0xdd3333, metalness: 0.85, roughness: 0.18 }));
+        fuselage.rotation.z = Math.PI / 2;
+        fuselage.castShadow = true;
+        airplane.add(fuselage);
+        
+        // White stripe detail
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 2.2, 48), new THREE.MeshStandardMaterial({ color: 0xeeeeff, metalness: 0.7 }));
+        stripe.rotation.z = Math.PI / 2;
+        stripe.position.set(0, 0.12, 0);
+        stripe.castShadow = true;
+        airplane.add(stripe);
+        
+        // Cockpit (detailed)
+        const cockpitGlass = new THREE.Mesh(new THREE.SphereGeometry(0.48, 48, 48), new THREE.MeshStandardMaterial({ color: 0x88ccff, emissive: 0x2266aa, emissiveIntensity: 0.4, metalness: 0.9 }));
+        cockpitGlass.position.set(1.05, 0.1, 0);
+        cockpitGlass.castShadow = true;
+        airplane.add(cockpitGlass);
+        
+        // Cockpit frame
+        const cockpitFrame = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.03, 16, 48), new THREE.MeshStandardMaterial({ color: 0xccaa88, metalness: 0.7 }));
+        cockpitFrame.position.set(1.05, 0.1, 0);
+        cockpitFrame.rotation.y = Math.PI / 2;
+        airplane.add(cockpitFrame);
+        
+        // Main wings (swept)
+        const mainWing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.9), new THREE.MeshStandardMaterial({ color: 0xccccdd, metalness: 0.9 }));
+        mainWing.position.set(0, 0.08, -0.35);
+        mainWing.castShadow = true;
+        airplane.add(mainWing);
+        
+        // Wing details (flaps)
+        const flapL = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.05, 0.25), new THREE.MeshStandardMaterial({ color: 0xbbbbcc }));
+        flapL.position.set(-0.85, 0.02, -0.5);
+        flapL.castShadow = true;
+        airplane.add(flapL);
+        
+        const flapR = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.05, 0.25), new THREE.MeshStandardMaterial({ color: 0xbbbbcc }));
+        flapR.position.set(0.85, 0.02, -0.5);
+        flapR.castShadow = true;
+        airplane.add(flapR);
+        
+        // Winglets
+        const wingletL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.48, 0.28), new THREE.MeshStandardMaterial({ color: 0xccccdd }));
+        wingletL.position.set(-1.35, 0.28, -0.35);
+        wingletL.castShadow = true;
+        airplane.add(wingletL);
+        
+        const wingletR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.48, 0.28), new THREE.MeshStandardMaterial({ color: 0xccccdd }));
+        wingletR.position.set(1.35, 0.28, -0.35);
+        wingletR.castShadow = true;
+        airplane.add(wingletR);
+        
+        // Tail fin (vertical stabilizer)
+        const tailFin = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.95, 12), new THREE.MeshStandardMaterial({ color: 0xcc5555 }));
+        tailFin.position.set(-0.95, 0.48, 0);
+        tailFin.castShadow = true;
+        airplane.add(tailFin);
+        
+        // Tail horizontal stabilizers
+        const tailHorL = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.08, 0.5), new THREE.MeshStandardMaterial({ color: 0xccccdd }));
+        tailHorL.position.set(-0.95, 0.12, -0.5);
+        tailHorL.castShadow = true;
+        airplane.add(tailHorL);
+        
+        const tailHorR = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.08, 0.5), new THREE.MeshStandardMaterial({ color: 0xccccdd }));
+        tailHorR.position.set(-0.95, 0.12, 0.5);
+        tailHorR.castShadow = true;
+        airplane.add(tailHorR);
+        
+        // Engines (turbofans)
+        const engineGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.85, 24);
+        const engineMat = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.85, roughness: 0.3 });
+        
+        const engineL = new THREE.Mesh(engineGeo, engineMat);
+        engineL.position.set(-1.0, -0.15, -0.35);
+        engineL.rotation.z = Math.PI / 2;
+        engineL.castShadow = true;
+        airplane.add(engineL);
+        
+        const engineR = new THREE.Mesh(engineGeo, engineMat);
+        engineR.position.set(1.0, -0.15, -0.35);
+        engineR.rotation.z = Math.PI / 2;
+        engineR.castShadow = true;
+        airplane.add(engineR);
+        
+        // Engine fan blades
+        const fanMat = new THREE.MeshStandardMaterial({ color: 0xccaa77, metalness: 0.7 });
+        const fanL = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 16), fanMat);
+        fanL.position.set(-1.45, -0.15, -0.35);
+        fanL.rotation.z = Math.PI / 2;
+        airplane.add(fanL);
+        
+        const fanR = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 16), fanMat);
+        fanR.position.set(1.45, -0.15, -0.35);
+        fanR.rotation.z = Math.PI / 2;
+        airplane.add(fanR);
+        
+        // Windows (passenger windows along fuselage)
+        for (let x = -0.8; x <= 0.8; x += 0.32) {
+            const windowGeo = new THREE.SphereGeometry(0.09, 24, 24);
+            const windowMat = new THREE.MeshStandardMaterial({ color: 0xaaddff, emissive: 0x4488aa });
+            const windowLeft = new THREE.Mesh(windowGeo, windowMat);
+            windowLeft.position.set(x, 0.2, 0.68);
+            airplane.add(windowLeft);
+            
+            const windowRight = new THREE.Mesh(windowGeo, windowMat);
+            windowRight.position.set(x, 0.2, -0.68);
+            airplane.add(windowRight);
+        }
+        
+        // Navigation lights
+        const leftNav = new THREE.PointLight(0xff3300, 1.0);
+        leftNav.position.set(-1.4, 0.08, -0.35);
+        airplane.add(leftNav);
+        const rightNav = new THREE.PointLight(0x33ff33, 1.0);
+        rightNav.position.set(1.4, 0.08, -0.35);
+        airplane.add(rightNav);
+        
+        // Beacon light (top)
+        const beacon = new THREE.PointLight(0xff0000, 0.9);
+        beacon.position.set(-0.95, 0.7, 0);
+        airplane.add(beacon);
+        
+        // Strobe lights on wingtips
+        const strobeL = new THREE.PointLight(0xffffff, 0.8);
+        strobeL.position.set(-1.38, 0.15, -0.35);
+        airplane.add(strobeL);
+        const strobeR = new THREE.PointLight(0xffffff, 0.8);
+        strobeR.position.set(1.38, 0.15, -0.35);
+        airplane.add(strobeR);
+        
+        // Propeller (spinning visual)
+        const propellerGroup = new THREE.Group();
+        const propBlade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.7, 0.1), new THREE.MeshStandardMaterial({ color: 0xccaa77, metalness: 0.65 }));
+        const blade1 = propBlade.clone();
+        blade1.position.set(0, 0.38, 0);
+        const blade2 = propBlade.clone();
+        blade2.position.set(0, -0.38, 0);
+        propellerGroup.add(blade1, blade2);
+        propellerGroup.position.set(1.25, 0.08, 0);
+        airplane.add(propellerGroup);
+        
+        scene.add(airplane);
+        
+        // ========== DESTINATION MARKER (MYANMAR) ==========
+        const destPos = new THREE.Vector3(-28, 0, 48);
+        
+        const destMarker = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 1.6, 8), new THREE.MeshStandardMaterial({ color: 0xff8844, emissive: 0xff4422, emissiveIntensity: 1.0 }));
+        destMarker.position.set(destPos.x, -2.0, destPos.z);
+        destMarker.castShadow = true;
+        scene.add(destMarker);
+        
+        const destRing = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.12, 16, 32), new THREE.MeshStandardMaterial({ color: 0xffaa55, emissive: 0xff8844 }));
+        destRing.position.set(destPos.x, -1.3, destPos.z);
+        destRing.rotation.x = Math.PI / 2;
+        scene.add(destRing);
+        
+        const landingRing = new THREE.Mesh(new THREE.RingGeometry(2.2, 3.8, 32), new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0xff6622, side: THREE.DoubleSide, transparent: true }));
+        landingRing.position.set(destPos.x, -1.8, destPos.z);
+        landingRing.rotation.x = -Math.PI / 2;
+        scene.add(landingRing);
+        
+        // ========== START POSITION (USA) ==========
+        airplane.position.set(50, 1.6, -38);
+        
+        // ========== FLIGHT CONTROLS ==========
+        let forwardSpeed = 0;
+        let pitchAngle = 0;
+        let rollAngle = 0;
+        let yawAngle = 0;
+        let destinationReached = false;
+        
+        const keys = { 
+            w: false, s: false, 
+            ArrowUp: false, ArrowDown: false, 
+            ArrowLeft: false, ArrowRight: false,
+            a: false, d: false
+        };
+        
+        window.addEventListener('keydown', (e) => {
+            const key = e.key;
+            const keyLower = e.key.toLowerCase();
+            if (key === 'W' || keyLower === 'w') keys.w = true;
+            if (key === 'S' || keyLower === 's') keys.s = true;
+            if (key === 'A' || keyLower === 'a') keys.a = true;
+            if (key === 'D' || keyLower === 'd') keys.d = true;
+            if (key === 'ArrowUp') keys.ArrowUp = true;
+            if (key === 'ArrowDown') keys.ArrowDown = true;
+            if (key === 'ArrowLeft') keys.ArrowLeft = true;
+            if (key === 'ArrowRight') keys.ArrowRight = true;
+            if (['w','s','a','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(keyLower) || 
+                ['W','S','A','D'].includes(key)) {
+                e.preventDefault();
+            }
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            const key = e.key;
+            const keyLower = e.key.toLowerCase();
+            if (key === 'W' || keyLower === 'w') keys.w = false;
+            if (key === 'S' || keyLower === 's') keys.s = false;
+            if (key === 'A' || keyLower === 'a') keys.a = false;
+            if (key === 'D' || keyLower === 'd') keys.d = false;
+            if (key === 'ArrowUp') keys.ArrowUp = false;
+            if (key === 'ArrowDown') keys.ArrowDown = false;
+            if (key === 'ArrowLeft') keys.ArrowLeft = false;
+            if (key === 'ArrowRight') keys.ArrowRight = false;
+        });
+        
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.target.copy(airplane.position);
+        camera.position.set(6, 4.5, 16);
+        controls.update();
+        
+        let lastTime = performance.now();
+        let propSpin = 0;
+        let ringPulse = 0;
+        let beaconPulse = 0;
+        let strobePulse = 0;
+        
+        function getRegion(x, z) {
+            if (x > 30 && z < -20) return "🇺🇸 USA (New York)";
+            if (x < -10 && x > -40 && z > 30 && z < 55) return "🇲🇲 MYANMAR (DESTINATION!)";
+            if (x < -10 && z > 20) return "🇹🇭 THAILAND / LAOS";
+            if (x < 0 && x > -30 && z < 25 && z > -5) return "🇮🇳 INDIA";
+            if (x > 20 && x < 40 && z < -10 && z > -30) return "🇺🇸 USA";
+            if (x > 10 && z < 10 && z > -10) return "🌊 ATLANTIC OCEAN";
+            if (x < -20 && z < 20 && z > -10) return "🇦🇪 MIDDLE EAST";
+            if (x > -10 && x < 20 && z > 20) return "🇨🇳 ASIA MAINLAND";
+            return "✈️ EN ROUTE TO MYANMAR";
+        }
+        
+        function animate() {
+            const now = performance.now();
+            let delta = Math.min(0.033, (now - lastTime) / 1000);
+            if (delta <= 0) delta = 0.016;
+            lastTime = now;
+            
+            if (!destinationReached) {
+                // Throttle
+                if (keys.w) {
+                    forwardSpeed += 8 * delta;
+                    forwardSpeed = Math.min(forwardSpeed, 26);
+                }
+                if (keys.s) {
+                    forwardSpeed -= 7 * delta;
+                    forwardSpeed = Math.max(forwardSpeed, -2);
+                }
+                forwardSpeed *= 0.99;
+                
+                // Pitch
+                if (keys.ArrowUp) pitchAngle += 1.6 * delta;
+                if (keys.ArrowDown) pitchAngle -= 1.6 * delta;
+                pitchAngle *= 0.95;
+                pitchAngle = Math.min(0.72, Math.max(-0.62, pitchAngle));
+                
+                // Yaw
+                if (keys.a) yawAngle += 2.2 * delta;
+                if (keys.d) yawAngle -= 2.2 * delta;
+                
+                // Roll
+                if (keys.ArrowLeft) rollAngle += 2.2 * delta;
+                if (keys.ArrowRight) rollAngle -= 2.2 * delta;
+                rollAngle *= 0.94;
+                rollAngle = Math.min(0.78, Math.max(-0.78, rollAngle));
+                
+                airplane.rotation.x = pitchAngle;
+                airplane.rotation.z = rollAngle;
+                airplane.rotation.y = yawAngle;
+                
+                const forwardDir = new THREE.Vector3(0, 0, -1).applyQuaternion(airplane.quaternion);
+                forwardDir.normalize();
+                
+                let newX = airplane.position.x + forwardDir.x * forwardSpeed * delta;
+                let newZ = airplane.position.z + forwardDir.z * forwardSpeed * delta;
+                
+                newX = Math.min(140, Math.max(-140, newX));
+                newZ = Math.min(120, Math.max(-120, newZ));
+                
+                const speed = Math.abs(forwardSpeed);
+                let targetY = 1.6 + Math.min(3.2, speed * 0.13);
+                targetY += -pitchAngle * speed * 0.32;
+                targetY = Math.min(5.5, Math.max(0.65, targetY));
+                
+                const distToDest = Math.sqrt(Math.pow(newX - destPos.x, 2) + Math.pow(newZ - destPos.z, 2));
+                if (distToDest < 22 && speed > 0) {
+                    targetY = 1.6 - (1.6 - 0.45) * (1 - distToDest / 22);
+                }
+                
+                airplane.position.set(newX, targetY, newZ);
+                
+                const speedKmh = Math.floor(speed * 50);
+                const altitudeM = Math.floor((targetY - 0.6) * 85);
+                document.getElementById('speed').innerHTML = speedKmh;
+                document.getElementById('altitude').innerHTML = Math.max(0, altitudeM);
+                
+                const region = getRegion(newX, newZ);
+                document.getElementById('location').innerHTML = region;
+                
+                if (distToDest < 7.5 && speed > 0.5 && !destinationReached) {
+                    destinationReached = true;
+                    document.getElementById('location').innerHTML = "🇲🇲 MYANMAR - LANDED! 🎉";
+                    landingRing.material.emissiveIntensity = 2.5;
+                    
+                    for (let i = 0; i < 250; i++) {
+                        const particle = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0xff6600 }));
+                        particle.position.copy(airplane.position.clone().add(new THREE.Vector3((Math.random()-0.5)*4, Math.random()*3, (Math.random()-0.5)*4)));
+                        scene.add(particle);
+                        setTimeout(() => scene.remove(particle), 1600);
+                    }
+                    
+                    const msg = document.createElement('div');
+                    msg.textContent = '🎉 SUCCESS! YOU FLEW FROM USA TO MYANMAR! 🎉';
+                    msg.style.position = 'absolute';
+                    msg.style.bottom = '50%';
+                    msg.style.left = '50%';
+                    msg.style.transform = 'translate(-50%, -50%)';
+                    msg.style.background = 'rgba(0,0,0,0.92)';
+                    msg.style.color = '#44ffaa';
+                    msg.style.padding = '22px 45px';
+                    msg.style.borderRadius = '35px';
+                    msg.style.fontSize = '24px';
+                    msg.style.fontWeight = 'bold';
+                    msg.style.fontFamily = 'monospace';
+                    msg.style.zIndex = '200';
+                    msg.style.border = '3px solid #44ffaa';
+                    msg.style.whiteSpace = 'nowrap';
+                    document.body.appendChild(msg);
+                    setTimeout(() => msg.remove(), 5500);
+                }
+                
+                controls.target.lerp(airplane.position, 0.13);
+            }
+            
+            // Propeller spin
+            let spinSpeed = 16 + Math.abs(forwardSpeed) * 3.2;
+            propSpin += delta * spinSpeed;
+            propellerGroup.rotation.x = propSpin;
+            
+            // Blinking navigation lights
+            const blink = Math.sin(Date.now() * 0.028) > 0 ? 1.1 : 0.3;
+            leftNav.intensity = blink;
+            rightNav.intensity = blink;
+            
+            // Strobe lights
+            strobePulse += 0.05;
+            const strobeIntensity = Math.sin(strobePulse * 12) > 0.8 ? 1.2 : 0.1;
+            strobeL.intensity = strobeIntensity;
+            strobeR.intensity = strobeIntensity;
+            
+            // Beacon pulse
+            beaconPulse += 0.05;
+            beacon.intensity = 0.5 + Math.sin(beaconPulse * 8) * 0.5;
+            
+            // Pulsing destination
+            ringPulse += 0.04;
+            landingRing.material.emissiveIntensity = 0.8 + Math.sin(ringPulse * 3.5) * 0.7;
+            destRing.material.emissiveIntensity = 0.7 + Math.sin(ringPulse * 4) * 0.6;
+            
+            clouds.rotation.y += 0.0007;
+            
+            controls.update();
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+        
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        console.log("✅ ULTIMATE FLIGHT SIMULATOR READY! Press W to fly from USA to Myanmar. Premium airliner with photorealistic map!");
+    </script>
+</body>
+</html>

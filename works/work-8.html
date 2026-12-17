@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>🌍 地球日：生态救援队 | 高级环保游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            min-height: 100vh;
+            background: radial-gradient(circle at 20% 30%, #0a2f1f, #051a0e);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Poppins', 'Segoe UI', 'Fredoka One', system-ui, -apple-system, sans-serif;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        /* 游戏主容器 */
+        .game-wrapper {
+            background: rgba(30, 50, 25, 0.6);
+            border-radius: 80px;
+            padding: 18px 24px 24px 24px;
+            backdrop-filter: blur(4px);
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255,255,200,0.3);
+            transition: all 0.2s;
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 48px;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.4), inset 0 0 0 3px rgba(255,245,170,0.5);
+            cursor: pointer;
+            background: #b6dfb0;
+            transition: filter 0.2s;
+        }
+
+        /* 高级面板 */
+        .dashboard {
+            margin-top: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            background: #1f3b2cbb;
+            backdrop-filter: blur(12px);
+            padding: 12px 28px;
+            border-radius: 60px;
+            border: 1px solid #d4e6b0;
+            box-shadow: 0 8px 18px rgba(0,0,0,0.3);
+        }
+
+        .stat-card {
+            background: #0e2a1d;
+            padding: 6px 18px;
+            border-radius: 50px;
+            display: flex;
+            align-items: baseline;
+            gap: 12px;
+            font-weight: bold;
+            color: #faf0b5;
+            font-size: 1.2rem;
+            letter-spacing: 1px;
+            box-shadow: inset 0 1px 3px #7ba55c, 0 5px 8px rgba(0,0,0,0.2);
+        }
+
+        .stat-card span:first-child {
+            font-size: 1.4rem;
+        }
+
+        .stat-value {
+            background: #f5bc3c;
+            color: #1e3a1a;
+            padding: 0 16px;
+            border-radius: 40px;
+            font-size: 1.8rem;
+            font-weight: 800;
+            line-height: 1.3;
+            min-width: 70px;
+            text-align: center;
+            font-family: monospace;
+        }
+
+        .combo-badge {
+            background: #ffb347;
+            color: #2c2b1f;
+            padding: 6px 18px;
+            border-radius: 60px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1.1rem;
+            box-shadow: 0 0 8px #ffdd77;
+        }
+
+        .reset-btn-adv {
+            background: linear-gradient(135deg, #f9d56e, #f8b42c);
+            border: none;
+            font-size: 1.2rem;
+            font-weight: bold;
+            padding: 8px 26px;
+            border-radius: 40px;
+            color: #1c441c;
+            cursor: pointer;
+            transition: 0.1s linear;
+            font-family: inherit;
+            box-shadow: 0 5px 0 #aa6f1a;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .reset-btn-adv:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #aa6f1a;
+        }
+
+        .message-panel {
+            background: #ebf5d6;
+            padding: 6px 20px;
+            border-radius: 40px;
+            font-size: 1rem;
+            font-weight: bold;
+            color: #1d4d1d;
+            flex: 2;
+            min-width: 170px;
+            text-align: center;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 0.3px;
+            backdrop-filter: blur(4px);
+            box-shadow: inset 0 0 0 2px #ffffc2, 0 2px 6px black;
+        }
+
+        @media (max-width: 780px) {
+            .dashboard { padding: 8px 18px; gap: 8px; }
+            .stat-card { padding: 3px 12px; font-size: 0.9rem; }
+            .stat-value { font-size: 1.3rem; min-width: 50px; padding: 0 8px; }
+            .reset-btn-adv { font-size: 0.9rem; padding: 5px 18px; }
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 15px;
+            color: #ccf5bf;
+            font-weight: 500;
+            text-shadow: 2px 2px 0 #154f1a;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+<div>
+    <div class="game-wrapper">
+        <canvas id="gameCanvas" width="1000" height="600"></canvas>
+        <div class="dashboard">
+            <div class="stat-card">🌱 生态积分 <span class="stat-value" id="scoreValue">0</span></div>
+            <div class="stat-card">🌞 地球日 <span class="stat-value" id="dayValue">1</span></div>
+            <div class="stat-card">🏆 守护纪录 <span class="stat-value" id="bestScore">0</span></div>
+            <div class="combo-badge">✨ 连击 <span id="comboCount">0</span> ✨</div>
+            <button class="reset-btn-adv" id="resetGameBtn">🌿 重启地球 🌿</button>
+            <div class="message-panel" id="gameMsg">💚 点击可回收物 + 自然垃圾 → 净化地球！避开有毒废物！</div>
+        </div>
+        <footer>🌎 高级地球日行动 | 连击加成 + 动态难度 | 保护生物多样性 🌎</footer>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ---------- 高级配置 ----------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let width = 1000, height = 600;
+        canvas.width = width;
+        canvas.height = height;
+
+        // ---------- 游戏核心变量 ----------
+        let score = 0;
+        let day = 1;
+        let bestScore = localStorage.getItem('earthDayMaster') ? parseInt(localStorage.getItem('earthDayMaster')) : 0;
+        let combo = 0;            // 连击计数器
+        let maxCombo = 0;
+        let gameActive = true;
+        let message = "🌿 点击物品，保护生态！";
+        let messageTimer = 0;
+
+        // 动态难度系数 (影响生成频率和坏物品比例)
+        let difficultyMod = 1.0;
+
+        // 物品数组
+        let items = [];
+        
+        // 华丽特效池 (粒子+漂浮)
+        let particles = [];
+        let floatingTexts = [];
+
+        // 高级物品定义 (更丰富的视觉/点数)
+        const GOOD_SET = [
+            { name: "📰 报纸", points: 12, color1: "#e7cda8", color2: "#d6b575", emoji: "📰", category: "recycle", glow: "#ffe5b4" },
+            { name: "🥤 塑料瓶", points: 10, color1: "#9fc5e8", color2: "#6fa8dc", emoji: "🧴", category: "recycle", glow: "#c9e9ff" },
+            { name: "🥫 铝罐", points: 13, color1: "#d9d2b0", color2: "#bfaa7a", emoji: "🥫", category: "recycle", glow: "#fdf4ce" },
+            { name: "🍂 落叶堆肥", points: 15, color1: "#7cb342", color2: "#558b2f", emoji: "🍃", category: "compost", glow: "#c5e99b" },
+            { name: "🔋 电池回收", points: 18, color1: "#bc9a6c", color2: "#9b7a54", emoji: "🔋", category: "hazard_ok", glow: "#ffe0a3" },
+            { name: "💡 LED灯泡", points: 20, color1: "#f9e0a0", color2: "#f5cb5c", emoji: "💡", category: "recycle", glow: "#fff2bf" }
+        ];
+
+        const BAD_SET = [
+            { name: "☣️ 剧毒桶", points: -30, color1: "#9e2d2f", color2: "#691c1e", emoji: "🧪", category: "toxic", glow: "#a1443a" },
+            { name: "🛢️ 原油泄漏", points: -22, color1: "#3b2c24", color2: "#211913", emoji: "⛽", category: "toxic", glow: "#584232" },
+            { name: "🚬 烟蒂污染", points: -8, color1: "#aca08a", color2: "#7f6e58", emoji: "🚬", category: "toxic", glow: "#b7a57a" },
+            { name: "🧨 电子垃圾", points: -18, color1: "#607d8b", color2: "#455a64", emoji: "💻", category: "toxic", glow: "#5d6e7a" }
+        ];
+
+        // 随机物品 (根据难度调整坏物比例: 基础30%坏物, 随着天数增加坏物略增, 但玩家水平高也能应对)
+        function getRandomItem() {
+            let badChance = 0.28 + (Math.min(day, 20) * 0.008); // 最大约44%坏物
+            if (badChance > 0.48) badChance = 0.48;
+            const isGood = Math.random() > badChance;
+            if (isGood) {
+                const template = GOOD_SET[Math.floor(Math.random() * GOOD_SET.length)];
+                return { ...template };
+            } else {
+                const template = BAD_SET[Math.floor(Math.random() * BAD_SET.length)];
+                return { ...template };
+            }
+        }
+
+        // 生成物品 (附带微小偏移动画)
+        function spawnItem(avoidOverlap = true) {
+            const radius = 32;
+            let attempts = 0;
+            let newX, newY, overlap = true;
+            while (overlap && attempts < 25) {
+                newX = Math.random() * (width - 2 * radius) + radius;
+                newY = Math.random() * (height - 2 * radius) + radius;
+                overlap = false;
+                if (avoidOverlap) {
+                    for (let it of items) {
+                        const dx = it.x - newX;
+                        const dy = it.y - newY;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist < (radius + it.radius) * 0.9) {
+                            overlap = true;
+                            break;
+                        }
+                    }
+                }
+                attempts++;
+            }
+            items.push({
+                id: crypto.randomUUID ? crypto.randomUUID() : Math.random() + Date.now(),
+                type: getRandomItem(),
+                x: newX,
+                y: newY,
+                radius: radius,
+                pulse: 0,
+                scale: 1,
+                rotation: Math.random() * Math.PI * 2
+            });
+        }
+
+        // 根据天数重置场景 (动态增加物品数量)
+        function repopulateForDay(currentDay) {
+            items = [];
+            let baseCount = Math.min(15, 7 + Math.floor(currentDay / 1.8));
+            baseCount = Math.max(6, baseCount);
+            for (let i = 0; i < baseCount; i++) {
+                spawnItem(true);
+            }
+            // 难度上升，生成稍微紧凑，但依然可玩
+        }
+
+        // 高级粒子特效 (收集时)
+        function addBurstEffect(x, y, color, amount = 12) {
+            for (let i = 0; i < amount; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 3 + 1.5;
+                const vx = Math.cos(angle) * speed;
+                const vy = Math.sin(angle) * speed;
+                particles.push({
+                    x: x, y: y, vx: vx, vy: vy,
+                    life: 35 + Math.random() * 20,
+                    size: Math.random() * 5 + 2,
+                    color: color,
+                    alpha: 1
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, isPositive) {
+            floatingTexts.push({
+                x: x, y: y, text: text, life: 55,
+                vy: -2.2, vx: (Math.random() - 0.5) * 0.8,
+                isPositive: isPositive,
+                alpha: 1
+            });
+        }
+
+        // 处理收集逻辑 (连击, 分数, 特效)
+        function handleCollect(clickX, clickY) {
+            if (!gameActive) return false;
+            let closestDist = 55;
+            let targetIndex = -1;
+
+            for (let i = 0; i < items.length; i++) {
+                const it = items[i];
+                const dist = Math.hypot(it.x - clickX, it.y - clickY);
+                if (dist < closestDist) {
+                    closestDist = dist;
+                    targetIndex = i;
+                }
+            }
+            if (targetIndex === -1) {
+                // 点击未命中 重置连击
+                if (combo > 0) {
+                    setMessage(`💔 连击中断... 继续保护地球！`, false);
+                    combo = 0;
+                    updateUI();
+                } else {
+                    setMessage(`🍃 没点中，再试试点击垃圾或资源~`, false);
+                }
+                return false;
+            }
+
+            const target = items[targetIndex];
+            const itemType = target.type;
+            let basePoints = itemType.points;
+            let isGood = basePoints > 0;
+            
+            // 连击系统: 正连击加成 (仅当收集到好物品增加连击，坏物品重置连击且惩罚)
+            if (isGood) {
+                combo++;
+                if (combo > maxCombo) maxCombo = combo;
+                let comboBonus = Math.min(combo * 1.2, 28);  // 最大加成28分
+                let finalGain = basePoints + Math.floor(comboBonus);
+                score += finalGain;
+                addFloatingText(target.x, target.y - 15, `+${finalGain} 🌟`, true);
+                addBurstEffect(target.x, target.y, "#c7f0a8", 14);
+                setMessage(`🎉 +${finalGain} 生态积分！ 连击x${combo} ${itemType.emoji} 回收成功！`, false);
+            } else {
+                // 有毒物品：重置连击，减少分数
+                if (combo >= 3) {
+                    setMessage(`💀 毒素破坏了连击！ 连击重置，损失${Math.abs(basePoints)}分`, true);
+                } else {
+                    setMessage(`⚠️ 危险废物！ -${Math.abs(basePoints)} 分，避开有毒物！`, true);
+                }
+                combo = 0;
+                score += basePoints;  // basePoints是负数
+                if (score < 0) score = 0;
+                addFloatingText(target.x, target.y - 15, `${basePoints} 💢`, false);
+                addBurstEffect(target.x, target.y, "#d95b5b", 18);
+            }
+
+            // 确保分数不为负
+            if (score < 0) score = 0;
+            updateUI();
+
+            // 移除物品 + 特殊掉落感
+            items.splice(targetIndex, 1);
+            
+            // 检查是否触发新的一天 (物品数量 <= 1)
+            if (items.length <= 1 && !pendingDayTransition) {
+                advanceToNextDay();
+            } else {
+                // 动态生成新物品保持场上数量不低于4~6个（让游戏流畅）
+                const desiredMin = Math.min(9, 5 + Math.floor(day / 3));
+                if (items.length < desiredMin && !pendingDayTransition) {
+                    for (let i = 0; i < 2; i++) spawnItem(true);
+                }
+            }
+            // 额外更新UI
+            updateUI();
+            return true;
+        }
+
+        let pendingDayTransition = false;
+
+        function advanceToNextDay() {
+            if (pendingDayTransition) return;
+            pendingDayTransition = true;
+            day++;
+            // 地球日奖励：连击保留额外加成 + 基础奖励
+            let dayBonus = 35 + Math.floor(day * 1.5) + (maxCombo * 2);
+            score += dayBonus;
+            setMessage(`✨✨ 地球日升级！ DAY ${day} ✨✨ +${dayBonus} 生态守护奖励！ 连击上限 ${maxCombo}`, false);
+            // 华丽全场特效
+            for(let i=0;i<30;i++) {
+                particles.push({
+                    x: width/2 + (Math.random() -0.5)*200, y: height/2 + (Math.random()-0.5)*150,
+                    vx: (Math.random()-0.5)*3, vy: (Math.random()-0.5)*3 - 1,
+                    life: 45, size: Math.random()*6+2, color: "#f9f0a0", alpha:1
+                });
+            }
+            repopulateForDay(day);
+            pendingDayTransition = false;
+            if (score > bestScore) {
+                bestScore = score;
+                localStorage.setItem('earthDayMaster', bestScore);
+                setMessage(`🏆 新的地球守护纪录！🏆 你是生态英雄！`, false);
+                updateUI();
+            }
+            updateUI();
+        }
+
+        // 重置游戏完整状态
+        function resetGame() {
+            score = 0;
+            day = 1;
+            combo = 0;
+            maxCombo = 0;
+            gameActive = true;
+            particles = [];
+            floatingTexts = [];
+            repopulateForDay(1);
+            setMessage("🌍 重启地球！ 收集绿色资源，避免有毒物，创造永续未来", false);
+            updateUI();
+            if (score > bestScore) { /* nothing */ }
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('scoreValue').innerText = Math.floor(score);
+            document.getElementById('dayValue').innerText = day;
+            document.getElementById('bestScore').innerText = bestScore;
+            document.getElementById('comboCount').innerText = combo;
+        }
+
+        function setMessage(msg, isError) {
+            message = msg;
+            messageTimer = 140;
+            const msgDiv = document.getElementById('gameMsg');
+            if (msgDiv) msgDiv.style.background = isError ? "#ffd2b5" : "#e5ffcc";
+            setTimeout(() => {
+                if(document.getElementById('gameMsg')) document.getElementById('gameMsg').style.background = "#ebf5d6";
+            }, 400);
+        }
+
+        // ---------- 华丽绘制模块 ----------
+        function drawBackground() {
+            const gradSky = ctx.createLinearGradient(0, 0, 0, height);
+            gradSky.addColorStop(0, "#cae3c2");
+            gradSky.addColorStop(0.5, "#9fcb8f");
+            gradSky.addColorStop(1, "#6f9e5c");
+            ctx.fillStyle = gradSky;
+            ctx.fillRect(0, 0, width, height);
+            // 草地细节
+            ctx.fillStyle = "#7cb342";
+            for (let i = 0; i < 70; i++) {
+                ctx.beginPath();
+                ctx.ellipse((i * 131) % width, height - 28 + Math.sin(i) * 6, 38, 12, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.fillStyle = "#5b8c3e";
+            for (let i = 0; i < 40; i++) {
+                ctx.beginPath();
+                ctx.ellipse((i * 211) % width, height - 14, 28, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            // 花朵 + 小生物
+            for (let f = 0; f < 70; f++) {
+                ctx.fillStyle = `hsl(${45 + f * 12}, 75%, 68%)`;
+                ctx.beginPath();
+                ctx.arc((f * 83) % width, height - 22 + Math.sin(f) * 5, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawItems() {
+            for (let item of items) {
+                const type = item.type;
+                const rad = item.radius * (item.scale || 1);
+                const x = item.x;
+                const y = item.y;
+                ctx.save();
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = type.glow || "#cce6b0";
+                // 径向渐变
+                const grad = ctx.createRadialGradient(x - 6, y - 6, 5, x, y, rad);
+                grad.addColorStop(0, type.color1);
+                grad.addColorStop(1, type.color2);
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(x, y, rad - 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = "#fff4cf";
+                ctx.font = `${Math.floor(rad * 1.1)}px "Segoe UI Emoji", "Apple Color Emoji"`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(type.emoji, x, y - 3);
+                // 特殊标记
+                ctx.font = "bold 15px monospace";
+                if (type.category === "toxic") {
+                    ctx.fillStyle = "#ff5e4a";
+                    ctx.fillText("⚠️", x + 12, y - 12);
+                } else {
+                    ctx.fillStyle = "#3d9c3a";
+                    ctx.fillText("♻️", x + 12, y - 12);
+                }
+                // 呼吸光晕
+                ctx.restore();
+                ctx.beginPath();
+                ctx.arc(x, y, rad - 4, 0, Math.PI * 2);
+                ctx.strokeStyle = "#f9f2b0";
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+            }
+        }
+
+        function drawParticles() {
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+                p.alpha = p.life / 40;
+                ctx.globalAlpha = p.alpha * 0.8;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                    i--;
+                }
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function drawFloatingTexts() {
+            for (let i = 0; i < floatingTexts.length; i++) {
+                const t = floatingTexts[i];
+                t.x += t.vx;
+                t.y += t.vy;
+                t.vy += 0.08;
+                t.life--;
+                t.alpha = t.life / 50;
+                ctx.font = `bold ${22 + (t.isPositive ? 2 : 0)}px "Segoe UI"`;
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = t.isPositive ? "#257525" : "#b13b2d";
+                ctx.globalAlpha = t.alpha;
+                ctx.fillText(t.text, t.x - 20, t.y - 20);
+                if (t.life <= 0) {
+                    floatingTexts.splice(i, 1);
+                    i--;
+                }
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function drawUIandMessage() {
+            if (messageTimer > 0) {
+                messageTimer--;
+                ctx.font = "bold 19px 'Segoe UI'";
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = "#fcf9e1";
+                ctx.shadowColor = "#3c6e2f";
+                ctx.shadowBlur = 6;
+                ctx.fillRect(18, height - 68, Math.min(450, ctx.measureText(message).width + 48), 44);
+                ctx.fillStyle = "#1c4d1a";
+                ctx.font = "bold 16px 'Segoe UI'";
+                ctx.shadowBlur = 0;
+                ctx.fillText(message, 32, height - 40);
+            }
+            ctx.font = "italic 13px monospace";
+            ctx.fillStyle = "#fefbd0";
+            ctx.shadowBlur = 0;
+            ctx.fillText("🌱 每件回收物都让地球更美好 | 连击加成", width - 240, height - 18);
+            // 地球日标记
+            ctx.font = "38px 'Segoe UI Emoji'";
+            ctx.fillStyle = "#fffbc2";
+            ctx.fillText("🌎", width - 70, 58);
+            ctx.font = "bold 12px Poppins";
+            ctx.fillStyle = "#335d1a";
+            ctx.fillText("EARTH DAY", width - 115, 80);
+        }
+
+        // 动画循环
+        function animate() {
+            if (!gameActive) return;
+            drawBackground();
+            drawItems();
+            drawParticles();
+            drawFloatingTexts();
+            drawUIandMessage();
+            requestAnimationFrame(animate);
+        }
+
+        // 交互事件
+        function getCanvasCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            let clientX, clientY;
+            if (e.touches) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+                e.preventDefault();
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+            let canvasX = (clientX - rect.left) * scaleX;
+            let canvasY = (clientY - rect.top) * scaleY;
+            canvasX = Math.min(Math.max(0, canvasX), width);
+            canvasY = Math.min(Math.max(0, canvasY), height);
+            return { x: canvasX, y: canvasY };
+        }
+
+        function onGameInteraction(e) {
+            if (!gameActive) return;
+            e.preventDefault();
+            const { x, y } = getCanvasCoords(e);
+            handleCollect(x, y);
+            updateUI();
+        }
+
+        canvas.addEventListener('mousedown', onGameInteraction);
+        canvas.addEventListener('touchstart', onGameInteraction, { passive: false });
+        document.getElementById('resetGameBtn').addEventListener('click', () => {
+            resetGame();
+            updateUI();
+        });
+
+        function init() {
+            bestScore = localStorage.getItem('earthDayMaster') ? parseInt(localStorage.getItem('earthDayMaster')) : 0;
+            document.getElementById('bestScore').innerText = bestScore;
+            repopulateForDay(1);
+            score = 0;
+            day = 1;
+            combo = 0;
+            gameActive = true;
+            updateUI();
+            animate();
+        }
+        init();
+    })();
+</script>
+</body>
+</html>

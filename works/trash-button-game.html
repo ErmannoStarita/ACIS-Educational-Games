@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trash Button Game</title>
+    <style>
+        body {
+            background: #2d5a3a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: Arial, sans-serif;
+        }
+        
+        .game {
+            background: #1e4d2e;
+            padding: 40px;
+            border-radius: 30px;
+            text-align: center;
+            color: white;
+            box-shadow: 0 20px 30px rgba(0,0,0,0.5);
+            max-width: 400px;
+        }
+        
+        h1 {
+            color: #ffb703;
+            font-size: 48px;
+            margin: 0 0 20px 0;
+        }
+        
+        .counters {
+            background: #2d6a4f;
+            padding: 20px;
+            border-radius: 20px;
+            margin: 20px 0;
+            font-size: 24px;
+        }
+        
+        .counter {
+            margin: 10px 0;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .big-number {
+            font-size: 48px;
+            font-weight: bold;
+            color: #ffb703;
+        }
+        
+        .buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin: 30px 0;
+        }
+        
+        .action-btn {
+            padding: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        #addTrash {
+            background: #8B4513;
+            color: white;
+        }
+        
+        #addTrash:hover {
+            background: #A0522D;
+            transform: scale(1.05);
+        }
+        
+        #buyBin {
+            background: #2E7D32;
+            color: white;
+        }
+        
+        #buyBin:hover:not(:disabled) {
+            background: #3E9142;
+            transform: scale(1.05);
+        }
+        
+        #buyBin:disabled {
+            background: #666;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+        
+        #cleanup {
+            background: #FFB703;
+            color: #023047;
+        }
+        
+        #cleanup:hover:not(:disabled) {
+            background: #FCCF7C;
+            transform: scale(1.05);
+        }
+        
+        #cleanup:disabled {
+            background: #666;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+        
+        .message-box {
+            background: #023047;
+            padding: 15px;
+            border-radius: 15px;
+            margin-top: 20px;
+            font-size: 18px;
+            min-height: 60px;
+        }
+        
+        .reset {
+            margin-top: 20px;
+            padding: 10px 30px;
+            font-size: 16px;
+            background: #dc2f02;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="game">
+        <h1>🗑️ TRASH GAME ♻️</h1>
+        
+        <div class="counters">
+            <div class="counter">
+                <span>Trash:</span>
+                <span class="big-number" id="trashAmount">0</span>
+            </div>
+            <div class="counter">
+                <span>Bins:</span>
+                <span class="big-number" id="binAmount">0</span>
+            </div>
+            <div class="counter">
+                <span>Money:</span>
+                <span class="big-number" id="moneyAmount">$20</span>
+            </div>
+        </div>
+        
+        <div class="buttons">
+            <button class="action-btn" id="addTrash">
+                <span>🗑️</span> Add Trash (+1)
+            </button>
+            
+            <button class="action-btn" id="buyBin">
+                <span>🚮</span> Buy Bin ($10)
+            </button>
+            
+            <button class="action-btn" id="cleanup">
+                <span>♻️</span> Clean Up (Bins remove trash)
+            </button>
+        </div>
+        
+        <div class="message-box" id="message">
+            Click buttons to play!
+        </div>
+        
+        <button class="reset" id="reset">🔄 Reset Game</button>
+    </div>
+
+    <script>
+        let trash = 0;
+        let bins = 0;
+        let money = 20;
+        
+        function updateDisplay() {
+            document.getElementById('trashAmount').textContent = trash;
+            document.getElementById('binAmount').textContent = bins;
+            document.getElementById('moneyAmount').textContent = '$' + money;
+            
+            // Disable buttons if needed
+            document.getElementById('buyBin').disabled = money < 10;
+            document.getElementById('cleanup').disabled = bins === 0 || trash === 0;
+        }
+        
+        function showMessage(text) {
+            document.getElementById('message').textContent = text;
+        }
+        
+        document.getElementById('addTrash').addEventListener('click', () => {
+            trash++;
+            showMessage('🗑️ Added 1 trash! Total: ' + trash);
+            updateDisplay();
+        });
+        
+        document.getElementById('buyBin').addEventListener('click', () => {
+            if (money >= 10) {
+                bins++;
+                money -= 10;
+                showMessage('🚮 Bought a bin! Now you have ' + bins + ' bins');
+                updateDisplay();
+            }
+        });
+        
+        document.getElementById('cleanup').addEventListener('click', () => {
+            if (bins > 0 && trash > 0) {
+                let cleaned = Math.min(trash, bins * 2); // Each bin cleans 2 trash
+                trash -= cleaned;
+                money += cleaned * 2; // Earn $2 per trash cleaned
+                showMessage('♻️ Cleaned ' + cleaned + ' trash! Earned $' + (cleaned * 2));
+                updateDisplay();
+            }
+        });
+        
+        document.getElementById('reset').addEventListener('click', () => {
+            trash = 0;
+            bins = 0;
+            money = 20;
+            showMessage('🔄 Game reset! Start over');
+            updateDisplay();
+        });
+        
+        // Initial update
+        updateDisplay();
+    </script>
+</body>
+</html>

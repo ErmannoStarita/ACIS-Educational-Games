@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Pong</title>
+    <style>
+        body { background: #222; color: white; text-align: center; font-family: Arial; margin: 0; }
+        canvas { background: #000; border: 5px solid #fff; display: block; margin: 20px auto; }
+    </style>
+</head>
+<body>
+    <h1>PONG</h1>
+    <canvas id="pongCanvas" width="600" height="400"></canvas>
+
+<script>
+    const canvas = document.getElementById("pongCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const paddleWidth = 10, paddleHeight = 80;
+    let leftPaddleY = (canvas.height - paddleHeight) / 2;
+    let rightPaddleY = (canvas.height - paddleHeight) / 2;
+    let ball = { x: 300, y: 200, size: 8, dx: 4, dy: 4 };
+
+    // Scoreboard
+    let leftScore = 0;
+    let rightScore = 0;
+
+    let keys = {};
+
+    window.addEventListener("keydown", e => keys[e.code] = true);
+    window.addEventListener("keyup", e => keys[e.code] = false);
+
+    function update() {
+        if (keys["KeyW"] && leftPaddleY > 0) leftPaddleY -= 7;
+        if (keys["KeyS"] && leftPaddleY < canvas.height - paddleHeight) leftPaddleY += 7;
+        if (keys["ArrowUp"] && rightPaddleY > 0) rightPaddleY -= 7;
+        if (keys["ArrowDown"] && rightPaddleY < canvas.height - paddleHeight) rightPaddleY += 7;
+
+        ball.x += ball.dx;
+        ball.y += ball.dy;
+
+        if (ball.y <= 0 || ball.y + ball.size >= canvas.height) {
+            ball.dy *= -1;
+        }
+
+        if (ball.x <= paddleWidth && ball.y > leftPaddleY && ball.y < leftPaddleY + paddleHeight) {
+            ball.dx *= -1;
+        }
+
+        if (ball.x + ball.size >= canvas.width - paddleWidth && ball.y > rightPaddleY && ball.y < rightPaddleY + paddleHeight) {
+            ball.dx *= -1;
+        }
+
+        // Scoring
+        if (ball.x < 0) {
+            rightScore++;
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ball.dx *= -1;
+        }
+
+        if (ball.x > canvas.width) {
+            leftScore++;
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ball.dx *= -1;
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#fff";
+
+        ctx.fillRect(0, leftPaddleY, paddleWidth, paddleHeight);
+        ctx.fillRect(canvas.width - paddleWidth, rightPaddleY, paddleWidth, paddleHeight);
+        ctx.fillRect(ball.x, ball.y, ball.size, ball.size);
+
+        ctx.setLineDash([10, 10]);
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2, 0);
+        ctx.lineTo(canvas.width / 2, canvas.height);
+        ctx.strokeStyle = "#fff";
+        ctx.stroke();
+
+        // Draw scores
+        ctx.font = "32px Arial";
+        ctx.fillText(leftScore, canvas.width / 4, 40);
+        ctx.fillText(rightScore, canvas.width * 3 / 4, 40);
+    }
+
+    function gameLoop() {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+</script>
+</body>
+</html>

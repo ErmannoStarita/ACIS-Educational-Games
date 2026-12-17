@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>WASC Demo: Super Slow Dino</title>
+    <style>
+        body, html { margin: 0; padding: 0; overflow: hidden; background: #fdfdfd; font-family: 'Arial', sans-serif; }
+        canvas { display: block; }
+        #overlay {
+            position: absolute; top: 20px; left: 20px;
+            background: rgba(255,255,255,0.8); padding: 15px;
+            border-radius: 10px; border: 2px solid #3498db;
+        }
+        .key-hint { position: absolute; bottom: 30px; width: 100%; text-align: center; font-size: 24px; color: #34495e; }
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <div style="font-size: 20px; font-weight: bold;">WASC Coding Lab</div>
+        <div>Score / 分数: <span id="score">0</span></div>
+    </div>
+
+    <div class="key-hint">Press <b>SPACE</b> to Jump | 按 <b>空格键</b> 跳跃</div>
+
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // 1. FULL SCREEN SETUP
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // 2. THE BIG THREE VARIABLES / 三大核心变量
+    let groundY = canvas.height * 0.7;
+    let dinoY = groundY - 60;
+    let dinoV = 0;           // Vertical Velocity (Gravity)
+    let cactusX = canvas.width;
+    let score = 0;
+    let isJumping = false;
+
+    // --- SUPER SLOW SETTINGS FOR LESSON ---
+    const SLOW_GRAVITY = 0.7;     // Very floaty / 非常轻
+    const SLOW_SPEED = 7;         // Walking speed / 走路的速度
+    const JUMP_FORCE = -14;        // Gentle jump / 温和的跳跃
+
+    function draw() {
+        // Clear background
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // --- PILLAR 1: MOVEMENT (X-AXIS) ---
+        cactusX -= SLOW_SPEED;
+        if (cactusX < -50) {
+            cactusX = canvas.width;
+            score++;
+            document.getElementById('score').innerText = score;
+        }
+
+        // --- PILLAR 2: GRAVITY (Y-AXIS) ---
+        dinoV += SLOW_GRAVITY;
+        dinoY += dinoV;
+
+        if (dinoY > groundY - 60) {
+            dinoY = groundY - 60;
+            dinoV = 0;
+            isJumping = false;
+        }
+
+        // --- PILLAR 3: COLLISION ---
+        // If Cactus X is between 50 and 110, and Dino Y is low
+        if (cactusX > 50 && cactusX < 110 && dinoY > groundY - 100) {
+            cactusX = canvas.width; // Reset instead of alert to keep lesson flowing
+            score = 0;
+            document.getElementById('score').innerText = score;
+        }
+
+        // DRAWING EVERYTHING
+        // Ground line
+        ctx.strokeStyle = "#2c3e50";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        ctx.lineTo(canvas.width, groundY);
+        ctx.stroke();
+
+        // Dino (Player)
+        ctx.fillStyle = "#3498db";
+        ctx.fillRect(60, dinoY, 50, 60);
+
+        // Cactus (Obstacle)
+        ctx.fillStyle = "#e74c3c";
+        ctx.fillRect(cactusX, groundY - 50, 40, 50);
+
+        requestAnimationFrame(draw);
+    }
+
+    // Input Control
+    window.addEventListener('keydown', (e) => {
+        if (e.code === "Space" && !isJumping) {
+            dinoV = JUMP_FORCE;
+            isJumping = true;
+        }
+    });
+
+    draw();
+</script>
+</body>
+</html>

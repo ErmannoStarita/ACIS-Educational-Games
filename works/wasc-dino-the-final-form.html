@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>WASC Dino: The Final Form</title>
+    <style>
+        body, html { margin: 0; padding: 0; overflow: hidden; background: #f7f7f7; font-family: 'Courier New', Courier, monospace; }
+        canvas { display: block; }
+        
+        #ui-layer {
+            position: absolute; top: 20px; left: 20px;
+            background: rgba(255,255,255,0.8); padding: 15px;
+            border-radius: 10px; border: 2px solid #535353;
+            pointer-events: none;
+        }
+
+        .score-num { font-size: 24px; font-weight: bold; color: #535353; }
+
+        #death-screen {
+            display: none;
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: white; padding: 40px; border-radius: 10px;
+            text-align: center; border: 2px solid #535353;
+            z-index: 10;
+        }
+
+        button {
+            background: #535353; color: white; border: none;
+            padding: 10px 20px; font-size: 16px; cursor: pointer;
+            text-transform: uppercase; font-weight: bold;
+        }
+        
+        #new-best { color: #d9534f; font-weight: bold; display: none; margin-bottom: 10px; }
+        .controls-info { position: absolute; bottom: 20px; width: 100%; text-align: center; color: #757575; }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <div style="font-size: 14px; color: #757575;">HI <span id="high-score">0</span></div>
+        <div class="score-num"><span id="score">0</span></div>
+    </div>
+
+    <div id="death-screen">
+        <div style="font-size: 30px; letter-spacing: 5px; color: #535353; margin-bottom: 20px;">G A M E  O V E R</div>
+        <div id="new-best">NEW HIGH SCORE!</div>
+        <p>Score: <span id="final-score">0</span></p>
+        <button onclick="resetGame()">Restart</button>
+    </div>
+
+    <div class="controls-info">SPACE to Jump | SHIFT to Duck</div>
+
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // --- CONSTANTS ---
+    const GRAVITY = 0.8;
+    const JUMP_FORCE = -15;
+    const BASE_SPEED = 8;
+    const DINO_WIDTH = 44;
+    const DINO_HEIGHT = 48;
+    const DINO_DUCK_HEIGHT = 26;
+
+    // --- STATE ---
+    let groundY;
+    let score = 0;
+    let highScore = localStorage.getItem('dinoHighScore') || 0;
+    let currentSpeed = BASE_SPEED;
+    let isGameOver = false;
+    let gameFrame = 0;
+    let dino = { x: 50, y: 0, v: 0, width: DINO_WIDTH, height: DINO_HEIGHT, isJumping: false, isDucking: false };
+    let obstacles = [];
+
+    document.getElementById('high-score').innerText = highScore;
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        groundY = canvas.height * 0.7;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // --- DRAWING FUNCTIONS (PIXEL ART STYLE) ---
+
+    function drawDino(x, y, isDucking, frame) {
+        ctx.fillStyle = "#535353";
+        if (!isDucking) {
+            // Body
+            ctx.fillRect(x + 10, y, 30, 30); // Head
+            ctx.fillRect(x, y + 15, 35, 25); // Torso
+            // Eyes
+            ctx.fillStyle = "white";
+            ctx.fillRect(x + 30, y + 5, 4, 4);
+            ctx.fillStyle = "#535353";
+            // Legs (animation)
+            let legOffset = (Math.floor(frame / 10) % 2 === 0) ? 0 : 1;
+            ctx.fillRect(x + 5, y + 40, 8, 8 + legOffset);
+            ctx.fillRect(x + 20, y + 40, 8, 8 - legOffset);
+        } else {
+            // Ducking Dino
+            ctx.fillRect(x, y, 50, 25); // Flat Body
+            ctx.fillRect(x + 35, y, 15, 15); // Head forward
+            ctx.fillStyle = "white";
+            ctx.fillRect(x + 42, y + 4, 3, 3);
+            ctx.fillStyle = "#535353";
+        }
+    }
+
+    function drawCactus(x, y) {
+        ctx.fillStyle = "#535353";
+        ctx.fillRect(x + 10, y, 10, 50); // Main trunk
+        ctx.fillRect(x, y + 15, 10, 20);  // Left branch
+        ctx.fillRect(x, y + 15, 5, 5); 
+        ctx.fillRect(x + 20, y + 10, 10, 25); // Right branch
+        ctx.fillRect(x + 25, y + 10, 5, 5);
+    }
+
+    function drawBird(x, y, frame) {
+        ctx.fillStyle = "#535353";
+        ctx.fillRect(x, y + 5, 30, 10); // Body
+        ctx.fillRect(x + 25, y, 10, 8); // Head
+        // Wings flap
+        let flap = (Math.floor(frame / 15) % 2 === 0) ? -10 : 10;
+        ctx.fillRect(x + 10, y + 5, 10, flap); 
+    }
+
+    function spawnObstacle() {
+        const lastObs = obstacles[obstacles.length - 1];
+        const minGap = 600; 
+        if (!lastObs || (canvas.width - lastObs.x) > (minGap + Math.random() * 500)) {
+            const type = Math.random() > 0.8 ? 'bird' : 'cactus';
+            obstacles.push({
+                x: canvas.width,
+                type: type,
+                width: type === 'bird' ? 40 : 30,
+                height: type === 'bird' ? 20 : 50,
+                y: type === 'bird' ? groundY - 80 - (Math.random() * 40) : groundY - 50 
+            });
+        }
+    }
+
+    function resetGame() {
+        score = 0; currentSpeed = BASE_SPEED; obstacles = []; gameFrame = 0;
+        dino.v = 0; dino.y = groundY - DINO_HEIGHT;
+        dino.isDucking = false; dino.isJumping = false; isGameOver = false;
+        document.getElementById('death-screen').style.display = 'none';
+        document.getElementById('new-best').style.display = 'none';
+        document.getElementById('score').innerText = "0";
+        draw();
+    }
+
+    function draw() {
+        if (isGameOver) return;
+        gameFrame++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        currentSpeed = BASE_SPEED + (score * 0.2);
+
+        // Dino Physics
+        dino.height = (dino.isDucking && !dino.isJumping) ? DINO_DUCK_HEIGHT : DINO_HEIGHT;
+        dino.v += GRAVITY;
+        dino.y += dino.v;
+
+        if (dino.y > groundY - dino.height) {
+            dino.y = groundY - dino.height;
+            dino.v = 0;
+            dino.isJumping = false;
+        }
+
+        spawnObstacle();
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            let o = obstacles[i];
+            o.x -= currentSpeed;
+
+            if (dino.x < o.x + o.width && dino.x + dino.width > o.x &&
+                dino.y < o.y + o.height && dino.y + dino.height > o.y) {
+                endGame();
+            }
+
+            if (o.type === 'bird') drawBird(o.x, o.y, gameFrame);
+            else drawCactus(o.x, o.y);
+
+            if (o.x + o.width < 0) {
+                obstacles.splice(i, 1);
+                score++;
+                document.getElementById('score').innerText = score;
+            }
+        }
+
+        drawDino(dino.x, dino.y, (dino.isDucking && !dino.isJumping), gameFrame);
+
+        // Ground
+        ctx.strokeStyle = "#535353";
+        ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(canvas.width, groundY); ctx.stroke();
+
+        requestAnimationFrame(draw);
+    }
+
+    function endGame() {
+        isGameOver = true;
+        if (score > highScore) {
+            highScore = score;
+            localStorage.setItem('dinoHighScore', highScore);
+            document.getElementById('high-score').innerText = highScore;
+            document.getElementById('new-best').style.display = 'block';
+        }
+        document.getElementById('final-score').innerText = score;
+        document.getElementById('death-screen').style.display = 'block';
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if ((e.code === "Space" || e.code === "ArrowUp") && !isGameOver) {
+            if (!dino.isJumping) {
+                dino.v = JUMP_FORCE;
+                dino.isJumping = true;
+                dino.isDucking = false;
+            }
+        }
+        if (e.code === "Space" && isGameOver) resetGame();
+        if (e.code === "ShiftLeft" || e.code === "ArrowDown") dino.isDucking = true;
+    });
+
+    window.addEventListener('keyup', (e) => {
+        if (e.code === "ShiftLeft" || e.code === "ArrowDown") dino.isDucking = false;
+    });
+
+    resetGame();
+</script>
+</body>
+</html>

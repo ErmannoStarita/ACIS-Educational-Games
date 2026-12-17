@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🌍 地球日大冒险 · 拯救绿色能量</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0, 30, 0, 0.8);
+            padding: 15px 30px;
+            border-radius: 60px;
+            backdrop-filter: blur(8px);
+            border: 2px solid #7eff7e;
+            box-shadow: 0 0 30px #3a9b3a;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            pointer-events: none;
+        }
+        #score {
+            color: #aaffaa;
+            font-size: 42px;
+            line-height: 1;
+            text-shadow: 0 0 20px #00ff00;
+            min-width: 80px;
+            text-align: center;
+        }
+        #health-bar {
+            width: 200px;
+            height: 20px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 30px;
+            border: 2px solid #7eff7e;
+            overflow: hidden;
+            margin: 0 15px;
+        }
+        #health-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #44ff44, #aaffaa);
+            border-radius: 30px;
+            transition: width 0.3s;
+        }
+        #message {
+            position: absolute;
+            top: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 28px;
+            background: rgba(0,0,0,0.6);
+            padding: 15px 40px;
+            border-radius: 60px;
+            border: 2px solid gold;
+            backdrop-filter: blur(5px);
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.5s;
+            z-index: 200;
+            pointer-events: none;
+            text-shadow: 2px 2px 0 black;
+        }
+        #message.show {
+            opacity: 1;
+        }
+        #earth-day-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 215, 0, 0.9);
+            padding: 15px 30px;
+            border-radius: 50px;
+            color: #1a4d1a;
+            font-size: 28px;
+            font-weight: 900;
+            border: 3px solid white;
+            box-shadow: 0 0 40px gold;
+            z-index: 100;
+            transform: rotate(3deg);
+            backdrop-filter: blur(4px);
+            letter-spacing: 2px;
+            pointer-events: none;
+            animation: pulse-badge 1.5s infinite;
+        }
+        @keyframes pulse-badge {
+            0% { transform: rotate(3deg) scale(1); }
+            50% { transform: rotate(3deg) scale(1.05); box-shadow: 0 0 60px #ffaa00; }
+            100% { transform: rotate(3deg) scale(1); }
+        }
+        #instruction {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            background: rgba(0, 40, 0, 0.8);
+            padding: 15px 35px;
+            border-radius: 60px;
+            font-size: 20px;
+            border: 2px solid #88ff88;
+            backdrop-filter: blur(5px);
+            z-index: 100;
+            box-shadow: 0 0 30px #2e8b57;
+            white-space: nowrap;
+            display: flex;
+            gap: 30px;
+            align-items: center;
+        }
+        .key {
+            background: rgba(255,255,255,0.2);
+            border: 2px solid #aaffaa;
+            padding: 8px 18px;
+            border-radius: 30px;
+            font-weight: bold;
+            color: #ffffaa;
+        }
+        .fun-fact {
+            position: absolute;
+            bottom: 100px;
+            left: 20px;
+            background: rgba(0,0,0,0.5);
+            color: #ccffcc;
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 16px;
+            border-left: 5px solid #4caf50;
+            pointer-events: none;
+            z-index: 100;
+        }
+        @media (max-width: 800px) {
+            #hud { font-size: 16px; padding: 10px 20px; }
+            #score { font-size: 30px; }
+            #health-bar { width: 120px; }
+            #instruction { font-size: 14px; padding: 10px 15px; gap: 10px; flex-wrap: wrap; white-space: normal; width: 90%; bottom: 15px; }
+            #earth-day-badge { font-size: 18px; padding: 8px 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="hud">
+        <span>🌿 地球生命力</span>
+        <div id="health-bar"><div id="health-fill"></div></div>
+        <span id="score">0</span>
+    </div>
+    <div id="earth-day-badge">
+        🌎 4.22 地球日 · 拯救绿能
+    </div>
+    <div id="message">
+        🎉 +10 绿色能量！
+    </div>
+    <div class="fun-fact">
+        💡 地球每秒钟失去一个足球场大小的森林 · 点击收集能量就能让地球变绿！
+    </div>
+    <div id="instruction">
+        <span>🖱️ <span class="key">点击</span> 绿色能量球</span>
+        <span>🌀 <span class="key">拖动</span> 旋转视角</span>
+        <span>⚡ 收集越多地球越绿！</span>
+    </div>
+
+    <!-- 引入 Three.js 核心库和辅助库 -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        
+        // --- 初始化场景、相机、渲染器 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050b20); // 深空
+        
+        // 添加星星背景 (动态闪烁)
+        const starsGeometry = new THREE.BufferGeometry();
+        const starsCount = 2500;
+        const starPositions = new Float32Array(starsCount * 3);
+        const starColors = new Float32Array(starsCount * 3);
+        for (let i = 0; i < starsCount; i++) {
+            const r = 100 + Math.random() * 200; // 球壳半径
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(2 * Math.random() - 1);
+            starPositions[i*3] = r * Math.sin(phi) * Math.cos(theta);
+            starPositions[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+            starPositions[i*3+2] = r * Math.cos(phi);
+            
+            // 随机颜色 (偏蓝白)
+            starColors[i*3] = 0.8 + 0.2 * Math.random();
+            starColors[i*3+1] = 0.8 + 0.2 * Math.random();
+            starColors[i*3+2] = 1.0;
+        }
+        starsGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        starsGeometry.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+        const starsMaterial = new THREE.PointsMaterial({ size: 0.5, vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending });
+        const stars = new THREE.Points(starsGeometry, starsMaterial);
+        scene.add(stars);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(5, 3, 15);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.body.appendChild(renderer.domElement);
+
+        // 后期特效：Bloom 让绿色能量发光
+        const renderScene = new RenderPass(scene, camera);
+        const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+        bloomPass.threshold = 0.1;
+        bloomPass.strength = 1.2;
+        bloomPass.radius = 0.5;
+        
+        const composer = new EffectComposer(renderer);
+        composer.addPass(renderScene);
+        composer.addPass(bloomPass);
+
+        // CSS2渲染器用于标签
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- 灯光设置 (更鲜艳) ---
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+
+        const sunLight = new THREE.DirectionalLight(0xfff5e6, 1.8);
+        sunLight.position.set(10, 15, 10);
+        sunLight.castShadow = true;
+        sunLight.receiveShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        const d = 15;
+        sunLight.shadow.camera.left = -d;
+        sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d;
+        sunLight.shadow.camera.bottom = -d;
+        sunLight.shadow.camera.near = 1;
+        sunLight.shadow.camera.far = 30;
+        scene.add(sunLight);
+
+        const fillLight = new THREE.DirectionalLight(0x88aaff, 1.0);
+        fillLight.position.set(-5, 0, 10);
+        scene.add(fillLight);
+
+        // 彩色点光源增加趣味
+        const pointLight1 = new THREE.PointLight(0xff66aa, 0.6, 20);
+        pointLight1.position.set(4, 2, 5);
+        scene.add(pointLight1);
+        const pointLight2 = new THREE.PointLight(0x66ffaa, 0.8, 20);
+        pointLight2.position.set(-4, -1, 6);
+        scene.add(pointLight2);
+
+        // --- 地球 (更生动, 加一点环境反射) ---
+        const earthGroup = new THREE.Group();
+        
+        const textureLoader = new THREE.TextureLoader();
+        const earthMap = textureLoader.load('https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg');
+        const earthSpecularMap = textureLoader.load('https://threejs.org/examples/textures/planets/earth_specular_2048.jpg');
+        const earthNormalMap = textureLoader.load('https://threejs.org/examples/textures/planets/earth_normal_2048.jpg');
+        const cloudMap = textureLoader.load('https://threejs.org/examples/textures/planets/earth_clouds_1024.png');
+        
+        const earthGeo = new THREE.SphereGeometry(3, 80, 80);
+        const earthMat = new THREE.MeshPhongMaterial({
+            map: earthMap,
+            specularMap: earthSpecularMap,
+            specular: new THREE.Color(0x333333),
+            shininess: 15,
+            normalMap: earthNormalMap,
+            normalScale: new THREE.Vector2(0.9, 0.9)
+        });
+        const earthMesh = new THREE.Mesh(earthGeo, earthMat);
+        earthMesh.castShadow = true;
+        earthMesh.receiveShadow = true;
+        earthGroup.add(earthMesh);
+
+        // 云层 (双层更丰富)
+        const cloudGeo = new THREE.SphereGeometry(3.02, 80, 80);
+        const cloudMat = new THREE.MeshPhongMaterial({
+            map: cloudMap,
+            transparent: true,
+            opacity: 0.5,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide
+        });
+        const cloudMesh = new THREE.Mesh(cloudGeo, cloudMat);
+        earthGroup.add(cloudMesh);
+        
+        // 第二层薄雾云
+        const cloudGeo2 = new THREE.SphereGeometry(3.05, 80, 80);
+        const cloudMat2 = new THREE.MeshPhongMaterial({
+            map: cloudMap,
+            transparent: true,
+            opacity: 0.2,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+            color: 0xaaccff
+        });
+        const cloudMesh2 = new THREE.Mesh(cloudGeo2, cloudMat2);
+        earthGroup.add(cloudMesh2);
+
+        scene.add(earthGroup);
+
+        // 地球自转速度
+        let earthRotationSpeed = 0.0015;
+
+        // --- 环境粒子：飘动的绿色能量粒子 (比之前更多) ---
+        const particleCount = 1200;
+        const particleGeo = new THREE.BufferGeometry();
+        const particlePos = new Float32Array(particleCount * 3);
+        const particleColor = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            const radius = 4.0 + Math.random() * 3.5;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(2 * Math.random() - 1);
+            particlePos[i*3] = radius * Math.sin(phi) * Math.cos(theta);
+            particlePos[i*3+1] = radius * Math.sin(phi) * Math.sin(theta);
+            particlePos[i*3+2] = radius * Math.cos(phi);
+            
+            // 颜色：绿色调 + 一些黄色/青色
+            const g = 0.6 + 0.4 * Math.random();
+            particleColor[i*3] = 0.2 + 0.5 * Math.random();   // R
+            particleColor[i*3+1] = 0.8 + 0.2 * Math.random(); // G
+            particleColor[i*3+2] = 0.2 + 0.4 * Math.random(); // B
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+        particleGeo.setAttribute('color', new THREE.BufferAttribute(particleColor, 3));
+        const particleMat = new THREE.PointsMaterial({ size: 0.12, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+        const particles = new THREE.Points(particleGeo, particleMat);
+        scene.add(particles);
+
+        // --- 可收集的能量球 (更有趣: 带表情和动画) ---
+        const collectibles = [];
+        const collectibleGroup = new THREE.Group();
+        scene.add(collectibleGroup);
+
+        // 收集总数
+        const TOTAL_COLLECTIBLES = 35;
+        let collectedCount = 0;
+        let health = 100; // 地球健康度
+
+        // 显示消息函数
+        function showMessage(text, isGood = true) {
+            const msgDiv = document.getElementById('message');
+            msgDiv.textContent = text;
+            msgDiv.style.backgroundColor = isGood ? 'rgba(0,80,0,0.8)' : 'rgba(150,0,0,0.8)';
+            msgDiv.style.borderColor = isGood ? '#aaffaa' : '#ff8888';
+            msgDiv.classList.add('show');
+            setTimeout(() => {
+                msgDiv.classList.remove('show');
+            }, 1200);
+        }
+
+        // 更新健康条
+        function updateHealthBar() {
+            const fill = document.getElementById('health-fill');
+            fill.style.width = health + '%';
+            if (health < 30) {
+                fill.style.background = 'linear-gradient(90deg, #ff4444, #ff8844)';
+            } else {
+                fill.style.background = 'linear-gradient(90deg, #44ff44, #aaffaa)';
+            }
+        }
+
+        // 创建表情标签
+        function createEmojiLabel(emoji) {
+            const div = document.createElement('div');
+            div.textContent = emoji;
+            div.style.fontSize = '32px';
+            div.style.filter = 'drop-shadow(0 0 8px #00ff00)';
+            div.style.pointerEvents = 'none';
+            return new CSS2DObject(div);
+        }
+
+        // 生成能量球
+        const emojis = ['🌱', '🌿', '🍃', '💚', '♻️', '🌎', '💧', '🌳', '🌸', '⭐'];
+        for (let i = 0; i < TOTAL_COLLECTIBLES; i++) {
+            const radius = 3.8 + Math.random() * 2.8;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(2 * Math.random() - 1);
+            const x = radius * Math.sin(phi) * Math.cos(theta);
+            const y = radius * Math.sin(phi) * Math.sin(theta);
+            const z = radius * Math.cos(phi);
+            
+            // 核心球体 (半透明发光)
+            const geo = new THREE.SphereGeometry(0.3, 16, 16);
+            const mat = new THREE.MeshStandardMaterial({
+                color: 0xaaff88,
+                emissive: 0x226611,
+                roughness: 0.2,
+                metalness: 0.1,
+                transparent: true,
+                opacity: 0.9
+            });
+            const ball = new THREE.Mesh(geo, mat);
+            ball.castShadow = true;
+            ball.receiveShadow = true;
+            ball.position.set(x, y, z);
+            
+            // 随机选择一个表情
+            const emoji = emojis[Math.floor(Math.random() * emojis.length)];
+            
+            ball.userData = {
+                type: 'collectible',
+                id: i,
+                collected: false,
+                baseY: y,
+                floatSpeed: 0.8 + Math.random() * 0.7,
+                floatPhase: Math.random() * Math.PI * 2,
+                scaleSpeed: 0.5 + Math.random() * 0.5,
+                scalePhase: Math.random() * Math.PI * 2,
+                emoji: emoji
+            };
+            
+            // 添加一个小光环 (环形)
+            const ringGeo = new THREE.TorusGeometry(0.4, 0.02, 16, 32);
+            const ringMat = new THREE.MeshStandardMaterial({ color: 0xaaffaa, emissive: 0x224422, transparent: true, opacity: 0.6 });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = Math.PI / 2;
+            ring.rotation.z = theta;
+            ball.add(ring);
+            
+            collectibleGroup.add(ball);
+            
+            // 添加CSS表情标签
+            const label = createEmojiLabel(emoji);
+            label.position.set(x, y + 0.8, z);
+            collectibleGroup.add(label);
+            
+            ball.userData.label = label;
+            
+            collectibles.push(ball);
+        }
+
+        // 随机一些漂浮的树叶 (Sprite)
+        const leafTexture = (() => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#88ff88';
+            ctx.beginPath();
+            ctx.arc(32, 32, 20, 0, 2*Math.PI);
+            ctx.fill();
+            ctx.font = '36px sans-serif';
+            ctx.fillStyle = '#226622';
+            ctx.fillText('🌿', 12, 48);
+            return new THREE.CanvasTexture(canvas);
+        })();
+        const leafMaterial = new THREE.SpriteMaterial({ map: leafTexture, blending: THREE.AdditiveBlending });
+        for (let i = 0; i < 30; i++) {
+            const sprite = new THREE.Sprite(leafMaterial);
+            const r = 4.5 + Math.random() * 3;
+            const theta = Math.random() * 2*Math.PI;
+            const phi = Math.acos(2*Math.random()-1);
+            sprite.position.set(
+                r * Math.sin(phi)*Math.cos(theta),
+                r * Math.sin(phi)*Math.sin(theta),
+                r * Math.cos(phi)
+            );
+            sprite.scale.set(0.8, 0.8, 1);
+            sprite.userData = { speed: 0.002 + Math.random()*0.002, angle: Math.random()*2*Math.PI };
+            collectibleGroup.add(sprite);
+        }
+
+        // --- 轨道控制 (带自动旋转) ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.8;
+        controls.enableZoom = true;
+        controls.maxDistance = 25;
+        controls.minDistance = 6;
+        controls.enablePan = false;
+        controls.target.set(0, 0, 0);
+        controls.maxPolarAngle = Math.PI / 2; // 限制角度
+
+        // --- 点击拾取 (增加趣味音效模拟) ---
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        renderer.domElement.style.cursor = 'pointer';
+
+        let score = 0;
+        const scoreElement = document.getElementById('score');
+
+        renderer.domElement.addEventListener('click', (event) => {
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(collectibles);
+            
+            if (intersects.length > 0) {
+                for (let intersect of intersects) {
+                    const obj = intersect.object;
+                    if (obj.userData && obj.userData.type === 'collectible' && !obj.userData.collected) {
+                        // 收集
+                        obj.userData.collected = true;
+                        obj.visible = false;
+                        if (obj.userData.label) obj.userData.label.visible = false;
+                        
+                        score += 10;
+                        scoreElement.textContent = score;
+                        
+                        // 增加健康度 (最多100)
+                        health = Math.min(100, health + 5);
+                        updateHealthBar();
+                        
+                        collectedCount++;
+                        
+                        // 显示趣味消息
+                        const messages = ['+10 绿色能量!', '🌱 森林增加', '💚 谢谢!', '🌿 继续加油', '♻️ 地球感谢你'];
+                        showMessage(messages[Math.floor(Math.random() * messages.length)], true);
+                        
+                        // 收集完所有? 彩蛋
+                        if (collectedCount === TOTAL_COLLECTIBLES) {
+                            setTimeout(() => {
+                                showMessage('🎉 你拯救了地球！ 地球日快乐！', true);
+                                document.getElementById('earth-day-badge').style.background = 'gold';
+                            }, 200);
+                        }
+                        
+                        break;
+                    }
+                }
+            } else {
+                // 点击空白处减一点点健康度 (增加挑战)
+                health = Math.max(0, health - 2);
+                updateHealthBar();
+                if (health > 0) {
+                    showMessage('😢 没点到... 地球虚弱了', false);
+                } else {
+                    showMessage('💀 地球失去了生机... 刷新页面重试', false);
+                }
+            }
+        });
+
+        // --- 动画循环 ---
+        let clock = new THREE.Clock();
+
+        function animate() {
+            const delta = clock.getDelta();
+            const elapsedTime = performance.now() / 1000; // seconds
+
+            // 地球自转
+            earthGroup.rotation.y += earthRotationSpeed;
+            cloudMesh.rotation.y += 0.0004;
+            cloudMesh2.rotation.y -= 0.0002; // 反向旋转增加层次感
+
+            // 星星缓慢旋转
+            stars.rotation.y += 0.0001;
+
+            // 环境粒子旋转
+            particles.rotation.y += 0.0003;
+
+            // 收集物动画
+            collectibles.forEach(ball => {
+                if (ball.userData.collected) return;
+                
+                // 上下浮动
+                ball.position.y = ball.userData.baseY + Math.sin(elapsedTime * ball.userData.floatSpeed + ball.userData.floatPhase) * 0.25;
+                
+                // 旋转和缩放
+                ball.rotation.x += 0.01;
+                ball.rotation.y += 0.02;
+                
+                const scale = 1 + Math.sin(elapsedTime * ball.userData.scaleSpeed + ball.userData.scalePhase) * 0.1;
+                ball.scale.set(scale, scale, scale);
+                
+                // 更新标签位置
+                if (ball.userData.label) {
+                    ball.userData.label.position.copy(ball.position).add(new THREE.Vector3(0, 0.9, 0));
+                }
+            });
+
+            // 控制更新
+            controls.update();
+
+            // 使用composer渲染bloom效果
+            composer.render();
+            
+            // 单独渲染CSS标签
+            labelRenderer.render(scene, camera);
+            
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+
+        // 窗口大小自适应
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // 初始化健康条
+        updateHealthBar();
+        
+        console.log('🌍 地球日游戏已启动！点击绿色能量球拯救地球！');
+    </script>
+</body>
+</html>

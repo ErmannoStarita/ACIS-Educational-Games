@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🐝 蜂巢诗人 · 手绘光景</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #1e2b2f;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Cormorant Garamond', 'Times New Roman', serif;
+            padding: 20px;
+        }
+
+        .artframe {
+            background: #2f3e34;
+            border-radius: 48px 48px 32px 32px;
+            padding: 24px 24px 32px 24px;
+            box-shadow: 0 30px 40px -15px #0b1418, 
+                        0 0 0 2px #6a7159 inset,
+                        0 0 0 5px #474e3d inset;
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            width: 1000px;
+            height: 600px;
+            border-radius: 32px;
+            background: #d9c8b2; /* 基底 parchment 色 */
+            box-shadow: 0 15px 0 #38453b, 0 25px 35px #0f1a1e;
+            cursor: none;
+        }
+
+        .gallery-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 22px 20px 0 20px;
+        }
+
+        .honey-panel {
+            background: #6f4f2c;
+            padding: 12px 42px;
+            border-radius: 100px;
+            box-shadow: inset 0 4px 0 #3d2c18, 0 10px 0 #3f311c;
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            font-size: 2.8rem;
+            font-weight: 600;
+            color: #edd7ae;
+            text-shadow: 0 4px 0 #624f2a;
+            letter-spacing: 3px;
+            font-family: 'Cormorant Garamond', serif;
+        }
+
+        .honey-panel span {
+            filter: drop-shadow(0 4px 3px #00000050);
+        }
+
+        .relic-btn {
+            background: #7b6b4b;
+            border: none;
+            font-size: 2rem;
+            font-family: inherit;
+            font-weight: 600;
+            padding: 12px 45px;
+            border-radius: 80px;
+            color: #f1e2c9;
+            box-shadow: 0 9px 0 #4a3e28, 0 12px 25px #030303;
+            transition: 0.06s linear;
+            cursor: pointer;
+            border: 2px solid #c2ad82;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            letter-spacing: 1px;
+        }
+
+        .relic-btn:active {
+            transform: translateY(7px);
+            box-shadow: 0 3px 0 #4a3e28, 0 8px 20px black;
+        }
+
+        .antique-tip {
+            color: #efe1bf;
+            background: #4f5d4b;
+            padding: 8px 35px;
+            border-radius: 60px;
+            font-size: 1.5rem;
+            font-weight: 500;
+            box-shadow: inset 0 2px 6px #252e1e;
+            border: 1px solid #928c6b;
+        }
+
+        .antique-tip kbd {
+            background: #2e362b;
+            color: #eadbba;
+            padding: 5px 16px;
+            border-radius: 40px;
+            margin: 0 4px;
+            font-size: 1.4rem;
+            border: 1px solid #b59d67;
+        }
+
+        .poetry {
+            font-size: 1.4rem;
+            color: #d8cfb0;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            text-shadow: 0 2px 3px #161f12;
+        }
+        .poetry i {
+            font-style: italic;
+            color: #e1cf91;
+        }
+    </style>
+</head>
+<body>
+    <div class="artframe">
+        <canvas id="gameCanvas" width="1000" height="600"></canvas>
+
+        <div class="gallery-bar">
+            <div class="honey-panel">
+                <span>🍯</span>
+                <span id="scoreDisplay">0</span>
+            </div>
+            <div class="poetry">
+                <i>“花间 · 一壶光”</i> 
+                <span style="font-size:2rem;">🐝</span>
+            </div>
+            <button class="relic-btn" id="restartBtn">⟳ 重绘</button>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; margin: 16px 20px 0 20px;">
+            <div class="antique-tip">
+                <kbd>←↑↓→</kbd> 游弋 · <kbd>␣</kbd> 残响
+            </div>
+            <div class="antique-tip">
+                <span style="color:#eba345;">●</span> 金粉 +2  ·  <span style="color:#b22b2b;">▉</span> 暗蜂
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const scoreSpan = document.getElementById('scoreDisplay');
+
+            const W = 1000, H = 600;
+
+            // ---------- 艺术参数 ----------
+            const BEE_RADIUS = 26;          // 优雅尺寸
+            const FLOWER_RADIUS = 22;
+            const WASP_RADIUS = 20;
+            const MAX_FLOWERS = 28;          // 花量适宜
+            const MAX_WASPS = 4;
+
+            // 游戏状态
+            let gameActive = true;
+            let score = 0;
+            let level = 1;                   // 氛围级别(影响光影)
+
+            // 蜜蜂
+            let bee = { x: 500, y: 400 };
+
+            // 花粉与蚂蜂
+            let flowers = [];
+            let wasps = [];
+
+            // 特效粒子 (墨迹/光点)
+            let particles = [];
+
+            // 音波残响 (优雅主动技)
+            let resonanceReady = true;
+            let resonanceTimer = 0;
+            const RESONANCE_COOLDOWN = 100;    // 帧数 ≈1.7秒
+            let resonanceActive = false;
+            let resonanceGlow = 0;
+
+            // 键盘
+            const keys = {
+                ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false,
+                Space: false
+            };
+
+            // -------------- 初始化 --------------
+            function resetGame() {
+                gameActive = true;
+                score = 0;
+                level = 1;
+                resonanceReady = true;
+                resonanceTimer = 0;
+                resonanceActive = false;
+                particles = [];
+                bee = { x: 500, y: 400 };
+
+                // 花朵——斑驳色彩
+                flowers = [];
+                for (let i = 0; i < MAX_FLOWERS; i++) {
+                    flowers.push({
+                        x: 50 + Math.random() * 900,
+                        y: 50 + Math.random() * 500,
+                        active: true,
+                        golden: Math.random() < 0.2,   // 金粉之花
+                        hue: Math.random() * 30 + 340, // 红粉/紫调
+                        petalType: Math.floor(Math.random() * 3) // 0,1,2 不同形态
+                    });
+                }
+
+                // 蚂蜂——更富笔触
+                wasps = [];
+                for (let i = 0; i < MAX_WASPS; i++) {
+                    spawnWasp();
+                }
+
+                updateScore();
+            }
+
+            function spawnWasp() {
+                let x, y;
+                let attempts = 0;
+                do {
+                    x = 100 + Math.random() * 800;
+                    y = 80 + Math.random() * 440;
+                    attempts++;
+                } while (Math.hypot(x - bee.x, y - bee.y) < 150 && attempts < 200);
+
+                let angle = Math.random() * 2 * Math.PI;
+                let speedBase = 1.5 + Math.random() * 1.8;
+                wasps.push({
+                    x, y,
+                    vx: Math.cos(angle) * speedBase,
+                    vy: Math.sin(angle) * speedBase,
+                    dark: Math.random() < 0.35,    // 更深邃的暗蜂
+                    wingPhase: Math.random() * 100
+                });
+            }
+
+            function updateScore() {
+                scoreSpan.textContent = score;
+                // 氛围等级 (基于分数)
+                level = Math.min(5, Math.floor(score / 12) + 1);
+            }
+
+            // ---------- 边界 ----------
+            function clampBee() {
+                bee.x = Math.min(Math.max(bee.x, BEE_RADIUS), W - BEE_RADIUS);
+                bee.y = Math.min(Math.max(bee.y, BEE_RADIUS), H - BEE_RADIUS);
+            }
+
+            // ---------- 移动 ----------
+            function moveBee() {
+                if (!gameActive) return;
+                let speed = 4.6;
+                if (keys.ArrowUp) bee.y -= speed;
+                if (keys.ArrowDown) bee.y += speed;
+                if (keys.ArrowLeft) bee.x -= speed;
+                if (keys.ArrowRight) bee.x += speed;
+                clampBee();
+            }
+
+            // 残响技能 (诗意冲击)
+            function activateResonance() {
+                if (!gameActive || !resonanceReady) return;
+                resonanceReady = false;
+                resonanceTimer = RESONANCE_COOLDOWN;
+                resonanceActive = true;
+                resonanceGlow = 20;   // 辉光帧数
+
+                // 推开暗蜂 + 墨迹粒子
+                for (let w of wasps) {
+                    let dx = w.x - bee.x;
+                    let dy = w.y - bee.y;
+                    let dist = Math.hypot(dx, dy) || 1;
+                    let force = Math.min(300, 500 / dist);
+                    w.x += dx / dist * force * 0.8;
+                    w.y += dy / dist * force * 0.8;
+                    w.vx = -dx / dist * 2.0 + (Math.random() - 0.5) * 2;
+                    w.vy = -dy / dist * 2.0 + (Math.random() - 0.5) * 2;
+
+                    w.x = Math.min(Math.max(w.x, WASP_RADIUS), W - WASP_RADIUS);
+                    w.y = Math.min(Math.max(w.y, WASP_RADIUS), H - WASP_RADIUS);
+                }
+
+                // 光斑粒子 (碎金)
+                for (let i = 0; i < 30; i++) {
+                    particles.push({
+                        x: bee.x + (Math.random() - 0.5) * 120,
+                        y: bee.y + (Math.random() - 0.5) * 120,
+                        vx: (Math.random() - 0.5) * 5,
+                        vy: (Math.random() - 0.5) * 5 - 1,
+                        life: 35 + Math.random() * 35,
+                        size: 6 + Math.random() * 15,
+                        type: 'resonance',
+                        alpha: 0.8
+                    });
+                }
+            }
+
+            // 移动蚂蜂 (手绘感，轻微飘忽)
+            function moveWasps() {
+                for (let w of wasps) {
+                    w.x += w.vx;
+                    w.y += w.vy;
+
+                    // 边界处理 (软反弹)
+                    if (w.x < WASP_RADIUS) { w.x = WASP_RADIUS; w.vx *= -0.8; }
+                    if (w.x > W - WASP_RADIUS) { w.x = W - WASP_RADIUS; w.vx *= -0.8; }
+                    if (w.y < WASP_RADIUS) { w.y = WASP_RADIUS; w.vy *= -0.8; }
+                    if (w.y > H - WASP_RADIUS) { w.y = H - WASP_RADIUS; w.vy *= -0.8; }
+
+                    // 飘忽特性 (模仿手绘颤抖)
+                    w.vx += (Math.random() - 0.5) * 0.2;
+                    w.vy += (Math.random() - 0.5) * 0.2;
+
+                    // 限速 (暗蜂稍快)
+                    let maxSp = w.dark ? 5.2 : 4.2;
+                    let sp = Math.hypot(w.vx, w.vy);
+                    if (sp > maxSp) {
+                        w.vx *= maxSp / sp;
+                        w.vy *= maxSp / sp;
+                    }
+                    if (sp < 1.2) {
+                        w.vx += (Math.random() - 0.5) * 0.5;
+                        w.vy += (Math.random() - 0.5) * 0.5;
+                    }
+                }
+            }
+
+            // 收集花粉 (艺术粒子)
+            function collectFlowers() {
+                for (let f of flowers) {
+                    if (!f.active) continue;
+                    let dist = Math.hypot(bee.x - f.x, bee.y - f.y);
+                    if (dist < BEE_RADIUS + FLOWER_RADIUS - 6) {
+                        f.active = false;
+                        let points = f.golden ? 2 : 1;
+                        score += points;
+
+                        // 花瓣粒子 (色粉)
+                        for (let i = 0; i < (f.golden ? 15 : 8); i++) {
+                            particles.push({
+                                x: f.x + (Math.random() - 0.5) * 30,
+                                y: f.y + (Math.random() - 0.5) * 30,
+                                vx: (Math.random() - 0.5) * 3.5,
+                                vy: (Math.random() - 0.5) * 3.5 - 1.5,
+                                life: 28 + Math.random() * 25,
+                                size: 4 + Math.random() * 10,
+                                type: 'petal',
+                                hue: f.hue,
+                                alpha: 0.9
+                            });
+                        }
+
+                        // 再生新花 (保持总数)
+                        f.active = true;
+                        f.x = 40 + Math.random() * 920;
+                        f.y = 40 + Math.random() * 520;
+                        f.golden = Math.random() < 0.2 + level * 0.02;
+                        f.hue = Math.random() * 40 + 340;
+                        if (Math.hypot(f.x - bee.x, f.y - bee.y) < 90) {
+                            f.x = (f.x + 130) % 950 + 20;
+                            f.y = (f.y + 100) % 550 + 20;
+                        }
+
+                        updateScore();
+                    }
+                }
+            }
+
+            // 碰撞 (游戏结束)
+            function checkCollision() {
+                if (!gameActive) return;
+                for (let w of wasps) {
+                    let dist = Math.hypot(bee.x - w.x, bee.y - w.y);
+                    if (dist < BEE_RADIUS + WASP_RADIUS - 7) {
+                        gameActive = false;
+                        // 墨渍迸裂
+                        for (let i = 0; i < 45; i++) {
+                            particles.push({
+                                x: bee.x + (Math.random() - 0.5) * 100,
+                                y: bee.y + (Math.random() - 0.5) * 100,
+                                vx: (Math.random() - 0.5) * 7,
+                                vy: (Math.random() - 0.5) * 7,
+                                life: 50 + Math.random() * 50,
+                                size: 6 + Math.random() * 18,
+                                type: 'tragic',
+                                alpha: 1
+                            });
+                        }
+                        break;
+                    }
+                }
+            }
+
+            // 冷却与特效计时
+            function updateCooldownAndParticles() {
+                if (!resonanceReady) {
+                    resonanceTimer--;
+                    if (resonanceTimer <= 0) resonanceReady = true;
+                }
+                if (resonanceGlow > 0) {
+                    resonanceGlow--;
+                } else {
+                    resonanceActive = false;
+                }
+
+                // 粒子更新
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    let p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.08;
+                    p.life -= 1;
+                    if (p.life <= 0 || p.y > H + 50 || p.x < -50 || p.x > W + 50) {
+                        particles.splice(i, 1);
+                    }
+                }
+            }
+
+            // ---------- 绘画 · 高级手绘风格 ----------
+            function drawParchmentBase() {
+                // 仿古纸基底
+                ctx.fillStyle = '#ebdbc1';
+                ctx.fillRect(0, 0, W, H);
+
+                // 水彩污渍
+                ctx.globalAlpha = 0.12;
+                for (let i = 0; i < 6; i++) {
+                    ctx.fillStyle = '#b6a88b';
+                    ctx.beginPath();
+                    ctx.arc(150 + i * 170, 120 + i * 40, 140, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+
+                // 铅笔草图线 (草地)
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#8f9a7a';
+                ctx.globalAlpha = 0.3;
+                for (let s = 0; s < 18; s++) {
+                    let x = s * 60;
+                    ctx.beginPath();
+                    ctx.moveTo(x, H - 55);
+                    ctx.lineTo(x + 35, H - 95);
+                    ctx.lineTo(x - 20, H - 95);
+                    ctx.strokeStyle = '#6e7d5a';
+                    ctx.stroke();
+                }
+                ctx.globalAlpha = 1;
+            }
+
+            function drawFlowersArt() {
+                for (let f of flowers) {
+                    if (!f.active) continue;
+
+                    // 茎 (淡墨)
+                    ctx.beginPath();
+                    ctx.strokeStyle = '#527a52';
+                    ctx.lineWidth = 5;
+                    ctx.moveTo(f.x, f.y + 8);
+                    ctx.lineTo(f.x, f.y + 36);
+                    ctx.stroke();
+
+                    // 花瓣——不同形状 (手绘笔触)
+                    for (let i = 0; i < 5; i++) {  // 5瓣
+                        let angle = i * (Math.PI * 2 / 5) + 0.3;
+                        let px = f.x + Math.cos(angle) * 16;
+                        let py = f.y + Math.sin(angle) * 16;
+                        ctx.save();
+                        ctx.translate(px, py);
+                        ctx.rotate(angle);
+                        // 水彩斑点
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, 9, 14, 0, 0, 2 * Math.PI);
+                        ctx.fillStyle = f.golden ? '#f7cf9f' : `hsl(${f.hue}, 75%, 75%)`;
+                        ctx.shadowColor = '#5d4a39';
+                        ctx.shadowBlur = 14;
+                        ctx.globalAlpha = 0.9;
+                        ctx.fill();
+                        // 加一点纹理 (小点)
+                        ctx.fillStyle = '#ffffff40';
+                        ctx.beginPath();
+                        ctx.arc(-3, -3, 3, 0, 2*Math.PI);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                    // 花心 (厚涂)
+                    ctx.shadowBlur = 16;
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, 14, 0, 2*Math.PI);
+                    ctx.fillStyle = f.golden ? '#eac174' : '#e5b45b';
+                    ctx.fill();
+                    // 金粉标记
+                    if (f.golden) {
+                        ctx.font = '20px "Cormorant Garamond"';
+                        ctx.fillStyle = '#c99f42';
+                        ctx.fillText('✦', f.x-12, f.y-12);
+                    }
+                    ctx.shadowBlur = 0;
+                }
+            }
+
+            function drawWaspsArt() {
+                for (let w of wasps) {
+                    ctx.shadowColor = '#342e22';
+                    ctx.shadowBlur = 12;
+                    // 躯体 (墨色)
+                    ctx.fillStyle = w.dark ? '#2b1e1e' : '#3c352b';
+                    ctx.beginPath();
+                    ctx.ellipse(w.x, w.y, WASP_RADIUS, WASP_RADIUS*0.75, 0, 0, 2*Math.PI);
+                    ctx.fill();
+                    // 条纹
+                    ctx.fillStyle = '#876b40';
+                    ctx.beginPath();
+                    ctx.ellipse(w.x-7, w.y-3, 6, 10, 0.1, 0, 2*Math.PI);
+                    ctx.fill();
+                    ctx.fillStyle = '#2f261e';
+                    ctx.beginPath();
+                    ctx.ellipse(w.x+7, w.y+2, 6, 11, -0.1, 0, 2*Math.PI);
+                    ctx.fill();
+
+                    // 翅膀 (薄纱)
+                    ctx.fillStyle = '#bcb09b80';
+                    ctx.beginPath();
+                    ctx.ellipse(w.x-15, w.y-13, 12, 6, -0.2, 0, 2*Math.PI);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.ellipse(w.x+15, w.y-13, 12, 6, 0.2, 0, 2*Math.PI);
+                    ctx.fill();
+
+                    // 眼睛 (暗红)
+                    ctx.fillStyle = '#9f4b4b';
+                    ctx.beginPath();
+                    ctx.arc(w.x-7, w.y-7, 4, 0, 2*Math.PI);
+                    ctx.arc(w.x+7, w.y-7, 4, 0, 2*Math.PI);
+                    ctx.fill();
+                    ctx.fillStyle = '#140c0c';
+                    ctx.beginPath();
+                    ctx.arc(w.x-8, w.y-8, 1.8, 0, 2*Math.PI);
+                    ctx.arc(w.x+6, w.y-8, 1.8, 0, 2*Math.PI);
+                    ctx.fill();
+                }
+                ctx.shadowBlur = 0;
+            }
+
+            function drawBeeArt() {
+                // 蜜蜂——水彩风格
+                ctx.shadowColor = '#664d26';
+                ctx.shadowBlur = 18;
+
+                // 身体
+                ctx.beginPath();
+                ctx.ellipse(bee.x, bee.y, BEE_RADIUS, BEE_RADIUS*0.8, 0, 0, 2*Math.PI);
+                ctx.fillStyle = '#e5b43c';
+                ctx.fill();
+                // 深色条纹 (软)
+                ctx.fillStyle = '#6a4b1f';
+                ctx.beginPath();
+                ctx.ellipse(bee.x-9, bee.y-3, 6, 13, 0.1, 0, 2*Math.PI);
+                ctx.ellipse(bee.x+9, bee.y+2, 6, 13, -0.1, 0, 2*Math.PI);
+                ctx.fill();
+
+                // 翅膀 (透明水色)
+                ctx.fillStyle = '#efe6d7a0';
+                ctx.beginPath();
+                ctx.ellipse(bee.x-19, bee.y-17, 15, 7, -0.3, 0, 2*Math.PI);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(bee.x+19, bee.y-17, 15, 7, 0.3, 0, 2*Math.PI);
+                ctx.fill();
+
+                // 眼睛 (深褐)
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#30271e';
+                ctx.beginPath();
+                ctx.arc(bee.x-11, bee.y-9, 5, 0, 2*Math.PI);
+                ctx.arc(bee.x+11, bee.y-9, 5, 0, 2*Math.PI);
+                ctx.fill();
+                ctx.fillStyle = '#f2e9d0';
+                ctx.beginPath();
+                ctx.arc(bee.x-13, bee.y-11, 2, 0, 2*Math.PI);
+                ctx.arc(bee.x+9, bee.y-11, 2, 0, 2*Math.PI);
+                ctx.fill();
+            }
+
+            function drawParticlesArt() {
+                for (let p of particles) {
+                    ctx.globalAlpha = p.alpha ?? 0.7;
+                    if (p.type === 'petal') {
+                        ctx.fillStyle = `hsl(${p.hue || 10}, 70%, 70%)`;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size * 0.5, 0, 2 * Math.PI);
+                        ctx.fill();
+                    } else if (p.type === 'resonance') {
+                        ctx.fillStyle = '#f5e19c';
+                        ctx.shadowBlur = 22;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size * 0.5, 0, 2 * Math.PI);
+                        ctx.fill();
+                    } else {
+                        ctx.fillStyle = '#402e1e';
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size * 0.4, 0, 2 * Math.PI);
+                        ctx.fill();
+                    }
+                }
+                ctx.globalAlpha = 1;
+                ctx.shadowBlur = 0;
+            }
+
+            function drawResonanceGlow() {
+                if (resonanceActive) {
+                    ctx.strokeStyle = '#eddbaa';
+                    ctx.lineWidth = 3;
+                    ctx.shadowBlur = 40;
+                    ctx.shadowColor = '#fef1bf';
+                    ctx.beginPath();
+                    ctx.arc(bee.x, bee.y, 70 + Math.sin(Date.now()/180)*5, 0, 2*Math.PI);
+                    ctx.stroke();
+                }
+            }
+
+            function drawGameOverArt() {
+                if (!gameActive) {
+                    ctx.font = 'bold 60px "Cormorant Garamond", serif';
+                    ctx.fillStyle = '#432a1e';
+                    ctx.strokeStyle = '#f0ddb0';
+                    ctx.lineWidth = 5;
+                    ctx.textAlign = 'center';
+                    ctx.strokeText('‧ 花落 ‧', 500, 280);
+                    ctx.fillText('‧ 花落 ‧', 500, 280);
+                }
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, W, H);
+                drawParchmentBase();
+                drawFlowersArt();
+                drawWaspsArt();
+                drawParticlesArt();
+                drawBeeArt();
+                drawResonanceGlow();
+                drawGameOverArt();
+            }
+
+            // ---------- 循环 ----------
+            function gameLoop() {
+                if (gameActive) {
+                    moveBee();
+                    moveWasps();
+                    collectFlowers();
+                    checkCollision();
+                    updateCooldownAndParticles();
+                } else {
+                    updateCooldownAndParticles(); // 粒子继续
+                }
+                draw();
+                requestAnimationFrame(gameLoop);
+            }
+
+            // 键盘监听
+            window.addEventListener('keydown', (e) => {
+                if (e.key === ' ') {
+                    e.preventDefault();
+                    activateResonance();
+                }
+                if (e.key.startsWith('Arrow')) {
+                    e.preventDefault();
+                    if (keys.hasOwnProperty(e.key)) keys[e.key] = true;
+                }
+            });
+            window.addEventListener('keyup', (e) => {
+                if (e.key === ' ') e.preventDefault();
+                if (e.key.startsWith('Arrow')) {
+                    e.preventDefault();
+                    if (keys.hasOwnProperty(e.key)) keys[e.key] = false;
+                }
+            });
+
+            document.getElementById('restartBtn').addEventListener('click', resetGame);
+
+            resetGame();
+            gameLoop();
+        })();
+    </script>
+</body>
+</html>

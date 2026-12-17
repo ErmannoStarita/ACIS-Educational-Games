@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>🐟 深海回响 · 生命与计时挑战</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: #0a1a2a;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Courier New', monospace;
+        }
+        .game-wrapper {
+            background: #05202e;
+            border-radius: 32px;
+            padding: 18px;
+            box-shadow: 0 25px 35px rgba(0,0,0,0.7), 0 0 0 2px #2a6b8f inset;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 24px;
+            box-shadow: inset 0 0 40px #3f9edd, 0 0 0 3px #3c8db0;
+            cursor: none;
+        }
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 14px;
+            color: #c1ecff;
+            font-weight: bold;
+            font-size: 1.2rem;
+            text-shadow: 3px 3px 0 #023244;
+            padding: 0 10px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .stats span {
+            background: #0f455e;
+            padding: 6px 18px;
+            border-radius: 40px;
+            border: 2px solid #58c4dd;
+            box-shadow: 0 0 12px #00b7ff;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .hint {
+            color: #abe2ff;
+            font-size: 0.95rem;
+            background: #0f384b;
+            padding: 6px 18px;
+            border-radius: 40px;
+            border: 1px solid #3c9ac0;
+            backdrop-filter: blur(2px);
+        }
+        button {
+            background: #ffcf9a;
+            border: none;
+            border-radius: 40px;
+            padding: 8px 20px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: #022b3b;
+            border: 2px solid #ffeaa6;
+            box-shadow: 0 0 18px #febf5e;
+            cursor: pointer;
+            transition: 0.1s ease;
+            letter-spacing: 1px;
+        }
+        button:hover {
+            background: #ffe6b3;
+            transform: scale(0.97);
+            box-shadow: 0 0 22px #ffdb8a;
+        }
+    </style>
+</head>
+<body>
+<div class="game-wrapper">
+    <canvas id="gameCanvas" width="1000" height="550"></canvas>
+    <div class="status-bar">
+        <div class="stats">
+            <span>🍃 <span id="seaweedCount">0</span></span>
+            <span>⚡ <span id="speedMult">1.0</span>x</span>
+            <span>🧲 <span id="magnetState">❌</span></span>
+            <span>❤️ <span id="livesDisplay">3</span></span>
+            <span>🛡️ <span id="invincibleIndicator">-</span></span>
+            <span>🎨 <span id="fishColorPreview">🔵</span></span>
+        </div>
+        <div class="hint" id="hintText">⬆️⬇️⬅️➡️ 移动 · [C] 洞穴 · [R] 珊瑚礁</div>
+        <button id="resetBtn">🌊 重新启程</button>
+    </div>
+    <div style="display: flex; justify-content: space-between; margin-top: 8px; color:#7fbcd4; padding:0 10px;">
+        <span>✨ 金色海草 = 5倍收获</span>
+        <span>💫 洞穴内可买生命/氧气</span>
+    </div>
+</div>
+
+<script>
+(function() {
+    "use strict";
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // ---------- 世界 ----------
+    const WORLD_W = 3200;
+    const WORLD_H = 1400;
+    let camera = { x: 0, y: 0 };
+
+    // ---------- 游戏状态 ----------
+    let gameOver = false;
+    
+    // ---------- 小鱼属性 ----------
+    let fish = {
+        x: 1600, y: 700,
+        vx: 0, vy: 0,
+        radius: 20,
+        color: '#FFD966',
+        finOffset: 0,
+        invincible: 0,
+        seaweed: 0,
+        lives: 3,
+        maxLives: 5,
+        direction: 1
+    };
+
+    // ---------- 计时机制 (氧气倒计时) ----------
+    let oxygenTimer = 0;           // 剩余秒数 (0表示未激活)
+    const OXYGEN_MAX = 180;        // 3分钟
+
+    // ---------- 升级 ----------
+    let speedMultiplier = 1.0;
+    let doubleSeaweed = false;
+    let magnetActive = false;
+    const MAGNET_RANGE = 75;
+
+    const FISH_COLORS = ['#FFD966', '#F78E69', '#9DD9D2', '#FFA5A5', '#B980F0', '#7FCC6D', '#FFB347', '#5D9B9B'];
+    let currentColorIndex = 0;
+
+    // ---------- 实体 ----------
+    let seaweeds = [];
+    let trashItems = [];
+    let bubbles = [];
+    const MAX_BUBBLES = 50;
+
+    const CAVE = { x: 380, y: 280, w: 200, h: 150 };
+    const REEF = { x: 2500, y: 800, w: 280, h: 170 };
+
+    // UI 消息
+    let showCaveMessage = false, caveMessageTimer = 0, caveMessageText = '';
+    let showReefMessage = false, reefMessageTimer = 0, reefMessageText = '';
+    let blockMessage = '';
+
+    // ---------- 辅助函数 ----------
+    function spawnBubble() {
+        bubbles.push({
+            x: Math.random() * WORLD_W,
+            y: Math.random() * WORLD_H + 100,
+            radius: 3 + Math.random() * 12,
+            speed: 0.3 + Math.random() * 1.2,
+            phase: Math.random() * 100,
+        });
+    }
+
+    function spawnSeaweed() {
+        const isGolden = Math.random() < 0.12;
+        seaweeds.push({
+            x: Math.random() * WORLD_W,
+            y: Math.random() * WORLD_H,
+            height: 20 + Math.random() * 38,
+            width: 8 + Math.random() * 12,
+            sway: Math.random() * Math.PI * 2,
+            bonus: isGolden ? 5 : 1,
+            isGolden: isGolden,
+            collected: false
+        });
+    }
+
+    function spawnTrash() {
+        const types = ['bottle', 'can', 'bag', 'cup', 'straw'];
+        const type = types[Math.floor(Math.random() * types.length)];
+        trashItems.push({
+            x: Math.random() * WORLD_W,
+            y: Math.random() * WORLD_H,
+            type: type,
+            size: 0.7 + Math.random() * 1.1,
+            rotation: Math.random() * Math.PI * 2,
+            hazard: true,
+        });
+    }
+
+    function populateWorld() {
+        seaweeds = [];
+        trashItems = [];
+        bubbles = [];
+        for (let i=0; i<55; i++) spawnSeaweed();
+        for (let i=0; i<38; i++) spawnTrash();
+        for (let i=0; i<40; i++) spawnBubble();
+    }
+    populateWorld();
+
+    // ---------- 键盘 ----------
+    const keys = {
+        ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false
+    };
+    window.addEventListener('keydown', (e) => {
+        if (gameOver) return;
+        if (e.key.startsWith('Arrow')) {
+            e.preventDefault();
+            keys[e.key] = true;
+        }
+        if (e.key === 'c' || e.key === 'C') {
+            e.preventDefault();
+            tryBuyInCave();
+        }
+        if (e.key === 'r' || e.key === 'R') {
+            e.preventDefault();
+            tryCustomizeAtReef();
+        }
+    });
+    window.addEventListener('keyup', (e) => {
+        if (e.key.startsWith('Arrow')) {
+            e.preventDefault();
+            keys[e.key] = false;
+        }
+    });
+
+    const ACC = 0.9;
+    const FRICTION = 0.87;
+    const BASE_SPEED = 4.0;
+
+    // ---------- 洞穴商店 (优化生命购买) ----------
+    function tryBuyInCave() {
+        if (gameOver) return;
+        if (!(fish.x > CAVE.x && fish.x < CAVE.x + CAVE.w &&
+              fish.y > CAVE.y && fish.y < CAVE.y + CAVE.h)) {
+            caveMessageText = '👀 你不在洞穴附近';
+            showCaveMessage = true;
+            caveMessageTimer = 80;
+            return;
+        }
+
+        // 优先顺序：速度 → 双倍 → 磁铁 → 生命恢复（如果未满）→ 氧气瓶（可选）→ 无敌护盾
+        if (speedMultiplier < 2.5 && fish.seaweed >= 10) {
+            fish.seaweed -= 10;
+            speedMultiplier = Math.min(2.5, speedMultiplier + 0.35);
+            caveMessageText = `⚡ 速度提升至 ${speedMultiplier.toFixed(1)}x`;
+        } else if (!doubleSeaweed && fish.seaweed >= 15) {
+            fish.seaweed -= 15;
+            doubleSeaweed = true;
+            caveMessageText = '🍃 双倍海草！永久激活';
+        } else if (!magnetActive && fish.seaweed >= 18) {
+            fish.seaweed -= 18;
+            magnetActive = true;
+            caveMessageText = '🧲 磁铁吸引！海草自动靠近';
+        } else if (fish.lives < fish.maxLives && fish.seaweed >= 15) {
+            // 生命恢复 (优先于无敌)
+            fish.seaweed -= 15;
+            fish.lives = Math.min(fish.maxLives, fish.lives + 1);
+            caveMessageText = `❤️ 生命恢复！ (${fish.lives}/${fish.maxLives})`;
+        } else if (oxygenTimer === 0 && fish.seaweed >= 20) {
+            // 购买氧气瓶 (启动计时挑战)
+            fish.seaweed -= 20;
+            oxygenTimer = OXYGEN_MAX;
+            caveMessageText = '🫧 氧气瓶激活！3分钟倒计时';
+        } else if (oxygenTimer > 0 && fish.seaweed >= 10) {
+            // 补充氧气 (延长计时)
+            fish.seaweed -= 10;
+            oxygenTimer = Math.min(OXYGEN_MAX, oxygenTimer + 60);
+            caveMessageText = '🫧 氧气补充 +60秒';
+        } else if (fish.seaweed >= 8) {
+            // 无敌护盾
+            fish.seaweed -= 8;
+            fish.invincible = Math.min(300, fish.invincible + 150);
+            caveMessageText = '🛡️ 获得守护气泡！无敌时间延长';
+        } else {
+            caveMessageText = '❌ 海草不足……';
+        }
+        showCaveMessage = true;
+        caveMessageTimer = 130;
+    }
+
+    function tryCustomizeAtReef() {
+        if (gameOver) return;
+        if (fish.x > REEF.x && fish.x < REEF.x + REEF.w &&
+            fish.y > REEF.y && fish.y < REEF.y + REEF.h) {
+            currentColorIndex = (currentColorIndex + 1) % FISH_COLORS.length;
+            fish.color = FISH_COLORS[currentColorIndex];
+            reefMessageText = `🎨 新鳞色 · ${getColorName(fish.color)}`;
+            showReefMessage = true;
+            reefMessageTimer = 120;
+        } else {
+            reefMessageText = '🌿 游到珊瑚礁才能换装';
+            showReefMessage = true;
+            reefMessageTimer = 90;
+        }
+    }
+
+    function getColorName(hex) {
+        const map = {
+            '#FFD966':'金辉', '#F78E69':'珊瑚橘', '#9DD9D2':'海沫绿', '#FFA5A5':'粉霞',
+            '#B980F0':'紫罗兰', '#7FCC6D':'翠玉', '#FFB347':'琥珀', '#5D9B9B':'深海蓝'
+        };
+        return map[hex] || '神秘';
+    }
+
+    // ---------- 重置 ----------
+    function resetGame() {
+        gameOver = false;
+        fish = {
+            x: 1600, y: 700, vx: 0, vy: 0, radius: 20,
+            color: FISH_COLORS[0], finOffset: 0, invincible: 0,
+            seaweed: 0, lives: 3, maxLives: 5, direction: 1
+        };
+        speedMultiplier = 1.0;
+        doubleSeaweed = false;
+        magnetActive = false;
+        oxygenTimer = 0;
+        currentColorIndex = 0;
+        fish.color = FISH_COLORS[0];
+        
+        populateWorld();
+        
+        showCaveMessage = false;
+        showReefMessage = false;
+        caveMessageTimer = reefMessageTimer = 0;
+        blockMessage = '';
+        caveMessageText = '🌊 新的旅程';
+        showCaveMessage = true;
+        caveMessageTimer = 70;
+    }
+
+    // ---------- 更新 (含计时器) ----------
+    function update() {
+        if (gameOver) return;
+
+        // 氧气倒计时 (如果激活)
+        if (oxygenTimer > 0) {
+            oxygenTimer -= 1/60; // 约每秒60帧
+            if (oxygenTimer <= 0) {
+                oxygenTimer = 0;
+                gameOver = true;
+                caveMessageText = '💨 氧气耗尽...';
+                showCaveMessage = true;
+                keys.ArrowUp = keys.ArrowDown = keys.ArrowLeft = keys.ArrowRight = false;
+                return;
+            }
+        }
+
+        let accX = 0, accY = 0;
+        if (keys.ArrowUp) accY -= ACC;
+        if (keys.ArrowDown) accY += ACC;
+        if (keys.ArrowLeft)  { accX -= ACC; fish.direction = -1; }
+        if (keys.ArrowRight) { accX += ACC; fish.direction = 1; }
+
+        const currentMaxSpeed = BASE_SPEED * speedMultiplier;
+        fish.vx += accX * 0.65;
+        fish.vy += accY * 0.65;
+        
+        let sp = Math.hypot(fish.vx, fish.vy);
+        if (sp > currentMaxSpeed) {
+            fish.vx = (fish.vx / sp) * currentMaxSpeed;
+            fish.vy = (fish.vy / sp) * currentMaxSpeed;
+        }
+        fish.vx *= FRICTION;
+        fish.vy *= FRICTION;
+        
+        fish.x += fish.vx;
+        fish.y += fish.vy;
+
+        fish.x = Math.min(Math.max(fish.x, 25), WORLD_W - 25);
+        fish.y = Math.min(Math.max(fish.y, 25), WORLD_H - 25);
+
+        fish.finOffset = (fish.finOffset + 0.12) % (Math.PI * 2);
+        if (fish.invincible > 0) fish.invincible--;
+
+        // 气泡
+        for (let b of bubbles) {
+            b.y -= b.speed * 0.6;
+            b.x += Math.sin(Date.now() * 0.002 + b.phase) * 0.3;
+            if (b.y < -30 || b.x < -30 || b.x > WORLD_W + 30) {
+                b.x = Math.random() * WORLD_W;
+                b.y = WORLD_H + 20 + Math.random() * 150;
+            }
+        }
+        while (bubbles.length < MAX_BUBBLES) spawnBubble();
+
+        // 收集海草
+        const collectRange = fish.radius + 15 + (magnetActive ? MAGNET_RANGE : 0);
+        for (let i = seaweeds.length - 1; i >= 0; i--) {
+            const w = seaweeds[i];
+            if (w.collected) continue;
+            const dx = fish.x - w.x, dy = fish.y - w.y;
+            const dist = Math.hypot(dx, dy);
+            const threshold = fish.radius + w.height/2 + (magnetActive ? MAGNET_RANGE * 0.9 : 0);
+            
+            if (dist < threshold) {
+                w.collected = true;
+                let gain = (doubleSeaweed ? 2 : 1) * (w.bonus || 1);
+                fish.seaweed += gain;
+                
+                if (w.isGolden) {
+                    caveMessageText = `✨ +${gain} 海草 (金色!)`;
+                    showCaveMessage = true;
+                    caveMessageTimer = 45;
+                }
+                seaweeds.splice(i, 1);
+                spawnSeaweed();
+            }
+        }
+
+        // 垃圾碰撞
+        for (let i = trashItems.length - 1; i >= 0; i--) {
+            const t = trashItems[i];
+            const dx = fish.x - t.x, dy = fish.y - t.y;
+            const dist = Math.hypot(dx, dy);
+            const collisionSize = 16 * t.size;
+            
+            if (dist < fish.radius + collisionSize) {
+                if (fish.invincible <= 0) {
+                    fish.lives = Math.max(0, fish.lives - 1);
+                    fish.invincible = 80;
+                    
+                    const angle = Math.atan2(dy, dx);
+                    fish.vx += Math.cos(angle) * 7.5;
+                    fish.vy += Math.sin(angle) * 7.5;
+                    
+                    caveMessageText = fish.lives > 0 ? '💥 受伤！ -1❤️' : '💀 生命归零...';
+                    showCaveMessage = true;
+                    caveMessageTimer = 70;
+
+                    if (fish.lives <= 0) {
+                        gameOver = true;
+                        keys.ArrowUp = keys.ArrowDown = keys.ArrowLeft = keys.ArrowRight = false;
+                    }
+                } else {
+                    blockMessage = '🛡️ 护盾格挡！';
+                    const angle = Math.atan2(dy, dx);
+                    fish.vx += Math.cos(angle) * 2.5;
+                    fish.vy += Math.sin(angle) * 2.5;
+                }
+                trashItems.splice(i, 1);
+                spawnTrash();
+            }
+        }
+
+        while (seaweeds.length < 48) spawnSeaweed();
+        while (trashItems.length < 32) spawnTrash();
+
+        const targetCamX = fish.x - canvas.width/2;
+        const targetCamY = fish.y - canvas.height/2;
+        camera.x = Math.max(0, Math.min(targetCamX, WORLD_W - canvas.width));
+        camera.y = Math.max(0, Math.min(targetCamY, WORLD_H - canvas.height));
+
+        if (caveMessageTimer > 0) { caveMessageTimer--; } else { showCaveMessage = false; }
+        if (reefMessageTimer > 0) { reefMessageTimer--; } else { showReefMessage = false; }
+        if (blockMessage) {
+            setTimeout(() => { blockMessage = ''; }, 400);
+        }
+    }
+
+    // ---------- 绘制 (包含氧气条) ----------
+    function drawBackground() {
+        const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, '#7ec8e0');
+        grad.addColorStop(0.25, '#4a9fc5');
+        grad.addColorStop(0.55, '#1e6a9f');
+        grad.addColorStop(0.8, '#0f4b72');
+        grad.addColorStop(1, '#062c44');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.save();
+        ctx.globalAlpha = 0.1;
+        for (let i=0; i<12; i++) {
+            ctx.beginPath();
+            ctx.moveTo(100 + i*130 - camera.x*0.1, -20);
+            ctx.lineTo(400 + i*180 - camera.x*0.1, canvas.height+40);
+            ctx.lineTo(-20 + i*70 - camera.x*0.1, canvas.height+40);
+            ctx.fillStyle = '#e0f2ff';
+            ctx.fill();
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.fillStyle = '#c9a87c';
+        ctx.globalAlpha = 0.7;
+        ctx.fillRect(0, canvas.height-70, canvas.width, 90);
+        ctx.fillStyle = '#b58b5a';
+        ctx.globalAlpha = 0.5;
+        for (let s=0; s<70; s++) {
+            let x = (camera.x * 0.2 + s * 35) % canvas.width;
+            let y = canvas.height - 45 + Math.sin(s*0.5) * 12;
+            ctx.beginPath();
+            ctx.arc(x, y, 4 + (s%5), 0, Math.PI*2);
+            ctx.fill();
+        }
+        ctx.restore();
+
+        for (let b of bubbles) {
+            let sx = b.x - camera.x, sy = b.y - camera.y;
+            if (sx < -30 || sx > canvas.width+30) continue;
+            ctx.save();
+            ctx.globalAlpha = 0.35;
+            ctx.beginPath();
+            ctx.arc(sx, sy, b.radius * 0.7, 0, Math.PI*2);
+            ctx.fillStyle = '#c2e9ff';
+            ctx.shadowColor = '#aad0ff';
+            ctx.shadowBlur = 12;
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff90';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 洞穴
+        let caveScreenX = CAVE.x - camera.x, caveScreenY = CAVE.y - camera.y;
+        if (caveScreenX + CAVE.w > 0 && caveScreenX < canvas.width) {
+            ctx.save();
+            ctx.shadowColor = '#3a281c';
+            ctx.shadowBlur = 18;
+            ctx.fillStyle = '#2f241a';
+            ctx.globalAlpha = 0.9;
+            ctx.beginPath();
+            ctx.ellipse(caveScreenX+CAVE.w/2, caveScreenY+25, 110, 50, 0, 0, Math.PI*2);
+            ctx.fill();
+            const caveGrad = ctx.createLinearGradient(caveScreenX, caveScreenY, caveScreenX+CAVE.w, caveScreenY+CAVE.h);
+            caveGrad.addColorStop(0, '#5e4c3b');
+            caveGrad.addColorStop(1, '#1f170e');
+            ctx.fillStyle = caveGrad;
+            ctx.globalAlpha = 0.9;
+            ctx.fillRect(caveScreenX, caveScreenY, CAVE.w, CAVE.h);
+            ctx.shadowColor = '#f7d44a';
+            ctx.shadowBlur = 25;
+            ctx.fillStyle = '#f3c26b';
+            ctx.beginPath();
+            ctx.arc(caveScreenX+150, caveScreenY+100, 18, 0, Math.PI*2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.font = 'bold 22px "Courier New", monospace';
+            ctx.fillStyle = '#ffecb3';
+            ctx.fillText('🪙 神秘洞穴', caveScreenX+20, caveScreenY+55);
+            // 显示可购买提示
+            ctx.font = '14px monospace';
+            ctx.fillStyle = '#c0e0ff';
+            ctx.fillText('15🍃=生命  20🍃=氧气', caveScreenX+20, caveScreenY+100);
+            ctx.restore();
+        }
+
+        // 珊瑚礁
+        let reefScreenX = REEF.x - camera.x, reefScreenY = REEF.y - camera.y;
+        if (reefScreenX + REEF.w > 0 && reefScreenX < canvas.width) {
+            ctx.save();
+            ctx.fillStyle = '#b5926a';
+            ctx.globalAlpha = 0.55;
+            ctx.fillRect(reefScreenX, reefScreenY, REEF.w, REEF.h);
+            const corals = ['#ff6f61','#f7c978','#b983ff','#6ec4a7'];
+            for (let c=0; c<18; c++) {
+                let cx = reefScreenX + 30 + (c*27)%REEF.w;
+                let cy = reefScreenY + 30 + Math.floor(c/6)*35;
+                ctx.fillStyle = corals[c % corals.length];
+                ctx.globalAlpha = 0.8;
+                ctx.beginPath();
+                for (let b=0; b<4; b++) {
+                    ctx.moveTo(cx, cy);
+                    ctx.lineTo(cx-12+b*8, cy-25+b*6);
+                    ctx.lineTo(cx+12+b*6, cy-18+b*5);
+                }
+                ctx.fill();
+            }
+            ctx.font = 'bold 22px "Courier New", monospace';
+            ctx.fillStyle = '#fdd7a8';
+            ctx.fillText('🌺 幻彩珊瑚礁', reefScreenX+40, reefScreenY+90);
+            ctx.restore();
+        }
+    }
+
+    function drawEntities() {
+        for (let w of seaweeds) {
+            let sx = w.x - camera.x, sy = w.y - camera.y;
+            if (sx < -60 || sx > canvas.width+60) continue;
+            ctx.save();
+            const sway = Math.sin(Date.now() * 0.006 + w.sway) * 7;
+            ctx.shadowColor = w.isGolden ? '#f1c40f' : '#2ecc71';
+            ctx.shadowBlur = 18;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + sway*0.6, sy + w.height);
+            ctx.lineWidth = w.isGolden ? 5 : 4;
+            ctx.strokeStyle = w.isGolden ? '#d4ac0d' : '#1e8449';
+            ctx.stroke();
+            ctx.fillStyle = w.isGolden ? '#f7dc6f' : '#2ecc71';
+            for (let l=0; l<5; l++) {
+                let leafY = sy + (l * w.height/5);
+                ctx.beginPath();
+                ctx.ellipse(sx-6+sway*0.4, leafY, 7, 13, 0.2, 0, Math.PI*2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(sx+6+sway*0.4, leafY, 7, 13, -0.2, 0, Math.PI*2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        for (let t of trashItems) {
+            let sx = t.x - camera.x, sy = t.y - camera.y;
+            if (sx < -50 || sx > canvas.width+50) continue;
+            ctx.save();
+            ctx.translate(sx, sy);
+            ctx.rotate(t.rotation + Date.now()*0.0005);
+            ctx.scale(t.size, t.size);
+            ctx.shadowColor = '#777';
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = '#eaeef2';
+            ctx.strokeStyle = '#9aa9b2';
+            ctx.lineWidth = 2.2;
+            if (t.type === 'bottle') {
+                ctx.beginPath(); ctx.ellipse(0, -4, 9, 16, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#b33'; ctx.beginPath(); ctx.arc(0, -20, 5, 0, Math.PI*2); ctx.fill();
+            } else if (t.type === 'can') {
+                ctx.fillStyle = '#c0c0c0'; ctx.beginPath(); ctx.ellipse(0,0,11,17,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+            } else if (t.type === 'bag') {
+                ctx.globalAlpha = 0.75; ctx.fillStyle = '#d4e0e8'; ctx.beginPath(); ctx.ellipse(0,0,16,12,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+            } else if (t.type === 'cup') {
+                ctx.fillStyle = '#f4f9ff'; ctx.beginPath(); ctx.moveTo(-11,-6); ctx.lineTo(11,-6); ctx.lineTo(8,18); ctx.lineTo(-8,18); ctx.fill(); ctx.stroke();
+            } else {
+                ctx.fillStyle = '#b0c4de'; ctx.beginPath(); ctx.arc(0,0,12,0,Math.PI*2); ctx.fill();
+            }
+            ctx.restore();
+        }
+    }
+
+    function drawFish() {
+        let screenX = fish.x - camera.x, screenY = fish.y - camera.y;
+        const blink = (fish.invincible > 0 && (Math.floor(Date.now() / 120) % 2 === 0));
+        
+        ctx.save();
+        ctx.translate(screenX, screenY);
+        if (fish.direction === -1) ctx.scale(-1, 1);
+        if (blink) ctx.globalAlpha = 0.65;
+        
+        if (fish.invincible > 0) {
+            ctx.shadowColor = '#7df9ff';
+            ctx.shadowBlur = 35;
+            ctx.beginPath();
+            ctx.arc(0, 0, fish.radius*1.6, 0, Math.PI*2);
+            ctx.strokeStyle = '#a0f0ff';
+            ctx.lineWidth = 3.5;
+            ctx.setLineDash([10, 12]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.shadowBlur = 20;
+            ctx.beginPath();
+            ctx.arc(0, 0, fish.radius*1.3, 0, Math.PI*2);
+            ctx.fillStyle = '#c4f2ff20';
+            ctx.fill();
+        }
+
+        ctx.shadowColor = '#ffe3b0';
+        ctx.shadowBlur = 22;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, fish.radius*1.15, fish.radius*0.85, 0, 0, Math.PI*2);
+        ctx.fillStyle = fish.color;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.beginPath(); ctx.arc(9, -6, 4.5, 0, 2*Math.PI); ctx.fillStyle = '#fefefe'; ctx.fill();
+        ctx.beginPath(); ctx.arc(11, -7, 2.2, 0, 2*Math.PI); ctx.fillStyle = '#0b1c26'; ctx.fill();
+        
+        let finWave = Math.sin(fish.finOffset) * 7;
+        ctx.beginPath();
+        ctx.moveTo(-12, -6); ctx.lineTo(-26, -18+finWave); ctx.lineTo(-12, 0);
+        ctx.fillStyle = '#c96b3c'; ctx.globalAlpha = 0.9; ctx.fill();
+        
+        ctx.restore();
+    }
+
+    function drawUI() {
+        document.getElementById('seaweedCount').innerText = fish.seaweed;
+        document.getElementById('speedMult').innerText = speedMultiplier.toFixed(1);
+        document.getElementById('magnetState').innerHTML = magnetActive ? '✅ 开启' : '❌ 关闭';
+        document.getElementById('livesDisplay').innerText = fish.lives;
+        document.getElementById('invincibleIndicator').innerText = fish.invincible > 0 ? `🛡️ ${Math.ceil(fish.invincible/60)}s` : '—';
+        const emojiMap = {
+            '#FFD966':'🔵','#F78E69':'🟠','#9DD9D2':'🟢','#FFA5A5':'🌸','#B980F0':'🟣','#7FCC6D':'💚','#FFB347':'🟡','#5D9B9B':'🔷'
+        };
+        document.getElementById('fishColorPreview').innerText = emojiMap[fish.color] || '🐟';
+
+        // 绘制氧气条
+        if (oxygenTimer > 0) {
+            ctx.save();
+            ctx.fillStyle = '#0a2a3a';
+            ctx.globalAlpha = 0.7;
+            ctx.fillRect(20, 20, 200, 20);
+            const percent = oxygenTimer / OXYGEN_MAX;
+            const grad = ctx.createLinearGradient(20, 20, 20 + 200 * percent, 40);
+            grad.addColorStop(0, '#7df9ff');
+            grad.addColorStop(1, '#2e86c1');
+            ctx.fillStyle = grad;
+            ctx.globalAlpha = 0.9;
+            ctx.fillRect(20, 20, 200 * percent, 20);
+            ctx.strokeStyle = '#aaf0ff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(20, 20, 200, 20);
+            ctx.font = 'bold 16px monospace';
+            ctx.fillStyle = '#e0f2ff';
+            ctx.fillText(`🫧 ${Math.ceil(oxygenTimer)}s`, 230, 36);
+            ctx.restore();
+        }
+
+        ctx.save();
+        ctx.font = 'bold 26px "Segoe UI", "Courier New", monospace';
+        ctx.fillStyle = '#fcf9ea';
+        ctx.shadowColor = '#024d6e';
+        ctx.shadowBlur = 14;
+        if (showCaveMessage) ctx.fillText(caveMessageText, 70, 110);
+        if (showReefMessage) ctx.fillText(reefMessageText, 70, 170);
+        if (blockMessage) {
+            ctx.font = 'bold 32px "Segoe UI"';
+            ctx.fillStyle = '#aaf0ff';
+            ctx.fillText(blockMessage, canvas.width/2-120, canvas.height/2);
+        }
+        ctx.restore();
+
+        ctx.font = '14px monospace';
+        ctx.fillStyle = '#b3e2fa';
+        ctx.fillText(`📍 ${Math.round(fish.x)} , ${Math.round(fish.y)}`, 20, canvas.height-20);
+    }
+
+    function drawGameOver() {
+        ctx.save();
+        ctx.fillStyle = '#00000080';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.font = 'bold 48px "Segoe UI", "Courier New", sans-serif';
+        ctx.fillStyle = '#f0c0a0';
+        ctx.shadowColor = '#a00';
+        ctx.shadowBlur = 20;
+        ctx.textAlign = 'center';
+        ctx.fillText(oxygenTimer <= 0 ? '💨 氧气耗尽' : '💀 游戏结束', canvas.width/2, canvas.height/2 - 30);
+        ctx.font = '28px monospace';
+        ctx.fillText(`你收集了 ${fish.seaweed} 个海草`, canvas.width/2, canvas.height/2 + 30);
+        ctx.textAlign = 'left';
+        ctx.restore();
+
+        document.getElementById('hintText').innerHTML = '游戏结束 · 点击「重新启程」继续';
+    }
+
+    function gameLoop() {
+        if (!gameOver) {
+            update();
+            drawBackground();
+            drawEntities();
+            drawFish();
+            drawUI();
+        } else {
+            drawBackground();
+            drawEntities();
+            drawFish();
+            drawUI();
+            drawGameOver();
+        }
+        requestAnimationFrame(gameLoop);
+    }
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+        resetGame();
+        document.getElementById('hintText').innerHTML = '⬆️⬇️⬅️➡️ 移动 · [C] 洞穴 · [R] 珊瑚礁';
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key.startsWith('Arrow') || e.key === 'c' || e.key === 'C' || e.key === 'r' || e.key === 'R') {
+            e.preventDefault();
+        }
+    }, {passive: false});
+
+    resetGame();
+    gameLoop();
+})();
+</script>
+</body>
+</html>

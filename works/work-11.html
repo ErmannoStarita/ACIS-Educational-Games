@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>火情侦察·无人机 | 简易操作版</title>
+    <style>
+        /* 极致精简UI，专注功能 */
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; background: #000; }
+        #info {
+            position: absolute; bottom: 20px; left: 20px; color: white;
+            background: rgba(0,0,0,0.7); padding: 6px 15px; border-radius: 20px;
+            border-left: 4px solid #00aaff; pointer-events: none; z-index: 100;
+            font-size: 14px; backdrop-filter: none;
+        }
+        #compass {
+            position: absolute; top: 20px; right: 20px; width: 44px; height: 44px;
+            background: rgba(0,0,0,0.7); border-radius: 50%; border: 2px solid #00aaff;
+            display: flex; align-items: center; justify-content: center;
+            color: #88ddff; font-size: 22px; z-index: 100;
+        }
+        .instruction {
+            position: absolute; bottom: 20px; right: 20px; color: white;
+            background: rgba(0,0,0,0.7); padding: 8px 18px; border-radius: 30px;
+            font-size: 14px; border: 1px solid #00aaff; z-index: 100;
+        }
+        .instruction kbd {
+            background: #222; border-radius: 4px; padding: 2px 8px; margin: 0 4px;
+            border: 1px solid #00aaff; color: #aaddff;
+        }
+        #timer-panel {
+            position: absolute; top: 20px; left: 20px; background: rgba(0,0,0,0.7);
+            padding: 8px 18px; border-radius: 30px; border-left: 4px solid #ffaa44;
+            color: #ffdd99; font-size: 22px; font-weight: bold; z-index: 100;
+            display: flex; align-items: center; gap: 10px;
+        }
+        #timer-bar {
+            width: 150px; height: 14px; background: #331100; border-radius: 10px;
+            border: 1px solid #aa5533; overflow: hidden;
+        }
+        #timer-fill {
+            height: 100%; width: 100%; background: #ffaa44; border-radius: 10px;
+            transition: width 0.1s linear;
+        }
+        #score-panel {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            color: white; background: rgba(0,0,0,0.7); padding: 8px 25px;
+            border-radius: 30px; font-size: 18px; border: 2px solid #00aaff;
+            z-index: 100; white-space: nowrap;
+        }
+        #message {
+            position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%);
+            color: white; background: rgba(0,80,0,0.9); padding: 8px 25px;
+            border-radius: 40px; font-size: 18px; border: 1px solid #00ff88;
+            z-index: 200; transition: opacity 0.3s; opacity: 0; pointer-events: none;
+        }
+        #game-over {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: white; background: rgba(0,0,0,0.9); padding: 30px 50px;
+            border-radius: 60px; font-size: 36px; border: 4px solid #ff4444;
+            z-index: 300; display: none; text-align: center;
+        }
+        #game-over small { font-size: 18px; display: block; margin-top: 15px; color: #aaa; }
+        /* 瞄准具 - 指示中心 - 更显眼 */
+        #aim-reticle {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 40px; height: 40px; border-radius: 50%;
+            border: 3px solid #ffaa00; pointer-events: none; z-index: 1000;
+            box-shadow: 0 0 25px #ffaa00, 0 0 10px rgba(255,100,0,0.8);
+        }
+        #aim-reticle::before {
+            content: ''; position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); width: 8px; height: 8px;
+            background: #ff5500; border-radius: 50%; box-shadow: 0 0 15px #ffaa00;
+        }
+        /* 新增：命中提示 */
+        #hit-marker {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 80px; height: 80px; border: 4px solid #00ff88;
+            border-radius: 50%; opacity: 0; transition: opacity 0.1s;
+            pointer-events: none; z-index: 1001; box-shadow: 0 0 30px #00ff88;
+        }
+        /* 简易准星吸附指示 */
+        #lock-indicator {
+            position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%);
+            color: #ffaa00; background: rgba(0,0,0,0.6); padding: 4px 16px;
+            border-radius: 30px; font-size: 16px; border: 1px solid #ffaa00;
+            opacity: 0; transition: opacity 0.2s; z-index: 110;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">🤖 火情侦察机 · 左键标记火点 · 辅助瞄准已开启</div>
+    <div id="compass"><span>🔥</span></div>
+    <div class="instruction"><kbd>WASD</kbd> 飞行 · <kbd>SHIFT</kbd> 加速 · 鼠标自由视角 · 左键标记</div>
+    <div id="timer-panel">
+        <span>⏳</span>
+        <div id="timer-bar"><div id="timer-fill"></div></div>
+        <span id="timer-text">8:00</span>
+    </div>
+    <div id="score-panel">🎯 已标记 <span id="score">0</span> / <span id="total-fires">60</span></div>
+    <div id="message">🚁 直升机已派出！</div>
+    <div id="game-over">
+        <span id="game-over-text">任务失败</span>
+        <small>点击页面刷新重试</small>
+    </div>
+    <div id="aim-reticle"></div>
+    <div id="hit-marker"></div>
+    <div id="lock-indicator">🎯 火点锁定</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { Sky } from 'three/addons/objects/Sky.js';
+
+        // --- 世界大小: 500km (但为了更容易, 将火焰集中一些) ---
+        const WORLD_SIZE = 500000;
+        
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a1a2a);
+        
+        const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 10, 1000000);
+        camera.position.set(40000, 35000, 80000);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio); // 开启抗锯齿
+        renderer.shadowMap.enabled = false;
+        renderer.toneMapping = THREE.NoToneMapping;
+        document.body.appendChild(renderer.domElement);
+
+        // --- 基础光照 ---
+        const ambientLight = new THREE.AmbientLight(0x556677, 0.8);
+        scene.add(ambientLight);
+        const sunLight = new THREE.DirectionalLight(0xffccaa, 1.0);
+        sunLight.position.set(1, 0.5, 1);
+        scene.add(sunLight);
+
+        // --- 天空 ---
+        const sky = new Sky();
+        sky.scale.setScalar(2000000);
+        scene.add(sky);
+        const skyUniforms = sky.material.uniforms;
+        skyUniforms['turbidity'].value = 5;
+        skyUniforms['rayleigh'].value = 0.3;
+        skyUniforms['mieCoefficient'].value = 0.001;
+        skyUniforms['mieDirectionalG'].value = 0.8;
+        skyUniforms['sunPosition'].value.set(1, 0.5, 1);
+
+        // --- 地形高度函数 (稍微平缓) ---
+        function getHeightAt(x, z) {
+            const h1 = Math.sin(x * 0.000015) * Math.cos(z * 0.000015) * 5000;
+            const h2 = Math.sin(x * 0.00003 + 1) * Math.cos(z * 0.00003 + 2) * 3000;
+            const h3 = Math.sin(x * 0.00008) * 1500 + Math.cos(z * 0.00008) * 1500;
+            return 4000 + h1 + h2 + h3;
+        }
+
+        // --- 大地 ---
+        const groundGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 200, 200); 
+        groundGeo.rotateX(-Math.PI / 2);
+        const posAttr = groundGeo.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+            const x = posAttr.getX(i);
+            const z = posAttr.getZ(i);
+            posAttr.setY(i, getHeightAt(x, z));
+        }
+        groundGeo.computeVertexNormals();
+        
+        const colors = [];
+        for (let i = 0; i < posAttr.count; i++) {
+            const y = posAttr.getY(i);
+            let r, g, b;
+            if (y < 6000) { r = 0.4; g = 0.3; b = 0.2; }
+            else if (y < 10000) { r = 0.3; g = 0.5; b = 0.2; }
+            else { r = 0.6; g = 0.6; b = 0.6; }
+            colors.push(r, g, b);
+        }
+        groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        
+        const groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: false }); // 改为平滑着色
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        scene.add(ground);
+
+        // ========== 火焰系统 ==========
+        const fireTex = (() => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            gradient.addColorStop(0, '#ffaa44');
+            gradient.addColorStop(0.5, '#ff5500');
+            gradient.addColorStop(1, '#aa2200');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 64, 64);
+            return new THREE.CanvasTexture(canvas);
+        })();
+
+        const fireGroup = new THREE.Group();
+        const fireList = []; // 存储所有火源 { mesh, light, pos, active, id }
+
+        // 生成 60 个火源 (减少总数，更容易完成)
+        // 并且让它们分布更集中，更靠近中心
+        for (let i = 0; i < 60; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            // 距离范围缩小到 50k ~ 150k
+            const r = 50000 + Math.random() * 100000; 
+            const x = Math.cos(angle) * r;
+            const z = Math.sin(angle) * r;
+            const y = getHeightAt(x, z) + 1000; // 稍微抬高
+            
+            // 火焰粒子 (更密集，更亮)
+            const particleCount = 20; 
+            const geo = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            for (let j = 0; j < particleCount; j++) {
+                const a = Math.random() * Math.PI * 2;
+                const rad = 2000 + Math.random() * 5000;
+                positions[j*3] = x + Math.cos(a) * rad;
+                positions[j*3+1] = y + 2000 + Math.random() * 6000;
+                positions[j*3+2] = z + Math.sin(a) * rad;
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            
+            const pMat = new THREE.PointsMaterial({ 
+                color: 0xff8844, 
+                map: fireTex, 
+                size: 5000, 
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true,
+                opacity: 0.9
+            });
+            const particles = new THREE.Points(geo, pMat);
+            
+            const light = new THREE.PointLight(0xff6633, 3.5, 40000);
+            light.position.set(x, y + 3000, z);
+            
+            fireGroup.add(particles);
+            fireGroup.add(light);
+            
+            fireList.push({
+                mesh: particles,
+                light: light,
+                pos: new THREE.Vector3(x, y, z),
+                active: true,
+                id: i
+            });
+        }
+        scene.add(fireGroup);
+
+        // 额外火星 (减少数量，提高性能)
+        const sparkGeo = new THREE.BufferGeometry();
+        const sparkCount = 300;
+        const sparkPositions = new Float32Array(sparkCount * 3);
+        for (let i = 0; i < sparkCount; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = 30000 + Math.random() * 180000;
+            sparkPositions[i*3] = Math.cos(a) * r;
+            sparkPositions[i*3+1] = 6000 + Math.random() * 18000;
+            sparkPositions[i*3+2] = Math.sin(a) * r;
+        }
+        sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
+        const sparkMat = new THREE.PointsMaterial({ color: 0xffaa55, size: 3000, map: fireTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.7 });
+        const sparks = new THREE.Points(sparkGeo, sparkMat);
+        scene.add(sparks);
+
+        // --- 简单树木 (稍微减少，提高性能) ---
+        const treeGroup = new THREE.Group();
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7a5a3a });
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x4a7a4a });
+        
+        for (let i = 0; i < 150; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = 50000 + Math.random() * 170000;
+            const x = Math.cos(a) * r;
+            const z = Math.sin(a) * r;
+            const y = getHeightAt(x, z);
+            
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(600, 900, 5000, 5), trunkMat);
+            trunk.position.set(x, y + 2500, z);
+            treeGroup.add(trunk);
+            
+            const leaf = new THREE.Mesh(new THREE.ConeGeometry(2000, 4000, 5), leafMat);
+            leaf.position.set(x, y + 5500, z);
+            treeGroup.add(leaf);
+        }
+        scene.add(treeGroup);
+
+        // ========== 无人机 (机器人) 更醒目 ==========
+        const droneGroup = new THREE.Group();
+        
+        // 主体
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x88aadd, emissive: 0x224466 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(5000, 800, 4000), bodyMat);
+        body.position.y = 0;
+        droneGroup.add(body);
+        
+        // 机翼/旋翼臂
+        const armMat = new THREE.MeshStandardMaterial({ color: 0xaaccff, emissive: 0x112233 });
+        const arm1 = new THREE.Mesh(new THREE.BoxGeometry(4000, 200, 800), armMat);
+        arm1.position.set(-3000, 500, 0);
+        droneGroup.add(arm1);
+        const arm2 = new THREE.Mesh(new THREE.BoxGeometry(4000, 200, 800), armMat);
+        arm2.position.set(3000, 500, 0);
+        droneGroup.add(arm2);
+        const arm3 = new THREE.Mesh(new THREE.BoxGeometry(800, 200, 4000), armMat);
+        arm3.position.set(0, 500, -3000);
+        droneGroup.add(arm3);
+        const arm4 = new THREE.Mesh(new THREE.BoxGeometry(800, 200, 4000), armMat);
+        arm4.position.set(0, 500, 3000);
+        droneGroup.add(arm4);
+        
+        // 旋翼 (旋转动画) 更亮
+        const rotorMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee, emissive: 0x335577 });
+        const rotor1 = new THREE.Mesh(new THREE.BoxGeometry(2000, 100, 500), rotorMat);
+        rotor1.position.set(-3000, 1000, 0);
+        droneGroup.add(rotor1);
+        const rotor2 = new THREE.Mesh(new THREE.BoxGeometry(2000, 100, 500), rotorMat);
+        rotor2.position.set(3000, 1000, 0);
+        droneGroup.add(rotor2);
+        const rotor3 = new THREE.Mesh(new THREE.BoxGeometry(500, 100, 2000), rotorMat);
+        rotor3.position.set(0, 1000, -3000);
+        droneGroup.add(rotor3);
+        const rotor4 = new THREE.Mesh(new THREE.BoxGeometry(500, 100, 2000), rotorMat);
+        rotor4.position.set(0, 1000, 3000);
+        droneGroup.add(rotor4);
+        
+        // 传感器球 闪烁
+        const sensorMat = new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0x884400 });
+        const sensor = new THREE.Mesh(new THREE.SphereGeometry(800, 8, 8), sensorMat);
+        sensor.position.set(0, 400, 2000);
+        droneGroup.add(sensor);
+        
+        droneGroup.position.set(0, 35000, 0);
+        scene.add(droneGroup);
+
+        // --- 射线检测器 (用于点击火点) ---
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        // --- 游戏状态 ---
+        let score = 0;
+        const totalFires = fireList.length;
+        document.getElementById('total-fires').innerText = totalFires;
+        const scoreSpan = document.getElementById('score');
+        
+        // 计时器 (8分钟 = 480秒) 更多时间
+        let timeLeft = 480; 
+        const timerFill = document.getElementById('timer-fill');
+        const timerText = document.getElementById('timer-text');
+        const gameOverDiv = document.getElementById('game-over');
+        const gameOverText = document.getElementById('game-over-text');
+        
+        function updateTimer() {
+            const mins = Math.floor(timeLeft / 60);
+            const secs = timeLeft % 60;
+            timerText.textContent = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            timerFill.style.width = `${(timeLeft / 480) * 100}%`;
+            
+            if (timeLeft <= 0) {
+                gameOverText.innerText = '⏰ 时间到';
+                gameOverDiv.style.display = 'block';
+                keys.w = keys.a = keys.s = keys.d = false; // 停止移动
+            }
+        }
+        
+        // 每秒减少时间
+        setInterval(() => {
+            if (timeLeft > 0 && score < totalFires) {
+                timeLeft--;
+                updateTimer();
+            } else if (score >= totalFires) {
+                gameOverText.innerText = '🎉 任务完成！';
+                gameOverDiv.style.display = 'block';
+            }
+        }, 1000);
+
+        // 辅助瞄准: 高亮当前锁定
+        const lockIndicator = document.getElementById('lock-indicator');
+        let hoveredFire = null;
+
+        // 点击事件: 标记火点
+        renderer.domElement.addEventListener('click', (event) => {
+            if (timeLeft <= 0 || score >= totalFires) return;
+            
+            // 计算鼠标位置
+            mouse.x = (event.clientX / renderer.domElement.clientWidth) * 2 - 1;
+            mouse.y = -(event.clientY / renderer.domElement.clientHeight) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, camera);
+            
+            // 检测所有火源，使用更大的球体便于点击
+            let hitFire = null;
+            for (let fire of fireList) {
+                if (!fire.active) continue;
+                
+                // 使用球体检测，半径加大到15000，更容易击中
+                const sphere = new THREE.Sphere(fire.pos, 15000);
+                const intersection = raycaster.ray.intersectSphere(sphere, new THREE.Vector3());
+                
+                if (intersection) {
+                    hitFire = fire;
+                    break;
+                }
+            }
+            
+            if (hitFire) {
+                // 标记为已处理
+                hitFire.active = false;
+                hitFire.mesh.visible = false;
+                hitFire.light.visible = false;
+                
+                // 增加分数
+                score++;
+                scoreSpan.innerText = score;
+                
+                // 显示命中特效
+                const hitMarker = document.getElementById('hit-marker');
+                hitMarker.style.opacity = '1';
+                setTimeout(() => hitMarker.style.opacity = '0', 200);
+                
+                // 显示消息
+                const msg = document.getElementById('message');
+                msg.style.opacity = '1';
+                msg.innerText = '🚁 直升机已派出！';
+                setTimeout(() => msg.style.opacity = '0', 1000);
+                
+                // 如果全部标记完成
+                if (score >= totalFires) {
+                    gameOverText.innerText = '🎉 任务完成！';
+                    gameOverDiv.style.display = 'block';
+                }
+            }
+        });
+
+        // ========== 飞行控制 ==========
+        const velocity = new THREE.Vector3(0, 0, 0);
+        const baseAccel = 220.0; // 加速更快
+        const boostMultiplier = 3.0;
+        const drag = 0.94; // 惯性更小，更易控制
+        const maxSpeed = 5500.0; // 更快
+        const maxBoostSpeed = 12000.0;
+
+        const keys = { w: false, a: false, s: false, d: false, shift: false };
+        let yaw = 0, pitch = 0;
+        const sensitivity = 0.0025; // 稍慢，更易瞄准
+        const maxPitch = Math.PI/2.0; // 允许更大角度
+
+        renderer.domElement.addEventListener('click', () => renderer.domElement.requestPointerLock());
+
+        document.addEventListener('mousemove', (e) => {
+            if (document.pointerLockElement === renderer.domElement) {
+                yaw -= e.movementX * sensitivity;
+                pitch -= e.movementY * sensitivity * 0.8; // 垂直灵敏度稍低，更容易控制
+                pitch = Math.max(-maxPitch, Math.min(maxPitch, pitch));
+                camera.rotation.y = yaw;
+                camera.rotation.x = pitch;
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            switch(e.code) {
+                case 'KeyW': keys.w = true; e.preventDefault(); break;
+                case 'KeyA': keys.a = true; e.preventDefault(); break;
+                case 'KeyS': keys.s = true; e.preventDefault(); break;
+                case 'KeyD': keys.d = true; e.preventDefault(); break;
+                case 'ShiftLeft': case 'ShiftRight': keys.shift = true; e.preventDefault(); break;
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            switch(e.code) {
+                case 'KeyW': keys.w = false; break;
+                case 'KeyA': keys.a = false; break;
+                case 'KeyS': keys.s = false; break;
+                case 'KeyD': keys.d = false; break;
+                case 'ShiftLeft': case 'ShiftRight': keys.shift = false; break;
+            }
+        });
+
+        // 相机跟随偏移量 (更近，更容易看到无人机)
+        const cameraOffset = new THREE.Vector3(12000, 5000, 18000);
+
+        // --- 动画循环 ---
+        const clock = new THREE.Clock();
+
+        function animate() {
+            const delta = Math.min(clock.getDelta(), 0.05);
+            const time = performance.now() * 0.001;
+
+            if (timeLeft > 0 && score < totalFires) {
+                const currentMaxSpeed = keys.shift ? maxBoostSpeed : maxSpeed;
+                const accel = baseAccel * (keys.shift ? boostMultiplier : 1.0);
+
+                const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+                forward.y = 0;
+                forward.normalize();
+                const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+                right.y = 0;
+                right.normalize();
+
+                const accelDir = new THREE.Vector3(0, 0, 0);
+                if (keys.w) accelDir.add(forward);
+                if (keys.s) accelDir.sub(forward);
+                if (keys.d) accelDir.add(right);
+                if (keys.a) accelDir.sub(right);
+                
+                if (accelDir.length() > 0) {
+                    accelDir.normalize();
+                    velocity.addScaledVector(accelDir, accel * delta * 30);
+                }
+
+                velocity.multiplyScalar(1.0 - (1.0 - drag) * delta * 30);
+                
+                const speed = velocity.length();
+                if (speed > currentMaxSpeed) velocity.multiplyScalar(currentMaxSpeed / speed);
+
+                droneGroup.position.addScaledVector(velocity, delta * 30);
+                // 根据pitch自动调整高度，负pitch(向上)增加高度，且幅度加大
+                droneGroup.position.y += -pitch * 180 * delta * 30; 
+                droneGroup.position.y = Math.max(8000, Math.min(95000, droneGroup.position.y));
+
+                // 无人机朝向稍微跟随相机
+                const camDir = camera.getWorldDirection(new THREE.Vector3());
+                const hDir = camDir.clone(); hDir.y = 0;
+                if (hDir.length() > 0.1) {
+                    const baseYaw = Math.atan2(hDir.x, hDir.z);
+                    droneGroup.rotation.y = baseYaw;
+                    droneGroup.rotation.x = -pitch * 0.3;
+                }
+
+                // 相机跟随 (更平滑)
+                const targetCamPos = droneGroup.position.clone().add(cameraOffset);
+                camera.position.lerp(targetCamPos, 0.1);
+
+                // 简单旋翼动画
+                droneGroup.children.forEach(child => {
+                    if (child.geometry && child.geometry.type === 'BoxGeometry' && child.position.y > 900) {
+                        child.rotation.y += 0.8;
+                    }
+                });
+            }
+
+            // 火焰动画 & 辅助瞄准检测
+            // 获取相机方向进行准星悬停检测 (用于显示锁定提示)
+            const centerMouse = new THREE.Vector2(0, 0); // 屏幕中心
+            raycaster.setFromCamera(centerMouse, camera);
+            
+            let newHover = null;
+            for (let fire of fireList) {
+                if (!fire.active) continue;
+                const sphere = new THREE.Sphere(fire.pos, 18000); // 更大的检测范围
+                const intersection = raycaster.ray.intersectSphere(sphere, new THREE.Vector3());
+                if (intersection) {
+                    newHover = fire;
+                    break;
+                }
+            }
+            
+            if (newHover !== hoveredFire) {
+                hoveredFire = newHover;
+                if (hoveredFire) {
+                    lockIndicator.style.opacity = '1';
+                } else {
+                    lockIndicator.style.opacity = '0';
+                }
+            }
+            
+            fireList.forEach(fire => {
+                if (fire.active) {
+                    fire.light.intensity = 3.0 + Math.sin(time * 6 + fire.pos.x) * 1.2;
+                }
+            });
+            
+            sparks.rotation.y += 0.0002;
+
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        renderer.domElement.focus();
+        
+        // 刷新游戏 (简单处理)
+        gameOverDiv.addEventListener('click', () => location.reload());
+    </script>
+</body>
+</html>

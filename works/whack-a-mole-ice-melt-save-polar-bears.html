@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Whack-a-mole · ICE MELT · save polar bears</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 30, 45, 0.8);
+            backdrop-filter: blur(6px);
+            color: white;
+            padding: 16px 32px;
+            border-radius: 60px;
+            border: 2px solid #86d5ff;
+            box-shadow: 0 8px 20px #001e2f;
+            display: flex;
+            gap: 40px;
+            z-index: 100;
+            font-weight: 600;
+            font-size: 1.6rem;
+            letter-spacing: 1px;
+        }
+        #hud div {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        #hud span {
+            font-size: 2.2rem;
+            filter: drop-shadow(2px 4px 2px #00000066);
+        }
+        #timerBar {
+            position: absolute;
+            top: 110px;
+            left: 30px;
+            width: 300px;
+            height: 24px;
+            background: #143845;
+            border-radius: 40px;
+            border: 3px solid #5bb4d4;
+            overflow: hidden;
+            box-shadow: 0 6px 0 #0a2832;
+            z-index: 110;
+        }
+        #timerFill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #47d0ff, #0099cc);
+            border-radius: 40px;
+            transition: width 0.1s linear;
+        }
+        #instruction {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #e6fdff;
+            font-size: 1.5rem;
+            background: #003f57cc;
+            padding: 12px 40px;
+            border-radius: 60px;
+            border: 2px solid cyan;
+            white-space: nowrap;
+            z-index: 200;
+            backdrop-filter: blur(4px);
+            font-weight: 500;
+            box-shadow: 0 0 30px cyan;
+            pointer-events: none;
+        }
+        #button-container {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 300;
+            display: flex;
+            gap: 30px;
+        }
+        button {
+            background: #ffe474;
+            border: none;
+            font-size: 2rem;
+            font-weight: bold;
+            padding: 12px 40px;
+            border-radius: 50px;
+            color: #003d57;
+            border-bottom: 7px solid #b59b30;
+            border-right: 5px solid #9e8326;
+            cursor: pointer;
+            transition: 0.07s;
+            letter-spacing: 2px;
+            box-shadow: 0 12px 15px #00131e;
+        }
+        button:active {
+            border-bottom-width: 2px;
+            transform: translateY(6px);
+            box-shadow: 0 5px 8px #000f14;
+        }
+        #clickFlash {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 160px;
+            height: 160px;
+            background: radial-gradient(circle, #b6f0ff 0%, transparent 70%);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 250;
+            opacity: 0;
+            transition: opacity 0.1s;
+        }
+    </style>
+</head>
+<body>
+    <div id="hud">
+        <div><span>🧊</span> <span id="scoreDisplay">0</span></div>
+        <div><span>🐻‍❄️</span> <span id="bearDisplay">0/8</span></div>
+    </div>
+    <div id="timerBar"><div id="timerFill"></div></div>
+    <div id="clickFlash"></div>
+    <div id="instruction">❄️  CLICK MELTING ICE TO SAVE BEARS +1  ❄️</div>
+    <div id="button-container">
+        <button id="resetBtn">🔄  NEW GAME</button>
+    </div>
+
+    <!-- Import Three.js and OrbitControls -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.126.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.126.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- setup scene ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x7ec8e0); // ice-sky
+        scene.fog = new THREE.Fog(0x7ec8e0, 20, 60);
+
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(14, 12, 24);
+        camera.lookAt(0, 2, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // --- controls (allow pan/tilt, but we lock rotation a bit) ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2.2;
+        controls.minDistance = 12;
+        controls.maxDistance = 35;
+        controls.target.set(0, 3, 0);
+        controls.enablePan = true;
+
+        // --- lighting ---
+        const ambient = new THREE.AmbientLight(0x405060);
+        scene.add(ambient);
+
+        const sun = new THREE.DirectionalLight(0xfff5d1, 1.3);
+        sun.position.set(15, 28, 12);
+        sun.castShadow = true;
+        sun.receiveShadow = true;
+        sun.shadow.mapSize.width = 1024;
+        sun.shadow.mapSize.height = 1024;
+        const d = 18;
+        sun.shadow.camera.left = -d;
+        sun.shadow.camera.right = d;
+        sun.shadow.camera.top = d;
+        sun.shadow.camera.bottom = -d;
+        sun.shadow.camera.near = 1;
+        sun.shadow.camera.far = 45;
+        scene.add(sun);
+
+        const backlight = new THREE.PointLight(0x8ecfff, 0.8);
+        backlight.position.set(-5, 10, -15);
+        scene.add(backlight);
+        
+        const waterLight = new THREE.PointLight(0x3080b0, 0.6);
+        waterLight.position.set(0, 7, 10);
+        scene.add(waterLight);
+
+        // --- ground / water plane ---
+        const waterGeom = new THREE.CircleGeometry(30, 32);
+        const waterMat = new THREE.MeshStandardMaterial({ color: 0x307090, emissive: 0x103040, roughness: 0.4, metalness: 0.1, transparent: true, opacity: 0.85 });
+        const waterPlane = new THREE.Mesh(waterGeom, waterMat);
+        waterPlane.rotation.x = -Math.PI/2;
+        waterPlane.position.y = -0.1;
+        waterPlane.receiveShadow = true;
+        scene.add(waterPlane);
+
+        const grid = new THREE.GridHelper(30, 20, 0xadf0ff, 0x2f6f8f);
+        grid.position.y = 0;
+        scene.add(grid);
+
+        // --- GAME PARAMETERS ---
+        const rows = 5;
+        const cols = 7;
+        const spacing = 2.6;
+        const offsetX = - (cols-1) * spacing * 0.5;
+        const offsetZ = - (rows-1) * spacing * 0.5;
+        
+        // state
+        let iceState = [];           // 1 = solid ice, 0 = melted (liquid)
+        let bearPresent = [];        // true if bear on this cell (static)
+        let iceMeshes = [];          // 2d array of chunk meshes
+        let bearMeshes = [];         // 2d array of bear groups
+        
+        const TOTAL_BEARS = 8;
+        let score = 0;
+        let savedBears = 0;          // bears on ice (for display)
+        
+        // melting timer
+        let meltInterval = 800;       // ms between melt events
+        let lastMelt = performance.now();
+        let gameActive = true;
+        let gameOver = false;
+        
+        // --- helper: create ice chunk (water or ice visual) ---
+        function createChunk(isIce) {
+            const geo = new THREE.BoxGeometry(1.7, 0.8, 1.7);
+            const mat = isIce 
+                ? new THREE.MeshPhongMaterial({ color: 0xd4fcff, emissive: 0x103548, shininess: 50, transparent: true, opacity: 0.95 })
+                : new THREE.MeshPhongMaterial({ color: 0x1f6a94, emissive: 0x08212b, shininess: 30, transparent: true, opacity: 0.8 });
+            const cube = new THREE.Mesh(geo, mat);
+            cube.castShadow = true;
+            cube.receiveShadow = true;
+            
+            // add sparkle if ice
+            if (isIce) {
+                const spGeo = new THREE.SphereGeometry(0.14, 3);
+                const spMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x88ccff });
+                const s1 = new THREE.Mesh(spGeo, spMat);
+                s1.position.set(0.5, 0.2, 0.6);
+                cube.add(s1);
+                const s2 = new THREE.Mesh(spGeo, spMat);
+                s2.position.set(-0.6, 0.1, -0.5);
+                cube.add(s2);
+            }
+            return cube;
+        }
+
+        // --- create bear model (simple) ---
+        function createBearModel() {
+            const group = new THREE.Group();
+            
+            const bodyGeo = new THREE.SphereGeometry(0.65, 8);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.8 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.55;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            group.add(body);
+            
+            const headGeo = new THREE.SphereGeometry(0.45, 6);
+            const head = new THREE.Mesh(headGeo, bodyMat);
+            head.position.set(0, 1.1, 0.5);
+            head.castShadow = true;
+            group.add(head);
+            
+            const earGeo = new THREE.SphereGeometry(0.2, 4);
+            const earMat = new THREE.MeshStandardMaterial({ color: 0xcccccc });
+            const earL = new THREE.Mesh(earGeo, earMat);
+            earL.position.set(-0.3, 1.5, 0.4);
+            group.add(earL);
+            const earR = new THREE.Mesh(earGeo, earMat);
+            earR.position.set(0.3, 1.5, 0.4);
+            group.add(earR);
+            
+            const snoutGeo = new THREE.SphereGeometry(0.15, 3);
+            const snoutMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
+            const snout = new THREE.Mesh(snoutGeo, snoutMat);
+            snout.position.set(0, 1.0, 0.95);
+            group.add(snout);
+            
+            const eyeGeo = new THREE.SphereGeometry(0.08, 4);
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+            const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+            eyeL.position.set(-0.15, 1.25, 0.9);
+            group.add(eyeL);
+            const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+            eyeR.position.set(0.15, 1.25, 0.9);
+            group.add(eyeR);
+            
+            return group;
+        }
+
+        // --- initialise game state ---
+        function initGame() {
+            // reset arrays
+            iceState = [];
+            bearPresent = [];
+            for (let r=0; r<rows; r++) {
+                iceState[r] = [];
+                bearPresent[r] = [];
+                for (let c=0; c<cols; c++) {
+                    // start with 70% ice (makes game last longer)
+                    iceState[r][c] = Math.random() < 0.7 ? 1 : 0;
+                    bearPresent[r][c] = false;
+                }
+            }
+            
+            // place exactly 8 bears
+            let placed = 0;
+            while (placed < TOTAL_BEARS) {
+                const r = Math.floor(Math.random() * rows);
+                const c = Math.floor(Math.random() * cols);
+                if (!bearPresent[r][c]) {
+                    bearPresent[r][c] = true;
+                    placed++;
+                }
+            }
+            
+            // remove previous meshes if any
+            if (iceMeshes.length) {
+                for (let r=0; r<rows; r++) {
+                    for (let c=0; c<cols; c++) {
+                        if (iceMeshes[r]?.[c]) scene.remove(iceMeshes[r][c]);
+                        if (bearMeshes[r]?.[c]) scene.remove(bearMeshes[r][c]);
+                    }
+                }
+            }
+            
+            // rebuild meshes
+            iceMeshes = [];
+            bearMeshes = [];
+            for (let r=0; r<rows; r++) {
+                iceMeshes[r] = [];
+                bearMeshes[r] = [];
+                for (let c=0; c<cols; c++) {
+                    const x = c * spacing + offsetX;
+                    const z = r * spacing + offsetZ;
+                    
+                    const chunk = createChunk(iceState[r][c] === 1);
+                    chunk.position.set(x, 0.2, z);
+                    scene.add(chunk);
+                    iceMeshes[r][c] = chunk;
+                    
+                    if (bearPresent[r][c]) {
+                        const bear = createBearModel();
+                        bear.position.set(x, 1.0, z);
+                        scene.add(bear);
+                        bearMeshes[r][c] = bear;
+                    } else {
+                        bearMeshes[r][c] = null;
+                    }
+                }
+            }
+            
+            // reset score & timers
+            score = 0;
+            gameActive = true;
+            gameOver = false;
+            meltInterval = 700; // start fast
+            lastMelt = performance.now();
+            updateUI();
+        }
+
+        // --- melting function: turn one random ice cell to water ---
+        function meltRandomIce() {
+            if (!gameActive || gameOver) return;
+            
+            // gather all ice cells
+            const iceCells = [];
+            for (let r=0; r<rows; r++) {
+                for (let c=0; c<cols; c++) {
+                    if (iceState[r][c] === 1) iceCells.push([r, c]);
+                }
+            }
+            
+            if (iceCells.length === 0) {
+                // no ice left → game over (all melted)
+                gameOver = true;
+                gameActive = false;
+                alert('💔 The ice all melted... polar bears lost. Click NEW GAME.');
+                return;
+            }
+            
+            // pick random ice cell to melt
+            const idx = Math.floor(Math.random() * iceCells.length);
+            const [r, c] = iceCells[idx];
+            
+            // melt it (set to water)
+            iceState[r][c] = 0;
+            
+            // update mesh
+            scene.remove(iceMeshes[r][c]);
+            const newChunk = createChunk(false); // water
+            newChunk.position.set(iceMeshes[r][c].position.x, 0.2, iceMeshes[r][c].position.z);
+            scene.add(newChunk);
+            iceMeshes[r][c] = newChunk;
+            
+            // check if a bear was on that cell → now bear is on water (not saved)
+            updateUI();
+            
+            // if no ice left, game over after update
+            if (iceCells.length === 1) { // this was the last ice cell
+                gameOver = true;
+                gameActive = false;
+                setTimeout(() => alert('❄️ No ice left! Bears are drowning. Start over.'), 50);
+            }
+        }
+
+        // --- clicking: freeze a water cell (whack) ---
+        function handleFreeze(event) {
+            if (!gameActive || gameOver) return;
+            
+            // calculate mouse for raycaster
+            const rect = renderer.domElement.getBoundingClientRect();
+            const mouse = new THREE.Vector2();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(mouse, camera);
+            
+            // get all ice meshes (current chunks)
+            const allChunks = [];
+            for (let r=0; r<rows; r++) {
+                for (let c=0; c<cols; c++) {
+                    allChunks.push(iceMeshes[r][c]);
+                }
+            }
+            
+            const intersects = raycaster.intersectObjects(allChunks);
+            if (intersects.length > 0) {
+                const hit = intersects[0].object;
+                // find which cell
+                for (let r=0; r<rows; r++) {
+                    for (let c=0; c<cols; c++) {
+                        if (iceMeshes[r][c] === hit) {
+                            // if this cell is water (0) → freeze it
+                            if (iceState[r][c] === 0) {
+                                // freeze
+                                iceState[r][c] = 1;
+                                
+                                // replace mesh
+                                scene.remove(iceMeshes[r][c]);
+                                const newIce = createChunk(true);
+                                newIce.position.set(hit.position.x, 0.2, hit.position.z);
+                                scene.add(newIce);
+                                iceMeshes[r][c] = newIce;
+                                
+                                // increase score
+                                score += 1;
+                                
+                                // visual flash
+                                const flash = document.getElementById('clickFlash');
+                                flash.style.opacity = '0.8';
+                                setTimeout(() => flash.style.opacity = '0', 120);
+                                
+                                // slightly speed up melting as score increases? optional
+                                // but keep within bounds
+                                meltInterval = Math.max(350, 700 - Math.floor(score / 3) * 30);
+                                
+                                updateUI();
+                            }
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- update HUD ---
+        function updateUI() {
+            // count saved bears (bear on ice=1)
+            let saved = 0;
+            for (let r=0; r<rows; r++) {
+                for (let c=0; c<cols; c++) {
+                    if (bearPresent[r][c] && iceState[r][c] === 1) saved++;
+                }
+            }
+            savedBears = saved;
+            document.getElementById('scoreDisplay').innerText = score;
+            document.getElementById('bearDisplay').innerText = saved + '/' + TOTAL_BEARS;
+            
+            // timer bar represents ice percentage
+            let totalIce = 0;
+            for (let r=0; r<rows; r++) {
+                for (let c=0; c<cols; c++) {
+                    totalIce += iceState[r][c];
+                }
+            }
+            const percent = totalIce / (rows*cols) * 100;
+            document.getElementById('timerFill').style.width = percent + '%';
+            
+            // check win condition: all bears saved
+            if (saved === TOTAL_BEARS && TOTAL_BEARS>0 && !gameOver) {
+                gameActive = false;
+                gameOver = true;
+                alert('🌈 YOU WIN! All polar bears are on ice! Score: ' + score);
+            }
+        }
+
+        // --- animation loop with timer for melting ---
+        function animate(time) {
+            requestAnimationFrame(animate);
+            
+            if (gameActive && !gameOver) {
+                if (time - lastMelt > meltInterval) {
+                    meltRandomIce();
+                    lastMelt = time;
+                }
+            }
+            
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        
+        // --- event listeners ---
+        renderer.domElement.addEventListener('click', handleFreeze);
+        
+        // reset button
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            initGame();
+            lastMelt = performance.now();
+        });
+        
+        // resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        // start everything
+        initGame();
+        lastMelt = performance.now();
+        animate(0);
+        
+        // additional touch support for mobile
+        renderer.domElement.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const fakeMouse = { clientX: touch.clientX, clientY: touch.clientY };
+            handleFreeze(fakeMouse);
+        }, { passive: false });
+        
+    </script>
+</body>
+</html>

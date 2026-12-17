@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>悠闲钓鱼游戏 | 抛竿收线，捕获大鱼！</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0a2f3a 0%, #0a1f2a 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Poppins', 'Roboto', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: #1e4b5e;
+            border-radius: 56px;
+            padding: 20px 20px 24px;
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.4), inset 0 1px 3px rgba(255, 255, 255, 0.2);
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 28px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+            cursor: pointer;
+            background-color: #2b7a6e;
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 18px;
+            margin-bottom: 8px;
+            padding: 8px 20px;
+            background: #0e2f36c9;
+            backdrop-filter: blur(8px);
+            border-radius: 60px;
+            color: white;
+            text-shadow: 0 1px 2px black;
+            font-weight: bold;
+        }
+
+        .score-box, .catch-box {
+            background: #04171f;
+            padding: 6px 18px;
+            border-radius: 40px;
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            font-size: 1.2rem;
+            box-shadow: inset 0 1px 3px #2e7d6e, 0 3px 6px rgba(0,0,0,0.3);
+        }
+
+        .score-box span:first-child, .catch-box span:first-child {
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+            color: #b7e4fa;
+        }
+
+        .score-value, .catch-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            line-height: 1;
+            color: #ffd966;
+        }
+
+        .controls {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 18px;
+        }
+
+        button {
+            background: #ffc857;
+            border: none;
+            font-size: 1.3rem;
+            font-weight: bold;
+            padding: 10px 28px;
+            border-radius: 60px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s;
+            box-shadow: 0 5px 0 #b4621a;
+            color: #2c2b2b;
+        }
+
+        button:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #b4621a;
+        }
+
+        .status {
+            background: #00000066;
+            border-radius: 32px;
+            padding: 6px 16px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            backdrop-filter: blur(4px);
+        }
+
+        @media (max-width: 700px) {
+            .score-value, .catch-value { font-size: 1.3rem; }
+            button { padding: 6px 18px; font-size: 1rem; }
+            .info-panel { padding: 5px 12px; }
+        }
+    </style>
+</head>
+<body>
+<div>
+    <div class="game-container">
+        <canvas id="gameCanvas" width="900" height="550" style="width:100%; height:auto; max-width:900px; aspect-ratio:900/550"></canvas>
+        <div class="info-panel">
+            <div class="score-box">
+                <span>🐟 钓获积分</span>
+                <span class="score-value" id="scoreDisplay">0</span>
+            </div>
+            <div class="catch-box">
+                <span>🎣 今日渔获</span>
+                <span class="catch-value" id="catchCountDisplay">0</span>
+            </div>
+            <div class="status" id="statusText">🌊 等待抛竿</div>
+        </div>
+        <div class="controls">
+            <button id="castBtn">🎣 抛竿 / 收线</button>
+            <button id="resetBtn">🔄 重置鱼塘</button>
+        </div>
+        <div style="text-align:center; margin-top:12px; font-size:12px; color:#c0e0e8;">👇 点击“抛竿”甩出鱼钩，再点“收线”捕获！鱼越大分越高~</div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ---------- CANVAS ----------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 游戏尺寸固定 900x550 (宽高比灵活)
+        const CW = 900;
+        const CH = 550;
+        canvas.width = CW;
+        canvas.height = CH;
+
+        // ---------- 游戏参数 ----------
+        let score = 0;              // 总积分
+        let totalCatch = 0;        // 总尾数
+        let isFishing = false;      // 鱼钩是否在水中（抛竿状态）
+        let hookX = CW/2;           // 鱼钩X坐标
+        let hookY = 50;             // 初始在水面上方待机位置
+        let hookBobOffset = 0;      // 待机浮动动画偏移
+        
+        // 鱼群数据
+        let fishes = [];
+        const MAX_FISH = 12;
+        let fishIdCounter = 1;
+        
+        // 当前咬钩的鱼 (鱼钩与鱼碰撞后锁定的鱼)
+        let bitingFish = null;       // 存储咬钩的鱼对象引用
+        
+        // 收线时的动画/延迟保护 (避免一帧内反复触发)
+        let reelingLock = false;
+        
+        // 抛竿/收线的冷却 (简单防止连点)
+        let actionCooldown = false;
+        
+        // UI 元素
+        const scoreSpan = document.getElementById('scoreDisplay');
+        const catchSpan = document.getElementById('catchCountDisplay');
+        const statusDiv = document.getElementById('statusText');
+        
+        // ---------- 鱼群配置 ----------
+        // 不同鱼类: 品种、基础分值、大小范围、游速范围、颜色
+        const FISH_TYPES = [
+            { name: '小丑鱼', baseScore: 10, minRad: 16, maxRad: 24, speed: 0.6, color1: '#FF7F50', color2: '#FFA07A', finColor: '#E9967A' },
+            { name: '河豚',   baseScore: 20, minRad: 18, maxRad: 28, speed: 0.4, color1: '#9ACD32', color2: '#6B8E23', finColor: '#556B2F' },
+            { name: '金鲳鱼', baseScore: 30, minRad: 20, maxRad: 30, speed: 0.7, color1: '#FFD700', color2: '#FFC125', finColor: '#DAA520' },
+            { name: '石斑鱼', baseScore: 45, minRad: 22, maxRad: 34, speed: 0.5, color1: '#8B4513', color2: '#A0522D', finColor: '#CD853F' },
+            { name: '龙胆石斑',baseScore: 70, minRad: 28, maxRad: 40, speed: 0.45,color1: '#2F4F4F', color2: '#008B8B', finColor: '#20B2AA' },
+            { name: '传说巨鱼',baseScore: 120,minRad: 34, maxRad: 48, speed: 0.3, color1: '#9400D3', color2: '#BA55D3', finColor: '#DA70D6' }
+        ];
+        
+        // 辅助随机数
+        function rand(min, max) {
+            return min + Math.random() * (max - min);
+        }
+        
+        // 生成一条新鱼 (确保不重叠过于严格，简单随机位置)
+        function generateFish(avoidHook=true, hookPos={x:CW/2, y:CH-80}) {
+            const typeIdx = Math.floor(Math.random() * FISH_TYPES.length);
+            const type = FISH_TYPES[typeIdx];
+            const radius = rand(type.minRad, type.maxRad);
+            let side = Math.random() > 0.5 ? 1 : -1;
+            let startX = side === 1 ? CW + radius + 10 : -radius - 10;
+            let startY = rand(radius + 30, CH - radius - 30);
+            // 游动方向: 从右向左则速度x为负，从左向右为正
+            let vx = (side === 1 ? -1 : 1) * rand(type.speed * 0.8, type.speed * 1.3);
+            let vy = rand(-0.4, 0.4);
+            // 避免刚生成就和鱼钩重叠 (如果在抛竿状态且位置太近)
+            if(avoidHook && isFishing) {
+                let dx = startX - hookX;
+                let dy = startY - hookY;
+                let dist = Math.hypot(dx,dy);
+                if(dist < radius + 20) {
+                    startY = (startY + 70) % (CH - radius*2) + radius;
+                    if(startY < radius) startY = radius + 10;
+                }
+            }
+            return {
+                id: fishIdCounter++,
+                typeIdx: typeIdx,
+                name: type.name,
+                radius: radius,
+                x: startX,
+                y: startY,
+                vx: vx,
+                vy: vy,
+                baseScore: type.baseScore,
+                color1: type.color1,
+                color2: type.color2,
+                finColor: type.finColor,
+                // 附加额外随机重量修饰（分数加成）
+                weightBonus: Math.floor(rand(0, type.baseScore * 0.5))
+            };
+        }
+        
+        // 初始化鱼群
+        function initFishes() {
+            fishes = [];
+            for(let i=0; i<MAX_FISH; i++) {
+                let newFish = generateFish(false);
+                // 保证不太挤
+                fishes.push(newFish);
+            }
+        }
+        
+        // 重置游戏状态
+        function resetGame() {
+            score = 0;
+            totalCatch = 0;
+            updateUI();
+            isFishing = false;
+            bitingFish = null;
+            reelingLock = false;
+            actionCooldown = false;
+            // 重置鱼钩位置到水面附近偏中上
+            hookX = CW/2;
+            hookY = 55;
+            // 重置鱼群
+            initFishes();
+            setStatusMessage("✨ 鱼塘已重置，抛竿试试吧！");
+        }
+        
+        // 更新显示分数和渔获
+        function updateUI() {
+            scoreSpan.innerText = score;
+            catchSpan.innerText = totalCatch;
+        }
+        
+        function setStatusMessage(msg, isError=false) {
+            statusDiv.innerText = msg;
+            if(isError) {
+                setTimeout(()=>{
+                    if(statusDiv.innerText === msg) statusDiv.innerText = "🎣 继续钓鱼吧";
+                }, 1500);
+            } else {
+                // 一般消息3秒后恢复默认
+                if(!msg.includes("钓到") && !msg.includes("重置")) {
+                    setTimeout(()=>{
+                        if(statusDiv.innerText === msg) statusDiv.innerText = "🐠 鱼群游曳，等待上钩";
+                    }, 2000);
+                }
+            }
+        }
+        
+        // 钓起鱼儿: 加分，移除当前咬钩的鱼，生成新鱼补充
+        function catchFish() {
+            if(!bitingFish) return false;
+            const fish = bitingFish;
+            // 计算最终得分 (基础分+重量加成)
+            let addScore = fish.baseScore + Math.floor(fish.weightBonus);
+            // 额外惊喜: 如果分数超过100, 显示大鱼暴击!
+            score += addScore;
+            totalCatch += 1;
+            updateUI();
+            setStatusMessage(`🎉 钓到 ${fish.name}！ +${addScore} 分！`, false);
+            
+            // 移除这条鱼
+            const fishIndex = fishes.findIndex(f => f.id === fish.id);
+            if(fishIndex !== -1) fishes.splice(fishIndex, 1);
+            // 生成一条新鱼补充生态
+            let newFish = generateFish(true, {x:hookX, y:hookY});
+            fishes.push(newFish);
+            
+            // 咬钩状态解除
+            bitingFish = null;
+            // 收线后自动收起鱼钩（鱼钩离开水面效果）
+            isFishing = false;
+            // 重置鱼钩位置到水面以上待机点
+            hookX = CW/2;
+            hookY = 55;
+            // 播放一个上钩动画效果由draw负责显示爆炸水花
+            return true;
+        }
+        
+        // 抛竿动作: 将鱼钩抛向水中随机落点
+        function castLine() {
+            if(actionCooldown) return false;
+            if(isFishing) {
+                setStatusMessage("鱼钩已经在水中，直接收线试试！", true);
+                return false;
+            }
+            // 抛竿: 鱼钩落入水中随机位置 (x: 120~CW-120, y: 120~CH-80)
+            let targetX = rand(100, CW-100);
+            let targetY = rand(100, CH-70);
+            hookX = targetX;
+            hookY = targetY;
+            isFishing = true;
+            bitingFish = null;   // 新抛竿清空咬钩状态
+            setStatusMessage("🎣 鱼钩入水！等待鱼儿咬钩... 点击收线捕获！");
+            // 触发抛竿后的动态效果（下次绘制会呈现入水水花）
+            actionCooldown = true;
+            setTimeout(()=>{ actionCooldown = false; }, 300);
+            return true;
+        }
+        
+        // 收线动作：如果有鱼咬钩则钓起，否则空收并收回鱼钩
+        function reelLine() {
+            if(actionCooldown) return false;
+            if(!isFishing) {
+                setStatusMessage("还没有抛竿呢！先抛竿再收线吧~", true);
+                return false;
+            }
+            if(reelingLock) return false;
+            reelingLock = true;
+            
+            if(bitingFish !== null) {
+                // 成功钓上鱼！
+                catchFish();
+            } else {
+                // 空收: 收回鱼钩，没有渔获
+                setStatusMessage("💨 收线了... 没有鱼咬钩，再试试运气", false);
+                isFishing = false;
+                hookX = CW/2;
+                hookY = 55;
+            }
+            // 清除咬钩状态(已经钓或空收后都重置咬钩)
+            if(bitingFish === null) {
+                // 确保咬钩已清
+            }
+            actionCooldown = true;
+            setTimeout(()=>{ 
+                actionCooldown = false;
+                reelingLock = false;
+            }, 350);
+            return true;
+        }
+        
+        // 更新鱼群移动 + 边界处理 + 鱼钩碰撞检测(咬钩)
+        function updateFishAndBite() {
+            // 1. 更新所有鱼的位置
+            for(let i=0; i<fishes.length; i++) {
+                const f = fishes[i];
+                f.x += f.vx;
+                f.y += f.vy;
+                // 左右边界重置（从左侧超出则右侧出现，反向等）
+                if(f.x + f.radius < -50) {
+                    f.x = CW + f.radius + 20;
+                    // 随机重置y避免完全一样
+                    f.y = rand(f.radius+20, CH - f.radius-20);
+                }
+                if(f.x - f.radius > CW + 50) {
+                    f.x = -f.radius - 20;
+                    f.y = rand(f.radius+20, CH - f.radius-20);
+                }
+                // 上下边界反弹
+                if(f.y - f.radius < 15) {
+                    f.y = 15 + f.radius;
+                    f.vy = Math.abs(f.vy) * 0.9;
+                }
+                if(f.y + f.radius > CH - 15) {
+                    f.y = CH - 15 - f.radius;
+                    f.vy = -Math.abs(f.vy) * 0.9;
+                }
+                // 防止卡边界外
+                f.x = Math.min(Math.max(f.x, -f.radius-10), CW + f.radius + 10);
+                f.y = Math.min(Math.max(f.y, f.radius+5), CH - f.radius-5);
+            }
+            
+            // 2. 如果鱼钩在水中并且没有正在咬钩的鱼，检测碰撞
+            if(isFishing && bitingFish === null) {
+                for(let fish of fishes) {
+                    const dx = hookX - fish.x;
+                    const dy = hookY - fish.y;
+                    const dist = Math.hypot(dx, dy);
+                    // 鱼钩进入鱼的碰撞半径范围 = 鱼半径+钩子半径(钩子半径10)
+                    if(dist < fish.radius + 12) {
+                        // 鱼儿咬钩啦！
+                        bitingFish = fish;
+                        setStatusMessage(`🐟 有鱼咬钩！快收线！ (${fish.name})`, false);
+                        // 触发微震动效果（可选，无伤大雅）
+                        break;
+                    }
+                }
+            }
+            
+            // 如果咬钩后，鱼钩跟随鱼的位置（拖拽感），让鱼钩黏在鱼嘴附近增加真实感
+            if(bitingFish !== null && isFishing) {
+                // 鱼钩跟随咬钩的鱼
+                const fish = bitingFish;
+                // 让鱼钩保持在鱼的前方/嘴部附近（根据鱼游动方向偏移）
+                let offsetX = (fish.vx > 0 ? 1 : -1) * (fish.radius * 0.6);
+                let targetX = fish.x + offsetX;
+                let targetY = fish.y - 3;
+                // 平滑跟随
+                hookX = hookX * 0.85 + targetX * 0.15;
+                hookY = hookY * 0.85 + targetY * 0.15;
+                // 限制边界避免脱离画面
+                hookX = Math.min(Math.max(hookX, 15), CW-15);
+                hookY = Math.min(Math.max(hookY, 20), CH-20);
+            }
+        }
+        
+        // ---------- 绘图模块 华丽水下世界 ----------
+        function drawBackground() {
+            // 水底渐变
+            const grad = ctx.createLinearGradient(0, 0, 0, CH);
+            grad.addColorStop(0, '#3ba3b0');
+            grad.addColorStop(0.6, '#1d6f7a');
+            grad.addColorStop(1, '#104f57');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, CW, CH);
+            // 水纹高光
+            ctx.fillStyle = '#ffffff30';
+            for(let i=0;i<60;i++) {
+                ctx.beginPath();
+                ctx.arc( (i*37)%CW, (Date.now()*0.002 + i*23)%CH, 2, 0, Math.PI*2);
+                ctx.fill();
+            }
+            // 水草
+            ctx.fillStyle = '#2d6a4f';
+            for(let i=0;i<12;i++) {
+                ctx.beginPath();
+                ctx.moveTo(40+i*70, CH-40);
+                ctx.quadraticCurveTo(20+i*70, CH-100, 65+i*70, CH-90);
+                ctx.lineTo(60+i*70, CH-40);
+                ctx.fill();
+            }
+        }
+        
+        function drawFish(f) {
+            ctx.save();
+            ctx.shadowBlur = 0;
+            // 鱼身椭圆
+            ctx.beginPath();
+            ctx.ellipse(f.x, f.y, f.radius, f.radius*0.75, 0, 0, Math.PI*2);
+            const grad = ctx.createLinearGradient(f.x-f.radius*0.5, f.y-f.radius*0.3, f.x+f.radius*0.6, f.y+f.radius*0.4);
+            grad.addColorStop(0, f.color1);
+            grad.addColorStop(1, f.color2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.strokeStyle = '#2f2e2e66';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            // 眼睛
+            ctx.beginPath();
+            ctx.arc(f.x + f.radius*0.4, f.y - f.radius*0.2, f.radius*0.2, 0, Math.PI*2);
+            ctx.fillStyle = '#FEFAE0';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(f.x + f.radius*0.5, f.y - f.radius*0.25, f.radius*0.08, 0, Math.PI*2);
+            ctx.fillStyle = '#000';
+            ctx.fill();
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(f.x + f.radius*0.57, f.y - f.radius*0.29, f.radius*0.03, 0, Math.PI*2);
+            ctx.fill();
+            // 鱼鳍/尾巴
+            ctx.beginPath();
+            ctx.moveTo(f.x - f.radius*0.85, f.y);
+            ctx.lineTo(f.x - f.radius*1.2, f.y - f.radius*0.5);
+            ctx.lineTo(f.x - f.radius*1.2, f.y + f.radius*0.5);
+            ctx.fillStyle = f.finColor;
+            ctx.fill();
+            // 背鳍
+            ctx.beginPath();
+            ctx.moveTo(f.x - f.radius*0.2, f.y - f.radius*0.7);
+            ctx.quadraticCurveTo(f.x, f.y - f.radius*0.95, f.x + f.radius*0.5, f.y - f.radius*0.65);
+            ctx.fill();
+        }
+        
+        function drawHook() {
+            ctx.save();
+            ctx.shadowBlur = 4;
+            ctx.shadowColor = "black";
+            // 鱼线
+            ctx.beginPath();
+            ctx.moveTo(CW/2, 0);
+            ctx.lineTo(hookX, hookY);
+            ctx.strokeStyle = '#cccbd0';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 6]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            // 鱼钩形状
+            ctx.beginPath();
+            ctx.arc(hookX, hookY, 8, 0, Math.PI*2);
+            ctx.fillStyle = '#C0C0C0';
+            ctx.fill();
+            ctx.fillStyle = '#5a5a5a';
+            ctx.beginPath();
+            ctx.rect(hookX-2, hookY+2, 4, 10);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(hookX-4, hookY+12);
+            ctx.lineTo(hookX, hookY+18);
+            ctx.lineTo(hookX+4, hookY+12);
+            ctx.fillStyle = '#ac8e68';
+            ctx.fill();
+            // 如果咬钩特效
+            if(bitingFish) {
+                ctx.beginPath();
+                ctx.arc(hookX, hookY, 14, 0, Math.PI*2);
+                ctx.fillStyle = '#ffd96660';
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+        
+        function drawFloatingBob() {
+            if(!isFishing && !bitingFish) {
+                // 待机浮子
+                hookBobOffset = (Date.now() * 0.008) % (Math.PI*2);
+                let offY = Math.sin(hookBobOffset)*3;
+                ctx.beginPath();
+                ctx.arc(CW/2, hookY+offY, 10, 0, Math.PI*2);
+                ctx.fillStyle = '#E34234aa';
+                ctx.fill();
+                ctx.fillStyle = '#CD5C5C';
+                ctx.beginPath();
+                ctx.rect(CW/2-4, hookY+offY-2, 8, 6);
+                ctx.fill();
+            }
+        }
+        
+        function drawParticles() {
+            // 随机鱼气泡
+            for(let i=0;i<4;i++) {
+                ctx.beginPath();
+                ctx.arc( (Date.now()*0.03 + i*130)%CW, CH - ((Date.now()*0.5 + i*70)%CH), 3, 0, Math.PI*2);
+                ctx.fillStyle = '#caf0f8aa';
+                ctx.fill();
+            }
+        }
+        
+        // 收线/抛竿时的水花特效动画
+        let splashTimer = 0;
+        function updateSplash() {
+            if(splashTimer>0) splashTimer--;
+        }
+        function triggerSplash(x,y) {
+            splashTimer = 12;
+            splashX = x;
+            splashY = y;
+        }
+        let splashX=0, splashY=0;
+        
+        function drawSplash() {
+            if(splashTimer>0) {
+                ctx.beginPath();
+                ctx.arc(splashX, splashY, 15-splashTimer, 0, Math.PI*2);
+                ctx.fillStyle = `rgba(255, 240, 160, ${0.5-splashTimer/20})`;
+                ctx.fill();
+            }
+        }
+        
+        // 动画循环
+        function animate() {
+            updateFishAndBite();
+            updateSplash();
+            drawBackground();
+            for(let f of fishes) drawFish(f);
+            drawHook();
+            drawFloatingBob();
+            drawParticles();
+            drawSplash();
+            requestAnimationFrame(animate);
+        }
+        
+        // 监听抛竿/收线时做水花
+        function hookSplashEffect() {
+            if(isFishing) triggerSplash(hookX, hookY);
+        }
+        
+        // 按钮绑定
+        const castBtn = document.getElementById('castBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        
+        castBtn.addEventListener('click', () => {
+            if(!isFishing) {
+                castLine();
+                hookSplashEffect();
+            } else {
+                reelLine();
+                if(!isFishing) triggerSplash(hookX, hookY);
+                else if(bitingFish) triggerSplash(hookX, hookY);
+            }
+        });
+        
+        resetBtn.addEventListener('click', () => {
+            resetGame();
+            hookSplashEffect();
+        });
+        
+        // 可选: 右键禁止菜单
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+        
+        // 开始游戏
+        resetGame();
+        animate();
+    })();
+</script>
+</body>
+</html>

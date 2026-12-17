@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Turtle Ocean Cleanup</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #2c3e50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+        }
+        h1 {
+            margin-top: 20px;
+            margin-bottom: 5px;
+        }
+        p {
+            margin-bottom: 20px;
+            color: #bdc3c7;
+        }
+        #gameContainer {
+            position: relative;
+        }
+        canvas {
+            background-color: #3498db; /* Ocean blue */
+            border: 4px solid #ecf0f1;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        #scoreBoard {
+            position: absolute;
+            top: 10px;
+            left: 15px;
+            font-size: 24px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        #gameOverScreen {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.8);
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 0 15px rgba(0,0,0,0.8);
+        }
+        button {
+            margin-top: 15px;
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #27ae60;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Turtle Ocean Cleanup</h1>
+    <p>Use <b>Arrow Keys</b> to move. Eat the waste (brown). Avoid the predator (red)!</p>
+
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="800" height="500"></canvas>
+        <div id="scoreBoard">Score: <span id="score">0</span></div>
+        
+        <div id="gameOverScreen">
+            <h2>Game Over!</h2>
+            <p>You cleaned up <span id="finalScore">0</span> pieces of waste.</p>
+            <button onclick="resetGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("score");
+        const gameOverScreen = document.getElementById("gameOverScreen");
+        const finalScoreElement = document.getElementById("finalScore");
+
+        // Game Variables
+        let animationId;
+        let score = 0;
+        let isGameOver = false;
+
+        // Entities
+        const turtle = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            radius: 15,
+            speed: 5,
+            dx: 0,
+            dy: 0,
+            color: '#2ecc71' // Green
+        };
+
+        const waste = {
+            x: 0,
+            y: 0,
+            radius: 8,
+            color: '#8d6e63' // Brownish/Trash
+        };
+
+        const predator = {
+            x: 50,
+            y: 50,
+            radius: 20,
+            speed: 3,
+            dx: 3,
+            dy: 3,
+            color: '#e74c3c' // Red
+        };
+
+        // Initialize waste at a random position
+        function spawnWaste() {
+            waste.x = Math.random() * (canvas.width - waste.radius * 2) + waste.radius;
+            waste.y = Math.random() * (canvas.height - waste.radius * 2) + waste.radius;
+        }
+
+        // Controls
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') turtle.dx = turtle.speed;
+            if (e.key === 'ArrowLeft') turtle.dx = -turtle.speed;
+            if (e.key === 'ArrowUp') turtle.dy = -turtle.speed;
+            if (e.key === 'ArrowDown') turtle.dy = turtle.speed;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') turtle.dx = 0;
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') turtle.dy = 0;
+        });
+
+        // Drawing Functions
+        function drawCircle(entity) {
+            ctx.beginPath();
+            ctx.arc(entity.x, entity.y, entity.radius, 0, Math.PI * 2);
+            ctx.fillStyle = entity.color;
+            ctx.fill();
+            ctx.closePath();
+        }
+
+        // Update Game Logic
+        function update() {
+            if (isGameOver) return;
+
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Move Turtle
+            turtle.x += turtle.dx;
+            turtle.y += turtle.dy;
+
+            // Turtle Wall Collision (prevent going out of bounds)
+            if (turtle.x - turtle.radius < 0) turtle.x = turtle.radius;
+            if (turtle.x + turtle.radius > canvas.width) turtle.x = canvas.width - turtle.radius;
+            if (turtle.y - turtle.radius < 0) turtle.y = turtle.radius;
+            if (turtle.y + turtle.radius > canvas.height) turtle.y = canvas.height - turtle.radius;
+
+            // Move Predator (Bounces off walls)
+            predator.x += predator.dx;
+            predator.y += predator.dy;
+
+            if (predator.x + predator.radius > canvas.width || predator.x - predator.radius < 0) {
+                predator.dx *= -1;
+            }
+            if (predator.y + predator.radius > canvas.height || predator.y - predator.radius < 0) {
+                predator.dy *= -1;
+            }
+
+            // Detect Collision: Turtle & Waste
+            const distToWaste = Math.hypot(turtle.x - waste.x, turtle.y - waste.y);
+            if (distToWaste < turtle.radius + waste.radius) {
+                score++;
+                scoreElement.innerText = score;
+                spawnWaste();
+                // Slightly increase predator speed as game progresses to make it harder
+                if (score % 5 === 0) {
+                    predator.dx += (predator.dx > 0 ? 0.5 : -0.5);
+                    predator.dy += (predator.dy > 0 ? 0.5 : -0.5);
+                }
+            }
+
+            // Detect Collision: Turtle & Predator
+            const distToPredator = Math.hypot(turtle.x - predator.x, turtle.y - predator.y);
+            if (distToPredator < turtle.radius + predator.radius) {
+                isGameOver = true;
+                finalScoreElement.innerText = score;
+                gameOverScreen.style.display = 'block';
+            }
+
+            // Draw everything
+            drawCircle(waste);
+            drawCircle(predator);
+            drawCircle(turtle); // Draw turtle last so it appears on top
+
+            // Loop
+            animationId = requestAnimationFrame(update);
+        }
+
+        // Reset game state
+        function resetGame() {
+            score = 0;
+            scoreElement.innerText = score;
+            isGameOver = false;
+            gameOverScreen.style.display = 'none';
+            
+            turtle.x = canvas.width / 2;
+            turtle.y = canvas.height / 2;
+            
+            predator.x = 50;
+            predator.y = 50;
+            predator.dx = 3;
+            predator.dy = 3;
+
+            spawnWaste();
+            update();
+        }
+
+        // Start Game
+        spawnWaste();
+        update();
+    </script>
+</body>
+</html>

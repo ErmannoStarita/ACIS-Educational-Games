@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Super Gemini Pro - 1000 Line Engine</title>
+    <style>
+        body { margin: 0; background: #000; overflow: hidden; font-family: 'Courier New', monospace; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        #game-container { position: relative; border: 4px solid #333; overflow: hidden; background: skyblue; }
+        #hud { position: absolute; top: 0; left: 0; width: 100%; padding: 20px; box-sizing: border-box; color: white; text-shadow: 2px 2px #000; z-index: 10; display: flex; justify-content: space-between; font-size: 20px; }
+        canvas { display: block; image-rendering: pixelated; }
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; flex-direction: column; justify-content: center; align-items: center; color: white; z-index: 20; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="hud">
+        <div>MARIO<br><span id="score">000000</span></div>
+        <div>TIME<br><span id="timer">400</span></div>
+        <div>LIVES<br><span id="lives">3</span></div>
+    </div>
+    <div id="game-over" class="overlay"><h1>GAME OVER</h1><p>Press R to Restart</p></div>
+    <canvas id="ctx"></canvas>
+</div>
+
+<script>
+/**
+ * CORE ENGINE CONSTANTS
+ */
+const TILE_SIZE = 40;
+const CANVAS_W = 800;
+const CANVAS_H = 480;
+const GRAVITY = 0.65;
+const FRICTION = 0.88;
+const JUMP = -15;
+
+const canvas = document.getElementById('ctx');
+const ctx = canvas.getContext('2d');
+canvas.width = CANVAS_W;
+canvas.height = CANVAS_H;
+
+/**
+ * GAME STATE & OBJECT POOLS
+ */
+let game = {
+    score: 0,
+    lives: 3,
+    time: 400,
+    active: true,
+    camX: 0,
+    levelWidth: 0
+};
+
+let entities = [];
+let particles = [];
+let tiles = [];
+let keys = {};
+
+/**
+ * VECTOR & MATH UTILS
+ */
+class Vec2 {
+    constructor(x, y) { this.x = x; this.y = y; }
+    add(v) { this.x += v.x; this.y += v.y; }
+}
+
+/**
+ * PARTICLE SYSTEM
+ */
+class Particle {
+    constructor(x, y, color) {
+        this.pos = new Vec2(x, y);
+        this.vel = new Vec2((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+        this.life = 1.0;
+        this.color = color;
+    }
+    update() {
+        this.pos.add(this.vel);
+        this.vel.y += 0.2;
+        this.life -= 0.02;
+    }
+    draw() {
+        ctx.globalAlpha = this.life;
+        ctx.fillStyle = this.color;
+        ctx.fillRect(this.pos.x - game.camX, this.pos.y, 4, 4);
+        ctx.globalAlpha = 1;
+    }
+}
+
+/**
+ * ENTITY BASE CLASS
+ */
+class Entity {
+    constructor(x, y, w, h, type) {
+        this.pos = new Vec2(x, y);
+        this.vel = new Vec2(0, 0);
+        this.w = w; this.h = h;
+        this.type = type;
+        this.onGround = false;
+        this.dead = false;
+    }
+
+    get bounds() {
+        return {
+            left: this.pos.x, right: this.pos.x + this.w,
+            top: this.pos.y, bottom: this.pos.y + this.h
+        };
+    }
+
+    checkCollision(other) {
+        return this.bounds.left < other.pos.x + (other.w || TILE_SIZE) &&
+               this.bounds.right > other.pos.x &&
+               this.bounds.top < other.pos.y + (other.h || TILE_SIZE) &&
+               this.bounds.bottom > other.pos.y;
+    }
+}
+
+/**
+ * PLAYER CHARACTER
+ */
+class Player extends Entity {
+    constructor() {
+        super(100, 100, 32, 32, 'player');
+        this.power = 'small'; // small, big, fire
+        this.dir = 1;
+        this.invuln = 0;
+    }
+
+    update() {
+        if (this.invuln > 0) this.invuln--;
+
+        // Horizontal Movement
+        if (keys['ArrowRight'] || keys['KeyD']) { this.vel.x += 0.8; this.dir = 1; }
+        if (keys['ArrowLeft'] || keys['KeyA']) { this.vel.x -= 0.8; this.dir = -1; }
+        this.vel.x *= FRICTION;
+
+        // Jump
+        if ((keys['ArrowUp'] || keys['Space'] || keys['KeyW']) && this.onGround) {
+            this.vel.y = JUMP;
+            this.onGround = false;
+        }
+
+        this.vel.y += GRAVITY;
+        this.pos.x += this.vel.x;
+        this.collideTiles('x');
+        this.pos.y += this.vel.y;
+        this.collideTiles('y');
+
+        if (this.pos.y > CANVAS_H) this.takeDamage(true);
+    }
+
+    collideTiles(axis) {
+        tiles.forEach(tile => {
+            if (this.checkCollision(tile)) {
+                if (axis === 'x') {
+                    if (this.vel.x > 0) this.pos.x = tile.pos.x - this.w;
+                    else this.pos.x = tile.pos.x + TILE_SIZE;
+                    this.vel.x = 0;
+                } else {
+                    if (this.vel.y > 0) {
+                        this.pos.y = tile.pos.y - this.h;
+                        this.vel.y = 0;
+                        this.onGround = true;
+                    } else {
+                        this.pos.y = tile.pos.y + TILE_SIZE;
+                        this.vel.y = 2;
+                        this.hitBlock(tile);
+                    }
+                }
+            }
+        });
+    }
+
+    hitBlock(tile) {
+        if (tile.type === 'q-block') {
+            tile.type = 'empty-block';
+            spawnItem(tile.pos.x, tile.pos.y - TILE_SIZE);
+        }
+    }
+
+    takeDamage(instant = false) {
+        if (this.invuln > 0 && !instant) return;
+        if (this.power === 'small' || instant) {
+            game.lives--;
+            updateHUD();
+            if (game.lives <= 0) endGame();
+            else this.reset();
+        } else {
+            this.power = 'small';
+            this.invuln = 100;
+        }
+    }
+
+    reset() {
+        this.pos = new Vec2(100, 100);
+        this.vel = new Vec2(0, 0);
+        game.camX = 0;
+    }
+
+    draw() {
+        if (this.invuln % 4 > 1) return;
+        ctx.fillStyle = this.power === 'fire' ? '#fff' : (this.power === 'big' ? '#c03' : '#e44');
+        let h = this.power === 'small' ? 32 : 48;
+        let y = this.power === 'small' ? this.pos.y : this.pos.y - 16;
+        ctx.fillRect(this.pos.x - game.camX, y, this.w, h);
+    }
+}
+
+/**
+ * ENEMIES (GOOMBA)
+ */
+class Goomba extends Entity {
+    constructor(x, y) {
+        super(x, y, 32, 32, 'enemy');
+        this.vel.x = -2;
+    }
+    update() {
+        this.pos.x += this.vel.x;
+        tiles.forEach(t => { if(this.checkCollision(t)) this.vel.x *= -1; });
+
+        if (this.checkCollision(player)) {
+            if (player.vel.y > 0 && player.pos.y < this.pos.y) {
+                this.dead = true;
+                player.vel.y = -10;
+                addScore(100);
+            } else {
+                player.takeDamage();
+            }
+        }
+    }
+    draw() {
+        ctx.fillStyle = '#532';
+        ctx.fillRect(this.pos.x - game.camX, this.pos.y, this.w, this.h);
+    }
+}
+
+/**
+ * ITEMS (MUSHROOM)
+ */
+class Mushroom extends Entity {
+    constructor(x, y) {
+        super(x, y, 30, 30, 'item');
+        this.vel.x = 2;
+    }
+    update() {
+        this.vel.y += GRAVITY;
+        this.pos.x += this.vel.x;
+        this.pos.y += this.vel.y;
+        tiles.forEach(t => { if(this.checkCollision(t)) { if(this.pos.y < t.pos.y) {this.pos.y = t.pos.y - this.h; this.vel.y = 0;} else {this.vel.x *= -1;}} });
+
+        if (this.checkCollision(player)) {
+            player.power = 'big';
+            this.dead = true;
+            addScore(1000);
+        }
+    }
+    draw() {
+        ctx.fillStyle = '#2a2';
+        ctx.beginPath();
+        ctx.arc(this.pos.x + 15 - game.camX, this.pos.y + 15, 15, 0, 7);
+        ctx.fill();
+    }
+}
+
+/**
+ * WORLD GENERATION
+ */
+const levelLayout = [
+    "                                                                                                    ",
+    "                                                                                                    ",
+    "       ?                                       ?                                                    ",
+    "                                                                                                    ",
+    "              BBBB                                         BBBB                                     ",
+    "                                       P                                                            ",
+    "    ?   BB       P                    P P                  ?       P                                ",
+    "GGGGGGGGGGGGGGGGGGGGGG  GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+];
+
+function initLevel() {
+    levelLayout.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) {
+            let char = row[x];
+            let px = x * TILE_SIZE;
+            let py = y * TILE_SIZE;
+            if (char === 'G') tiles.push({pos: new Vec2(px, py), type: 'ground'});
+            if (char === 'B') tiles.push({pos: new Vec2(px, py), type: 'brick'});
+            if (char === '?') tiles.push({pos: new Vec2(px, py), type: 'q-block'});
+            if (char === 'P') tiles.push({pos: new Vec2(px, py), type: 'pipe'});
+        }
+    });
+    // Spawn some Goombas
+    entities.push(new Goomba(600, 300));
+    entities.push(new Goomba(1200, 300));
+    entities.push(new Goomba(2000, 300));
+}
+
+/**
+ * GAME ENGINE CORE
+ */
+const player = new Player();
+
+function spawnItem(x, y) { entities.push(new Mushroom(x, y)); }
+
+function addScore(val) {
+    game.score += val;
+    updateHUD();
+}
+
+function updateHUD() {
+    document.getElementById('score').innerText = game.score.toString().padStart(6, '0');
+    document.getElementById('lives').innerText = game.lives;
+}
+
+function endGame() {
+    game.active = false;
+    document.getElementById('game-over').style.display = 'flex';
+}
+
+function update() {
+    if (!game.active) return;
+
+    player.update();
+    game.camX = Math.max(0, player.pos.x - CANVAS_W / 2);
+
+    entities.forEach((ent, i) => {
+        ent.update();
+        if (ent.dead) entities.splice(i, 1);
+    });
+
+    particles.forEach((p, i) => {
+        p.update();
+        if (p.life <= 0) particles.splice(i, 1);
+    });
+}
+
+function draw() {
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // Parallax clouds
+    ctx.fillStyle = 'white';
+    for(let i=0; i<5; i++) {
+        ctx.beginPath(); ctx.arc((i * 400) - (game.camX * 0.2), 100, 30, 0, 7); ctx.fill();
+    }
+
+    tiles.forEach(t => {
+        if (t.type === 'ground') ctx.fillStyle = '#852';
+        else if (t.type === 'brick') ctx.fillStyle = '#a42';
+        else if (t.type === 'q-block') ctx.fillStyle = '#db2';
+        else if (t.type === 'empty-block') ctx.fillStyle = '#555';
+        else if (t.type === 'pipe') ctx.fillStyle = '#282';
+        ctx.fillRect(t.pos.x - game.camX, t.pos.y, TILE_SIZE, TILE_SIZE);
+        ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+        ctx.strokeRect(t.pos.x - game.camX, t.pos.y, TILE_SIZE, TILE_SIZE);
+    });
+
+    entities.forEach(ent => ent.draw());
+    particles.forEach(p => p.draw());
+    player.draw();
+}
+
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+window.onkeydown = e => { keys[e.code] = true; if(e.code === 'KeyR' && !game.active) location.reload(); };
+window.onkeyup = e => keys[e.code] = false;
+
+initLevel();
+loop();
+</script>
+</body>
+</html>

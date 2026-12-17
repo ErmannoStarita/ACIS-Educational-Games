@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌴 SURVIVAL ISLAND - NOW WORKING</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+        }
+        
+        #gameCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        #startScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1a4a1a, #2d5a2d);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            cursor: pointer;
+        }
+        
+        #startButton {
+            background: #ffaa33;
+            color: #1a3a1a;
+            padding: 40px 80px;
+            border-radius: 60px;
+            font-size: 3rem;
+            font-weight: bold;
+            border: 8px solid #ffdd99;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+            transition: all 0.2s;
+            text-align: center;
+            cursor: pointer;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        #startButton:hover {
+            background: #ffbb44;
+            transform: scale(1.1);
+        }
+        
+        #startButton small {
+            display: block;
+            font-size: 1.2rem;
+            margin-top: 20px;
+            color: #1a3a1a;
+        }
+        
+        #hud {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(20, 40, 20, 0.9);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 40px;
+            border: 3px solid #a67c52;
+            backdrop-filter: blur(5px);
+            display: flex;
+            gap: 40px;
+            z-index: 100;
+            font-size: 1.3rem;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            display: none;
+        }
+        
+        #hud div {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        #health-value { color: #ff7f7f; min-width: 45px; }
+        #food-value { color: #ffbf7f; min-width: 45px; }
+        #water-value { color: #7fbfff; min-width: 45px; }
+        
+        #inventory {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(30, 50, 30, 0.95);
+            color: #ffd;
+            padding: 15px 40px;
+            border-radius: 60px;
+            border: 3px solid #b88a5e;
+            backdrop-filter: blur(5px);
+            display: flex;
+            gap: 40px;
+            z-index: 100;
+            font-size: 1.2rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            display: none;
+        }
+        
+        #inventory span {
+            background: #1f3a2f;
+            padding: 8px 20px;
+            border-radius: 40px;
+            border: 2px solid #b88a5e;
+            display: flex;
+            gap: 12px;
+        }
+        
+        #message {
+            position: fixed;
+            top: 120px;
+            right: 30px;
+            background: rgba(0, 0, 0, 0.8);
+            color: #ffdba0;
+            padding: 15px 30px;
+            border-radius: 40px;
+            border: 3px solid #cd9b6d;
+            font-size: 1.2rem;
+            z-index: 100;
+            pointer-events: none;
+            display: none;
+        }
+        
+        #controls {
+            position: fixed;
+            bottom: 140px;
+            right: 30px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #ccc;
+            padding: 15px 25px;
+            border-radius: 30px;
+            border: 2px solid #8fbc8f;
+            font-size: 0.9rem;
+            line-height: 1.8;
+            z-index: 100;
+            display: none;
+        }
+        
+        #controls kbd {
+            background: #2f4f2f;
+            padding: 3px 8px;
+            border-radius: 6px;
+            color: white;
+            border: 1px solid #6b8e6b;
+        }
+        
+        #restart-btn {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            background: #9f4f3f;
+            color: white;
+            border: none;
+            font-size: 1.2rem;
+            padding: 12px 28px;
+            border-radius: 50px;
+            border-bottom: 6px solid #5f2f2f;
+            cursor: pointer;
+            z-index: 1000;
+            font-weight: bold;
+            display: none;
+        }
+        
+        #restart-btn:active {
+            transform: translateY(4px);
+            border-bottom-width: 2px;
+        }
+        
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 24px;
+            height: 24px;
+            border: 3px solid rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 1000;
+            box-shadow: 0 0 10px cyan;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="startScreen">
+        <div id="startButton">
+            🌴 START SURVIVAL 🌴
+            <small>click anywhere to begin</small>
+        </div>
+    </div>
+    
+    <div id="crosshair">+</div>
+    
+    <div id="hud">
+        <div>❤️ <span id="health-value">100</span></div>
+        <div>🍗 <span id="food-value">80</span></div>
+        <div>💧 <span id="water-value">70</span></div>
+    </div>
+    
+    <div id="inventory">
+        <span>🪵 <span id="wood-count">5</span></span>
+        <span>🍎 <span id="berry-count">3</span></span>
+        <span>🥥 <span id="coconut-count">2</span></span>
+    </div>
+    
+    <div id="message">🏝️ find food and water to survive</div>
+    
+    <div id="controls">
+        <div><kbd>WASD</kbd> walk · <kbd>mouse</kbd> look</div>
+        <div><kbd>click</kbd> harvest resources</div>
+        <div><kbd>E</kbd> eat berry · <kbd>R</kbd> drink coconut</div>
+        <div><kbd>F</kbd> rest at boat</div>
+        <div><kbd>SPACE</kbd> jump</div>
+    </div>
+    
+    <button id="restart-btn">🔄 WASH ASHORE</button>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+        // Initialize everything when the page loads
+        window.addEventListener('load', () => {
+            console.log('Page loaded, waiting for start...');
+            
+            // Get DOM elements
+            const startScreen = document.getElementById('startScreen');
+            const startButton = document.getElementById('startButton');
+            const hud = document.getElementById('hud');
+            const inventory = document.getElementById('inventory');
+            const message = document.getElementById('message');
+            const controls = document.getElementById('controls');
+            const restartBtn = document.getElementById('restart-btn');
+            const crosshair = document.getElementById('crosshair');
+            const canvas = document.getElementById('gameCanvas');
+            
+            // Game variables
+            let scene, camera, renderer;
+            let health = 100, food = 80, water = 70;
+            let wood = 5, berries = 3, coconuts = 2;
+            
+            // Movement variables
+            let mouseX = 0, mouseY = 0;
+            let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+            let canJump = true;
+            let velocity = new THREE.Vector3();
+            const speed = 5.0;
+            
+            // Object arrays
+            let berryBushes = [];
+            let coconutObjects = [];
+            let boatGroup;
+            
+            // UI elements
+            const healthSpan = document.getElementById('health-value');
+            const foodSpan = document.getElementById('food-value');
+            const waterSpan = document.getElementById('water-value');
+            const woodSpan = document.getElementById('wood-count');
+            const berrySpan = document.getElementById('berry-count');
+            const coconutSpan = document.getElementById('coconut-count');
+            const msgDiv = document.getElementById('message');
+            
+            function updateHUD() {
+                healthSpan.textContent = Math.max(0, Math.floor(health));
+                foodSpan.textContent = Math.max(0, Math.floor(food));
+                waterSpan.textContent = Math.max(0, Math.floor(water));
+                woodSpan.textContent = wood;
+                berrySpan.textContent = berries;
+                coconutSpan.textContent = coconuts;
+            }
+            
+            // Start game function
+            function startGame() {
+                console.log('Starting game...');
+                
+                // Hide start screen
+                startScreen.style.display = 'none';
+                
+                // Show game UI
+                hud.style.display = 'flex';
+                inventory.style.display = 'flex';
+                message.style.display = 'block';
+                controls.style.display = 'block';
+                restartBtn.style.display = 'block';
+                crosshair.style.display = 'block';
+                
+                // Initialize Three.js
+                initThree();
+                
+                // Lock mouse
+                canvas.requestPointerLock();
+            }
+            
+            // Initialize Three.js
+            function initThree() {
+                console.log('Initializing Three.js...');
+                
+                // Scene setup
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x87CEEB);
+                scene.fog = new THREE.Fog(0x87CEEB, 50, 200);
+                
+                // Camera
+                camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(15, 8, 25);
+                camera.lookAt(0, 5, 0);
+                
+                // Renderer
+                renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.shadowMap.enabled = true;
+                
+                // Lights
+                const sun = new THREE.DirectionalLight(0xfff5d1, 1.2);
+                sun.position.set(50, 100, 50);
+                sun.castShadow = true;
+                sun.shadow.mapSize.width = 2048;
+                sun.shadow.mapSize.height = 2048;
+                sun.shadow.camera.near = 1;
+                sun.shadow.camera.far = 200;
+                sun.shadow.camera.left = -60;
+                sun.shadow.camera.right = 60;
+                sun.shadow.camera.top = 60;
+                sun.shadow.camera.bottom = -60;
+                scene.add(sun);
+                
+                const ambient = new THREE.AmbientLight(0x404c60);
+                scene.add(ambient);
+                
+                // Water
+                const waterGeo = new THREE.CircleGeometry(300, 64);
+                const waterMat = new THREE.MeshStandardMaterial({ 
+                    color: 0x2a6f9f, 
+                    emissive: 0x0a2a4a,
+                    transparent: true,
+                    opacity: 0.85
+                });
+                const water = new THREE.Mesh(waterGeo, waterMat);
+                water.rotation.x = -Math.PI / 2;
+                water.position.y = 0;
+                water.receiveShadow = true;
+                scene.add(water);
+                
+                // Island
+                const islandGroup = new THREE.Group();
+                
+                // Main hill
+                const hill = new THREE.Mesh(
+                    new THREE.ConeGeometry(40, 12, 32),
+                    new THREE.MeshStandardMaterial({ color: 0x6b8e4c })
+                );
+                hill.position.y = 5;
+                hill.castShadow = true;
+                hill.receiveShadow = true;
+                islandGroup.add(hill);
+                
+                // Beach
+                const beach = new THREE.Mesh(
+                    new THREE.TorusGeometry(39, 3, 32, 64),
+                    new THREE.MeshStandardMaterial({ color: 0xf0dbb0 })
+                );
+                beach.rotation.x = Math.PI / 2;
+                beach.position.y = 1.5;
+                beach.receiveShadow = true;
+                islandGroup.add(beach);
+                
+                scene.add(islandGroup);
+                
+                // Trees
+                for (let i = 0; i < 30; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = 12 + Math.random() * 20;
+                    const x = Math.cos(angle) * dist;
+                    const z = Math.sin(angle) * dist;
+                    
+                    const treeGroup = new THREE.Group();
+                    
+                    const trunk = new THREE.Mesh(
+                        new THREE.CylinderGeometry(1.0, 1.3, 5),
+                        new THREE.MeshStandardMaterial({ color: 0x8b5a2b })
+                    );
+                    trunk.position.y = 2.5;
+                    trunk.castShadow = true;
+                    trunk.receiveShadow = true;
+                    treeGroup.add(trunk);
+                    
+                    for (let l = 0; l < 6; l++) {
+                        const leaf = new THREE.Mesh(
+                            new THREE.ConeGeometry(1.5, 2.5, 5),
+                            new THREE.MeshStandardMaterial({ color: 0x3e8e41 })
+                        );
+                        const leafAngle = (l / 6) * Math.PI * 2;
+                        leaf.position.set(
+                            Math.cos(leafAngle) * 1.3,
+                            5.5,
+                            Math.sin(leafAngle) * 1.3
+                        );
+                        leaf.rotation.x = 0.3;
+                        leaf.rotation.z = leafAngle;
+                        leaf.castShadow = true;
+                        treeGroup.add(leaf);
+                    }
+                    
+                    treeGroup.position.set(x, 0, z);
+                    scene.add(treeGroup);
+                }
+                
+                // Berry bushes
+                for (let i = 0; i < 15; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = 8 + Math.random() * 15;
+                    const x = Math.cos(angle) * dist;
+                    const z = Math.sin(angle) * dist;
+                    
+                    const bushGroup = new THREE.Group();
+                    
+                    const bush = new THREE.Mesh(
+                        new THREE.SphereGeometry(1.2, 5),
+                        new THREE.MeshStandardMaterial({ color: 0x4caf4c })
+                    );
+                    bush.position.y = 0.8;
+                    bush.castShadow = true;
+                    bushGroup.add(bush);
+                    
+                    for (let b = 0; b < 4; b++) {
+                        const berry = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.25, 4),
+                            new THREE.MeshStandardMaterial({ color: 0xff4444 })
+                        );
+                        berry.position.set(
+                            (Math.random() - 0.5) * 1.2,
+                            1.2 + Math.random() * 0.6,
+                            (Math.random() - 0.5) * 1.2
+                        );
+                        berry.castShadow = true;
+                        bushGroup.add(berry);
+                    }
+                    
+                    bushGroup.position.set(x, 0, z);
+                    scene.add(bushGroup);
+                    berryBushes.push(bushGroup);
+                }
+                
+                // Coconuts
+                for (let i = 0; i < 10; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = 15 + Math.random() * 15;
+                    const x = Math.cos(angle) * dist;
+                    const z = Math.sin(angle) * dist;
+                    
+                    const coconut = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.7, 5),
+                        new THREE.MeshStandardMaterial({ color: 0x8b5a2b })
+                    );
+                    coconut.position.set(x, 3 + Math.random() * 3, z);
+                    coconut.castShadow = true;
+                    scene.add(coconut);
+                    coconutObjects.push(coconut);
+                }
+                
+                // Boat
+                boatGroup = new THREE.Group();
+                
+                const hull = new THREE.Mesh(
+                    new THREE.CylinderGeometry(2.0, 2.5, 5, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x8b4513 })
+                );
+                hull.rotation.z = Math.PI / 2;
+                hull.position.y = 0.8;
+                hull.castShadow = true;
+                boatGroup.add(hull);
+                
+                const mast = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.3, 0.3, 3.5),
+                    new THREE.MeshStandardMaterial({ color: 0xaaaaaa })
+                );
+                mast.position.set(0, 2.5, 0);
+                mast.castShadow = true;
+                boatGroup.add(mast);
+                
+                const sail = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.5, 2.5, 0.2),
+                    new THREE.MeshStandardMaterial({ color: 0xefefef })
+                );
+                sail.position.set(0, 3, 0);
+                sail.castShadow = true;
+                boatGroup.add(sail);
+                
+                boatGroup.position.set(28, 0.3, 15);
+                boatGroup.rotation.y = -0.8;
+                scene.add(boatGroup);
+                
+                // Rocks
+                for (let i = 0; i < 10; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = 25 + Math.random() * 10;
+                    const x = Math.cos(angle) * dist;
+                    const z = Math.sin(angle) * dist;
+                    
+                    const rock = new THREE.Mesh(
+                        new THREE.DodecahedronGeometry(0.8 + Math.random()),
+                        new THREE.MeshStandardMaterial({ color: 0x888888 })
+                    );
+                    rock.position.set(x, 0.5, z);
+                    rock.castShadow = true;
+                    scene.add(rock);
+                }
+                
+                console.log('Three.js initialized');
+                
+                // Start animation
+                animate();
+            }
+            
+            // Mouse controls
+            canvas.addEventListener('mousemove', (e) => {
+                if (document.pointerLockElement === canvas) {
+                    const movementX = e.movementX || 0;
+                    const movementY = e.movementY || 0;
+                    
+                    camera.rotation.y -= movementX * 0.002;
+                    camera.rotation.x -= movementY * 0.002;
+                    camera.rotation.x = Math.max(-1.5, Math.min(1.5, camera.rotation.x));
+                }
+            });
+            
+            // Keyboard controls
+            document.addEventListener('keydown', (e) => {
+                if (document.pointerLockElement !== canvas) return;
+                
+                switch(e.code) {
+                    case 'KeyW': moveForward = true; e.preventDefault(); break;
+                    case 'KeyS': moveBackward = true; e.preventDefault(); break;
+                    case 'KeyA': moveLeft = true; e.preventDefault(); break;
+                    case 'KeyD': moveRight = true; e.preventDefault(); break;
+                    case 'Space': if (canJump) { velocity.y = 8; canJump = false; } e.preventDefault(); break;
+                    case 'KeyE': 
+                        if (berries > 0) {
+                            berries--;
+                            food = Math.min(100, food + 15);
+                            msgDiv.innerHTML = '🍗 +15 food';
+                            setTimeout(() => msgDiv.innerHTML = '🏝️ find food and water to survive', 1500);
+                            updateHUD();
+                        }
+                        e.preventDefault(); 
+                        break;
+                    case 'KeyR':
+                        if (coconuts > 0) {
+                            coconuts--;
+                            water = Math.min(100, water + 20);
+                            msgDiv.innerHTML = '💧 +20 water';
+                            setTimeout(() => msgDiv.innerHTML = '🏝️ find food and water to survive', 1500);
+                            updateHUD();
+                        }
+                        e.preventDefault(); 
+                        break;
+                    case 'KeyF':
+                        if (camera.position.distanceTo(boatGroup.position) < 8) {
+                            health = Math.min(100, health + 5);
+                            msgDiv.innerHTML = '🚣 +5 health';
+                            setTimeout(() => msgDiv.innerHTML = '🏝️ find food and water to survive', 1500);
+                            updateHUD();
+                        }
+                        e.preventDefault(); 
+                        break;
+                }
+            });
+            
+            document.addEventListener('keyup', (e) => {
+                switch(e.code) {
+                    case 'KeyW': moveForward = false; e.preventDefault(); break;
+                    case 'KeyS': moveBackward = false; e.preventDefault(); break;
+                    case 'KeyA': moveLeft = false; e.preventDefault(); break;
+                    case 'KeyD': moveRight = false; e.preventDefault(); break;
+                }
+            });
+            
+            // Harvest on click
+            canvas.addEventListener('click', () => {
+                if (document.pointerLockElement !== canvas) return;
+                
+                // Check berries
+                for (let i = berryBushes.length - 1; i >= 0; i--) {
+                    const bush = berryBushes[i];
+                    const dist = camera.position.distanceTo(bush.position);
+                    if (dist < 4) {
+                        berries++;
+                        msgDiv.innerHTML = '🍓 +1 berry';
+                        setTimeout(() => msgDiv.innerHTML = '🏝️ find food and water to survive', 1500);
+                        updateHUD();
+                        return;
+                    }
+                }
+                
+                // Check coconuts
+                for (let i = coconutObjects.length - 1; i >= 0; i--) {
+                    const coconut = coconutObjects[i];
+                    const dist = camera.position.distanceTo(coconut.position);
+                    if (dist < 4) {
+                        coconuts++;
+                        scene.remove(coconut);
+                        coconutObjects.splice(i, 1);
+                        msgDiv.innerHTML = '🥥 +1 coconut';
+                        setTimeout(() => msgDiv.innerHTML = '🏝️ find food and water to survive', 1500);
+                        updateHUD();
+                        return;
+                    }
+                }
+                
+                // Default: wood
+                wood++;
+                msgDiv.innerHTML = '🪵 +1 wood';
+                setTimeout(() => msgDiv.innerHTML = '🏝️ find food and water to survive', 1500);
+                updateHUD();
+            });
+            
+            // Animation loop
+            let lastDeplete = Date.now();
+            
+            function animate() {
+                requestAnimationFrame(animate);
+                
+                if (document.pointerLockElement === canvas) {
+                    // Movement
+                    const forward = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+                    forward.y = 0;
+                    forward.normalize();
+                    
+                    const right = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation);
+                    right.y = 0;
+                    right.normalize();
+                    
+                    if (moveForward) {
+                        camera.position.x += forward.x * 0.2;
+                        camera.position.z += forward.z * 0.2;
+                    }
+                    if (moveBackward) {
+                        camera.position.x -= forward.x * 0.2;
+                        camera.position.z -= forward.z * 0.2;
+                    }
+                    if (moveRight) {
+                        camera.position.x += right.x * 0.2;
+                        camera.position.z += right.z * 0.2;
+                    }
+                    if (moveLeft) {
+                        camera.position.x -= right.x * 0.2;
+                        camera.position.z -= right.z * 0.2;
+                    }
+                    
+                    // Gravity
+                    velocity.y -= 0.3;
+                    camera.position.y += velocity.y * 0.1;
+                    
+                    if (camera.position.y < 2.5) {
+                        camera.position.y = 2.5;
+                        velocity.y = 0;
+                        canJump = true;
+                    }
+                    
+                    // Island boundary
+                    const dist = Math.sqrt(camera.position.x**2 + camera.position.z**2);
+                    if (dist > 38) {
+                        const angle = Math.atan2(camera.position.z, camera.position.x);
+                        camera.position.x = Math.cos(angle) * 37;
+                        camera.position.z = Math.sin(angle) * 37;
+                    }
+                }
+                
+                // Survival depletion
+                const now = Date.now();
+                if (now - lastDeplete > 5000) {
+                    food = Math.max(0, food - 3);
+                    water = Math.max(0, water - 4);
+                    
+                    if (food <= 0 || water <= 0) {
+                        health = Math.max(0, health - 5);
+                    }
+                    
+                    if (food > 60 && health < 100) {
+                        health = Math.min(100, health + 2);
+                    }
+                    
+                    lastDeplete = now;
+                    updateHUD();
+                }
+                
+                // Boat bobbing
+                if (boatGroup) {
+                    boatGroup.position.y = 0.3 + Math.sin(now * 0.005) * 0.2;
+                }
+                
+                renderer.render(scene, camera);
+            }
+            
+            // Restart
+            restartBtn.addEventListener('click', () => {
+                health = 100;
+                food = 80;
+                water = 70;
+                wood = 5;
+                berries = 3;
+                coconuts = 2;
+                camera.position.set(15, 8, 25);
+                camera.rotation.set(0, 0, 0);
+                updateHUD();
+                msgDiv.innerHTML = '🏝️ washed ashore again';
+                setTimeout(() => msgDiv.innerHTML = '🏝️ find food and water to survive', 2000);
+            });
+            
+            // Resize handler
+            window.addEventListener('resize', () => {
+                if (camera && renderer) {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                }
+            });
+            
+            // Start button click
+            startButton.addEventListener('click', startGame);
+            startScreen.addEventListener('click', startGame);
+        });
+    </script>
+</body>
+</html>

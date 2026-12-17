@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plant cell in 3D</title>
+<style>
+:root{--bg1:#0b3a3f;--bg2:#02080b;--ink:#d8f3e6;--dim:#7fb5a6;--line:rgba(180,240,220,.25);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 42%,var(--bg1),var(--bg2) 72%);color:var(--ink);font-family:"Iowan Old Style",Palatino,Georgia,serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+h1{position:fixed;left:20px;top:calc(env(safe-area-inset-top,0px) + 16px);margin:0;font-size:1.35rem;font-weight:500;letter-spacing:.01em;pointer-events:none}
+h1 small{display:block;font-size:.8rem;color:var(--dim);font-weight:400;margin-top:2px}
+.bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);display:flex;gap:10px;align-items:center}
+button{font:inherit;font-size:.9rem;color:var(--ink);background:rgba(2,20,22,.55);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer;backdrop-filter:blur(6px)}
+button:hover{background:rgba(40,110,100,.45)}
+button:focus-visible{outline:2px solid #8ff0c8;outline-offset:2px}
+.t{font-size:.85rem;color:var(--dim);min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<h1>Plant cell<small>Drag to turn it. One full turn takes 15 seconds.</small></h1>
+<div class="bar">
+  <button id="pp" type="button">Pause</button>
+  <button id="rs" type="button">Restart 15 s turn</button>
+  <span class="t" id="tm">0.0 s</span>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var T=THREE, cv=document.createElement('canvas'); document.body.insertBefore(cv,document.body.firstChild);
+var R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+R.outputEncoding=T.sRGBEncoding; R.toneMapping=T.ACESFilmicToneMapping; R.toneMappingExposure=1.15;
+var S=new T.Scene(), cam=new T.PerspectiveCamera(38,1,.1,50);
+var G=new T.Group(); S.add(G);
+
+/* lights */
+S.add(new T.HemisphereLight(0xbfffe8,0x08242a,.9));
+var k=new T.DirectionalLight(0xfff2d6,1.5); k.position.set(2,3,3); S.add(k);
+var rim=new T.PointLight(0x40e0d0,2.2,8); rim.position.set(-2.5,1,-2); S.add(rim);
+var warm=new T.PointLight(0xffa860,1.2,6); warm.position.set(2,-1.5,2); S.add(warm);
+
+function rbox(hx,hy,hz,r,n){
+  var g=new T.BoxGeometry(hx*2,hy*2,hz*2,n,n,n), p=g.attributes.position, v=new T.Vector3(), c=new T.Vector3();
+  for(var i=0;i<p.count;i++){
+    v.fromBufferAttribute(p,i);
+    c.set(Math.max(-(hx-r),Math.min(hx-r,v.x)),Math.max(-(hy-r),Math.min(hy-r,v.y)),Math.max(-(hz-r),Math.min(hz-r,v.z)));
+    v.sub(c).normalize().multiplyScalar(r).add(c); p.setXYZ(i,v.x,v.y,v.z);
+  }
+  g.computeVertexNormals(); return g;
+}
+function M(o){return new T.MeshPhysicalMaterial(o)}
+function glass(o){o.transparent=true;o.depthWrite=false;o.side=T.DoubleSide;return M(o)}
+
+/* wall, membrane, vacuole */
+var wall=new T.Mesh(rbox(1,.75,.75,.22,36),glass({color:0x9fe8d0,opacity:.16,roughness:.08,clearcoat:1,clearcoatRoughness:.05,emissive:0x0c3a34}));
+wall.renderOrder=6; G.add(wall);
+var wire=new T.LineSegments(new T.WireframeGeometry(rbox(1.002,.752,.752,.22,10)),new T.LineBasicMaterial({color:0xaaf5dc,transparent:true,opacity:.07,depthWrite:false}));
+wire.renderOrder=7; G.add(wire);
+var mem=new T.Mesh(rbox(.97,.72,.72,.2,30),glass({color:0xd8fff0,opacity:.1,roughness:.1,clearcoat:1,emissive:0x0d4a40}));
+mem.renderOrder=5; G.add(mem);
+var vac=new T.Mesh(rbox(.72,.5,.5,.3,30),glass({color:0x7ec4ff,opacity:.3,roughness:.05,clearcoat:1,emissive:0x0a2a55}));
+vac.position.x=.1; vac.renderOrder=4; G.add(vac);
+var vacIn=new T.Mesh(rbox(.66,.44,.44,.27,20),glass({color:0x4a8fd8,opacity:.12,roughness:.4}));
+vacIn.position.x=.1; vacIn.renderOrder=3; G.add(vacIn);
+
+/* placement */
+var NP=new T.Vector3(-.78,0,.05), placed=[{p:NP,r:.3}];
+var ex=[.9,.64,.64], up=new T.Vector3(0,1,0);
+function surf(r){
+  for(var t=0;t<300;t++){
+    var f=Math.floor(Math.random()*6), ax=f>>1, s=(f&1)?1:-1, a=[0,0,0];
+    for(var i=0;i<3;i++) a[i]=(i===ax)?s*ex[i]:(Math.random()*2-1)*ex[i]*.8;
+    var p=new T.Vector3(a[0],a[1],a[2]), ok=true;
+    for(var j=0;j<placed.length;j++) if(p.distanceTo(placed[j].p)<placed[j].r+r){ok=false;break}
+    if(ok){var n=new T.Vector3(); n.setComponent(ax,s); placed.push({p:p,r:r}); return {p:p,n:n}}
+  }
+  return null;
+}
+function orient(o,pt){
+  o.position.copy(pt.p); o.quaternion.setFromUnitVectors(up,pt.n);
+  o.rotateY(Math.random()*Math.PI*2);
+}
+
+/* chloroplasts with grana */
+var cpBody=new T.SphereGeometry(1,28,18), disc=new T.CylinderGeometry(.021,.021,.0062,14), lam=new T.BoxGeometry(1,.003,.007);
+var mBody=M({color:0x49b83e,emissive:0x0b3a0c,roughness:.3,clearcoat:.6,transparent:true,opacity:.55,depthWrite:false});
+var mGran=M({color:0x1f8a2c,emissive:0x0e4a14,roughness:.4});
+var mLam=M({color:0x6fd05a,roughness:.5});
+function chloroplast(){
+  var g=new T.Group(), b=new T.Mesh(cpBody,mBody); b.scale.set(.1,.05,.058); b.renderOrder=2; g.add(b);
+  var xs=[-.06,-.02,.02,.06], zs=[.012,-.014,.014,-.012];
+  for(var i=0;i<4;i++){
+    var h=4+Math.floor(Math.random()*3);
+    for(var j=0;j<h;j++){var d=new T.Mesh(disc,mGran); d.position.set(xs[i],(j-(h-1)/2)*.0075,zs[i]); g.add(d)}
+  }
+  var l=new T.Mesh(lam,mLam); l.scale.x=.12; l.position.y=-.004; g.add(l);
+  var l2=l.clone(); l2.position.set(0,.006,.003); l2.scale.x=.1; g.add(l2);
+  var s=.85+Math.random()*.3; g.scale.setScalar(s); return g;
+}
+for(var i=0;i<11;i++){var pt=surf(.17); if(!pt)break; var c=chloroplast(); orient(c,pt); G.add(c)}
+
+/* mitochondria */
+var mitoMat=M({color:0xff9a4a,emissive:0x5a2000,roughness:.35,clearcoat:.5,transparent:true,opacity:.7,depthWrite:false});
+var cristaMat=M({color:0xd0561e,roughness:.5}), ring=new T.TorusGeometry(.028,.0045,6,14);
+for(var i=0;i<6;i++){
+  var pt=surf(.14); if(!pt)break;
+  var g=new T.Group(), b=new T.Mesh(cpBody,mitoMat); b.scale.set(.085,.04,.04); b.renderOrder=2; g.add(b);
+  for(var j=-3;j<=3;j++){var r=new T.Mesh(ring,cristaMat); r.rotation.y=Math.PI/2; r.position.x=j*.021; r.scale.setScalar(1-Math.abs(j)*.09); g.add(r)}
+  orient(g,pt); G.add(g);
+}
+
+/* golgi */
+var gp=surf(.2);
+if(gp){
+  var gg=new T.Group(), gm=M({color:0xffd04a,emissive:0x5a4200,roughness:.35,clearcoat:.5});
+  for(var i=0;i<5;i++){var s=new T.Mesh(cpBody,gm); s.scale.set(.12-i*.008,.011,.07-i*.004); s.position.set(0,i*.03,0); s.rotation.z=(i-2)*.05; gg.add(s)}
+  for(var i=0;i<7;i++){var v=new T.Mesh(cpBody,gm); v.scale.setScalar(.01+Math.random()*.008); v.position.set((Math.random()-.5)*.26,Math.random()*.14,(Math.random()-.5)*.14); gg.add(v)}
+  orient(gg,gp); G.add(gg);
+}
+
+/* nucleus, nucleolus, envelope pores */
+var nuc=new T.Group(); nuc.position.copy(NP);
+var env=new T.Mesh(new T.SphereGeometry(.17,40,28),M({color:0xe6679a,emissive:0x4a0d28,roughness:.35,clearcoat:.8,transparent:true,opacity:.55,depthWrite:false})); env.renderOrder=2; nuc.add(env);
+var chrom=new T.Mesh(new T.SphereGeometry(.14,24,18),M({color:0xb03070,emissive:0x2a0616,roughness:.7})); nuc.add(chrom);
+var nl=new T.Mesh(new T.SphereGeometry(.05,20,14),M({color:0xfff0a0,emissive:0x8a7a20,roughness:.4})); nl.position.set(.03,.02,.04); nuc.add(nl);
+var poreG=new T.SphereGeometry(.009,8,6), poreM=M({color:0xffc0d8,emissive:0x602040});
+for(var i=0;i<40;i++){var d=new T.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(.17); var p=new T.Mesh(poreG,poreM); p.position.copy(d); nuc.add(p)}
+G.add(nuc);
+
+/* rough ER wrapping the nucleus, with ribosomes */
+var pts=[]; for(var i=0;i<90;i++){var th=i/90*Math.PI, ph=i*.75, rr=.225+.018*Math.sin(i*2.3);
+  pts.push(new T.Vector3(rr*Math.sin(th)*Math.cos(ph),rr*Math.cos(th),rr*Math.sin(th)*Math.sin(ph)).add(NP))}
+var curve=new T.CatmullRomCurve3(pts);
+var er=new T.Mesh(new T.TubeGeometry(curve,400,.011,6,false),M({color:0xb6e060,emissive:0x2c4a0a,roughness:.5})); G.add(er);
+var rib=new T.InstancedMesh(new T.SphereGeometry(.0065,6,5),M({color:0x2a4a10,roughness:.8}),260), mt=new T.Matrix4();
+for(var i=0;i<260;i++){var q=curve.getPoint(Math.random()); q.add(new T.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(.03)); mt.setPosition(q); rib.setMatrixAt(i,mt)}
+G.add(rib);
+
+/* microtubules / cytoplasm specks */
+var N=500, pa=new Float32Array(N*3);
+for(var i=0;i<N;i++){pa[i*3]=(Math.random()*2-1)*.92;pa[i*3+1]=(Math.random()*2-1)*.68;pa[i*3+2]=(Math.random()*2-1)*.68}
+var pg=new T.BufferGeometry(); pg.setAttribute('position',new T.BufferAttribute(pa,3));
+G.add(new T.Points(pg,new T.PointsMaterial({color:0xcff7e8,size:.008,transparent:true,opacity:.35,depthWrite:false})));
+
+/* camera, size, interaction */
+var tilt=.32, off=0, drag=false, lx=0, ly=0, playing=!matchMedia('(prefers-reduced-motion: reduce)').matches, t0=performance.now(), tAcc=0, last=t0;
+function size(){var w=innerWidth,h=innerHeight; R.setSize(w,h,false); cam.aspect=w/h; var d=w/h<1?5.6:3.9; cam.position.set(0,.35,d); cam.lookAt(0,0,0); cam.updateProjectionMatrix()}
+addEventListener('resize',size); size();
+cv.addEventListener('pointerdown',function(e){drag=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',function(e){if(!drag)return; off+=(e.clientX-lx)*.008; tilt=Math.max(-.9,Math.min(.9,tilt+(e.clientY-ly)*.006)); lx=e.clientX;ly=e.clientY});
+cv.addEventListener('pointerup',function(){drag=false});
+var pp=document.getElementById('pp'), rs=document.getElementById('rs'), tm=document.getElementById('tm');
+function lab(){pp.textContent=playing?'Pause':'Play'}
+pp.onclick=function(){playing=!playing;lab()};
+rs.onclick=function(){tAcc=0;off=0;playing=true;lab()};
+lab();
+
+function loop(now){
+  requestAnimationFrame(loop);
+  var dt=Math.min((now-last)/1000,.1); last=now;
+  if(playing&&!drag) tAcc+=dt;
+  G.rotation.y=(tAcc%15)/15*Math.PI*2+off;
+  G.rotation.x=tilt;
+  tm.textContent=(tAcc%15).toFixed(1)+' s';
+  R.render(S,cam);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

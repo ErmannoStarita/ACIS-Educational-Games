@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>🗾 新西兰语言游戏 | 学习毛利语趣味挑战</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none; /* 避免拖动/选中干扰点击，但无伤大雅 */
+        }
+
+        body {
+            background: linear-gradient(145deg, #1b7b34 0%, #0e5e26 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Poppins', 'Roboto', system-ui, -apple-system, 'BlinkMacSystemFont', 'Helvetica Neue', sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* 游戏主面板 —— 灵感源自新西兰银蕨与毛利雕刻风格 */
+        .game-container {
+            max-width: 700px;
+            width: 100%;
+            background: #fef7e0;
+            background-image: radial-gradient(circle at 10% 30%, rgba(233, 196, 106, 0.1) 2%, transparent 2.5%);
+            background-size: 28px 28px;
+            border-radius: 72px 48px 80px 48px;
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.3), inset 0 1px 2px rgba(255, 255, 245, 0.7);
+            overflow: hidden;
+            transition: all 0.2s ease;
+        }
+
+        /* 毛利风格装饰头 */
+        .game-header {
+            background: #2c1a12;
+            padding: 20px 20px 12px 20px;
+            text-align: center;
+            color: #ffecb3;
+            border-bottom: 5px solid #d48f3b;
+            position: relative;
+        }
+
+        .game-header h1 {
+            margin: 0;
+            font-size: 1.9rem;
+            letter-spacing: 2px;
+            font-weight: 700;
+            text-shadow: 3px 3px 0 #5e2a1c;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .game-header h1:before {
+            content: "🌀";
+            font-size: 2rem;
+            filter: drop-shadow(2px 2px 0 #b45f2b);
+        }
+
+        .game-header h1:after {
+            content: "🌿";
+            font-size: 2rem;
+            filter: drop-shadow(2px 2px 0 #b45f2b);
+        }
+
+        .sub {
+            background: #00000055;
+            display: inline-block;
+            padding: 4px 16px;
+            border-radius: 40px;
+            font-size: 0.85rem;
+            margin-top: 8px;
+            font-weight: 500;
+            backdrop-filter: blur(2px);
+        }
+
+        /* 分数 + 生命 + 进度条区域 */
+        .stats-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #e8dbbc;
+            padding: 12px 24px;
+            border-bottom: 2px solid #c0a16b;
+            color: #2d2b26;
+            font-weight: bold;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .score-box, .lives-box {
+            background: #382110;
+            color: #ffeaac;
+            padding: 6px 18px;
+            border-radius: 60px;
+            font-size: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: inset 0 -1px 0 #674f2e, 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        .score-box span:first-child, .lives-box span:first-child {
+            font-size: 0.9rem;
+            font-weight: normal;
+            letter-spacing: 1px;
+        }
+
+        .progress-area {
+            flex: 1;
+            min-width: 140px;
+        }
+
+        .progress-label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #4a3a28;
+            margin-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .progress-bar-bg {
+            background-color: #b78f5a;
+            border-radius: 30px;
+            height: 12px;
+            overflow: hidden;
+            box-shadow: inset 0 1px 3px #5e3a1f;
+        }
+
+        .progress-fill {
+            background: linear-gradient(90deg, #f5b042, #e09d32);
+            width: 0%;
+            height: 100%;
+            border-radius: 30px;
+            transition: width 0.25s ease;
+        }
+
+        /* 核心单词卡片区域 (英文+毛利语互动) */
+        .quiz-area {
+            padding: 30px 24px 24px;
+            text-align: center;
+        }
+
+        .english-word {
+            background: #ffffffdd;
+            backdrop-filter: blur(2px);
+            font-size: 3rem;
+            font-weight: 800;
+            color: #2b2b1f;
+            padding: 20px 16px;
+            margin-bottom: 12px;
+            border-radius: 60px;
+            letter-spacing: 1px;
+            box-shadow: 0 8px 0 #bc9a6b;
+            border: 1px solid #ffe1a0;
+            font-family: 'Segoe UI', 'Poppins', monospace;
+        }
+
+        .question-hint {
+            font-size: 1rem;
+            color: #6a4a26;
+            margin-bottom: 20px;
+            font-weight: 500;
+            background: #f3ecd8;
+            display: inline-block;
+            padding: 4px 18px;
+            border-radius: 28px;
+        }
+
+        /* 选项按钮 网格布局 */
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+            margin: 20px 0 20px;
+        }
+
+        .option-btn {
+            background: #3b2a21;
+            border: none;
+            color: #fef1cf;
+            font-size: 1.2rem;
+            font-weight: 600;
+            padding: 14px 8px;
+            border-radius: 100px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 5px 0 #1f140e;
+            font-family: inherit;
+            letter-spacing: 0.5px;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            background: #5a3f2e;
+            transform: translateY(-2px);
+            box-shadow: 0 7px 0 #1f140e;
+        }
+
+        .option-btn:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #1f140e;
+        }
+
+        .option-btn.correct-feedback {
+            background: #2f7d47;
+            box-shadow: 0 0 0 2px #ffdd99, 0 5px 0 #1b5230;
+            color: white;
+        }
+
+        .option-btn.wrong-feedback {
+            background: #b13e3e;
+            box-shadow: 0 0 0 2px #ffe0b3;
+            color: #ffefcf;
+            text-decoration: line-through;
+        }
+
+        .option-btn.disabled-btn, .option-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: translateY(0px);
+        }
+
+        /* 反馈信息条 + 下一题按钮 */
+        .feedback-area {
+            background: #d4c29b;
+            margin: 8px 24px 20px;
+            border-radius: 60px;
+            padding: 12px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .message {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #2b2a24;
+            background: #fffaec;
+            padding: 6px 18px;
+            border-radius: 40px;
+            flex: 1;
+            text-align: center;
+        }
+
+        .next-btn {
+            background: #ff8c42;
+            border: none;
+            font-size: 1.1rem;
+            font-weight: bold;
+            padding: 8px 28px;
+            border-radius: 40px;
+            color: #2f1e0f;
+            cursor: pointer;
+            transition: 0.1s linear;
+            box-shadow: 0 3px 0 #a3511a;
+            font-family: inherit;
+        }
+
+        .next-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #a3511a;
+        }
+
+        .next-btn:disabled {
+            opacity: 0.5;
+            transform: none;
+            cursor: default;
+        }
+
+        /* 游戏结束画面 */
+        .game-over-panel {
+            text-align: center;
+            background: #eddea4;
+            margin: 10px 24px 24px;
+            border-radius: 48px;
+            padding: 20px;
+            font-weight: bold;
+        }
+
+        .restart-btn {
+            background: #2c5f2d;
+            color: #ffe5b4;
+            border: none;
+            font-size: 1.2rem;
+            padding: 12px 28px;
+            border-radius: 60px;
+            margin-top: 12px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+            box-shadow: 0 4px 0 #153d16;
+        }
+
+        .restart-btn:active {
+            transform: translateY(2px);
+        }
+
+        footer {
+            font-size: 0.7rem;
+            text-align: center;
+            background: #cfbc8b;
+            padding: 8px;
+            color: #2b2a1e;
+            font-weight: 500;
+        }
+
+        @media (max-width: 550px) {
+            .english-word {
+                font-size: 2.2rem;
+            }
+            .option-btn {
+                font-size: 1rem;
+                padding: 12px 4px;
+            }
+            .stats-panel {
+                padding: 12px 16px;
+            }
+            .quiz-area {
+                padding: 20px 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container" id="gameRoot">
+    <div class="game-header">
+        <h1>Kia Ora! <span style="font-size:1.6rem;">🇳🇿</span></h1>
+        <div class="sub">学习新西兰毛利语 · 挑战你的词汇量</div>
+    </div>
+    <div class="stats-panel">
+        <div class="score-box"><span>🏆 积分</span> <span id="scoreValue">0</span></div>
+        <div class="lives-box"><span>💚 生命</span> <span id="livesValue">❤️❤️❤️</span></div>
+        <div class="progress-area">
+            <div class="progress-label"><span>📖 进度</span><span id="progressText">0 / 0</span></div>
+            <div class="progress-bar-bg"><div class="progress-fill" id="progressFill"></div></div>
+        </div>
+    </div>
+    <div class="quiz-area" id="quizArea">
+        <div class="english-word" id="englishWord">Loading...</div>
+        <div class="question-hint">⚡ 哪一个选项是正确的毛利语翻译？</div>
+        <div class="options-grid" id="optionsContainer"></div>
+    </div>
+    <div class="feedback-area" id="feedbackArea">
+        <div class="message" id="messageBox">✨ 选择正确的单词，学习毛利语！</div>
+        <button class="next-btn" id="nextButton">▶ 下一题</button>
+    </div>
+    <footer>🎧 毛利语 - Te Reo Māori | 新西兰文化之旅</footer>
+</div>
+
+<script>
+    // ---------- 丰富的词汇库 (英文 + 毛利语标准翻译) ----------
+    const vocabulary = [
+        { english: "Hello", maori: "Kia ora" },
+        { english: "Thank you", maori: "Mihi" },       // 常用表示感谢/致敬， 实际毛利语感谢更常用"Tēnā koe"但为了游戏多样，采用正确毛利词库
+        { english: "Yes", maori: "Āe" },
+        { english: "No", maori: "Kāo" },
+        { english: "House", maori: "Whare" },
+        { english: "Water", maori: "Wai" },
+        { english: "Mountain", maori: "Maunga" },
+        { english: "Sea", maori: "Moana" },
+        { english: "Bird", maori: "Manu" },
+        { english: "Tree", maori: "Rākau" },
+        { english: "Sky", maori: "Rangi" },
+        { english: "Earth", maori: "Whenua" },
+        { english: "Fish", maori: "Ika" },
+        { english: "Stone", maori: "Kōhatu" },
+        { english: "Wind", maori: "Hau" },
+        { english: "Fire", maori: "Ahi" },
+        { english: "Moon", maori: "Marama" },
+        { english: "Star", maori: "Whetū" },
+        { english: "Love", maori: "Aroha" },
+        { english: "Peace", maori: "Rangimārie" },
+        { english: "Family", maori: "Whānau" },
+        { english: "Welcome", maori: "Haere mai" },
+        { english: "Goodbye", maori: "E noho rā" }
+    ];
+
+    // 游戏全局状态
+    let currentQuestions = [];     // 当前轮次使用的题目 (打乱并限定最多12题)
+    let currentIndex = 0;
+    let score = 0;
+    let lives = 3;
+    let gameActive = true;
+    let waitingForNext = false;    // 等待下一题按钮，防止连点选项
+    let currentQuestionObj = null;
+    let currentOptions = [];        // 存储当前选项数组 [{ text: "毛利词", isCorrect: bool }]
+
+    // DOM 元素
+    const englishWordEl = document.getElementById('englishWord');
+    const optionsContainer = document.getElementById('optionsContainer');
+    const scoreValueSpan = document.getElementById('scoreValue');
+    const livesValueSpan = document.getElementById('livesValue');
+    const messageBox = document.getElementById('messageBox');
+    const nextButton = document.getElementById('nextButton');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+
+    // 辅助函数: 更新UI 生命显示 (心形)
+    function updateLivesUI() {
+        let hearts = "";
+        for (let i = 0; i < lives; i++) hearts += "❤️ ";
+        for (let i = lives; i < 3; i++) hearts += "🖤 ";
+        livesValueSpan.innerText = hearts.trim();
+    }
+
+    function updateScoreUI() {
+        scoreValueSpan.innerText = score;
+    }
+
+    // 随机生成干扰项: 从词库里随机抽取不重复且不等于正确答案的毛利语 (最多取3个不同干扰)
+    function generateDistractors(correctMaori, excludeEnglishWord) {
+        // 获取所有可能的毛利词表，排除当前正确译文，并且排除干扰项不能和正确毛利相同
+        let candidates = vocabulary.filter(item => item.maori !== correctMaori && item.english !== excludeEnglishWord)
+                                   .map(item => item.maori);
+        // 去重但保留顺序(本身vocabulary可能有重复毛利？基本上无重复,但做保险)
+        candidates = [...new Set(candidates)];
+        // 随机打乱候选池
+        for (let i = candidates.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+        }
+        // 取前3个不同干扰项，若不足则补充备选通用词
+        let dists = candidates.slice(0, 3);
+        while (dists.length < 3) {
+            dists.push("Aotearoa");  // 备用毛利词(新西兰)
+        }
+        return dists;
+    }
+
+    // 准备当前题目的选项 (随机排序)
+    function buildOptionsForQuestion(question) {
+        const correct = question.maori;
+        const distractors = generateDistractors(correct, question.english);
+        // 选项数组: 一个正确 + 三个干扰
+        let opts = [
+            { text: correct, isCorrect: true },
+            { text: distractors[0], isCorrect: false },
+            { text: distractors[1], isCorrect: false },
+            { text: distractors[2], isCorrect: false }
+        ];
+        // Fisher-Yates 随机排序选项顺序
+        for (let i = opts.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [opts[i], opts[j]] = [opts[j], opts[i]];
+        }
+        return opts;
+    }
+
+    // 渲染当前题目到界面
+    function renderCurrentQuestion() {
+        if (!gameActive || currentIndex >= currentQuestions.length) {
+            // 游戏胜利或结束逻辑
+            if (gameActive && currentIndex >= currentQuestions.length && lives > 0) {
+                gameWin();
+            }
+            return;
+        }
+        currentQuestionObj = currentQuestions[currentIndex];
+        englishWordEl.innerText = currentQuestionObj.english;
+        // 生成选项
+        currentOptions = buildOptionsForQuestion(currentQuestionObj);
+        // 清空并渲染选项按钮
+        optionsContainer.innerHTML = '';
+        currentOptions.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt.text;
+            btn.dataset.correct = opt.isCorrect;
+            btn.dataset.index = idx;
+            btn.addEventListener('click', () => onOptionClick(btn, opt.isCorrect));
+            optionsContainer.appendChild(btn);
+        });
+        // 重置下一题按钮启用状态 & 恢复等待标志重置
+        waitingForNext = false;
+        nextButton.disabled = true;   // 未作答之前不能点下一题
+        // 恢复信息样式
+        messageBox.innerHTML = "🤔 选择一个毛利翻译...";
+        messageBox.style.background = "#fffaec";
+        // 清空选项额外样式
+        document.querySelectorAll('.option-btn').forEach(btn => {
+            btn.classList.remove('correct-feedback', 'wrong-feedback');
+            btn.disabled = false;
+        });
+    }
+
+    // 处理选项点击 (核心游戏逻辑)
+    function onOptionClick(btn, isCorrect) {
+        // 游戏冻结或者等待下一题时不可选
+        if (!gameActive || waitingForNext) return;
+        // 如果当前按钮已经被禁用(已选过防止双重点击)
+        if (btn.disabled) return;
+
+        // 禁用所有选项按钮，防止重复选择
+        const allOptions = document.querySelectorAll('.option-btn');
+        allOptions.forEach(opt => opt.disabled = true);
+        
+        // 正误处理
+        if (isCorrect) {
+            // 正确加分 +10
+            score += 10;
+            updateScoreUI();
+            messageBox.innerHTML = "✅ 正确！ +10分 · 好棒的毛利语天赋！";
+            messageBox.style.background = "#c8e6d9";
+            // 高亮正确按钮样式 (绿色)
+            btn.classList.add('correct-feedback');
+            // 播放成功震动效果(轻度)
+        } else {
+            // 错误减一条命
+            lives--;
+            updateLivesUI();
+            messageBox.innerHTML = `❌ 错误！ 正确答案是 “${currentQuestionObj.maori}” · 失去一条生命。`;
+            messageBox.style.background = "#f5cfcf";
+            // 将正确选项高亮（帮助学习）
+            allOptions.forEach(opt => {
+                if (opt.dataset.correct === 'true') {
+                    opt.classList.add('correct-feedback');
+                }
+            });
+            // 把选中的错误按钮变红
+            btn.classList.add('wrong-feedback');
+            // 检查生命归零 => 游戏结束
+            if (lives <= 0) {
+                gameActive = false;
+                gameOver();
+                return;
+            }
+        }
+        
+        // 记分后更新进度条
+        updateProgress();
+        waitingForNext = true;
+        nextButton.disabled = false;   // 启用下一题按钮
+        // 特殊: 如果是最后一题答完，下一题要触发结局
+        if (currentIndex + 1 === currentQuestions.length) {
+            nextButton.innerText = '🏁 完成挑战';
+        } else {
+            nextButton.innerText = '▶ 下一题';
+        }
+    }
+    
+    // 更新进度条 (已答题数量/总题目数)
+    function updateProgress() {
+        const answered = currentIndex;   // 已经答过索引（即将进入下一题时更新前）
+        const total = currentQuestions.length;
+        // 注意展示进度: 已完成题目数 = currentIndex (因为每答一题后还没增加索引，但显示答完的数目)
+        let completed = currentIndex;
+        if (waitingForNext && !gameActive === false) {
+            // 已经答完当前，展示完成数目 = currentIndex+1? 实际上为了美观: 点击下一题后增加index才重新渲染前显示已答数目
+            // 但我们在渲染时候使用 currentIndex 表示下一个未做的索引，所以"已答数目" = currentIndex (刚答完当前时还未递增)
+            completed = currentIndex + (waitingForNext ? 1 : 0);
+        }
+        const percent = (Math.min(completed, total) / total) * 100;
+        progressFill.style.width = `${percent}%`;
+        progressText.innerText = `${Math.min(completed, total)} / ${total}`;
+    }
+    
+    // 游戏结束显示面板
+    function gameOver() {
+        gameActive = false;
+        // 禁用所有可点击，显示游戏结束UI
+        englishWordEl.innerText = "⛔ GAME OVER";
+        optionsContainer.innerHTML = '';
+        const gameOverDiv = document.createElement('div');
+        gameOverDiv.className = 'game-over-panel';
+        gameOverDiv.innerHTML = `
+            <div style="font-size:1.6rem;">💀 游戏结束 💀</div>
+            <div>你的最终得分: ${score} 分</div>
+            <button class="restart-btn" id="restartGameBtn">🔄 重新开始</button>
+        `;
+        const quizArea = document.querySelector('.quiz-area');
+        // 移除原有选项区域但保留原容器内容替换，更好的展示
+        const oldGrid = document.getElementById('optionsContainer');
+        if (oldGrid) oldGrid.innerHTML = '';
+        const existPanel = document.querySelector('.game-over-panel');
+        if (!existPanel) {
+            quizArea.insertAdjacentElement('beforeend', gameOverDiv);
+        }
+        nextButton.disabled = true;
+        messageBox.innerHTML = "😢 生命耗尽... 点击重新开始继续学习毛利语吧";
+        // 绑定重启按钮
+        const restartBtn = document.getElementById('restartGameBtn');
+        if (restartBtn) restartBtn.addEventListener('click', () => resetGame());
+    }
+    
+    // 游戏胜利 (完成所有题目)
+    function gameWin() {
+        if (!gameActive) return;
+        gameActive = false;
+        englishWordEl.innerText = "🎉 毛利语大师! 🎉";
+        optionsContainer.innerHTML = '';
+        const winDiv = document.createElement('div');
+        winDiv.className = 'game-over-panel';
+        winDiv.innerHTML = `
+            <div style="font-size:1.7rem;">🏆 挑战成功! 🏆</div>
+            <div>最终得分: ${score} / ${currentQuestions.length * 10}</div>
+            <div>✨ 你已成为新西兰文化使者 ✨</div>
+            <button class="restart-btn" id="restartGameBtnWin">🌟 重新开始新旅程</button>
+        `;
+        const quizArea = document.querySelector('.quiz-area');
+        quizArea.insertAdjacentElement('beforeend', winDiv);
+        nextButton.disabled = true;
+        messageBox.innerHTML = "Kia ora! 恭喜你完成了所有毛利语挑战！";
+        const restartBtn = document.getElementById('restartGameBtnWin');
+        if (restartBtn) restartBtn.addEventListener('click', () => resetGame());
+    }
+    
+    // 下一题逻辑
+    function nextQuestionHandler() {
+        if (!gameActive) return;
+        if (!waitingForNext) {
+            // 没答题不能点
+            return;
+        }
+        // 清除现有游戏结束浮层（如果之前有残留）
+        const existingPanels = document.querySelectorAll('.game-over-panel');
+        existingPanels.forEach(panel => panel.remove());
+        
+        // 推进索引
+        currentIndex++;
+        
+        // 判断是否完成了所有题目
+        if (currentIndex >= currentQuestions.length) {
+            if (lives > 0 && gameActive) {
+                gameWin();
+            } else if (lives <= 0) {
+                gameOver();
+            }
+            return;
+        }
+        
+        // 正常加载下一题
+        waitingForNext = false;
+        nextButton.disabled = true;
+        renderCurrentQuestion();
+        updateProgress();  // 更新进度（因为索引变化后已答数目增加）
+        // 若玩家生命为0防呆，但游戏应该结束，多加保险
+        if (lives <= 0) {
+            gameOver();
+        }
+    }
+    
+    // 重置整个游戏 (新的一轮)
+    function resetGame() {
+        // 重置全局状态
+        score = 0;
+        lives = 3;
+        gameActive = true;
+        waitingForNext = false;
+        currentIndex = 0;
+        updateScoreUI();
+        updateLivesUI();
+        // 生成新题目 (打乱顺序并从词库随机抽取 8~12 题之间,保证游戏体验)
+        const shuffledVocab = [...vocabulary];
+        for (let i = shuffledVocab.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffledVocab[i], shuffledVocab[j]] = [shuffledVocab[j], shuffledVocab[i]];
+        }
+        const numberOfQuestions = Math.min(10, shuffledVocab.length);
+        currentQuestions = shuffledVocab.slice(0, numberOfQuestions);
+        // 重置进度相关显示
+        progressFill.style.width = "0%";
+        progressText.innerText = `0 / ${currentQuestions.length}`;
+        // 清除所有游戏结束弹窗
+        const panels = document.querySelectorAll('.game-over-panel');
+        panels.forEach(p => p.remove());
+        // 重新渲染第一个题目
+        renderCurrentQuestion();
+        updateProgress(); // 刚渲染进度 0
+        // 确保next按钮重置为disabled
+        nextButton.disabled = true;
+        messageBox.innerHTML = "✨ 新的一局！选择正确的毛利语吧~";
+        messageBox.style.background = "#fffaec";
+        // 如果因为之前游戏结束导致englishWord错位，重置正常文本已经在renderCurrent里体现
+        if (!gameActive) gameActive = true;
+        waitingForNext = false;
+    }
+    
+    // 绑定下一题按钮事件
+    nextButton.addEventListener('click', nextQuestionHandler);
+    
+    // 初始化游戏 (第一次启动)
+    function initGame() {
+        resetGame(); // 直接复用重置逻辑进行开局
+    }
+    
+    initGame();
+</script>
+</body>
+</html>

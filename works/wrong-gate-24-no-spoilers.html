@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wrong Gate 24 - No Spoilers</title>
+    
+    <style>
+        body, html { margin: 0; padding: 0; overflow: hidden; background: #fdfdfd; font-family: 'Arial', sans-serif; }
+        canvas { display: block; }
+        
+        /* Game HUD (Score) */
+        #overlay {
+            position: absolute; top: 20px; left: 20px;
+            background: rgba(255,255,255,0.8); padding: 15px;
+            border-radius: 10px; border: 2px solid #3498db;
+            z-index: 10;
+        }
+
+        /* INSTRUCTION TEXT */
+        .key-hint { position: absolute; bottom: 30px; width: 100%; text-align: center; font-size: 24px; color: #34495e; pointer-events: none; }
+
+        /* --- NEW MENU STYLES --- */
+       #menu {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, #1a1a1a 0%, #000 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 100; color: white; text-align: center;
+        }
+
+        #title-container { position: relative; display: inline-block; padding: 20px; }
+
+        #menu h1 { 
+            font-size: clamp(40px, 10vw, 85px); margin: 0; letter-spacing: 5px; color: #00ff00; 
+            text-shadow: 0 0 20px #00ff00, 0 0 40px #006600;
+            animation: minecraftBounce 0.5s infinite alternate ease-in-out;
+        }
+
+        .play-btn {
+            margin-top: 40px; padding: 15px 70px; font-size: 24px; cursor: pointer;
+            background: transparent; color: #00ff00; border: 3px solid #00ff00;
+            transition: 0.3s; font-weight: bold; letter-spacing: 3px; outline: none;
+        }
+
+        .play-btn:hover { background: #00ff00; color: black; box-shadow: 0 0 40px #00ff00; }
+
+        /* --- IN-GAME UI --- */
+        #ui { position: absolute; top: 20px; width: 100%; text-align: center; pointer-events: none; z-index: 10; display: none; }
+        .label { background: rgba(255, 255, 255, 0.9); padding: 15px 30px; border-left: 10px solid #004488; display: inline-block; border-radius: 4px; }
+        #crosshair { position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; background: red; border-radius: 50%; transform: translate(-50%, -50%); opacity: 0.6; display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="menu">
+        <div id="title-container">
+            <h1>slow dinour</h1>
+            <span class="beta-text">BETA</span>
+        </div>
+        <p style="margin-top: 20px; color: #888;">Observation Test: No Hints</p>
+        <button class="play-btn" id="startBtn">PLAY</button>
+    </div>
+
+    <div id="ui">
+        <div class="label">
+            <h2 id="score-display" style="margin:0; color: #333;">BOARDING PASS: 0 / 10</h2>
+            <p id="hint" style="margin:5px 0 0 0; color: #666; font-size: 13px;">สังเกตความผิดปกติให้ดี...</p>
+        </div>
+    </div>
+    <div id="crosshair"></div>
+
+    <script type="importmap">
+        { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+    </script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const menuEl = document.getElementById('menu');
+    const menuMsg = document.getElementById('menuMessage');
+
+    // 1. FULL SCREEN SETUP
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window

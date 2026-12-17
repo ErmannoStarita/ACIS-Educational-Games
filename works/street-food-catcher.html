@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Street Food Catcher</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background-color: #1a1a1a;
+            font-family: 'Kanit', sans-serif;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 450px;
+            height: 700px;
+            background: #444;
+            background-image: 
+                linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.3)),
+                repeating-linear-gradient(90deg, #555 0px, #555 20px, #666 20px, #666 40px);
+            border: 8px solid #ff4500;
+            border-radius: 30px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.7);
+            overflow: hidden;
+        }
+
+        #player {
+            position: absolute;
+            bottom: 50px;
+            left: 175px;
+            width: 100px;
+            height: 100px;
+            font-size: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            filter: drop-shadow(0 8px 10px rgba(0,0,0,0.4));
+            user-select: none;
+            transition: transform 0.1s;
+        }
+
+        .item {
+            position: absolute;
+            font-size: 50px;
+            z-index: 50;
+            filter: drop-shadow(0 5px 8px rgba(0,0,0,0.3));
+        }
+
+        #top-bar {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            z-index: 200;
+        }
+
+        .stat {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 5px 20px;
+            border-radius: 12px;
+            color: #333;
+            font-weight: bold;
+            box-shadow: 0 4px 0 #999;
+            border: 2px solid #000;
+        }
+
+        #instruction {
+            position: absolute;
+            bottom: 15px;
+            width: 100%;
+            text-align: center;
+            color: #fff;
+            font-size: 14px;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        #game-over {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 1000;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            text-align: center;
+        }
+
+        .btn {
+            background: #ff4500;
+            color: #fff;
+            padding: 12px 35px;
+            border: none;
+            border-radius: 8px;
+            font-size: 22px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: 'Kanit';
+            box-shadow: 0 5px 0 #8b0000;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="top-bar">
+            <div class="stat">SCORE: <span id="score">0</span></div>
+            <div class="stat">LIVES: <span id="lives">❤️❤️❤️</span></div>
+        </div>
+
+        <div id="player">🧑🏼</div>
+        
+        <div id="instruction">Use Arrow Keys ⬅️ ➡️ to Move</div>
+
+        <div id="game-over">
+            <h1 style="color: #ff4500; font-size: 40px;">GAME OVER! 😵</h1>
+            <p>Better luck next time!</p>
+            <h2 id="final-score" style="font-size: 60px; color: #fff; margin: 10px 0;">0</h2>
+            <button class="btn" onclick="resetGame()">RESTART</button>
+        </div>
+    </div>
+
+    <script>
+        const container = document.getElementById('game-container');
+        const player = document.getElementById('player');
+        const scoreEl = document.getElementById('score');
+        const livesEl = document.getElementById('lives');
+        const gameOverEl = document.getElementById('game-over');
+        const finalScoreEl = document.getElementById('final-score');
+
+        let score = 0;
+        let lives = 3;
+        let gameActive = true;
+        let playerX = 175;
+        let keys = {};
+        let moveSpeed = 10;
+        let transformTimer = null;
+
+        window.addEventListener('keydown', (e) => keys[e.code] = true);
+        window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+        function updateMovement() {
+            if (!gameActive) return;
+            if (keys['ArrowLeft'] && playerX > 0) {
+                playerX -= moveSpeed;
+                player.style.transform = 'scaleX(-1)'; 
+            }
+            if (keys['ArrowRight'] && playerX < container.offsetWidth - 100) {
+                playerX += moveSpeed;
+                player.style.transform = 'scaleX(1)'; 
+            }
+            player.style.left = playerX + 'px';
+            requestAnimationFrame(updateMovement);
+        }
+        updateMovement();
+
+        function spawnItem() {
+            if (!gameActive) return;
+
+            const item = document.createElement('div');
+            item.className = 'item';
+            
+            let rand = Math.random();
+            let type = 'FOOD';
+
+            if (rand < 0.20) { 
+                item.innerText = '🍄'; // Poisonous Mushroom
+                type = 'BAD';
+            } else {
+                item.innerText = Math.random() > 0.5 ? '🍗' : '🍉'; 
+                type = 'FOOD';
+            }
+
+            item.style.left = Math.random() * (container.offsetWidth - 50) + 'px';
+            item.style.top = '-60px';
+            container.appendChild(item);
+
+            let posY = -60;
+            let fallSpeed = 5 + (score / 200);
+
+            const fall = setInterval(() => {
+                if (!gameActive) { clearInterval(fall); item.remove(); return; }
+                posY += fallSpeed;
+                item.style.top = posY + 'px';
+
+                const pRect = player.getBoundingClientRect();
+                const iRect = item.getBoundingClientRect();
+
+                if (iRect.bottom >= pRect.top + 20 && iRect.right >= pRect.left + 20 && 
+                    iRect.left <= pRect.right - 20 && iRect.top <= pRect.bottom) {
+                    
+                    if (type === 'FOOD') {
+                        score += 10;
+                        changeSkin(); // เปลี่ยนสีผิว
+                    } else {
+                        lives--;
+                        player.innerText = '🤢';
+                        setTimeout(() => { if(gameActive) player.innerText = '🧑🏼'; }, 500);
+                        if (lives <= 0) endGame();
+                    }
+                    updateUI();
+                    clearInterval(fall);
+                    item.remove();
+                }
+
+                if (posY > container.offsetHeight) {
+                    if (type === 'FOOD') {
+                        lives--;
+                        updateUI();
+                        if (lives <= 0) endGame();
+                    }
+                    clearInterval(fall);
+                    item.remove();
+                }
+            }, 16);
+        }
+
+        function changeSkin() {
+            player.innerText = '🧑🏿'; // เปลี่ยนเป็นคนดำ
+            
+            // ล้าง Timer เก่าถ้ามี (เพื่อรีเซ็ตเวลา 3 วินาทีใหม่ถ้ากินต่อเนื่อง)
+            if (transformTimer) clearTimeout(transformTimer);
+            
+            transformTimer = setTimeout(() => {
+                if (gameActive) {
+                    player.innerText = '🧑🏼'; // กลับเป็นคนขาว
+                }
+            }, 3000); // 3 วินาที
+        }
+
+        function updateUI() {
+            scoreEl.innerText = score;
+            livesEl.innerText = '❤️'.repeat(Math.max(0, lives));
+        }
+
+        function endGame() {
+            gameActive = false;
+            if (transformTimer) clearTimeout(transformTimer);
+            finalScoreEl.innerText = score;
+            gameOverEl.style.display = 'flex';
+        }
+
+        function resetGame() {
+            score = 0; lives = 3; playerX = 175; gameActive = true;
+            player.innerText = '🧑🏼';
+            updateUI();
+            gameOverEl.style.display = 'none';
+            document.querySelectorAll('.item').forEach(i => i.remove());
+            updateMovement();
+        }
+
+        function gameLoop() {
+            if (gameActive) spawnItem();
+            setTimeout(gameLoop, Math.max(400, 1000 - (score / 15)));
+        }
+        gameLoop();
+    </script>
+</body>
+</html>

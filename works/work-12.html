@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>极速清道夫 · 深海涡轮爪</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; cursor: none; }
+        #info {
+            position: absolute; top: 20px; left: 20px; color: white;
+            background: rgba(0, 20, 40, 0.9); padding: 10px 25px; border-radius: 40px;
+            z-index: 100; border-left: 5px solid #0ff; backdrop-filter: blur(5px);
+            font-weight: 600; letter-spacing: 1px; border: 1px solid #0ff;
+            box-shadow: 0 0 25px rgba(0,255,255,0.5);
+        }
+        #wasteScore {
+            position: absolute; top: 20px; right: 20px; color: white;
+            background: rgba(0, 20, 40, 0.9); padding: 10px 35px; border-radius: 40px;
+            font-size: 32px; font-weight: bold; z-index: 100;
+            border-right: 5px solid gold; backdrop-filter: blur(5px);
+            border: 1px solid gold; box-shadow: 0 0 30px rgba(255,215,0,0.5);
+        }
+        #aimCursor {
+            position: absolute; width: 52px; height: 52px; border-radius: 50%;
+            border: 4px solid #0ff; background: rgba(0,255,255,0.15);
+            box-shadow: 0 0 35px #0ff, 0 0 70px #0ff;
+            transform: translate(-50%, -50%); pointer-events: none; z-index: 10000;
+            transition: all 0.05s ease; backdrop-filter: blur(3px);
+        }
+        #aimCursor::before {
+            content: ''; position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); width: 14px; height: 14px;
+            background: white; border-radius: 50%; box-shadow: 0 0 20px white;
+        }
+        #aimCursor.targeting {
+            border-color: #ffaa00; box-shadow: 0 0 45px #ffaa00, 0 0 90px #ffaa00;
+            background: rgba(255,170,0,0.2);
+            width: 64px; height: 64px; /* 变大提示 */
+        }
+        #targetInfo {
+            position: absolute; top: 100px; left: 50%; transform: translateX(-50%);
+            color: white; background: rgba(0,0,0,0.8); padding: 12px 40px;
+            border-radius: 60px; font-size: 18px; z-index: 100;
+            border: 2px solid #0ff; backdrop-filter: blur(8px);
+            display: flex; gap: 50px; white-space: nowrap;
+            box-shadow: 0 0 30px rgba(0,255,255,0.4);
+        }
+        #targetInfo span { color: #0ff; font-weight: bold; text-shadow: 0 0 8px cyan; }
+        #instructions {
+            position: absolute; bottom: 20px; left: 20px; color: white;
+            background: rgba(0,15,30,0.95); padding: 20px; border-radius: 20px;
+            font-size: 15px; z-index: 100; line-height: 2.1; border-left: 5px solid #0ff;
+            backdrop-filter: blur(8px); border: 1px solid #0ff; max-width: 430px;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.7);
+        }
+        .control-badge {
+            display: inline-block; background: #0ff4; border: 1px solid #0ff;
+            border-radius: 6px; padding: 4px 12px; margin: 0 4px; font-weight: bold;
+            color: #0ff; text-shadow: 0 0 5px cyan;
+        }
+        .gta-badge { background: rgba(255,215,0,0.25); border-color: gold; color: gold; }
+        #gameOver {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: white; background: rgba(0,5,15,0.98); padding: 60px 80px;
+            border-radius: 50px; text-align: center; display: none; z-index: 200;
+            border: 4px solid #0ff; box-shadow: 0 0 80px #0ff;
+            backdrop-filter: blur(15px);
+        }
+        #gameOver h1 { color: #0ff; font-size: 56px; margin-bottom: 20px; }
+        #gameOver p { font-size: 32px; color: gold; }
+        #gameOver button {
+            background: #0ff; color: black; border: none; padding: 18px 60px;
+            font-size: 28px; border-radius: 60px; margin-top: 30px;
+            font-weight: bold; cursor: pointer; transition: 0.2s;
+            border: 3px solid white; box-shadow: 0 0 30px cyan;
+        }
+        #gameOver button:hover { background: white; transform: scale(1.1); }
+        #viewToggle {
+            position: absolute; top: 20px; right: 260px; background: #000c;
+            color: white; padding: 10px 28px; border-radius: 40px; border: 2px solid #0ff;
+            cursor: pointer; z-index: 100; font-weight: bold; backdrop-filter: blur(5px);
+            transition: 0.2s;
+        }
+        #viewToggle:hover { background: #0ff3; }
+        #turboStatus {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            color: white; background: rgba(0,0,0,0.8); padding: 8px 30px;
+            border-radius: 40px; border: 2px solid cyan; display: flex; gap: 20px;
+            backdrop-filter: blur(5px); z-index: 100; font-size: 16px;
+        }
+        .turbo-bar { width: 180px; height: 12px; background: #222; border-radius: 6px; overflow: hidden; }
+        .turbo-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #0ff, #00f, #0ff); background-size: 200% 100%; animation: turboFlow 1.5s linear infinite; }
+        @keyframes turboFlow { 0% { background-position: 0% 0%; } 100% { background-position: 200% 0%; } }
+        #clawStatus {
+            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.85); color: white; padding: 12px 40px;
+            border-radius: 60px; border: 2px solid cyan; display: flex; gap: 25px;
+            backdrop-filter: blur(5px); z-index: 100; font-size: 20px; font-weight: bold;
+            box-shadow: 0 0 25px rgba(0,255,255,0.3);
+        }
+        .claw-led { width: 20px; height: 20px; border-radius: 50%; background: #f00;
+            box-shadow: 0 0 20px red; transition: 0.1s; }
+        .claw-led.active { background: #0f0; box-shadow: 0 0 30px #0f0; }
+        .claw-led.grabbing { background: #fa0; box-shadow: 0 0 40px #fa0; animation: pulse 0.3s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+        #compass {
+            position: absolute; bottom: 20px; right: 20px; width: 100px; height: 100px;
+            background: #000c; border-radius: 50%; border: 4px solid cyan;
+            display: flex; align-items: center; justify-content: center; color: cyan;
+            font-size: 28px; font-weight: bold; backdrop-filter: blur(5px);
+            box-shadow: 0 0 30px cyan;
+        }
+        #debug {
+            position: absolute; top: 170px; left: 20px; color: #ff0;
+            background: #000c; padding: 10px 25px; border-radius: 30px; border-left: 5px solid yellow;
+            font-size: 15px; z-index: 1000; pointer-events: none; backdrop-filter: blur(3px);
+            font-weight: 500;
+        }
+        #speedBoostIndicator {
+            position: absolute; top: 90px; left: 50%; transform: translateX(-50%);
+            color: #ffaa00; font-size: 22px; font-weight: bold; text-shadow: 0 0 15px orange;
+            background: rgba(0,0,0,0.5); padding: 6px 20px; border-radius: 40px;
+            border: 1px solid orange; backdrop-filter: blur(5px); z-index: 100;
+            display: none; letter-spacing: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">🚤 涡轮喷射潜艇 · GTA5直升机加强版 | 目标: 100kg</div>
+    <div id="wasteScore"><span id="wasteValue">0</span> / 100 kg</div>
+    <div id="turboStatus">
+        <span>⚡ 涡轮加速</span>
+        <div class="turbo-bar"><div class="turbo-fill" id="turboFill" style="width:100%"></div></div>
+        <span id="turboText">就绪</span>
+    </div>
+    <div id="speedBoostIndicator">🚀 速度提升中!</div>
+    <div id="aimCursor"></div>
+    <div id="targetInfo">
+        <div>🎯 <span id="targetName">无目标</span></div>
+        <div>📏 <span id="targetDistance">---</span>m</div>
+        <div>⚖️ <span id="targetWeight">---</span>kg</div>
+    </div>
+    <div id="clawStatus">
+        <span>🦀 液压机械爪</span>
+        <span class="claw-led" id="clawLed"></span>
+        <span id="clawText">待命</span>
+    </div>
+    <button id="viewToggle">🔁 第三人称</button>
+    <div id="instructions">
+        <strong>🎮 GTA5直升机式  (速度与抓取强化)</strong><br>
+        <span class="control-badge gta-badge">W/S</span> 前后倾斜(移动) <span class="control-badge gta-badge">A/D</span> 机身旋转<br>
+        <span class="control-badge gta-badge">Q/E</span> 左右横移 <span class="control-badge">SHIFT/CTRL</span> 上升/下潜<br>
+        <span class="control-badge">空格</span> 涡轮加速 (速度x2.5, 抓取范围+50%) <span style="color:#ff0">✨新</span><br>
+        <span class="control-badge">鼠标移动</span> 瞄准光标 <span class="control-badge">左键</span> 抓取 <span class="control-badge">右键</span> 收回<br>
+        <span class="control-badge">V</span> 视角切换 <span class="control-badge">R</span> 重置机械爪<br>
+        <span style="color:#0ff">▶ 涡轮激活时爪子更灵敏，抓取范围大幅增加！</span>
+    </div>
+    <div id="compass">N</div>
+    <div id="debug">✅ 修改完成: 速度提升 + 抓取范围随涡轮增大</div>
+    <div id="gameOver">
+        <h1>🏆 完美任务</h1>
+        <p>您收集了 <span id="finalWaste">100</span> kg 塑料</p>
+        <p style="color:#0ff">海洋因你而清澈！</p>
+        <button onclick="location.reload()">再次下潜</button>
+    </div>
+
+    <script type="importmap">
+        { "imports": { "three": "https://unpkg.com/three@0.128.0/build/three.module.js" } }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // --- 初始化场景 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a2a4a);
+        scene.fog = new THREE.Fog(0x0a2a4a, 60, 350);
+
+        const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(18, 12, 30);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // --- 鼠标追踪 ---
+        const mousePos = new THREE.Vector2();
+        const aimCursor = document.getElementById('aimCursor');
+        document.addEventListener('mousemove', (e) => {
+            mousePos.x = e.clientX;
+            mousePos.y = e.clientY;
+            aimCursor.style.left = mousePos.x + 'px';
+            aimCursor.style.top = mousePos.y + 'px';
+        });
+
+        // --- 控制状态 (GTA5直升机风格) ---
+        const moveState = {
+            tiltForward: false, tiltBackward: false,
+            yawLeft: false, yawRight: false,
+            strafeLeft: false, strafeRight: false,
+            ascend: false, descend: false,
+            turbo: false
+        };
+
+        // --- 潜艇物理参数 (强化版) ---
+        const submarineVelocity = new THREE.Vector3(0, 0, 0);
+        const maxSpeed = 0.75;           // 提高基础速度
+        const acceleration = 0.028;       // 加速度增加
+        const tiltSpeed = 0.03;
+        const yawSpeed = 0.04;
+        const strafeSpeed = 0.025;
+        const verticalSpeed = 0.045;
+        const friction = 0.94;
+
+        let tiltX = 0, tiltZ = 0;
+        const maxTilt = 0.4;
+
+        // 涡轮系统 - 更强力
+        let turboFuel = 100;
+        const maxTurbo = 100;
+        const turboDrain = 0.6;           // 消耗稍快但效果强
+        const turboRecharge = 0.3;
+        let turboActive = false;
+        const turboMult = 2.5;             // 速度倍数提高
+        const turboGrabRangeMultiplier = 1.5; // 涡轮时抓取范围增加50%
+
+        // 爪子系统 - 基础范围增大
+        const clawConfig = {
+            maxLength: 180,                // 最大长度增加
+            minLength: 2, 
+            currentLength: 2, 
+            targetLength: 2,
+            extendSpeed: 12,                // 伸出更快
+            retractSpeed: 16,               // 收回更快
+            isExtending: false, 
+            isRetracting: false,
+            targetPosition: new THREE.Vector3(),
+            targetWaste: null,
+            grabRange: 7.0,                  // 基础抓取范围从5->7
+            grabbedWaste: null,
+            segments: []
+        };
+
+        // 收集统计
+        let totalWaste = 0;
+        const wasteTarget = 100;
+        let hoveredWaste = null;
+
+        // UI元素
+        const debugEl = document.getElementById('debug');
+        const wasteSpan = document.getElementById('wasteValue');
+        const targetName = document.getElementById('targetName');
+        const targetDist = document.getElementById('targetDistance');
+        const targetWeight = document.getElementById('targetWeight');
+        const clawLed = document.getElementById('clawLed');
+        const clawText = document.getElementById('clawText');
+        const turboFill = document.getElementById('turboFill');
+        const turboText = document.getElementById('turboText');
+        const compassEl = document.getElementById('compass');
+        const finalWaste = document.getElementById('finalWaste');
+        const gameOverEl = document.getElementById('gameOver');
+        const boostIndicator = document.getElementById('speedBoostIndicator');
+
+        // --- 键盘事件 ---
+        window.addEventListener('keydown', (e) => {
+            if (['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight','ControlLeft','ControlRight','Space','KeyV','KeyR'].includes(e.code)) {
+                e.preventDefault();
+            }
+            switch(e.code) {
+                case 'KeyW': moveState.tiltForward = true; break;
+                case 'KeyS': moveState.tiltBackward = true; break;
+                case 'KeyA': moveState.yawLeft = true; break;
+                case 'KeyD': moveState.yawRight = true; break;
+                case 'KeyQ': moveState.strafeLeft = true; break;
+                case 'KeyE': moveState.strafeRight = true; break;
+                case 'ShiftLeft': case 'ShiftRight': moveState.ascend = true; break;
+                case 'ControlLeft': case 'ControlRight': moveState.descend = true; break;
+                case 'Space': moveState.turbo = true; break;
+                case 'KeyV': toggleView(); break;
+                case 'KeyR': resetClaw(); break;
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            switch(e.code) {
+                case 'KeyW': moveState.tiltForward = false; break;
+                case 'KeyS': moveState.tiltBackward = false; break;
+                case 'KeyA': moveState.yawLeft = false; break;
+                case 'KeyD': moveState.yawRight = false; break;
+                case 'KeyQ': moveState.strafeLeft = false; break;
+                case 'KeyE': moveState.strafeRight = false; break;
+                case 'ShiftLeft': case 'ShiftRight': moveState.ascend = false; break;
+                case 'ControlLeft': case 'ControlRight': moveState.descend = false; break;
+                case 'Space': moveState.turbo = false; break;
+            }
+        });
+
+        // 鼠标抓取
+        renderer.domElement.addEventListener('click', (e) => {
+            if (e.button === 0 && hoveredWaste) {
+                debugEl.innerText = `🔍 锁定: ${hoveredWaste.type} (${hoveredWaste.weight}kg) 涡轮范围: ${turboActive ? '增大' : '正常'}`;
+                extendClawToWaste(hoveredWaste);
+            } else if (e.button === 0) {
+                debugEl.innerText = '❌ 没有垃圾在光标下';
+            }
+        });
+        renderer.domElement.addEventListener('mousedown', (e) => {
+            if (e.button === 2) { e.preventDefault(); retractClaw(); debugEl.innerText = '↩️ 收回机械爪'; }
+        });
+        renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // 视角切换
+        let isFirstPerson = false;
+        const viewBtn = document.getElementById('viewToggle');
+        function toggleView() {
+            isFirstPerson = !isFirstPerson;
+            viewBtn.innerText = isFirstPerson ? '🔁 第三人称' : '🔁 第一人称';
+            submarine.visible = !isFirstPerson;
+        }
+
+        // --- 灯光 ---
+        const ambient = new THREE.AmbientLight(0x405070);
+        scene.add(ambient);
+        const sun = new THREE.DirectionalLight(0xffffcc, 1.8);
+        sun.position.set(20, 40, 20);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 1024;
+        sun.shadow.mapSize.height = 1024;
+        scene.add(sun);
+        
+        const fillLight = new THREE.PointLight(0x4488ff, 1.5, 250);
+        fillLight.position.set(-15, 25, 15);
+        scene.add(fillLight);
+
+        // 潜艇头灯
+        const headlight1 = new THREE.SpotLight(0xaaddff, 5);
+        headlight1.angle = 0.6; headlight1.penumbra = 0.3; headlight1.distance = 150;
+        const headlight2 = headlight1.clone();
+        scene.add(headlight1, headlight2, headlight1.target, headlight2.target);
+
+        // --- 气泡系统 (涡轮特效) ---
+        const turboBubbleCount = 250;
+        const tbGeo = new THREE.BufferGeometry();
+        const tbPos = new Float32Array(turboBubbleCount * 3);
+        tbGeo.setAttribute('position', new THREE.BufferAttribute(tbPos, 3));
+        const tbMat = new THREE.PointsMaterial({ color: 0xaaddff, size: 0.45, blending: THREE.AdditiveBlending, transparent: true });
+        const turboBubblesSys = new THREE.Points(tbGeo, tbMat);
+        scene.add(turboBubblesSys);
+        const turboBubbles = Array.from({ length: turboBubbleCount }, () => ({ active: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), life: 0 }));
+
+        // 环境气泡
+        const bubbleCount = 400;
+        const bGeo = new THREE.BufferGeometry();
+        const bPos = new Float32Array(bubbleCount * 3);
+        for (let i=0; i<bubbleCount; i++) {
+            bPos[i*3] = (Math.random()-0.5)*450;
+            bPos[i*3+1] = Math.random()*90;
+            bPos[i*3+2] = (Math.random()-0.5)*450;
+        }
+        bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+        const bMat = new THREE.PointsMaterial({ color: 0xaaddff, size: 0.22, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending });
+        const bubbles = new THREE.Points(bGeo, bMat);
+        scene.add(bubbles);
+
+        // --- 建造潜艇 (带爪子) ---
+        function createSubWithClaw() {
+            const group = new THREE.Group();
+            
+            // 主体 (更流线)
+            const hull = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.6, 1.6, 5.8, 16),
+                new THREE.MeshStandardMaterial({ color: 0x3a9fe0, metalness: 0.6, roughness: 0.2, emissive: new THREE.Color(0x113366) })
+            );
+            hull.rotation.x = Math.PI/2;
+            hull.castShadow = true; hull.receiveShadow = true;
+            group.add(hull);
+
+            // 指挥塔
+            const tower = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.3, 1.4, 2.2, 8),
+                new THREE.MeshStandardMaterial({ color: 0x2a8fd0 })
+            );
+            tower.position.set(0, 1.4, -0.9);
+            tower.castShadow = true;
+            group.add(tower);
+
+            // 大眼睛 (更亮)
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffdd44, emissive: new THREE.Color(0x442200) });
+            const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12), eyeMat);
+            eyeL.position.set(-1.0, 1.4, 2.0);
+            group.add(eyeL);
+            const eyeR = eyeL.clone();
+            eyeR.position.set(1.0, 1.4, 2.0);
+            group.add(eyeR);
+
+            // 驾驶窗
+            const windscreen = new THREE.Mesh(
+                new THREE.SphereGeometry(1.2, 16),
+                new THREE.MeshStandardMaterial({ color: 0x88ccff, transparent: true, opacity: 0.3 })
+            );
+            windscreen.scale.set(1, 0.8, 0.6);
+            windscreen.position.set(0, 0.7, 2.4);
+            group.add(windscreen);
+
+            // --- 机械爪组件 (加强版) ---
+            const clawBase = new THREE.Group();
+            clawBase.position.set(0, 0.7, 2.7);
+
+            const housing = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.7, 1.0), new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8 }));
+            housing.castShadow = true;
+            clawBase.add(housing);
+
+            const joint = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10), new THREE.MeshStandardMaterial({ color: 0xffaa33, emissive: new THREE.Color(0x331100) }));
+            joint.position.set(0, 0, 0.7);
+            joint.castShadow = true;
+            clawBase.add(joint);
+
+            const armGroup = new THREE.Group();
+            armGroup.position.set(0, 0, 0.7);
+
+            // 5节臂 (更长)
+            for (let i=0; i<5; i++) {
+                const seg = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.27 - i*0.02, 0.27 - i*0.02, 2.4, 8),
+                    new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.4 })
+                );
+                seg.rotation.x = Math.PI/2;
+                seg.position.z = 1.4 + i*2.1;
+                seg.castShadow = true;
+                armGroup.add(seg);
+                clawConfig.segments.push(seg);
+            }
+
+            const gripper = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), new THREE.MeshStandardMaterial({ color: 0xff7700, emissive: new THREE.Color(0x331100) }));
+            gripper.position.set(0, 0, 10.5);
+            gripper.castShadow = true;
+            armGroup.add(gripper);
+
+            // 爪子尖 (更锐利)
+            for (let i=0; i<4; i++) {
+                const f = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.8, 6), new THREE.MeshStandardMaterial({ color: 0xcccccc }));
+                const ang = i * Math.PI/2;
+                f.position.set(Math.sin(ang)*0.4, Math.cos(ang)*0.4, 11.0);
+                f.rotation.x = Math.PI/2;
+                f.rotation.z = ang;
+                f.castShadow = true;
+                armGroup.add(f);
+            }
+
+            clawBase.add(armGroup);
+            group.add(clawBase);
+            group.userData.claw = { base: clawBase, arm: armGroup, segments: clawConfig.segments };
+
+            // 尾部喷口 (双喷)
+            const exhaust = new THREE.Group();
+            exhaust.position.set(0, 0.4, -3.0);
+            const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.6, 8), new THREE.MeshStandardMaterial({ color: 0x888888 }));
+            nozzle.rotation.x = Math.PI/2;
+            nozzle.position.set(-0.8, 0, 0);
+            exhaust.add(nozzle);
+            const nozzleR = nozzle.clone();
+            nozzleR.position.set(0.8, 0, 0);
+            exhaust.add(nozzleR);
+            group.add(exhaust);
+
+            // 螺旋桨 (双叶)
+            const propBase = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.6, 8), new THREE.MeshStandardMaterial({ color: 0x888888 }));
+            propBase.rotation.x = Math.PI/2;
+            propBase.position.set(0, 0, -3.0);
+            group.add(propBase);
+            for (let i=0; i<4; i++) {
+                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.4, 0.35), new THREE.MeshStandardMaterial({ color: 0xcccccc }));
+                blade.position.set(Math.sin(i*Math.PI/2)*0.8, Math.cos(i*Math.PI/2)*0.8, -3.0);
+                blade.rotation.z = i*Math.PI/2;
+                blade.castShadow = true;
+                group.add(blade);
+            }
+
+            return group;
+        }
+
+        const submarine = createSubWithClaw();
+        submarine.position.set(0, 12, 0);
+        submarine.castShadow = true;
+        scene.add(submarine);
+
+        // --- 海底世界 (更丰富) ---
+        const seabed = new THREE.Mesh(
+            new THREE.CircleGeometry(600, 64),
+            new THREE.MeshStandardMaterial({ color: 0x1a4a4a, roughness: 0.8 })
+        );
+        seabed.rotation.x = -Math.PI/2;
+        seabed.position.y = 0;
+        seabed.receiveShadow = true;
+        scene.add(seabed);
+
+        // 石头/珊瑚
+        for (let i=0; i<500; i++) {
+            const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.4+Math.random()*1.0), new THREE.MeshStandardMaterial({ color: 0xaa8866 }));
+            stone.position.set((Math.random()-0.5)*450, 0.3+Math.random()*0.6, (Math.random()-0.5)*450);
+            stone.castShadow = true; stone.receiveShadow = true;
+            scene.add(stone);
+        }
+
+        // 海草
+        function weed(x,z,h) {
+            const g = new THREE.Group();
+            for (let i=0; i<5; i++) {
+                const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.18,h/5), new THREE.MeshStandardMaterial({ color: 0x44aa55 }));
+                seg.position.y = i*h/5 + h/10;
+                seg.rotation.x = Math.sin(i)*0.4;
+                seg.rotation.z = Math.cos(i)*0.3;
+                seg.castShadow = true;
+                g.add(seg);
+            }
+            g.position.set(x, 0.2, z);
+            return g;
+        }
+        for (let i=0; i<150; i++) scene.add(weed((Math.random()-0.5)*400, (Math.random()-0.5)*400, 2.5+Math.random()*4));
+
+        // 鱼群 (更多)
+        const fishList = [];
+        for (let i=0; i<70; i++) {
+            const f = new THREE.Mesh(new THREE.SphereGeometry(0.45,6), new THREE.MeshStandardMaterial({ color: 0xffaa44 }));
+            f.scale.set(2.0,0.7,0.7);
+            f.position.set((Math.random()-0.5)*350, 6+Math.random()*35, (Math.random()-0.5)*350);
+            f.castShadow = true;
+            scene.add(f);
+            fishList.push({ mesh: f, speed:0.006+Math.random()*0.012, angle:Math.random()*6.28, cx:f.position.x, cy:f.position.y, cz:f.position.z });
+        }
+
+        // --- 塑料垃圾 (更多样) ---
+        const wasteTypes = [
+            { name:'塑料瓶', weight:0.7, color:0x88ccff },
+            { name:'塑料袋', weight:0.4, color:0xffaa88 },
+            { name:'泡沫杯', weight:0.3, color:0xffaa66 },
+            { name:'废弃渔网', weight:2.2, color:0x88aa88 },
+            { name:'瓶盖', weight:0.15, color:0xff5500 },
+            { name:'塑料桶', weight:1.5, color:0x88aaff },
+            { name:'吸管', weight:0.1, color:0xff6688 }
+        ];
+        const plastics = [];
+
+        function createWaste(type, x,y,z) {
+            const g = new THREE.Group();
+            let mesh;
+            if (type.name.includes('瓶')) {
+                mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,1.4,7), new THREE.MeshStandardMaterial({ color:type.color }));
+                mesh.position.y = 0.7;
+            } else if (type.name.includes('袋')) {
+                mesh = new THREE.Mesh(new THREE.BoxGeometry(1.0,0.6,0.8), new THREE.MeshStandardMaterial({ color:type.color }));
+                mesh.rotation.set(0.2,0.4,0.5);
+            } else if (type.name.includes('渔网')) {
+                mesh = new THREE.Mesh(new THREE.TorusKnotGeometry(0.5, 0.15, 40, 8), new THREE.MeshStandardMaterial({ color:type.color }));
+            } else {
+                mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7,0.5,0.6), new THREE.MeshStandardMaterial({ color:type.color }));
+            }
+            mesh.castShadow = true;
+            g.add(mesh);
+            // 发光轮廓 (更明显)
+            const glow = new THREE.Mesh(new THREE.SphereGeometry(1.3,8), new THREE.MeshBasicMaterial({ color:type.color, transparent:true, opacity:0.25, side:THREE.BackSide }));
+            g.add(glow);
+            g.position.set(x,y,z);
+            return { mesh:g, type:type.name, weight:type.weight, glow, origY:y, floatOffset:Math.random()*6.28, collected:false };
+        }
+
+        for (let i=0; i<35; i++) {
+            const t = wasteTypes[Math.floor(Math.random()*wasteTypes.length)];
+            const x = (Math.random()-0.5)*250;
+            const z = (Math.random()-0.5)*250;
+            const y = 4 + Math.random()*35;
+            const w = createWaste(t, x, y, z);
+            scene.add(w.mesh);
+            plastics.push(w);
+        }
+
+        // --- 瞄准系统 ---
+        const raycaster = new THREE.Raycaster();
+        const mouseCoords = new THREE.Vector2();
+
+        function updateAiming() {
+            mouseCoords.x = (mousePos.x / window.innerWidth)*2 -1;
+            mouseCoords.y = -(mousePos.y / window.innerHeight)*2 +1;
+            raycaster.setFromCamera(mouseCoords, camera);
+
+            const targets = plastics.filter(p => !p.collected).map(p => p.mesh);
+            const hits = raycaster.intersectObjects(targets, true);
+
+            if (hoveredWaste) {
+                hoveredWaste.glow.material.opacity = 0.25;
+                hoveredWaste.glow.material.color.setHex(hoveredWaste.origColor || 0xffffff);
+                hoveredWaste = null;
+                aimCursor.classList.remove('targeting');
+            }
+
+            if (hits.length) {
+                let obj = hits[0].object;
+                while (obj.parent && !plastics.find(p => p.mesh === obj)) obj = obj.parent;
+                const waste = plastics.find(p => p.mesh === obj);
+                if (waste) {
+                    hoveredWaste = waste;
+                    waste.origColor = waste.glow.material.color.getHex();
+                    waste.glow.material.opacity = 0.9;
+                    waste.glow.material.color.setHex(0xffaa00);
+                    aimCursor.classList.add('targeting');
+
+                    targetName.innerText = waste.type;
+                    targetDist.innerText = camera.position.distanceTo(waste.mesh.position).toFixed(1);
+                    targetWeight.innerText = waste.weight.toFixed(2);
+                }
+            } else {
+                targetName.innerText = '无目标';
+                targetDist.innerText = '---';
+                targetWeight.innerText = '---';
+            }
+        }
+
+        // --- 涡轮气泡特效 ---
+        function spawnTurboBubble() {
+            for (let b of turboBubbles) {
+                if (!b.active) {
+                    b.active = true;
+                    b.life = 2.2;
+                    b.pos.copy(submarine.position.clone().add(new THREE.Vector3((Math.random()-0.5)*2.0, 0.3, -3.0)));
+                    const dir = new THREE.Vector3((Math.random()-0.5)*0.25, 0.25, -0.4-Math.random()*0.3);
+                    dir.applyQuaternion(submarine.quaternion);
+                    b.vel.copy(dir);
+                    break;
+                }
+            }
+        }
+
+        function updateTurboBubbles() {
+            const arr = turboBubblesSys.geometry.attributes.position.array;
+            let idx = 0;
+            for (let b of turboBubbles) {
+                if (b.active) {
+                    b.pos.add(b.vel);
+                    b.vel.y += 0.0025;
+                    b.life -= 0.018;
+                    if (b.life<=0 || b.pos.y>90) b.active = false;
+                    else {
+                        arr[idx*3] = b.pos.x;
+                        arr[idx*3+1] = b.pos.y;
+                        arr[idx*3+2] = b.pos.z;
+                        idx++;
+                    }
+                }
+            }
+            for (let i=idx; i<turboBubbles.length; i++) {
+                arr[i*3] = arr[i*3+1] = arr[i*3+2] = 0;
+            }
+            turboBubblesSys.geometry.setDrawRange(0, idx);
+            turboBubblesSys.geometry.attributes.position.needsUpdate = true;
+        }
+
+        // --- 涡轮逻辑 ---
+        function updateTurbo() {
+            if (moveState.turbo && turboFuel > 0) {
+                turboActive = true;
+                turboFuel = Math.max(0, turboFuel - turboDrain);
+                for (let i=0; i<8; i++) spawnTurboBubble();
+                boostIndicator.style.display = 'block';
+            } else {
+                turboActive = false;
+                turboFuel = Math.min(maxTurbo, turboFuel + turboRecharge);
+                boostIndicator.style.display = 'none';
+            }
+            turboFill.style.width = (turboFuel / maxTurbo * 100) + '%';
+            turboText.innerText = turboFuel>=100 ? '就绪' : '充能中';
+        }
+
+        // --- 移动 (GTA5直升机风格, 更快) ---
+        function updateMovement() {
+            const mult = turboActive ? turboMult : 1.0;
+
+            if (moveState.tiltForward) {
+                submarineVelocity.x -= Math.sin(submarine.rotation.y) * acceleration * mult;
+                submarineVelocity.z -= Math.cos(submarine.rotation.y) * acceleration * mult;
+                tiltX = Math.max(-maxTilt, tiltX - tiltSpeed);
+            }
+            if (moveState.tiltBackward) {
+                submarineVelocity.x += Math.sin(submarine.rotation.y) * acceleration * mult;
+                submarineVelocity.z += Math.cos(submarine.rotation.y) * acceleration * mult;
+                tiltX = Math.min(maxTilt, tiltX + tiltSpeed);
+            }
+            if (!moveState.tiltForward && !moveState.tiltBackward) tiltX *= 0.94;
+
+            if (moveState.yawLeft) submarine.rotation.y += yawSpeed * mult;
+            if (moveState.yawRight) submarine.rotation.y -= yawSpeed * mult;
+
+            if (moveState.strafeLeft) {
+                submarineVelocity.x -= Math.cos(submarine.rotation.y) * acceleration * mult;
+                submarineVelocity.z += Math.sin(submarine.rotation.y) * acceleration * mult;
+                tiltZ = Math.max(-maxTilt, tiltZ - tiltSpeed);
+            }
+            if (moveState.strafeRight) {
+                submarineVelocity.x += Math.cos(submarine.rotation.y) * acceleration * mult;
+                submarineVelocity.z -= Math.sin(submarine.rotation.y) * acceleration * mult;
+                tiltZ = Math.min(maxTilt, tiltZ + tiltSpeed);
+            }
+            if (!moveState.strafeLeft && !moveState.strafeRight) tiltZ *= 0.94;
+
+            if (moveState.ascend) submarine.position.y += verticalSpeed * mult;
+            if (moveState.descend) submarine.position.y -= verticalSpeed * mult;
+
+            submarine.rotation.x = tiltX * 0.6;
+            submarine.rotation.z = tiltZ * 0.4;
+
+            submarineVelocity.x *= friction;
+            submarineVelocity.z *= friction;
+            const sp = Math.sqrt(submarineVelocity.x**2 + submarineVelocity.z**2);
+            const maxsp = (turboActive ? maxSpeed*turboMult : maxSpeed);
+            if (sp > maxsp) {
+                submarineVelocity.x *= maxsp/sp;
+                submarineVelocity.z *= maxsp/sp;
+            }
+
+            submarine.position.x += submarineVelocity.x;
+            submarine.position.z += submarineVelocity.z;
+
+            // 边界 (稍大)
+            submarine.position.x = Math.max(-250, Math.min(250, submarine.position.x));
+            submarine.position.y = Math.max(3, Math.min(80, submarine.position.y));
+            submarine.position.z = Math.max(-250, Math.min(250, submarine.position.z));
+
+            // 头灯
+            const offset = new THREE.Vector3(0,0.7,2.8).applyQuaternion(submarine.quaternion);
+            headlight1.position.copy(submarine.position.clone().add(offset).add(new THREE.Vector3(-1.0,0,0)));
+            headlight2.position.copy(submarine.position.clone().add(offset).add(new THREE.Vector3(1.0,0,0)));
+            const targetPos = new THREE.Vector3(0,0,18).applyQuaternion(submarine.quaternion).add(submarine.position);
+            headlight1.target.position.copy(targetPos);
+            headlight2.target.position.copy(targetPos);
+
+            // 相机
+            if (isFirstPerson) {
+                camera.position.copy(submarine.position.clone().add(new THREE.Vector3(0,1.8,2.5)));
+                camera.rotation.set(0,0,0);
+            } else {
+                const camDist = 22;
+                const camHeight = 10;
+                const look = submarine.position.clone().add(new THREE.Vector3(0,3,0));
+                const angle = (mousePos.x / window.innerWidth - 0.5) * 0.9;
+                const camX = submarine.position.x + Math.sin(submarine.rotation.y + angle) * camDist;
+                const camZ = submarine.position.z + Math.cos(submarine.rotation.y + angle) * camDist;
+                camera.position.set(camX, submarine.position.y + camHeight, camZ);
+                camera.lookAt(look);
+            }
+
+            // 指南针
+            let deg = ((submarine.rotation.y * 180/Math.PI) + 360) % 360;
+            let dir = 'N';
+            if (deg > 45 && deg < 135) dir = 'E';
+            else if (deg >=135 && deg <225) dir = 'S';
+            else if (deg >=225 && deg <315) dir = 'W';
+            compassEl.innerText = dir;
+        }
+
+        // --- 爪子逻辑 (涡轮时抓取范围增大) ---
+        function extendClawToWaste(w) {
+            if (clawConfig.isExtending || !w) return;
+            const data = submarine.userData.claw;
+            if (!data) return;
+            clawConfig.targetWaste = w;
+            clawConfig.targetPosition.copy(w.mesh.position);
+            const basePos = data.base.getWorldPosition(new THREE.Vector3());
+            let dist = basePos.distanceTo(w.mesh.position);
+            
+            // 涡轮时最大长度增加 (抓得更远)
+            const currentMaxLen = turboActive ? clawConfig.maxLength * 1.3 : clawConfig.maxLength;
+            clawConfig.targetLength = Math.min(dist, currentMaxLen);
+            
+            const localDir = new THREE.Vector3().subVectors(w.mesh.position, basePos).applyQuaternion(submarine.quaternion.clone().invert());
+            data.base.rotation.x = Math.asin(Math.max(-0.9, Math.min(0.9, -localDir.y / dist)));
+            data.base.rotation.y = Math.atan2(localDir.x, localDir.z);
+
+            clawConfig.isExtending = true;
+            clawConfig.isRetracting = false;
+            clawLed.className = 'claw-led active';
+            clawText.innerText = '伸出中';
+            debugEl.innerText = `🦀 伸出 (范围:${turboActive?'涡轮增强':'标准'})`;
+        }
+
+        function retractClaw() {
+            clawConfig.isRetracting = true;
+            clawConfig.isExtending = false;
+            clawConfig.targetLength = clawConfig.minLength;
+            clawText.innerText = '收回中';
+        }
+
+        function resetClaw() {
+            const data = submarine.userData.claw;
+            if (data) {
+                data.base.rotation.x = 0; data.base.rotation.y = 0;
+            }
+            clawConfig.isExtending = false;
+            clawConfig.isRetracting = false;
+            clawConfig.currentLength = clawConfig.minLength;
+            clawConfig.targetLength = clawConfig.minLength;
+            clawConfig.grabbedWaste = null;
+            clawConfig.targetWaste = null;
+            clawLed.className = 'claw-led';
+            clawText.innerText = '待命';
+        }
+
+        function getClawTip() {
+            const data = submarine.userData.claw;
+            if (!data) return submarine.position.clone();
+            const basePos = data.base.getWorldPosition(new THREE.Vector3());
+            const dir = new THREE.Vector3(0,0,1).applyQuaternion(data.base.quaternion).applyQuaternion(submarine.quaternion).normalize();
+            return basePos.clone().add(dir.multiplyScalar(clawConfig.currentLength));
+        }
+
+        function updateClaw() {
+            const data = submarine.userData.claw;
+            if (!data) return;
+
+            if (clawConfig.isExtending) {
+                clawConfig.currentLength += clawConfig.extendSpeed;
+                if (clawConfig.currentLength >= clawConfig.targetLength) {
+                    clawConfig.currentLength = clawConfig.targetLength;
+                    clawConfig.isExtending = false;
+                    const tip = getClawTip();
+                    const currentGrabRange = turboActive ? clawConfig.grabRange * turboGrabRangeMultiplier : clawConfig.grabRange;
+                    if (clawConfig.targetWaste && !clawConfig.targetWaste.collected) {
+                        if (tip.distanceTo(clawConfig.targetWaste.mesh.position) <= currentGrabRange) {
+                            clawConfig.grabbedWaste = clawConfig.targetWaste;
+                            clawLed.className = 'claw-led grabbing';
+                            clawText.innerText = '已抓住';
+                            debugEl.innerText = '🦀 抓到了！收回中...';
+                            setTimeout(() => retractClaw(), 200);
+                        } else {
+                            debugEl.innerText = '❌ 距离不够 (涡轮可增加范围)';
+                            setTimeout(() => retractClaw(), 350);
+                        }
+                    } else {
+                        retractClaw();
+                    }
+                }
+            } else if (clawConfig.isRetracting) {
+                clawConfig.currentLength -= clawConfig.retractSpeed;
+                if (clawConfig.currentLength <= clawConfig.targetLength) {
+                    clawConfig.currentLength = clawConfig.targetLength;
+                    clawConfig.isRetracting = false;
+
+                    if (clawConfig.currentLength <= clawConfig.minLength+0.5) {
+                        if (clawConfig.grabbedWaste && !clawConfig.grabbedWaste.collected) {
+                            clawConfig.grabbedWaste.collected = true;
+                            totalWaste += clawConfig.grabbedWaste.weight;
+                            wasteSpan.innerText = totalWaste.toFixed(1);
+                            scene.remove(clawConfig.grabbedWaste.mesh);
+                            debugEl.innerText = `✅ +${clawConfig.grabbedWaste.weight.toFixed(1)}kg 总计:${totalWaste.toFixed(1)}kg`;
+                            if (totalWaste >= wasteTarget) {
+                                finalWaste.innerText = totalWaste.toFixed(1);
+                                gameOverEl.style.display = 'block';
+                            }
+                        }
+                        resetClaw();
+                    }
+                }
+            }
+
+            // 更新臂长视觉
+            const ext = (clawConfig.currentLength - clawConfig.minLength) / (clawConfig.maxLength - clawConfig.minLength);
+            clawConfig.segments.forEach((seg, idx) => {
+                seg.position.z = 1.4 + idx*2.1 + ext * 10.0;
+            });
+
+            if (clawConfig.grabbedWaste) {
+                clawConfig.grabbedWaste.mesh.position.copy(getClawTip());
+            }
+        }
+
+        // --- 动画循环 ---
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.018;
+
+            updateTurbo();
+            updateMovement();
+            updateClaw();
+            updateTurboBubbles();
+            updateAiming();
+
+            // 气泡飘升
+            const bpos = bubbles.geometry.attributes.position.array;
+            for (let i=0; i<bubbleCount; i++) {
+                bpos[i*3+1] += 0.025 + Math.random()*0.04;
+                if (bpos[i*3+1] > 90) {
+                    bpos[i*3+1] = 0;
+                    bpos[i*3] = (Math.random()-0.5)*400;
+                    bpos[i*3+2] = (Math.random()-0.5)*400;
+                }
+            }
+            bubbles.geometry.attributes.position.needsUpdate = true;
+
+            // 垃圾浮动
+            plastics.forEach(p => {
+                if (!p.collected && p !== clawConfig.grabbedWaste) {
+                    p.mesh.position.y = p.origY + Math.sin(time*2.5 + p.floatOffset)*0.4;
+                    p.mesh.rotation.y += 0.007;
+                }
+            });
+
+            // 鱼群
+            fishList.forEach(f => {
+                f.angle += f.speed;
+                f.mesh.position.x = f.cx + Math.sin(f.angle)*12;
+                f.mesh.position.z = f.cz + Math.cos(f.angle)*12;
+                f.mesh.rotation.y = f.angle;
+            });
+
+            // 螺旋桨旋转
+            submarine.children.forEach(c => {
+                if (c.position.z < -2.8 && c.position.z > -3.2 && c.geometry && c.geometry.type === 'BoxGeometry') {
+                    c.rotation.x += 0.4;
+                }
+            });
+
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
